@@ -62,7 +62,7 @@ export const THERAPIST_NAV_PRACTICE: TherapistNavItem[] = [
 
 export const THERAPIST_NAV_CARE: TherapistNavItem[] = [
   { id: 'ai-assessment', label: 'AI assessment', route: CONSOLE_ROUTES.AI_ASSESSMENT, icon: 'sparkles' },
-  { id: 'care-plans', label: 'Care plans', route: buildCarePlanRoute('p-layla'), icon: 'clipboard' },
+  { id: 'care-plans', label: 'Care plans', route: CONSOLE_ROUTES.PATIENTS, icon: 'clipboard' }, // plans are per patient: open one from Patients
   { id: 'circles', label: 'Circles', route: CONSOLE_ROUTES.CIRCLES, icon: 'circle-users' },
   { id: 'reports', label: 'Reports', route: buildWeeklyReportRoute('p-layla'), icon: 'file' },
 ];
