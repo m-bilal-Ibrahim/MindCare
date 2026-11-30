@@ -11,7 +11,7 @@ import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
-import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
+import { CONSOLE_ROUTES, buildCarePlanRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
 import {
   END_REASONS,
   endRelationship,
@@ -199,6 +199,12 @@ const TherapistPatientsPage: React.FC = () => {
                           className="ml-auto text-sm font-semibold text-gray-700 border border-gray-200 bg-white px-4 py-2 rounded-xl hover:border-gray-400"
                         >
                           Notes
+                        </Link>
+                        <Link
+                          to={buildCarePlanRoute(String(p.relationship_id))}
+                          className="text-sm font-semibold text-gray-700 border border-gray-200 bg-white px-4 py-2 rounded-xl hover:border-gray-400"
+                        >
+                          Care plan
                         </Link>
                         <button
                           type="button"
