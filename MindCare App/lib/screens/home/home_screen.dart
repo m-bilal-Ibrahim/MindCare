@@ -16,6 +16,7 @@ import '../care/browse_therapists_screen.dart';
 import '../care/motivation_screen.dart';
 import '../care/schedule_screen.dart';
 import '../notifications/notifications_screen.dart';
+import '../wellness/wellness_library_screen.dart';
 import 'aida_chat_screen.dart';
 import 'progress_screen.dart';
 
@@ -223,6 +224,9 @@ class HomeScreen extends StatelessWidget {
               ),
               onReflectTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const MobileFrame(child: MotivationScreen())),
+              ),
+              onWellnessTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MobileFrame(child: WellnessLibraryScreen())),
               ),
             ),
           ],

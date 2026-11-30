@@ -127,9 +127,10 @@ class QuickBreathCard extends StatelessWidget {
 }
 
 class ActionPillRow extends StatelessWidget {
-  const ActionPillRow({super.key, this.onBreathTap, this.onReflectTap});
+  const ActionPillRow({super.key, this.onBreathTap, this.onReflectTap, this.onWellnessTap});
   final VoidCallback? onBreathTap;
   final VoidCallback? onReflectTap;
+  final VoidCallback? onWellnessTap;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +149,14 @@ class ActionPillRow extends StatelessWidget {
             label: 'REFLECT',
             colors: const [AppColors.reflectGradientStart, AppColors.reflectGradientEnd],
             onTap: onReflectTap ?? () {},
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _GradientPill(
+            label: 'WELLNESS',
+            colors: const [AppColors.programThinking, AppColors.audioCardEnd],
+            onTap: onWellnessTap ?? () {},
           ),
         ),
       ],

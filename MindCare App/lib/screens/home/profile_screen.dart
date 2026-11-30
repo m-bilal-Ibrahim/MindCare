@@ -12,6 +12,7 @@ import '../../providers/journal_provider.dart';
 import '../../providers/motivation_provider.dart';
 import '../../providers/premium_provider.dart';
 import '../../providers/user_session_provider.dart';
+import '../../providers/wellness_provider.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/profile/profile_header.dart';
 import '../../widgets/profile/profile_list_section.dart';
@@ -26,6 +27,7 @@ import '../settings/appearance_screen.dart';
 import '../settings/notification_settings_screen.dart';
 import '../settings/privacy_data_screen.dart';
 import '../settings/wearables_screen.dart';
+import '../wellness/wellness_library_screen.dart';
 import 'rewards_screen.dart';
 import 'wallet_screen.dart';
 
@@ -49,6 +51,7 @@ class ProfileScreen extends StatelessWidget {
 
     if (confirmed == true && context.mounted) {
       context.read<MotivationProvider>().reset();
+      context.read<WellnessProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);
@@ -69,7 +72,9 @@ class ProfileScreen extends StatelessWidget {
         subtitle: therapist == null ? 'Not matched yet · find a therapist' : '${therapist.name} · ${therapist.since}',
       ),
       ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: provider.aidaPersonality),
-      ProfileListItem(icon: Icons.bookmark_border, title: 'Past sessions & notes', trailing: '${provider.pastSessionsCount}', showDivider: false),
+      ProfileListItem(icon: Icons.bookmark_border, title: 'Past sessions & notes', trailing: '${provider.pastSessionsCount}'),
+      const ProfileListItem(icon: Icons.spa_outlined, title: 'Wellness library', subtitle: 'Reading, breathing, routines'),
+      const ProfileListItem(icon: Icons.favorite_border, title: 'Saved', subtitle: 'What you kept from the library', showDivider: false),
     ];
 
     final premium = context.watch<PremiumProvider>();
@@ -183,6 +188,12 @@ class ProfileScreen extends StatelessWidget {
                       case 2:
                         Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => MobileFrame(child: PastSessionsScreen())),
+                        );
+                        break;
+                      case 3:
+                      case 4:
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => MobileFrame(child: WellnessLibraryScreen(savedOnly: index == 4))),
                         );
                         break;
                     }
