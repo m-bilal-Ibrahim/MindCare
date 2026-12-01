@@ -18,7 +18,8 @@ from core.exceptions import DomainValidationError
 class Command(BaseCommand):
     help = (
         "Create the demo accounts: 6 approved psychologists, 2 patients, 1 pending "
-        "applicant with fictional documents, and 1 open report (or --remove them)."
+        "applicant with fictional documents, 1 open report and a demo community "
+        "(or --remove them)."
     )
 
     def add_arguments(self, parser):

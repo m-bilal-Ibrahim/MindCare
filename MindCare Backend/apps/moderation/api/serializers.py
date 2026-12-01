@@ -1,9 +1,20 @@
 """DRF serializers for the moderation API (6.3 reports and complaints)."""
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.api.admin_serializers import PartySerializer, party_summary
-from apps.moderation.models import Report, ReportReason, ReportStatus
+from apps.communities.models import ActivityStatus, CommunityStatus
+from apps.communities.selectors import public_name
+from apps.moderation.models import (
+    BAN_DAYS,
+    CaseStatus,
+    ContentKind,
+    ContentReason,
+    Report,
+    ReportReason,
+    ReportStatus,
+)
 from core.serializers import RejectUnknownFieldsMixin, free_text_field
 
 
@@ -93,3 +104,125 @@ class AdminReportDetailSerializer(AdminReportListItemSerializer):
 
 class AdminReportsQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=ReportStatus.choices, required=False)
+
+
+# --- community content cases and bans (6.8) ---------------------------------------
+
+
+class ContentCaseQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=CaseStatus.choices, required=False)
+
+
+class CaseCommunitySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    description = serializers.CharField()
+    status = serializers.ChoiceField(choices=CommunityStatus.choices)
+
+
+class ContentCaseSerializer(serializers.Serializer):
+    """A case in the queue: never any of the reported content."""
+
+    id = serializers.IntegerField()
+    kind = serializers.ChoiceField(choices=ContentKind.choices)
+    status = serializers.ChoiceField(choices=CaseStatus.choices)
+    is_priority = serializers.BooleanField()
+    community = serializers.SerializerMethodField()
+    report_count = serializers.IntegerField()
+    reasons = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField()
+    resolved_at = serializers.DateTimeField(allow_null=True)
+
+    @extend_schema_field(CaseCommunitySerializer)
+    def get_community(self, obj):
+        return CaseCommunitySerializer(obj.community).data
+
+    def get_reasons(self, obj) -> list[str]:
+        return sorted({r.reason for r in obj.report_rows})
+
+
+class CaseStateSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    kind = serializers.ChoiceField(choices=ContentKind.choices)
+    status = serializers.ChoiceField(choices=CaseStatus.choices)
+    is_priority = serializers.BooleanField()
+    created_at = serializers.DateTimeField()
+    resolved_at = serializers.DateTimeField(allow_null=True)
+
+
+class CaseAuthorSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField(
+        help_text="Open /accounts/admin/users/{id}/ to see who (audited)."
+    )
+    name = serializers.CharField()
+    is_anonymous = serializers.BooleanField()
+    is_creator = serializers.BooleanField()
+
+
+class CaseEntrySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    body = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    deleted = serializers.BooleanField()
+    removed_by = serializers.CharField(allow_blank=True)
+    author = CaseAuthorSerializer()
+
+
+class CaseActivitySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    description = serializers.CharField()
+    meeting_place = serializers.CharField()
+    city = serializers.CharField(source="city.name")
+    starts_at = serializers.DateTimeField()
+    status = serializers.ChoiceField(choices=ActivityStatus.choices)
+
+
+class CaseContentSerializer(serializers.Serializer):
+    post = CaseEntrySerializer(allow_null=True)
+    comments = CaseEntrySerializer(many=True)
+    activity = CaseActivitySerializer(allow_null=True)
+    community = CaseCommunitySerializer()
+
+
+class CaseTargetSerializer(CaseAuthorSerializer):
+    removed_before = serializers.IntegerField()
+    bans_before = serializers.IntegerField()
+
+
+class CaseReportSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    reporter_user_id = serializers.IntegerField()
+    reason = serializers.ChoiceField(choices=ContentReason.choices)
+    description = serializers.CharField(allow_blank=True)
+    created_at = serializers.DateTimeField()
+
+
+class ContentCaseDetailSerializer(serializers.Serializer):
+    case = CaseStateSerializer()
+    content = CaseContentSerializer()
+    author = CaseTargetSerializer()
+    reports = CaseReportSerializer(many=True)
+
+
+class BanWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    days = serializers.ChoiceField(
+        choices=BAN_DAYS, error_messages={"invalid_choice": "Choose 7, 15 or 30 days."}
+    )
+    reason = serializers.ChoiceField(
+        choices=ContentReason.choices, help_text="Shown to the banned member."
+    )
+
+
+class CommunityBanSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    user_id = serializers.IntegerField()
+    name = serializers.SerializerMethodField()
+    reason = serializers.ChoiceField(choices=ContentReason.choices)
+    days = serializers.IntegerField()
+    ends_at = serializers.DateTimeField()
+    lifted_at = serializers.DateTimeField(allow_null=True)
+    created_at = serializers.DateTimeField()
+
+    def get_name(self, obj) -> str:
+        return public_name(obj.user.patient_profile)

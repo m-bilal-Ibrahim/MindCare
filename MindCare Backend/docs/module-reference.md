@@ -495,3 +495,35 @@ Run by GitHub Actions cron (`.github/workflows/backend-scheduler-*.yml`), not Ce
 | `config/settings/scheduler.py` | — | Settings for the GitHub runner: no encryption or storage keys, in-memory cache, synchronous email, TLS to the database | — | — |
 
 <!-- Add new `### apps/<app_name>` sections below as modules are implemented. -->
+
+### 6.8 Community Support (apps/communities, apps/moderation)
+
+Paths are under `/api/v1/`.
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|------|-------------------|---------|--------------|--------------------|
+| `apps/communities/models.py` | `CreatorApplication`, `Community`, `Membership`, `Post`, `Comment`, `Reaction`, `HiddenPost`, `Block`, `Activity`, `ActivitySignup` | Community data; user text encrypted, per-community anonymous nickname, soft delete | — | — |
+| `apps/communities/services.py` | `apply_to_create()` | Public-profile patient applies; one pending; 30-day wait after a refusal; audited, admins notified | `POST communities/applications/` | MindCare App |
+| `apps/communities/services.py` | `read_application_for_admin()`, `approve_application()`, `reject_application()`, `revoke_approval()` | Audited read; admin decision with notification | `communities/admin/applications/{id}/...` | MindCare Web |
+| `apps/communities/services.py` | `create_community()`, `close_community()`, `remove_community()` | Approved creators, 3 open at most; permanent close; admin removal | `POST communities/`, `{id}/close/`, `admin/communities/{id}/remove/` | MindCare App, MindCare Web |
+| `apps/communities/services.py` | `join_community()`, `leave_community()` | Instant join; removed members stay out; the creator can't leave | `communities/{id}/join/`, `/leave/` | MindCare App |
+| `apps/communities/services.py` | `create_post()`, `create_comment()`, `delete_post()`, `delete_comment()` | Anonymous by default; author or creator delete; audited | `communities/{id}/posts/`, `posts/{id}/`, `posts/{id}/comments/`, `comments/{id}/` | MindCare App |
+| `apps/communities/services.py` | `react()`, `unreact()`, `hide_post()`, `unhide_post()`, `block_author()`, `unblock()`, `remove_author()` | Reactions, personal hiding and blocking, creator removes a member through their item | `posts/{id}/reactions/{kind}/`, `/hide/`, `/block-author/`, `/remove-author/`, `blocks/{id}/` | MindCare App |
+| `apps/communities/services.py` | `create_activity()`, `cancel_activity()`, `sign_up()`, `withdraw()` | Creator-organised activities; row lock for the last spot | `communities/{id}/activities/`, `activities/{id}/...` | MindCare App |
+| `apps/communities/services.py` | `cancel()`, `cancel_upcoming_activities()`, `withdraw_from_activities()` | Cancel and notify; used on close, removal, ban and account deactivation | — | — |
+| `apps/communities/services.py` | `require_not_banned()`, `require_creator_rights()`, `is_approved_creator()` | Write and creator checks | — | — |
+| `apps/communities/services.py` | `purge_deleted_content()` | Erase items deleted 30+ days ago unless a case is open, without decrypting | — (`manage.py run_maintenance`) | — |
+| `apps/communities/selectors.py` | `communities()`, `community_for()`, `require_member()`, `member_community_ids()` | Discovery, visibility and membership | `GET communities/`, `communities/{id}/` | MindCare App |
+| `apps/communities/selectors.py` | `feed()`, `community_posts()`, `post_for()`, `post_comments()`, `visible_posts()` | What one member may see, with counts and no per-post queries | `communities/feed/`, `{id}/posts/`, `posts/{id}/` | MindCare App |
+| `apps/communities/selectors.py` | `public_name()`, `author_card()`, `blocks()`, `block_name()` | Identity as members see it | — | — |
+| `apps/communities/selectors.py` | `community_activities()`, `activity_for()`, `activity_card()` | Activities; meeting place and attendees only for those allowed | `communities/{id}/activities/`, `activities/{id}/` | MindCare App |
+| `apps/communities/selectors.py` | `my_status()`, `applications_of()`, `reapply_date()`, `applications_for_admin()`, `communities_for_admin()` | Own status; admin queues without text | `communities/me/`, `applications/`, `admin/...` | MindCare App, MindCare Web |
+| `apps/communities/api/views.py` | member and admin views | Patients only (JSON, throttled); admin views | `communities/...` | MindCare App, MindCare Web |
+| `apps/communities/api/errors.py` | `CommunityErrorsMixin` | Service errors to 400 / 403 / 404 | — | — |
+| `apps/moderation/models.py` | `ContentCase`, `ContentReport`, `CommunityBan`, `ContentReason` | One open case per item; encrypted report text; time-limited bans | — | — |
+| `apps/moderation/services.py` | `submit_content_report()` | Report something you can see, once; severe reasons raise priority | `POST communities/reports/` | MindCare App |
+| `apps/moderation/services.py` | `read_case_for_admin()`, `dismiss_case()`, `remove_case_content()`, `remove_and_ban()`, `lift_ban()` | Audited review; dismiss, remove, ban 7/15/30 days, lift | `moderation/admin/content-cases/...`, `community-bans/{id}/lift/` | MindCare Web |
+| `apps/moderation/selectors.py` | `content_cases()`, `active_bans()`, `active_community_ban()`, `ban_message()` | Admin queue and bans | `moderation/admin/content-cases/`, `community-bans/` | MindCare Web |
+| `apps/moderation/api/views.py` | `ContentCasesView`, `ContentCaseDetailView`, `DismissCaseView`, `RemoveCaseContentView`, `RemoveAndBanView`, `CommunityBansView`, `LiftBanView` | Admins only | `moderation/admin/...` | MindCare Web |
+| `apps/accounts/demo.py` | `_ensure_demo_community()`, `_remove_demo_community_data()` | Fictional demo community; removal | — (`manage.py seed_demo`) | — |
+| `core/fields.py`, `core/serializers.py` | `rule_min_length` / `min_length` | Optional minimum length for organisation-style names (default 2) | — | — |

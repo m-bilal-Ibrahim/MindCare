@@ -40,6 +40,13 @@ class AuditResource(models.TextChoices):
     CARE_PLAN_COMPLETION = "care_plan_completion", "Care plan completion"
     JOURNAL_ENTRY = "journal_entry", "Journal entry"
     PATIENT_REPORT = "patient_report", "Patient report"
+    # 6.8 community support
+    COMMUNITY_APPLICATION = "community_application", "Community creator application"
+    COMMUNITY_POST = "community_post", "Community post"
+    COMMUNITY_COMMENT = "community_comment", "Community comment"
+    COMMUNITY_ACTIVITY = "community_activity", "Community activity"
+    COMMUNITY_REPORT = "community_report", "Community content report"
+    COMMUNITY_CASE = "community_case", "Community moderation case"
 
 
 class AppendOnlyQuerySet(models.QuerySet):

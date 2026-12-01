@@ -107,7 +107,8 @@ Status 2026-10-11: all done (`NUM_PROXIES=3` set on Render).
 
 `DEMO_PASSWORD=<choose one> python manage.py seed_demo` creates 6 approved demo
 psychologists, 2 demo patients, 1 pending demo applicant (Dr. Nadia Siddiqui, with two
-fictional PDF documents) and 1 open demo report (all `demo.*@example.com`; psychologist bios start
+fictional PDF documents) 1 open demo report and a demo community with posts, an activity and one open
+content report (all `demo.*@example.com`; demo patient 2's profile is made public; psychologist bios start
 "Demo account, not a real psychologist."; names are plain because of the name rule). It
 can be re-run safely. Demo patient 1 (Hina) has an accepted relationship with
 Dr. Sara Ahmed and demo patient 2 (Daniyal) a pending request to her, so
@@ -228,7 +229,7 @@ low-privilege role. There is no Celery worker or beat.
 
 | Workflow | Schedule (UTC) | Command |
 |---|---|---|
-| `.github/workflows/backend-scheduler-maintenance.yml` | `17 22 * * *` (03:17 Asia/Karachi) | `run_maintenance`: purge notifications (90 days), SOS coordinates (90 days), reset codes (1 day) and sent-reminder records (30 days). The queries double as the **Supabase heartbeat** |
+| `.github/workflows/backend-scheduler-maintenance.yml` | `17 22 * * *` (03:17 Asia/Karachi) | `run_maintenance`: purge notifications (90 days), SOS coordinates (90 days), reset codes (1 day), sent-reminder records (30 days) and deleted community posts and comments (30 days, unless reported). The queries double as the **Supabase heartbeat** |
 | `.github/workflows/backend-scheduler-reminders.yml` | `7,22,37,52 * * * *` | `send_reminders`: sessions (~24 h and ~1 h), care requests expiring within 5 h, care-plan tasks (18:00 local), check-in (20:00 local) |
 
 Both take `--dry-run` (do everything in a transaction, then roll back; nothing is
@@ -280,6 +281,16 @@ GRANT SELECT, DELETE ON accounts_passwordresetcode TO mindcare_scheduler;
 GRANT SELECT (id, created_at, coordinates), UPDATE (coordinates)
   ON emergency_sosevent TO mindcare_scheduler;
 
+-- 6.8: erase deleted community posts and comments (the text is never read)
+GRANT SELECT, DELETE ON
+  communities_post,
+  communities_comment,
+  communities_reaction,
+  communities_hiddenpost
+TO mindcare_scheduler;
+GRANT SELECT, UPDATE (post_id, comment_id)
+  ON moderation_contentcase TO mindcare_scheduler;
+
 -- The two tables it inserts into get their ids from these sequences
 DO $$
 DECLARE seq text;
@@ -299,6 +310,10 @@ ALTER ROLE mindcare_scheduler SET statement_timeout = '60s';
 This SQL hasn't been run anywhere yet (local runs used the local owner role). If
 a grant is missing, the first dry run fails with `permission denied for table …`
 or `… column …`: add that grant and run again.
+
+**If the role already exists** (created before 6.8), run only the two `6.8` grants
+above, **after** the deploy has applied the migrations and before the next
+maintenance run; until then that run fails with `permission denied`.
 
 **When a later module adds a reminder or a purge on another table, grant it here
 and in this list.** A missing grant fails the run with `permission denied for

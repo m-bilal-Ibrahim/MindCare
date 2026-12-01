@@ -76,11 +76,11 @@ def person_name_field(label, **kwargs):
     return NormalizedCharField(validators=[PersonNameValidator(label)], **kwargs)
 
 
-def organisation_name_field(label, max_length=150, **kwargs):
-    return NormalizedCharField(
-        validators=[OrganisationNameValidator(label, max_length=max_length)],
-        **kwargs,
+def organisation_name_field(label, max_length=150, min_length=2, **kwargs):
+    validator = OrganisationNameValidator(
+        label, min_length=min_length, max_length=max_length
     )
+    return NormalizedCharField(validators=[validator], **kwargs)
 
 
 def free_text_field(label, min_length, max_length, **kwargs):

@@ -20,7 +20,7 @@ and @decisions.md for the reasoning behind scope and ordering choices.
 | 8 | Automated reports | On-demand reports done (6.14, 2026-11-23); scheduled weekly reports need a scheduler; sensor indicators wait for Phase 7 |
 | 9 | Payments (Stripe) | Not started |
 | 10 | Notifications (Firebase Cloud Messaging); also adds email verification, deliberately deferred from Phase 1 | Not started |
-| 11 | Communities (creator approval + moderation) | Not started |
+| 11 | Communities (creator approval + moderation) | Backend done (6.8, 2026-12-01); Web and App screens pending |
 | 12 | NGO onboarding | Not started |
 | 13 | Emergency assistance — detection thresholds and escalation rules need real design discussion; do not invent them | Not started |
 | 14 | Rewards / XP / badges | Not started |

@@ -48,6 +48,28 @@ class NotificationType(models.TextChoices):
     CARE_REQUEST_EXPIRING = "care_request_expiring", "Care request expiring"
     CARE_PLAN_REMINDER = "care_plan_reminder", "Care plan reminder"
     CHECK_IN_REMINDER = "check_in_reminder", "Check-in reminder"
+    # Community support (6.8)
+    COMMUNITY_APPLICATION_SUBMITTED = (
+        "community_application_submitted",
+        "New community creator application",
+    )
+    COMMUNITY_APPLICATION_APPROVED = (
+        "community_application_approved",
+        "Community creator approved",
+    )
+    COMMUNITY_APPLICATION_REJECTED = (
+        "community_application_rejected",
+        "Community creator not approved",
+    )
+    COMMUNITY_APPROVAL_REVOKED = (
+        "community_approval_revoked",
+        "Community creator approval removed",
+    )
+    COMMUNITY_COMMENT = "community_comment", "New comment on your post"
+    COMMUNITY_ACTIVITY_CANCELLED = (
+        "community_activity_cancelled",
+        "Community activity cancelled",
+    )
 
 
 class TargetType(models.TextChoices):
@@ -61,6 +83,9 @@ class TargetType(models.TextChoices):
     CONVERSATION = "conversation", "Conversation"
     CARE_PLAN = "care_plan", "Care plan"
     CHECK_IN = "check_in", "Mood check-in"
+    COMMUNITY_APPLICATION = "community_application", "Community creator application"
+    COMMUNITY_POST = "community_post", "Community post"
+    COMMUNITY_ACTIVITY = "community_activity", "Community activity"
 
 
 class Notification(models.Model):

@@ -1,11 +1,12 @@
 """Daily clean-up and Supabase heartbeat (docs/decisions.md, 2026-11-23).
 
 Run at 03:17 Asia/Karachi by .github/workflows/backend-scheduler-maintenance.yml:
-    python manage.py run_maintenance [--dry-run] [--only notifications,sos_locations,reset_codes,sent_reminders]
+    python manage.py run_maintenance [--dry-run] [--only notifications,sos_locations,reset_codes,sent_reminders,community_content]
 
 Deletes notifications older than 90 days, clears SOS coordinates older than 90
 days, deletes reset codes older than a day and sent-reminder records older than
-30 days. Fails if the database can't be reached.
+30 days, and erases community posts and comments deleted more than 30 days ago
+(unless a moderation case is open). Fails if the database can't be reached.
 """
 
 from apps.notifications.management.commands._scheduler import SchedulerCommand

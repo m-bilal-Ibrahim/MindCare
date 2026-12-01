@@ -11,11 +11,18 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.api.admin_views import AdminAPIView
+from apps.communities.api.errors import CommunityErrorsMixin
 from apps.moderation import selectors, services
 from apps.moderation.api.serializers import (
     AdminReportDetailSerializer,
     AdminReportListItemSerializer,
     AdminReportsQuerySerializer,
+    BanWriteSerializer,
+    CaseStateSerializer,
+    CommunityBanSerializer,
+    ContentCaseDetailSerializer,
+    ContentCaseQuerySerializer,
+    ContentCaseSerializer,
     MyReportSerializer,
     ReportCreateSerializer,
 )
@@ -147,3 +154,117 @@ class UpholdReportView(_ResolveReportView):
     close every open report about them."""
 
     resolve = staticmethod(services.uphold_report)
+
+
+# --- community content cases and bans (6.8): admins only ---------------------------
+
+
+class _ContentAdminView(CommunityErrorsMixin, AdminAPIView):
+    def page(self, rows, serializer_class):
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(rows, self.request, view=self)
+        return paginator.get_paginated_response(serializer_class(page, many=True).data)
+
+
+def _case_state(case):
+    return Response(CaseStateSerializer(case).data)
+
+
+class ContentCasesView(_ContentAdminView):
+    @extend_schema(
+        parameters=[ContentCaseQuerySerializer],
+        responses={200: ContentCaseSerializer(many=True)},
+        description="Reported community content, one case per item. `status=open` "
+        "lists severe reasons first, then the most reported, then the oldest.",
+    )
+    def get(self, request):
+        query = ContentCaseQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        rows = selectors.content_cases(**query.validated_data)
+        return self.page(rows, ContentCaseSerializer)
+
+
+class ContentCaseDetailView(_ContentAdminView):
+    @extend_schema(
+        responses={200: ContentCaseDetailSerializer, 404: OpenApiResponse()},
+        description="The reported item, its thread and the reports. Recorded in "
+        "the access audit trail.",
+    )
+    def get(self, request, case_id):
+        data = services.read_case_for_admin(
+            admin=request.user,
+            case_id=case_id,
+            ip=request.META.get("REMOTE_ADDR"),
+        )
+        return Response(ContentCaseDetailSerializer(data).data)
+
+
+class _CaseActionView(_ContentAdminView):
+    action_name = None  # the moderation service (not `action`: DRF uses that)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: CaseStateSerializer,
+            400: OpenApiResponse(description="Already resolved."),
+            404: OpenApiResponse(),
+        },
+    )
+    def post(self, request, case_id):
+        resolve = getattr(services, self.action_name)
+        return _case_state(resolve(admin=request.user, case_id=case_id))
+
+
+class DismissCaseView(_CaseActionView):
+    """No violation found."""
+
+    action_name = "dismiss_case"
+
+
+class RemoveCaseContentView(_CaseActionView):
+    """Take the content down (a community is hidden; an activity is cancelled)."""
+
+    action_name = "remove_case_content"
+
+
+class RemoveAndBanView(_ContentAdminView):
+    @extend_schema(
+        request=BanWriteSerializer,
+        responses={
+            201: CommunityBanSerializer,
+            400: OpenApiResponse(description="Invalid input or already resolved."),
+            404: OpenApiResponse(),
+        },
+        description="Take the content down and pause the author's community posting "
+        "for 7, 15 or 30 days. Therapy and SOS are never affected.",
+    )
+    def post(self, request, case_id):
+        body = BanWriteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        ban = services.remove_and_ban(
+            admin=request.user, case_id=case_id, **body.validated_data
+        )
+        return Response(CommunityBanSerializer(ban).data, status=201)
+
+
+class CommunityBansView(_ContentAdminView):
+    @extend_schema(
+        responses={200: CommunityBanSerializer(many=True)},
+        description="Community bans in force now.",
+    )
+    def get(self, request):
+        return self.page(selectors.active_bans(), CommunityBanSerializer)
+
+
+class LiftBanView(_ContentAdminView):
+    @extend_schema(
+        request=None,
+        responses={
+            200: CommunityBanSerializer,
+            400: OpenApiResponse(description="Not active."),
+            404: OpenApiResponse(),
+        },
+    )
+    def post(self, request, ban_id):
+        ban = services.lift_ban(admin=request.user, ban_id=ban_id)
+        return Response(CommunityBanSerializer(ban).data)

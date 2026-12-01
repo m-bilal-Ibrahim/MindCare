@@ -1792,3 +1792,66 @@ public endpoint); the app's owner `DATABASE_URL` in GitHub (full access from a p
 repository's secrets); a Celery worker and beat on Render (paid); "sent" timestamp
 columns on each model (one mechanism per reminder kind instead of one); emailing
 every reminder (spam risk on an unauthenticated sender domain).
+
+
+## 2026-12-01 - 6.8 Community Support: vetted creators, anonymous by default, community-only bans
+**Decision (13 interview answers, all option A; plan:
+`docs/superpowers/plans/2026-12-01-community-support.md`; handoff:
+`docs/handoff/community.md`). This settles the 2026-09-29 "Phase 11" forward-notes.**
+- **Members are patients only (Q1).** Psychologists would otherwise see their own
+  patients' real names under the display-identity rule. NGOs have no dashboard.
+- **Creators (Q2):** a public profile, an application (story and motivation,
+  encrypted) and admin approval; at most 3 open communities. One pending application;
+  reapply 30 days after a rejection or revocation. A creator who turns private keeps
+  their communities (shown under the pseudonym) but can't create or organise.
+- **Joining is instant (Q3);** only members read posts. A member removed by the
+  creator can't rejoin. The creator can't leave; closing is permanent (read only).
+- **Identity (Q4, settles the 2026-09-26 open question):** posts and comments are
+  anonymous by default and that choice is fixed. Anonymous items show a
+  **per-community nickname**, not the app pseudonym, so changing profile privacy
+  can't link them to a real name and nothing links a person across communities.
+  Named items go through `get_patient_display_identity()` with **no viewer**, at view
+  time (real name only while public). An anonymous item is never marked "creator".
+- **Blocking never links identities:** a block from an anonymous item hides only
+  that person's anonymous items in that community; from a named item, only named
+  ones. **No member list:** creators remove someone through one of their items, and
+  the answer is the same if the person is already gone.
+- **Content (Q5-Q7):** text only (message rule: 2000 / 1000), one level of comments,
+  heart and hug reactions, published immediately, no editing (so a reported item
+  can't be rewritten). **Attachments are out of scope** (settles the 2026-09-29
+  attachment question).
+- **Activities (Q8, Q9):** organised only by the creator; 1 hour to 90 days ahead,
+  2-50 spots, verified city. Meeting place and description encrypted; the place is
+  shown only to the organiser and signed-up members. The organiser sees public
+  profiles' names and a count of the others. No editing: cancel and create again. No
+  volunteer matching, ratings, outing payments or voice calls.
+- **Moderation (Q10, Q11):** creators remove posts, comments and members in their own
+  community. Reports go to admins **at once**, one open case per item, self-harm and
+  threats first, then most reported. **No thresholds and no auto-hide**
+  (project-vision §27). One report per person per item.
+- **Bans (Q12):** community-only, 7 / 15 / 30 days, ending by themselves; they stop
+  applying, creating, posting, commenting, reacting, organising and signing up, and
+  cancel upcoming sign-ups and activities. Reading, joining, reporting, therapy and
+  SOS are never affected. Repeat bans don't escalate automatically; the member sees
+  the end date and reason. Account deactivation stays the tool for severe cases.
+- **Self-harm reports (Q13):** the reporter gets a fixed notice and helplines. Nobody
+  else is alerted; the Phase 13 escalation question stays open.
+- **Privacy:** posts, comments, applications, activity details and report
+  descriptions are encrypted and never logged or put in a notification. Writes and
+  every admin read of an application or case are audited (fail closed); member reads
+  aren't. Admins see authors as members do, plus the user id; a private identity
+  needs the audited user page. Admins see community content only through a case.
+- **Retention:** deleted posts and comments are erased after 30 days by
+  `run_maintenance` unless a case is open (the 2026-09-29 soft-delete note, using the
+  scheduler instead of Celery beat). The job loads no encrypted column. Deleted text
+  is shown to admins only while its case is open.
+- **Not done:** the short cache for community lists (2026-09-29 note); lists are
+  paginated without per-row queries, and each viewer's list differs.
+- **JSON only** on member endpoints, because a form post would read a missing
+  `is_anonymous` as "show my name".
+**Alternatives considered:** the app-wide pseudonym for anonymous posts (linkable
+after a privacy change); blocking or removing by account (reveals which anonymous
+and named items share an author); a report threshold or auto-hide (invented
+numbers, easy to abuse); account-wide bans (cut a patient off from therapy and
+SOS); approval before publishing (needs staff for every post); photos (moderation
+and metadata work).

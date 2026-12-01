@@ -12,7 +12,8 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
+Last updated: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
 that: 2026-11-18
@@ -48,7 +49,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 |---|---|---|---|---|
 | Verify psychologist credentials; approve or reject registrations | done (PR 6.3) | partial (branch `web/admin-psychologist-approvals`) | — | Endpoints exactly per the contract; audited document links; Django admin uses the same service. Web: merge the partner's branch, then add the document viewer |
 | Monitor platform activities; ensure policies are followed | done (PR 6.3, admin-panel-2) | mock only | — | Overview (now with recent suspensions/rejections), Users (pseudonyms for private patients, audited reveal), deactivate/reactivate. admin-panel-2 adds the psychologist directory (counts only), city verification (verify/merge/reject), content CRUD for quotes/duas/surahs with audio, "waiting since" and oldest-first queues, and the super-admin workflow (create admins with a temporary password, promote, step down, deactivate) plus password change for everyone. Web screens: `docs/handoff/admin-panel-2.md` |
-| Moderate community content; manage reports and complaints | partial (PR 6.3) | mock only | not started | Reports and complaints done (both directions, encrypted descriptions, dismiss/uphold). **Community content moderation deferred to 6.8** |
+| Moderate community content; manage reports and complaints | done (PR 6.3; content moderation in 6.8, branch `community-support`) | mock only | not started | Reports and complaints done (both directions, encrypted descriptions, dismiss/uphold). Community content: one case per item, dismiss / remove / remove and ban (7, 15, 30 days) |
 
 ## 6.4 Patient Profiling
 
@@ -86,9 +87,9 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| Join or create communities; share experiences | not started | mock only | mock only | Creator approval required (project-vision §22) |
-| Interact, advise, volunteer, organise real-world activities | not started | mock only | mock only | |
-| Emotional support and belonging | not started | — | mock only | Outcome of the two bullets above |
+| Join or create communities; share experiences | done (6.8, branch `community-support`) | — | mock only | Patients only; creator applications approved by admins; instant joining; posts and comments anonymous by default under a per-community nickname. Screens are the partner's: `docs/handoff/community.md` |
+| Interact, advise, volunteer, organise real-world activities | done (6.8) | — | mock only | Comments, heart / hug reactions, hide, block; creator-organised walks, coffees, meals and hikes with sign-ups. **Not included:** volunteer companion matching, ratings, paid outings, voice "Peer Talk" |
+| Emotional support and belonging | done (6.8) | — | mock only | Outcome of the two bullets above |
 
 ## 6.9 Lifestyle and Wellness
 
