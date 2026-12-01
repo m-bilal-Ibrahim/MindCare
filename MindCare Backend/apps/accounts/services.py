@@ -281,6 +281,7 @@ def deactivate_account(*, admin, user_id, reason=None):
     """Turn an account off: it can't log in or refresh, and its care
     relationships end (pending requests expire) and every refresh token is
     revoked. Admin accounts are managed by super-admins (deactivate_admin)."""
+    from apps.communities.services import withdraw_from_activities
     from apps.relationships.services import end_for_unavailable_account
 
     with transaction.atomic():
@@ -293,6 +294,7 @@ def deactivate_account(*, admin, user_id, reason=None):
         user.deactivated_at = now()
         user.save(update_fields=["is_active", "deactivated_at", "updated_at"])
         end_for_unavailable_account(user=user)
+        withdraw_from_activities(user=user)
         sign_out_everywhere(user=user)
         transaction.on_commit(
             lambda: log_admin_event(

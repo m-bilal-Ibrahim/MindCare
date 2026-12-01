@@ -338,4 +338,27 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | favourites | `wellness/items/{id}/favourite/` (PUT) | — | — | — | more than 200 → `You can save up to 200 items.`; unpublished → 404 |
 | task `content` | care-plan tasks (POST, PATCH) | — | Number ≥ 1: a published wellness item, or null | no | `Choose a published item from the wellness library.`; null clears it |
 | `check_in_reminders`, `care_plan_reminders`, `session_reminder_emails` | `notifications/preferences/` (PATCH) | — | Choice (true/false) | no (any subset) | `Must be a valid boolean.`; any other key → `This field can't be set.` |
-| `--only` | `manage.py send_reminders` / `run_maintenance` (command option) | — | Comma-separated Choice (`sessions`, `care_requests`, `care_plan`, `check_in` / `notifications`, `sos_locations`, `reset_codes`, `sent_reminders`) or `all` | no | `Unknown job(s): {names}. Choose from: {jobs}.` |
+| `--only` | `manage.py send_reminders` / `run_maintenance` (command option) | — | Comma-separated Choice (`sessions`, `care_requests`, `care_plan`, `check_in` / `notifications`, `sos_locations`, `reset_codes`, `sent_reminders`, `community_content`) or `all` | no | `Unknown job(s): {names}. Choose from: {jobs}.` |
+| `story` | `communities/applications/` | Story | Free text 100–3000 | yes | encrypted; private profile → `Make your profile public before applying to create communities. Your real name is shown on communities you create.` |
+| `motivation` | `communities/applications/` | Motivation | Free text 20–1000 | yes | encrypted |
+| `reason` | `communities/admin/applications/{id}/reject/`, `/revoke/` | Reason | Free text 10–500 | no | shown to the applicant |
+| `name` | `communities/` (POST) | Community name | Organisation name 3–60 | yes | unique ignoring case → `A community with this name already exists.`; fourth open community → `You can run at most 3 open communities. Close one first.` |
+| `description` | `communities/` (POST) | Description | Free text 10–1000 | yes | |
+| `topic` | `communities/` (body and query) | — | Choice (13 topics, `docs/handoff/community.md`) | body yes; query no | |
+| `search`, `joined`, `status` | community lists (query) | — | Search text / true-false / Choice | no | |
+| `body` | `communities/{id}/posts/` | Post | Message rule, 1–2000 | yes | encrypted |
+| `body` | `communities/posts/{id}/comments/` | Comment | Message rule, 1–1000 | yes | encrypted |
+| `is_anonymous` | posts and comments | — | true/false | no | default `true`; `false` with a private profile → `Make your profile public to post under your real name.` |
+| `kind` | `posts/{id}/reactions/{kind}/` | — | Choice (`heart`, `hug`) | yes | `Choose heart or hug.` |
+| `activity_type` | `communities/{id}/activities/` | — | Choice (`walk`, `coffee`, `meal`, `hike`, `other`) | yes | |
+| `title` | activities | Title | Free text 3–80, single line | yes | |
+| `description` | activities | Description | Free text 10–1000 | yes | encrypted |
+| `meeting_place` | activities | Meeting place | Free text 5–200 | yes | encrypted |
+| `city` | activities | — | Id of a verified city | yes | `Choose a city from the list.` |
+| `starts_at` | activities | — | Date and time, 1 hour to 90 days ahead | yes | `Choose a time at least 1 hour from now and no more than 90 days ahead.` |
+| `spots` | activities | Spots | Whole number 2–50 | yes | |
+| `when` | activities (query) | — | Choice (`upcoming`, `past`) | no | default `upcoming` |
+| `target`, `id` | `communities/reports/` | — | Choice (`post`, `comment`, `activity`, `community`) + number ≥ 1 | yes | your own → `You can't report your own content.`; twice → `You've already reported this.` |
+| `reason` | `communities/reports/`, `remove-and-ban/` | — | Choice (9 reasons, `docs/handoff/community.md`) | yes | |
+| `description` | `communities/reports/` | Description | Free text 10–1000 | no | encrypted |
+| `days` | `moderation/admin/content-cases/{id}/remove-and-ban/` | — | Choice (7, 15, 30) | yes | `Choose 7, 15 or 30 days.` |

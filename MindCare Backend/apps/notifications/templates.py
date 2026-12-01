@@ -143,6 +143,37 @@ TEMPLATES = {
         "You haven't checked in today. How are you feeling?",
         TargetType.CHECK_IN,
     ),
+    # Community support (6.8). Never a name, community name or anything written.
+    T.COMMUNITY_APPLICATION_SUBMITTED: (
+        "New community creator application",
+        "A member applied to create communities.",
+        TargetType.COMMUNITY_APPLICATION,
+    ),
+    T.COMMUNITY_APPLICATION_APPROVED: (
+        "You can create communities",
+        "Your community creator application was approved.",
+        TargetType.COMMUNITY_APPLICATION,
+    ),
+    T.COMMUNITY_APPLICATION_REJECTED: (
+        "Creator application not approved",
+        "Your community creator application wasn't approved. Open it for details.",
+        TargetType.COMMUNITY_APPLICATION,
+    ),
+    T.COMMUNITY_APPROVAL_REVOKED: (
+        "Creator approval removed",
+        "You can no longer create communities. Open your application for details.",
+        TargetType.COMMUNITY_APPLICATION,
+    ),
+    T.COMMUNITY_COMMENT: (
+        "New comment",
+        "Someone commented on your community post.",
+        TargetType.COMMUNITY_POST,
+    ),
+    T.COMMUNITY_ACTIVITY_CANCELLED: (
+        "Activity cancelled",
+        "A community activity you signed up for was cancelled.",
+        TargetType.COMMUNITY_ACTIVITY,
+    ),
 }
 
 ALLOWED_PLACEHOLDERS = {"when"}

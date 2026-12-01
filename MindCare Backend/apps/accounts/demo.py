@@ -309,6 +309,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_journal()
     _ensure_demo_report_history()
     _ensure_demo_notifications()
+    _ensure_demo_community()
     return {"created": created, "existing": existing}
 
 
@@ -1134,6 +1135,126 @@ def _ensure_demo_relationships():
         request_psychologist(patient_user=patient, psychologist_id=psych_id)
 
 
+# 6.8: one fictional community run by demo patient 2 (made public), which demo
+# patient 1 joined: a few posts, a reaction, an upcoming walk and one open report.
+DEMO_COMMUNITY = {
+    "name": "Calm Mornings (demo)",
+    "description": "Demo community with fictional posts: small steps and quiet wins.",
+    "topic": "anxiety",
+}
+DEMO_STORY = (
+    "Demo application (fictional). For two years crowded places made me anxious, so "
+    "I stayed home. Short morning walks and talking to someone helped me slowly."
+)
+DEMO_MOTIVATION = "Demo text: I want others to have company for their first steps."
+
+
+def _ensure_demo_community():
+    """Added once. Rows are created directly, so seeding never notifies real
+    admins."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.communities.models import (
+        Activity,
+        ActivitySignup,
+        Comment,
+        Community,
+        CreatorApplication,
+        Membership,
+        Post,
+        Reaction,
+    )
+    from apps.moderation.models import ContentCase, ContentReport
+    from apps.reference.models import City
+
+    hina, daniyal = (
+        User.objects.get(email=email).patient_profile for email in DEMO_PATIENT_EMAILS
+    )
+    if Community.objects.filter(creator=daniyal).exists():
+        return
+    update_patient_profile(profile=daniyal, is_profile_public=True)
+    now = timezone.now()
+    CreatorApplication.objects.create(
+        patient=daniyal,
+        story=DEMO_STORY,
+        motivation=DEMO_MOTIVATION,
+        status="approved",
+        reviewed_at=now,
+    )
+    community = Community.objects.create(creator=daniyal, **DEMO_COMMUNITY)
+    creator, member = (
+        Membership.objects.create(community=community, patient=who, nickname=nickname)
+        for who, nickname in ((daniyal, "Member-demo01"), (hina, "Member-demo02"))
+    )
+    welcome = Post.objects.create(
+        community=community,
+        author=creator,
+        is_anonymous=False,
+        body="Welcome. Share one small thing that went well this week.",
+    )
+    shared = Post.objects.create(
+        community=community,
+        author=member,
+        body="I sat in the park for ten minutes today and it was alright.",
+    )
+    Comment.objects.create(
+        post=shared,
+        author=creator,
+        is_anonymous=False,
+        body="That is a real step. Well done.",
+    )
+    Reaction.objects.create(post=shared, patient=daniyal, kind="heart")
+    walk = Activity.objects.create(
+        community=community,
+        activity_type="walk",
+        title="Saturday morning walk",
+        description="Demo activity (fictional): a slow walk, no need to talk.",
+        meeting_place="Demo meeting point near the main park gate",
+        city=City.objects.get(country__code="PK", name="Lahore"),
+        starts_at=now + timedelta(days=7),
+        spots=6,
+    )
+    ActivitySignup.objects.create(activity=walk, membership=member)
+    case = ContentCase.objects.create(
+        kind="post",
+        community=community,
+        post=welcome,
+        target_user=daniyal.user,
+    )
+    ContentReport.objects.create(case=case, reporter=hina.user, reason="other")
+
+
+def _remove_demo_community_data(users):
+    """Demo communities (with everything in them) and anything demo accounts wrote
+    or reported elsewhere. Most links are PROTECT, so the order matters."""
+    from apps.communities.models import (
+        Activity,
+        Comment,
+        Community,
+        CreatorApplication,
+        Membership,
+        Post,
+    )
+    from apps.moderation.models import CommunityBan, ContentCase, ContentReport
+
+    communities = Community.objects.filter(creator__user__in=users)
+    cases = ContentCase.objects.filter(
+        Q(community__in=communities) | Q(target_user__in=users)
+    )
+    CommunityBan.objects.filter(Q(case__in=cases) | Q(user__in=users)).delete()
+    ContentReport.objects.filter(reporter__in=users).delete()
+    cases.delete()
+    by_demo = Q(author__patient__user__in=users)
+    Comment.objects.filter(by_demo | Q(post__community__in=communities)).delete()
+    Post.objects.filter(by_demo | Q(community__in=communities)).delete()
+    Activity.objects.filter(community__in=communities).delete()
+    Membership.objects.filter(patient__user__in=users).delete()
+    communities.delete()
+    CreatorApplication.objects.filter(patient__user__in=users).delete()
+
+
 @transaction.atomic
 def remove_demo_accounts():
     """Delete the demo accounts only: reports and relationship rows first
@@ -1144,6 +1265,7 @@ def remove_demo_accounts():
     from integrations.storage_client.client import delete_file
 
     users = User.objects.filter(email__in=DEMO_EMAILS)
+    _remove_demo_community_data(users)
     Report.objects.filter(Q(reporter__in=users) | Q(reported_user__in=users)).delete()
     from apps.emergency.models import SOSEvent
 

@@ -219,6 +219,16 @@ REST_FRAMEWORK = {
         "wellness": "120/min",
         "wellness_favourites": "60/hour",
         "wellness_uploads": "20/hour",
+        # Community support (6.8)
+        "communities": "240/min",
+        "community_applications": "5/day",
+        "community_manage": "30/hour",
+        "community_membership": "60/hour",
+        "community_posts": "30/hour",
+        "community_comments": "60/hour",
+        "community_actions": "240/hour",
+        "activity_signups": "60/hour",
+        "content_reports": "20/day",
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }
@@ -314,6 +324,14 @@ SPECTACULAR_SETTINGS = {
         "WellnessKindEnum": "apps.wellness.models.WellnessKind",
         "WellnessCategoryEnum": "apps.wellness.models.WellnessCategory",
         "WellnessDifficultyEnum": "apps.wellness.models.Difficulty",
+        "CommunityTopicEnum": "apps.communities.models.Topic",
+        "CommunityStatusEnum": "apps.communities.models.CommunityStatus",
+        "CreatorApplicationStatusEnum": "apps.communities.models.ApplicationStatus",
+        "ActivityTypeEnum": "apps.communities.models.ActivityType",
+        "ActivityStatusEnum": "apps.communities.models.ActivityStatus",
+        "ContentReasonEnum": "apps.moderation.models.ContentReason",
+        "ContentKindEnum": "apps.moderation.models.ContentKind",
+        "CaseStatusEnum": "apps.moderation.models.CaseStatus",
     },
 }
 

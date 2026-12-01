@@ -48,19 +48,26 @@ class PersonNameField(_NormalisingMixin, models.CharField):
 
 
 class OrganisationNameField(_NormalisingMixin, models.CharField):
-    def __init__(self, *args, label="Name", rule_max_length=150, **kwargs):
+    def __init__(
+        self, *args, label="Name", rule_max_length=150, rule_min_length=2, **kwargs
+    ):
         self.label = label
         self.rule_max_length = rule_max_length
+        self.rule_min_length = rule_min_length
         kwargs.setdefault("max_length", 200)
         super().__init__(*args, **kwargs)
         self.validators.append(
-            OrganisationNameValidator(label, max_length=rule_max_length)
+            OrganisationNameValidator(
+                label, min_length=rule_min_length, max_length=rule_max_length
+            )
         )
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
         kwargs["label"] = self.label
         kwargs["rule_max_length"] = self.rule_max_length
+        if self.rule_min_length != 2:
+            kwargs["rule_min_length"] = self.rule_min_length
         return name, path, args, kwargs
 
 

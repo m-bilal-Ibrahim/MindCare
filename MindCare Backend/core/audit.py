@@ -108,6 +108,15 @@ ADMIN_EVENTS = {
     "content_created",
     "content_updated",
     "content_deleted",
+    # Community support (6.8)
+    "community_application_approved",
+    "community_application_rejected",
+    "community_approval_revoked",
+    "community_removed",
+    "community_case_dismissed",
+    "community_content_removed",
+    "community_ban_imposed",
+    "community_ban_lifted",
 }
 
 

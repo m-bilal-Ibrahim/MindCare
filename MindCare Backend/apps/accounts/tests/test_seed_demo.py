@@ -11,6 +11,10 @@ from django.utils import timezone
 
 from apps.accounts import demo
 from apps.accounts.models import ApprovalStatus, Role, User
+from apps.communities import services as communities
+from apps.communities.models import Community, CreatorApplication, Post
+from apps.moderation.models import ContentCase
+from apps.notifications.models import Notification
 from apps.patients.models import PatientProfile
 from apps.psychologists.models import PsychologistProfile
 from apps.relationships import selectors as relationship_selectors
@@ -274,3 +278,35 @@ class SeedDemoCityTests(TestCase):
         self.assertFalse(cities.get().is_verified)
         demo.remove_demo_accounts()
         self.assertFalse(City.objects.filter(name=demo.DEMO_CITY).exists())
+
+
+class SeedDemoCommunityTests(TestCase):
+    def test_community_is_seeded_once_without_notifying_admins(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            demo.seed_demo_accounts(password=PASSWORD)
+            demo.seed_demo_accounts(password=PASSWORD)
+        community = Community.objects.get()
+        self.assertEqual(community.name, demo.DEMO_COMMUNITY["name"])
+        self.assertEqual(community.memberships.count(), 2)
+        self.assertEqual(community.posts.count(), 2)
+        self.assertEqual(community.activities.count(), 1)
+        self.assertEqual(ContentCase.objects.filter(status="open").count(), 1)
+        self.assertFalse(
+            Notification.objects.filter(
+                type__startswith="community_application"
+            ).exists()
+        )
+
+    def test_remove_deletes_community_data_including_others_content(self):
+        demo.seed_demo_accounts(password=PASSWORD)
+        community = Community.objects.get()
+        outsider = make_patient()
+        communities.join_community(patient_profile=outsider, community_id=community.pk)
+        communities.create_post(
+            patient_profile=outsider, community_id=community.pk, body="Hello all."
+        )
+        demo.remove_demo_accounts()
+        for model in (Community, Post, ContentCase, CreatorApplication):
+            with self.subTest(model=model.__name__):
+                self.assertFalse(model.objects.exists())
+        self.assertFalse(User.objects.filter(email__in=demo.DEMO_EMAILS).exists())

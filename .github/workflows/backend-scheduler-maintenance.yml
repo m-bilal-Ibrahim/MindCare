@@ -24,7 +24,13 @@ on:
         description: "Jobs (comma-separated) or all"
         type: choice
         default: all
-        options: [all, notifications, sos_locations, reset_codes, sent_reminders]
+        options:
+          - all
+          - notifications
+          - sos_locations
+          - reset_codes
+          - sent_reminders
+          - community_content
 
 permissions:
   contents: read
