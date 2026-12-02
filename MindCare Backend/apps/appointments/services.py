@@ -10,7 +10,9 @@ docs/decisions.md, 2026-10-28 (Q27-Q34):
   before it starts is recorded as late (for 6.11; nothing is charged yet).
 - The psychologist marks a confirmed session completed or no-show after it ends.
 - The exclusion constraint is the final word on double booking; the slot
-  check before it only gives a clearer message.
+  check before it only gives a clearer message. Writes that set a session's
+  time first lock the psychologist's row, so racing requests queue instead of
+  deadlocking inside the constraint.
 - Every session write is audited in its own transaction (fail closed). Emails
   go out after commit and never name the patient to the psychologist.
 """
@@ -38,6 +40,7 @@ from apps.notifications import emails
 from apps.notifications.models import NotificationType
 from apps.notifications.services import notify, send_email_after_commit
 from apps.patients.models import PatientProfile
+from apps.psychologists.models import PsychologistProfile
 from apps.relationships.selectors import get_active_relationship
 from core.exceptions import DomainValidationError
 
@@ -176,6 +179,16 @@ def _act(now, filters, apply):
     return session
 
 
+def _lock_psychologist(psychologist_profile):
+    """Serialise every write that sets a session's time for one psychologist.
+
+    Without it two inserts into the same slot each wait for the other inside the
+    exclusion constraint and Postgres aborts one with "deadlock detected". With
+    it the second request waits here, then sees the slot taken. Lock order:
+    patient (booking) or session (proposal) first, psychologist second."""
+    PsychologistProfile.objects.select_for_update().get(pk=psychologist_profile.pk)
+
+
 def _require_link(psychologist_profile):
     if not selectors.booking_settings_for(psychologist_profile).video_link:
         raise DomainValidationError({"video_link": [NEED_LINK]})
@@ -280,6 +293,7 @@ def book_session(*, patient_user, starts_at, ip=None, now=None):
         if rel is None:
             raise DomainValidationError({"relationship": [NO_PSYCHOLOGIST]})
         psych = rel.psychologist
+        _lock_psychologist(psych)
         settings = selectors.booking_settings_for(psych)
         has_windows = selectors.windows_for(psych).exists()
         if selectors.not_bookable_reason(settings, has_windows):
@@ -397,6 +411,7 @@ def propose_time(*, psychologist_profile, session_id, starts_at, ip=None):
         if session.status not in AWAITING_STATUSES:
             raise DomainValidationError({"session": [NOT_REQUESTED]})
         _require_link(psychologist_profile)
+        _lock_psychologist(psychologist_profile)
         if starts_at == session.starts_at:
             raise DomainValidationError({"starts_at": [SAME_TIME]})
         free = selectors.free_slots(
