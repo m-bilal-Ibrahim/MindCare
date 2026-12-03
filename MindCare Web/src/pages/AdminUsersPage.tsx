@@ -138,6 +138,14 @@ const AdminUsersPage: React.FC = () => {
   const [detail, setDetail] = useState<{ row: AdminUserRow; data: AdminUserDetail | null; error: string | null } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  // ?user=ID&name=… from Moderation ("Who is this?"): confirm, then open that account (audited reveal).
+  useEffect(() => {
+    const id = Number(params.get('user'));
+    if (!id) return;
+    setRevealFor({ id, role: 'patient', display_name: params.get('name') || `User #${id}`, is_real_name: false, email: null, approval_status: 'approved', is_active: true, created_at: '', last_login: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /** Change one or more URL filters; any filter change goes back to page 1. */
   const update = (next: Partial<Record<'role' | 'status' | 'search' | 'page', string>>) => {
     const p = new URLSearchParams(params);

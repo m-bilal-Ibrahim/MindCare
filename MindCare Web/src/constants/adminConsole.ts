@@ -15,9 +15,6 @@ import type {
   NgoVerificationDetail,
   PlatformUser,
   UsersSummary,
-  ModerationCaseSummary,
-  ModerationCaseDetail,
-  ModerationSummary,
   SosEventSummary,
   SosCaseDetail,
   SafetyStats,
@@ -368,45 +365,6 @@ export const PLATFORM_USERS: PlatformUser[] = [
   { id: 'u-fatima', initials: 'FA', avatarColor: 'bg-amber-700', name: 'Fatima Aslam', emailMasked: 'fa.couples@gmail', city: 'Islamabad', plan: 'Monthly', therapistName: 'Dr. Sana', joined: 'Mar 26', status: 'Active' },
   { id: 'u-ahmed', initials: 'AW', avatarColor: 'bg-violet-500', name: 'Ahmed Wali', emailMasked: 'a.wali@gmail.com', city: 'Faisalabad', plan: 'Trial', therapistName: null, joined: 'May 25', status: 'Onboarding' },
 ];
-
-// ——— Moderation (A04) ———
-export const MODERATION_SUMMARY: ModerationSummary = { open: 12, highSeverity: 4, closedThisWeek: 38, autoFlagPercent: 73 };
-
-export const MODERATION_QUEUE: ModerationCaseSummary[] = [
-  { id: 'mod-1', severity: 'high', category: 'Post', context: 'Anxiety', title: 'Medical advice · reported ×3', preview: 'I take 200mg twice a day, you should too. Doctors …' },
-  { id: 'mod-2', severity: 'high', category: 'User', context: '—', title: 'Repeated flags across 3 circles', preview: 'Account flagged 4× in 14 days. Multiple users repo…' },
-  { id: 'mod-3', severity: 'med', category: 'Photo', context: 'New parents', title: 'Auto-flag · likely face / PII', preview: 'Photo upload contains a recognizable face — circl…' },
-  { id: 'mod-4', severity: 'med', category: 'Listener', context: 'Peer talk', title: 'Listener went off-script', preview: 'Have you tried God? My pastor helped me a lot, yo…' },
-  { id: 'mod-5', severity: 'high', category: 'Post', context: 'After loss', title: 'Self-harm mention · auto-flag', preview: 'Some days I think it would be easier to just stop.' },
-  { id: 'mod-6', severity: 'low', category: 'Post', context: 'Couples', title: 'Off-topic spam', preview: 'Selling unused therapy sessions DM me' },
-];
-
-export const MODERATION_CASE_DETAIL: ModerationCaseDetail = {
-  id: 'mod-1',
-  severity: 'high',
-  category: 'Post',
-  context: 'Anxiety circle',
-  title: 'Medical advice in a peer post',
-  reportedContent: "I take 200mg twice a day, you should too. Doctors don't know, this is what works.",
-  replies: 47,
-  likes: 22,
-  postedAgo: '2h ago',
-  authorHandle: '@warm-thistle',
-  authorInitial: 'W',
-  authorColor: 'bg-violet-500',
-  authorMemberSince: '4 months',
-  authorPostCount: 88,
-  authorPriorWarns: 1,
-  reportedByCount: 3,
-  reporters: [
-    { handle: '@quiet-river', initials: 'XQ', avatarColor: 'bg-orange-500', reason: 'Dangerous medical advice', timeAgo: '12m ago' },
-    { handle: '@late-march', initials: 'XL', avatarColor: 'bg-blue-900', reason: 'Could trigger self-harm', timeAgo: '38m ago' },
-    { handle: '@open-window', initials: 'XO', avatarColor: 'bg-orange-500', reason: 'Not a doctor', timeAgo: '1h ago' },
-  ],
-  authorHistory: [{ date: 'Mar 12', label: 'soft-warn · off-topic in Sober walk. Otherwise positive contributor.' }],
-  messageTemplate:
-    "Hi — we removed a post because medical dosing advice from peers isn't allowed here. The community is for stories and support, not prescriptions. Read the guideline →",
-};
 
 // ——— Safety / SOS (A05) ———
 export const SAFETY_STATS: SafetyStats = {
