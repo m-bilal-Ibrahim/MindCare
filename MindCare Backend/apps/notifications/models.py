@@ -70,6 +70,9 @@ class NotificationType(models.TextChoices):
         "community_activity_cancelled",
         "Community activity cancelled",
     )
+    # Payments (6.11)
+    PAYMENT_RECEIVED = "payment_received", "Payment received"
+    PAYMENT_REFUNDED = "payment_refunded", "Payment refunded"
 
 
 class TargetType(models.TextChoices):

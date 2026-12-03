@@ -308,6 +308,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_care_plan()
     _ensure_demo_journal()
     _ensure_demo_report_history()
+    _ensure_demo_payments()
     _ensure_demo_notifications()
     _ensure_demo_community()
     return {"created": created, "existing": existing}
@@ -1149,6 +1150,38 @@ DEMO_STORY = (
 DEMO_MOTIVATION = "Demo text: I want others to have company for their first steps."
 
 
+def _ensure_demo_payments():
+    """Fictional payments for the demo past sessions, added once: no Stripe ids,
+    so they can't be refunded for real. Invoice numbers start with DEMO."""
+    from apps.appointments.models import CancelledBy, Session, SessionStatus
+    from apps.payments.models import Payment, PaymentStatus, RefundReason
+
+    sessions = Session.objects.filter(patient__user__email=DEMO_PATIENT_EMAILS[0])
+    if Payment.objects.filter(session__in=sessions).exists():
+        return
+    for session in sessions.order_by("starts_at"):
+        refunded = (
+            session.status == SessionStatus.CANCELLED
+            and session.cancelled_by == CancelledBy.PSYCHOLOGIST
+        )
+        if not (refunded or session.status == SessionStatus.COMPLETED):
+            continue
+        paid_at = session.confirmed_at or session.created_at
+        payment = Payment.objects.create(
+            session=session,
+            patient_id=session.patient_id,
+            psychologist_id=session.psychologist_id,
+            amount_pkr=session.fee_pkr,
+            status=PaymentStatus.REFUNDED if refunded else PaymentStatus.PAID,
+            refund_reason=RefundReason.PSYCHOLOGIST_CANCELLED if refunded else "",
+            paid_at=paid_at,
+            refunded_at=session.cancelled_at if refunded else None,
+        )
+        payment.invoice_number = f"DEMO-{payment.pk:06d}"
+        payment.save(update_fields=["invoice_number"])
+        Session.objects.filter(pk=session.pk).update(payment_required=True)
+
+
 def _ensure_demo_community():
     """Added once. Rows are created directly, so seeding never notifies real
     admins."""
@@ -1285,7 +1318,11 @@ def remove_demo_accounts():
             Q(patient__user__in=users) | Q(psychologist__user__in=users)
         ).delete()
     from apps.appointments.models import Session
+    from apps.payments.models import Payment
 
+    Payment.objects.filter(  # PROTECT the sessions
+        Q(patient__user__in=users) | Q(psychologist__user__in=users)
+    ).delete()
     Session.objects.filter(  # PROTECT
         Q(patient__user__in=users) | Q(psychologist__user__in=users)
     ).delete()

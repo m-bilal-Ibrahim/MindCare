@@ -69,7 +69,8 @@ disable booking.
 
 Patient session: the psychologist fields above minus `relationship_id` / `patient` /
 `outcome_marked_at`, plus `"psychologist": {"id": 7, "full_name": "Dr. Sara Ahmed"}`,
-`"video_link"` (**only when `status` is `confirmed`**, else null) and
+`"video_link"` (**only when `status` is `confirmed`**, and paid if a payment is needed:
+see `payments.md`; else null) and
 `"free_cancellation_until"` (confirmed only). Before cancelling a confirmed session
 after that time, warn that it will count as a late cancellation.
 

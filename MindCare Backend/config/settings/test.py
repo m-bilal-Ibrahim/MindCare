@@ -62,3 +62,8 @@ MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend
 EMAIL_SEND_IN_BACKGROUND = False
 DEFAULT_FROM_EMAIL = "no-reply@mindcare.test"
 SUPPORT_EMAIL = "support@mindcare.test"
+
+# Payments: off by default; tests that need them override these and mock Stripe.
+PAYMENTS_ENABLED = False
+STRIPE_SECRET_KEY = ""
+STRIPE_WEBHOOK_SECRET = ""

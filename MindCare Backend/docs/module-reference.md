@@ -527,3 +527,21 @@ Paths are under `/api/v1/`.
 | `apps/moderation/api/views.py` | `ContentCasesView`, `ContentCaseDetailView`, `DismissCaseView`, `RemoveCaseContentView`, `RemoveAndBanView`, `CommunityBansView`, `LiftBanView` | Admins only | `moderation/admin/...` | MindCare Web |
 | `apps/accounts/demo.py` | `_ensure_demo_community()`, `_remove_demo_community_data()` | Fictional demo community; removal | — (`manage.py seed_demo`) | — |
 | `core/fields.py`, `core/serializers.py` | `rule_min_length` / `min_length` | Optional minimum length for organisation-style names (default 2) | — | — |
+
+### apps/payments (6.11)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|------|-------------------|---------|--------------|--------------------|
+| `apps/payments/models.py` | `Payment`, `StripeEvent` | One payment per attempt; handled webhook ids | — | — |
+| `apps/payments/services.py` | `start_checkout()`, `refresh_payment()` | Open (or reuse) the Stripe page; ask Stripe for the result | `POST payments/sessions/{id}/checkout/`, `/refresh/` | MindCare App |
+| `apps/payments/services.py` | `handle_webhook()` | Signed Stripe events: paid and expired, once each | `POST payments/stripe/webhook/` | — (Stripe) |
+| `apps/payments/services.py` | `on_session_cancelled()`, `send_refund()` | Refund rules on cancellation, sent after commit | — | — |
+| `apps/payments/services.py` | `admin_refund()` | Full refund or retry, audited | `POST payments/admin/{id}/refund/` | MindCare Web |
+| `apps/payments/services.py` | `payments_enabled()` | Switch plus test-key guard | — | — |
+| `apps/payments/selectors.py` | `patient_payments()`, `patient_payment()`, `patient_summary()` | Own history, invoice and totals | `GET payments/`, `{id}/`, `summary/` | MindCare App |
+| `apps/payments/selectors.py` | `psychologist_payments()`, `psychologist_totals()` | Own sessions' earnings | `GET payments/psychologist/earnings/` | MindCare Web |
+| `apps/payments/selectors.py` | `admin_payments()`, `admin_totals()` | All payments with totals | `GET payments/admin/` | MindCare Web |
+| `apps/payments/selectors.py` | `session_payment_status()` | `payment_status` on session responses | appointment session endpoints | MindCare App, MindCare Web |
+| `apps/payments/api/views.py` | patient, earnings, admin, webhook and return views | Thin views, throttled writes | `payments/...` | MindCare App, MindCare Web |
+| `integrations/stripe_client/client.py` | checkout, refund and `verify_webhook()` | Test-mode Stripe over HTTPS | — | — |
+| `apps/accounts/demo.py` | `_ensure_demo_payments()` | Fictional demo payments | — (`manage.py seed_demo`) | — |

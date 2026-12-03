@@ -1,6 +1,130 @@
-"""Read-path query logic for payments.
+"""Read-path query logic for payments (6.11).
 
-Views call into these functions to fetch data. Object-level ownership
-filtering (e.g. scoping a psychologist's queries to their own patients)
-belongs here, not just in permission classes.
+Every patient and psychologist query starts from their own profile. "Total
+paid" is money received and not yet returned.
 """
+
+from django.db.models import Sum
+from django.utils import timezone
+
+from apps.appointments.models import Session, SessionStatus
+from apps.payments.models import (
+    CHARGED_STATUSES,
+    HELD_STATUSES,
+    Payment,
+    PaymentStatus,
+)
+
+
+class SessionPaymentStatus:
+    NOT_REQUIRED = "not_required"
+    UNPAID = "unpaid"
+    PAID = "paid"
+    REFUND_PENDING = "refund_pending"
+    REFUNDED = "refunded"
+
+    CHOICES = [
+        (NOT_REQUIRED, "No online payment needed"),
+        (UNPAID, "Not paid"),
+        (PAID, "Paid"),
+        (REFUND_PENDING, "Refund in progress"),
+        (REFUNDED, "Refunded"),
+    ]
+
+
+def session_payment_status(session):
+    """Reads `session.payments.all()`: prefetch it for lists."""
+    statuses = {p.status for p in session.payments.all()}
+    if PaymentStatus.PAID in statuses:
+        return SessionPaymentStatus.PAID
+    if statuses & {PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED}:
+        return SessionPaymentStatus.REFUND_PENDING
+    if PaymentStatus.REFUNDED in statuses:
+        return SessionPaymentStatus.REFUNDED
+    if session.payment_required and session.effective_status != SessionStatus.CANCELLED:
+        return SessionPaymentStatus.UNPAID
+    return SessionPaymentStatus.NOT_REQUIRED
+
+
+def _related(qs):
+    return qs.select_related("session", "patient__user", "psychologist__user")
+
+
+def _total(qs, statuses):
+    return qs.filter(status__in=statuses).aggregate(t=Sum("amount_pkr"))["t"] or 0
+
+
+def _charged(qs):
+    return _related(qs.filter(status__in=CHARGED_STATUSES)).order_by("-paid_at", "-id")
+
+
+def _awaiting_payment(**owner):
+    return (
+        Session.objects.filter(
+            status=SessionStatus.CONFIRMED,
+            payment_required=True,
+            ends_at__gt=timezone.now(),
+            **owner,
+        )
+        .exclude(payments__status__in=CHARGED_STATUSES)
+        .order_by("starts_at", "id")
+    )
+
+
+def patient_payments(*, patient_profile):
+    return _charged(Payment.objects.filter(patient=patient_profile))
+
+
+def patient_payment(*, patient_profile, payment_id):
+    return (
+        patient_payments(patient_profile=patient_profile).filter(pk=payment_id).first()
+    )
+
+
+def patient_summary(*, patient_profile):
+    rows = Payment.objects.filter(patient=patient_profile)
+    return {
+        "sessions_completed": Session.objects.filter(
+            patient=patient_profile, status=SessionStatus.COMPLETED
+        ).count(),
+        "total_paid_pkr": _total(rows, HELD_STATUSES),
+        "total_refunded_pkr": _total(rows, [PaymentStatus.REFUNDED]),
+        "unpaid_sessions": list(
+            _awaiting_payment(patient=patient_profile).values(
+                "id", "starts_at", "fee_pkr"
+            )
+        ),
+    }
+
+
+def psychologist_payments(*, psychologist_profile):
+    return _charged(Payment.objects.filter(psychologist=psychologist_profile))
+
+
+def psychologist_totals(*, psychologist_profile):
+    rows = Payment.objects.filter(psychologist=psychologist_profile)
+    return {
+        # A refund in progress or failed is money on its way back, not earned.
+        "total_earned_pkr": _total(rows, [PaymentStatus.PAID]),
+        "total_refunded_pkr": _total(rows, [PaymentStatus.REFUNDED]),
+        "sessions_completed": Session.objects.filter(
+            psychologist=psychologist_profile, status=SessionStatus.COMPLETED
+        ).count(),
+        "unpaid_sessions": _awaiting_payment(psychologist=psychologist_profile).count(),
+    }
+
+
+def admin_payments(*, status=None):
+    qs = _charged(Payment.objects.all())
+    return qs.filter(status=status) if status else qs
+
+
+def admin_totals():
+    rows = Payment.objects.all()
+    return {
+        "total_received_pkr": _total(rows, HELD_STATUSES),
+        "total_refunded_pkr": _total(rows, [PaymentStatus.REFUNDED]),
+        "refunds_needing_attention": rows.filter(
+            status__in=[PaymentStatus.REFUND_FAILED, PaymentStatus.REFUND_PENDING]
+        ).count(),
+    }

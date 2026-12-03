@@ -189,6 +189,9 @@ class Session(models.Model):
     # starts. Recorded for 6.11 (fees); nothing is charged yet.
     is_late_cancellation = models.BooleanField(default=False)
     outcome_marked_at = models.DateTimeField(null=True, blank=True)
+    # Set at confirmation while online payments are on (6.11); sessions
+    # confirmed before that are never charged.
+    payment_required = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
