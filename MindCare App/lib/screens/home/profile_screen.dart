@@ -11,6 +11,8 @@ import '../../providers/account_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../providers/motivation_provider.dart';
 import '../../providers/premium_provider.dart';
+import '../../providers/circles_provider.dart';
+import '../../providers/notifications_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
 import '../../providers/wellness_provider.dart';
@@ -58,6 +60,8 @@ class ProfileScreen extends StatelessWidget {
       context.read<MotivationProvider>().reset();
       context.read<WellnessProvider>().reset();
       context.read<ProfileProvider>().reset();
+      context.read<CirclesProvider>().reset();
+      context.read<NotificationsProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);
