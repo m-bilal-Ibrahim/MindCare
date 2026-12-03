@@ -146,7 +146,7 @@ def slots_for_patient(*, patient_profile, now=None):
 def _psych_related(qs):
     return qs.select_related(
         "psychologist__user", "psychologist__booking_settings", "patient__user"
-    )
+    ).prefetch_related("payments")
 
 
 def patient_sessions(*, patient_profile):

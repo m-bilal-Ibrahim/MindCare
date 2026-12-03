@@ -18,6 +18,7 @@ from apps.appointments.models import (
 from apps.appointments.selectors import FREE_CANCELLATION, PSYCHOLOGIST_VIEWS
 from apps.appointments.services import OUTCOMES
 from apps.patients.selectors import get_patient_display_identity
+from apps.payments.selectors import SessionPaymentStatus, session_payment_status
 from core.serializers import (
     RejectUnknownFieldsMixin,
     https_url_field,
@@ -151,12 +152,18 @@ class _SessionBase(serializers.ModelSerializer):
         read_only=True,
         help_text="A request or proposal past its start reads as expired.",
     )
+    payment_status = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ChoiceField(choices=SessionPaymentStatus.CHOICES))
+    def get_payment_status(self, obj):
+        return session_payment_status(obj)
 
 
 class PatientSessionSerializer(_SessionBase):
     psychologist = serializers.SerializerMethodField()
     video_link = serializers.SerializerMethodField(
-        help_text="Only on confirmed sessions; null otherwise."
+        help_text="Only on confirmed sessions that are paid or need no online "
+        "payment; null otherwise."
     )
     free_cancellation_until = serializers.SerializerMethodField()
 
@@ -164,6 +171,7 @@ class PatientSessionSerializer(_SessionBase):
         model = Session
         fields = [
             *_SESSION_FIELDS,
+            "payment_status",
             "psychologist",
             "video_link",
             "free_cancellation_until",
@@ -181,6 +189,10 @@ class PatientSessionSerializer(_SessionBase):
 
     def get_video_link(self, obj) -> str | None:
         if obj.effective_status != SessionStatus.CONFIRMED:
+            return None
+        if obj.payment_required and (
+            session_payment_status(obj) != SessionPaymentStatus.PAID
+        ):
             return None
         settings = getattr(obj.psychologist, "booking_settings", None)
         return (settings.video_link or None) if settings else None
@@ -201,7 +213,13 @@ class PsychologistSessionSerializer(_SessionBase):
 
     class Meta:
         model = Session
-        fields = [*_SESSION_FIELDS, "relationship_id", "patient", "outcome_marked_at"]
+        fields = [
+            *_SESSION_FIELDS,
+            "payment_status",
+            "relationship_id",
+            "patient",
+            "outcome_marked_at",
+        ]
         read_only_fields = fields
 
     @extend_schema_field(

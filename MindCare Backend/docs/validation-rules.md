@@ -362,3 +362,6 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | `reason` | `communities/reports/`, `remove-and-ban/` | — | Choice (9 reasons, `docs/handoff/community.md`) | yes | |
 | `description` | `communities/reports/` | Description | Free text 10–1000 | no | encrypted |
 | `days` | `moderation/admin/content-cases/{id}/remove-and-ban/` | — | Choice (7, 15, 30) | yes | `Choose 7, 15 or 30 days.` |
+| `reason` | `payments/admin/{id}/refund/` | — | Choice (`service_not_provided`, `payment_error`, `complaint_upheld`, `other`) | yes | |
+| `status` | `payments/admin/` (query) | — | Choice (`paid`, `refund_pending`, `refunded`, `refund_failed`) | no | |
+| body | `payments/sessions/{id}/checkout/`, `/refresh/` | — | empty | — | amounts come from the session, never the client |

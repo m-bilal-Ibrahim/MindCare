@@ -229,6 +229,7 @@ REST_FRAMEWORK = {
         "community_actions": "240/hour",
         "activity_signups": "60/hour",
         "content_reports": "20/day",
+        "payments": "60/hour",  # 6.11
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }
@@ -332,6 +333,10 @@ SPECTACULAR_SETTINGS = {
         "ContentReasonEnum": "apps.moderation.models.ContentReason",
         "ContentKindEnum": "apps.moderation.models.ContentKind",
         "CaseStatusEnum": "apps.moderation.models.CaseStatus",
+        "PaymentStatusEnum": "apps.payments.models.PaymentStatus",
+        "SessionPaymentStatusEnum": (
+            "apps.payments.selectors.SessionPaymentStatus.CHOICES"
+        ),
     },
 }
 
@@ -354,6 +359,8 @@ CELERY_TIMEZONE = TIME_ZONE
 # Third-party service credentials (used by integrations/)
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+# Online session payments (6.11). Off until switched on; needs a test-mode key.
+PAYMENTS_ENABLED = env.bool("PAYMENTS_ENABLED", default=False)
 ZOOM_API_KEY = env("ZOOM_API_KEY", default="")
 ZOOM_API_SECRET = env("ZOOM_API_SECRET", default="")
 FCM_SERVER_KEY = env("FCM_SERVER_KEY", default="")

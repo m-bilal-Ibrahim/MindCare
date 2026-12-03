@@ -40,6 +40,7 @@ from apps.notifications import emails
 from apps.notifications.models import NotificationType
 from apps.notifications.services import notify, send_email_after_commit
 from apps.patients.models import PatientProfile
+from apps.payments import services as payments
 from apps.psychologists.models import PsychologistProfile
 from apps.relationships.selectors import get_active_relationship
 from core.exceptions import DomainValidationError
@@ -336,7 +337,10 @@ def accept_proposal(*, patient_user, session_id, ip=None):
             raise DomainValidationError({"session": [NOT_PROPOSED]})
         session.status = SessionStatus.CONFIRMED
         session.confirmed_at = now
-        session.save(update_fields=["status", "confirmed_at", "updated_at"])
+        session.payment_required = payments.payments_enabled()
+        session.save(
+            update_fields=["status", "confirmed_at", "payment_required", "updated_at"]
+        )
         _audit(patient_user, AuditAction.UPDATE, session, ip)
         _email_psychologist(
             "session_proposal_accepted", emails.session_proposal_accepted, session
@@ -366,6 +370,8 @@ def _cancel(session, by, now):
             "updated_at",
         ]
     )
+    # Refunds a paid session unless the patient cancelled late.
+    payments.on_session_cancelled(session=session)
 
 
 def patient_cancel_session(*, patient_user, session_id, ip=None):
@@ -394,7 +400,10 @@ def confirm_session(*, psychologist_profile, session_id, ip=None):
         _require_link(psychologist_profile)
         session.status = SessionStatus.CONFIRMED
         session.confirmed_at = now
-        session.save(update_fields=["status", "confirmed_at", "updated_at"])
+        session.payment_required = payments.payments_enabled()
+        session.save(
+            update_fields=["status", "confirmed_at", "payment_required", "updated_at"]
+        )
         _audit(psychologist_profile.user, AuditAction.UPDATE, session, ip)
         _email_patient("session_confirmed", emails.session_confirmed, session)
         _notify_patient(NotificationType.SESSION_CONFIRMED, session)

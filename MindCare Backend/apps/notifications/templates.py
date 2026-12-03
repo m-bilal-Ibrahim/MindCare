@@ -144,6 +144,17 @@ TEMPLATES = {
         TargetType.CHECK_IN,
     ),
     # Community support (6.8). Never a name, community name or anything written.
+    # Payments (6.11). Never an amount or a name.
+    T.PAYMENT_RECEIVED: (
+        "Payment received",
+        "A session payment was received.",
+        TargetType.SESSION,
+    ),
+    T.PAYMENT_REFUNDED: (
+        "Payment refunded",
+        "A session payment was refunded.",
+        TargetType.SESSION,
+    ),
     T.COMMUNITY_APPLICATION_SUBMITTED: (
         "New community creator application",
         "A member applied to create communities.",

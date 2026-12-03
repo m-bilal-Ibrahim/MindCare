@@ -41,6 +41,9 @@ Production backend runs on **Render**, with **Supabase** (Postgres) and
 | `REQUIRE_CREDENTIAL_DOCS` | optional; `true` makes the license and degree files required at psychologist registration. Default `false`, so the current JSON therapist signup keeps working. Turn on only when the Web sends the files |
 | `NUM_PROXIES` | `3`: measured 2026-10-11, `X-Forwarded-For` = `client, cloudflare, render-internal` (see @decisions.md). Re-measure if the proxy chain changes |
 | `AI_SERVICE_URL` | the MindCare AI service's base URL, no trailing `/predict` (e.g. `https://mindcare-api-fysd.onrender.com`). Unset → `POST /api/v1/ai/anxiety-prediction/` answers 503 |
+| `PAYMENTS_ENABLED` | optional; `true` switches on session payments (6.11). Default `false`. Sessions confirmed while off are never charged |
+| `STRIPE_SECRET_KEY` | the Stripe **test** secret key (starts `sk_test_`). Anything else is refused and payments stay off. Never put it in the repo |
+| `STRIPE_WEBHOOK_SECRET` | the signing secret (`whsec_…`) of the webhook endpoint below |
 
 **Local development:** the developer's local `.env` `DATABASE_URL` points at the
 local docker Postgres (switched 2026-09-30); production credentials live only in
@@ -170,6 +173,10 @@ DELETE FROM recommendations_careplan
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 DELETE FROM journals_journalentry
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>));
+-- payments (6.11; they PROTECT sessions and profiles)
+DELETE FROM payments_payment
+ WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
+    OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 -- 0b. sessions (Phase 2 module 4; they PROTECT relationships and profiles)
 DELETE FROM appointments_session
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
@@ -215,6 +222,24 @@ Check the ids with a `SELECT` first, and run it inside a transaction
 - **Data API: OFF** (turned off 2026-10-10). Django never used it, and with it on,
   any table without RLS was readable with the anon key. Keep it off; see
   @decisions.md, 2026-10-10.
+
+## Payments (Stripe test mode, 6.11)
+
+Only after the deploy that contains 6.11. All steps are done by the project owner.
+
+1. Create a Stripe account and stay in **test mode** (a sandbox). Don't activate it,
+   and don't enter bank details.
+2. Developers → Webhooks → add an endpoint:
+   `https://mindcare-ajri.onrender.com/api/v1/payments/stripe/webhook/` with the events
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and
+   `checkout.session.expired`. Copy its signing secret.
+3. Render → Environment: set `STRIPE_SECRET_KEY` (test key), `STRIPE_WEBHOOK_SECRET`,
+   then `PAYMENTS_ENABLED=true`.
+4. Test with Stripe's published test cards only. Book, confirm, pay, then cancel and
+   check the refund in the Stripe dashboard.
+
+Turning `PAYMENTS_ENABLED` off stops new payments; sessions already marked as needing
+payment keep their video link hidden until paid.
 
 ## Security headers
 
