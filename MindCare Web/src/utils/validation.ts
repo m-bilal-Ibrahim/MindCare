@@ -91,6 +91,20 @@ export function validatePersonName(value: string, label: string): string | null 
 }
 
 /**
+ * "Free text" rule from validation-rules.md, same order and messages as the backend:
+ * length min–max → no HTML tags → at least 3 letters. Optional: empty passes.
+ */
+export function validateFreeText(value: string, label: string, min: number, max: number): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  const length = [...text].length;
+  if (length < min || length > max) return `${label} must be between ${min} and ${max} characters.`;
+  if (/<[\p{L}/!?]/u.test(text)) return `${label} can't contain HTML tags.`;
+  if ((text.match(/\p{L}/gu) ?? []).length < 3) return `${label} must contain at least 3 letters.`;
+  return null;
+}
+
+/**
  * Strips characters with no legitimate use in plain-text form fields
  * (angle brackets) to reduce accidental markup/script injection surface.
  * NOTE: React already escapes rendered text by default — this is a
