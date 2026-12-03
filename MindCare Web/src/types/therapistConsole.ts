@@ -257,28 +257,6 @@ export interface SensorPattern {
   color: string;
 }
 
-export interface KeyInsight {
-  id: string;
-  tone: 'positive' | 'warning' | 'negative';
-  title: string;
-  description: string;
-}
-
-export interface WeeklyReportData {
-  patientId: string;
-  patientName: string;
-  weekRange: string;
-  weekLabel: string;
-  generatedDate: string;
-  stats: ReportStat[];
-  summaryTitle: string;
-  summaryText: string;
-  moodDaily: MoodDailyPoint[];
-  sensorPatterns: SensorPattern[];
-  keyInsights: KeyInsight[];
-  noteToPatient: string;
-}
-
 // ——— Profile & availability (T10) ———
 export type AvailabilityStatus = 'open' | 'tentative' | 'booked' | 'blocked' | 'closed';
 
