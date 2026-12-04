@@ -116,7 +116,6 @@ const TherapistsPage: React.FC = () => {
               <th className="px-6 py-4">Specialty</th>
               <th className="px-6 py-4">City</th>
               <th className="px-6 py-4">Patients</th>
-              <th className="px-6 py-4">MRR contrib.</th>
               <th className="px-6 py-4">Rating</th>
               <th className="px-6 py-4">Compliance</th>
               <th className="px-6 py-4">Status</th>
@@ -142,7 +141,6 @@ const TherapistsPage: React.FC = () => {
                 <td className="px-6 py-4 text-gray-700">{t.specialty}</td>
                 <td className="px-6 py-4 text-gray-700">{t.city}</td>
                 <td className="px-6 py-4 text-gray-700">{t.patients ?? <span className="text-gray-300">—</span>}</td>
-                <td className="px-6 py-4 text-gray-700">{t.mrrContrib ?? <span className="text-gray-300">—</span>}</td>
                 <td className="px-6 py-4">
                   {t.rating ? (
                     <span className="text-amber-600 font-semibold">★ {t.rating}</span>

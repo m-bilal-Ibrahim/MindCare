@@ -21,11 +21,6 @@ import type {
   TherapistDirectoryEntry,
   TherapistDirectorySummary,
   SosRoutingStep,
-  BillingStats,
-  RevenueMonthPoint,
-  PaymentMethodShare,
-  TransactionEntry,
-  RefundQueueItem,
 } from '../types/adminConsole';
 
 // ——— Routes ———
@@ -61,7 +56,7 @@ export const ADMIN_NAV_TRUST_SAFETY: AdminNavItem[] = [
 ];
 
 export const ADMIN_NAV_PLATFORM: AdminNavItem[] = [
-  { id: 'billing', label: 'Billing', route: ADMIN_ROUTES.BILLING, icon: 'file' },
+  { id: 'billing', label: 'Payments', route: ADMIN_ROUTES.BILLING, icon: 'file' },
   { id: 'settings', label: 'Settings', route: ADMIN_ROUTES.SETTINGS, icon: 'sun' },
 ];
 
@@ -70,7 +65,6 @@ export const PLATFORM_STATS: PlatformStat[] = [
   { label: 'Active users', value: '12,408', delta: '+3.2%', meta: 'weekly active', trend: [9800, 10200, 10900, 11400, 11900, 12100, 12408], trendColor: 'green' },
   { label: 'Therapists', value: '184', delta: '+6', meta: '9 verifying', trend: [150, 158, 164, 170, 176, 180, 184], trendColor: 'neutral' },
   { label: 'Sessions · 7d', value: '2,876', delta: '+11%', meta: '92% completed', trend: [2100, 2300, 2450, 2550, 2700, 2800, 2876], trendColor: 'red' },
-  { label: 'MRR', value: 'Rs 9.4M', delta: '+4.6%', meta: 'of Rs 10M target', trend: [7.8, 8.1, 8.4, 8.7, 9.0, 9.2, 9.4], trendColor: 'gold' },
   { label: 'SOS · 30d', value: '14', delta: '', meta: 'all resolved · avg 4.2 min', trend: [3, 1, 4, 2, 1, 3, 0], trendColor: 'red' },
 ];
 
@@ -419,13 +413,13 @@ export const THERAPIST_DIRECTORY_SUMMARY: TherapistDirectorySummary = {
 };
 
 export const THERAPIST_DIRECTORY: TherapistDirectoryEntry[] = [
-  { id: 'dir-1', initials: 'DT', avatarColor: 'bg-orange-600', name: 'Dr. Tariq Mahmood', specialty: 'Anxiety · Burnout · CBT', city: 'Lahore', patients: 32, mrrContrib: 'Rs 184k', rating: 4.9, compliance: 92, status: 'Active' },
-  { id: 'dir-2', initials: 'DS', avatarColor: 'bg-violet-600', name: 'Dr. Sana Yousaf', specialty: 'Depression · Grief', city: 'Karachi', patients: 28, mrrContrib: 'Rs 162k', rating: 4.8, compliance: 89, status: 'Active' },
-  { id: 'dir-3', initials: 'HK', avatarColor: 'bg-emerald-700', name: 'Hira Khan, MSc', specialty: 'Couples · Family', city: 'Lahore', patients: 18, mrrContrib: 'Rs 96k', rating: 4.7, compliance: 95, status: 'Active' },
-  { id: 'dir-4', initials: 'DO', avatarColor: 'bg-emerald-800', name: 'Dr. Omar Raza', specialty: 'Addiction · Recovery', city: 'Islamabad', patients: 22, mrrContrib: 'Rs 138k', rating: 4.8, compliance: 88, status: 'Active' },
-  { id: 'dir-5', initials: 'DS2', avatarColor: 'bg-blue-900', name: 'Dr. Saima Hashmi', specialty: 'Trauma · EMDR', city: 'Lahore', patients: null, mrrContrib: null, rating: null, compliance: null, status: 'Onboarding' },
-  { id: 'dir-6', initials: 'DN', avatarColor: 'bg-amber-600', name: 'Dr. Nida Tariq', specialty: 'Anxiety · Sleep', city: 'Karachi', patients: 14, mrrContrib: 'Rs 72k', rating: 4.6, compliance: 78, status: 'Flagged', warning: 'License expired' },
-  { id: 'dir-7', initials: 'DF', avatarColor: 'bg-rose-500', name: 'Dr. Faisal Mehmood', specialty: 'Adolescent · ADHD', city: 'Multan', patients: null, mrrContrib: null, rating: null, compliance: null, status: 'Pending verify' },
+  { id: 'dir-1', initials: 'DT', avatarColor: 'bg-orange-600', name: 'Dr. Tariq Mahmood', specialty: 'Anxiety · Burnout · CBT', city: 'Lahore', patients: 32, rating: 4.9, compliance: 92, status: 'Active' },
+  { id: 'dir-2', initials: 'DS', avatarColor: 'bg-violet-600', name: 'Dr. Sana Yousaf', specialty: 'Depression · Grief', city: 'Karachi', patients: 28, rating: 4.8, compliance: 89, status: 'Active' },
+  { id: 'dir-3', initials: 'HK', avatarColor: 'bg-emerald-700', name: 'Hira Khan, MSc', specialty: 'Couples · Family', city: 'Lahore', patients: 18, rating: 4.7, compliance: 95, status: 'Active' },
+  { id: 'dir-4', initials: 'DO', avatarColor: 'bg-emerald-800', name: 'Dr. Omar Raza', specialty: 'Addiction · Recovery', city: 'Islamabad', patients: 22, rating: 4.8, compliance: 88, status: 'Active' },
+  { id: 'dir-5', initials: 'DS2', avatarColor: 'bg-blue-900', name: 'Dr. Saima Hashmi', specialty: 'Trauma · EMDR', city: 'Lahore', patients: null, rating: null, compliance: null, status: 'Onboarding' },
+  { id: 'dir-6', initials: 'DN', avatarColor: 'bg-amber-600', name: 'Dr. Nida Tariq', specialty: 'Anxiety · Sleep', city: 'Karachi', patients: 14, rating: 4.6, compliance: 78, status: 'Flagged', warning: 'License expired' },
+  { id: 'dir-7', initials: 'DF', avatarColor: 'bg-rose-500', name: 'Dr. Faisal Mehmood', specialty: 'Adolescent · ADHD', city: 'Multan', patients: null, rating: null, compliance: null, status: 'Pending verify' },
 ];
 
 // ——— NGO partners (A07) ———
@@ -437,51 +431,3 @@ export const SOS_ROUTING_TREE: SosRoutingStep[] = [
   { id: 'r5', label: 'Else → primary NGO for that region', tone: 'neutral', indent: 2 },
 ];
 
-// ——— Billing (A08) ———
-export const BILLING_STATS: BillingStats = {
-  grossMrr: 'Rs 9.4M',
-  grossMrrDelta: '+4.6%',
-  grossMrrPrevMonth: 'Rs 8.98M',
-  therapistPayout: 'Rs 6.8M',
-  revSharePercent: 72,
-  refunds: 'Rs 184k',
-  refundsDelta: '+12%',
-  refundsPercentOfGross: 1.9,
-  churn: 3.8,
-  churnDelta: -0.4,
-  trialToPaidPercent: 41,
-};
-
-export const REVENUE_MONTHS: RevenueMonthPoint[] = [
-  { label: 'J', mrr: 6.1, payouts: 4.2, refunds: 0.08 },
-  { label: 'J', mrr: 6.5, payouts: 4.5, refunds: 0.09 },
-  { label: 'A', mrr: 6.9, payouts: 4.8, refunds: 0.1 },
-  { label: 'S', mrr: 7.2, payouts: 5.0, refunds: 0.11 },
-  { label: 'O', mrr: 7.1, payouts: 4.9, refunds: 0.12 },
-  { label: 'N', mrr: 7.5, payouts: 5.2, refunds: 0.11 },
-  { label: 'D', mrr: 7.7, payouts: 5.4, refunds: 0.13 },
-  { label: 'J', mrr: 8.0, payouts: 5.6, refunds: 0.14 },
-  { label: 'F', mrr: 8.3, payouts: 5.9, refunds: 0.13 },
-  { label: 'M', mrr: 8.6, payouts: 6.1, refunds: 0.15 },
-  { label: 'A', mrr: 8.98, payouts: 6.4, refunds: 0.16 },
-  { label: 'M', mrr: 9.4, payouts: 6.8, refunds: 0.184 },
-];
-
-export const PAYMENT_METHOD_SHARE: PaymentMethodShare[] = [
-  { label: 'Mastercard', percent: 52, color: '#1a1a1a' },
-  { label: 'Easypaisa', percent: 28, color: '#166534' },
-  { label: 'JazzCash', percent: 12, color: '#f97316' },
-  { label: 'Bank transfer', percent: 8, color: '#d4a94a' },
-];
-
-export const RECENT_TRANSACTIONS: TransactionEntry[] = [
-  { id: 't1', whenLabel: '2h ago', who: 'Layla Siddiqui', type: 'Charge', method: 'Mastercard', amount: 'Rs 18,000', status: 'Success' },
-  { id: 't2', whenLabel: '3h ago', who: 'Dr. Tariq Mahmood', type: 'Payout', method: 'HBL •••• 3412', amount: 'Rs 184,500', status: 'Success' },
-  { id: 't3', whenLabel: '5h ago', who: 'Sana Yousaf', type: 'Refund', method: 'Easypaisa', amount: 'Rs 18,000', status: 'Pending' },
-  { id: 't4', whenLabel: '8h ago', who: 'Ammar Sheikh', type: 'Charge', method: 'JazzCash', amount: 'Rs 24,000', status: 'Success' },
-  { id: 't5', whenLabel: '11h ago', who: 'Bilal Rauf', type: 'Charge', method: 'Mastercard', amount: 'Rs 24,000', status: 'Failed' },
-];
-
-export const REFUND_QUEUE: RefundQueueItem[] = [
-  { id: 'r1', initials: 'SY', avatarColor: 'bg-emerald-800', name: 'Sana Y.', amount: 'Rs 18,000', reason: 'Therapist mismatch · session 1' },
-];

@@ -537,7 +537,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       'Community activity: anything you post, comment, or volunteer for inside a Community Support space.',
       'Engagement data: points, badges, streaks, and levels earned from wellness activities, sessions, and daily check-ins.',
       'Emergency data: any emergency contacts you configure, and the details of an SOS activation — the helplines, hospitals, or contacts notified.',
-      'Payment data: session fees, number of sessions taken, and amounts paid. Card and mobile-wallet details are handled by our payment processor and never stored on our servers.',
+      'Payment data: session fees, number of sessions taken, and amounts paid. Card details are typed only on Stripe’s payment page and never reach our servers.',
     ],
   },
   {
@@ -648,7 +648,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     id: 'billing',
     title: 'Fees & billing',
     body: [
-      'Your profile shows your session fees, total sessions taken, and total amount paid at all times. Payment can be made by credit/debit card or mobile wallet, and invoices/receipts are issued for every transaction.',
+      'Your profile shows your session fees, total sessions taken, and total amount paid at all times. Payment is made by card on Stripe’s secure page, and an invoice / receipt is issued for every payment.',
       'NGO scholarships, where approved, can cover up to 80% of your cost.',
     ],
   },

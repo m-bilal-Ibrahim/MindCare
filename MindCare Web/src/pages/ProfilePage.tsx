@@ -3,8 +3,9 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import { Download, Star, ArrowRight } from 'lucide-react';
+import { Star, ArrowRight } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
+import EarningsPanel from '../components/therapist/EarningsPanel';
 import ProfileHeader from '../components/therapist/ProfileHeader';
 import AvailabilityCard from '../components/therapist/AvailabilityCard';
 import Avatar from '../components/common/Avatar';
@@ -89,7 +90,7 @@ const ProfilePage: React.FC = () => {
         ))}
       </div>
 
-      {activeTab !== 'Availability' && activeTab !== 'Reviews' && activeTab !== 'Earnings & wallet' ? (
+      {activeTab !== 'Availability' && activeTab !== 'Reviews' && activeTab !== 'Earnings' ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-400">
           {activeTab} — coming soon in this demo.
         </div>
@@ -199,59 +200,11 @@ const ProfilePage: React.FC = () => {
               </div>
             )}
 
-            {activeTab === 'Earnings & wallet' && (
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                <p className="text-sm text-gray-500 leading-relaxed">
-                  Detailed payout history and tax documents are available via the wallet panel on the right.
-                </p>
-              </div>
-            )}
+            {activeTab === 'Earnings' && <EarningsPanel />}
           </div>
 
           {/* Sidebar */}
           <aside className="space-y-6">
-            <div className="bg-gray-950 rounded-2xl p-6 text-white">
-              <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-1">
-                Wallet · May
-              </p>
-              <p className="text-4xl font-black mb-1">
-                {profile.walletBalance} <span className="text-sm font-semibold text-emerald-400">{profile.walletDeltaVsLastMonth}</span>
-              </p>
-              <p className="text-sm text-gray-400 mb-5">
-                {profile.sessionsBilled} sessions billed · payout on {profile.payoutDate} to {profile.payoutAccount}
-              </p>
-              <div className="flex flex-wrap gap-2 mb-5">
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 bg-white text-gray-900 text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-100"
-                >
-                  <Download size={12} aria-hidden="true" /> Withdraw
-                </button>
-                <button
-                  type="button"
-                  className="border border-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-white/10"
-                >
-                  History
-                </button>
-                <button
-                  type="button"
-                  className="border border-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-white/10"
-                >
-                  Tax docs
-                </button>
-              </div>
-              <div style={{ height: 40 }} className="opacity-70">
-                <svg viewBox="0 0 200 40" className="w-full h-full" preserveAspectRatio="none">
-                  <polyline
-                    points="0,35 30,32 60,28 90,25 120,20 150,12 200,4"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth="1.5"
-                  />
-                </svg>
-              </div>
-            </div>
-
             <button
               type="button"
               onClick={() => setActiveTab('Reviews')}
