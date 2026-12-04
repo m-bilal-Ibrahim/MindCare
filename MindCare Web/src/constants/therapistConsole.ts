@@ -20,7 +20,6 @@ import type {
   CarePlanCategory,
   ExerciseLibraryItem,
   MessageThread,
-  WeeklyReportData,
   TherapistProfileData,
   AvailabilitySlot,
   CircleSummary,
@@ -64,7 +63,7 @@ export const THERAPIST_NAV_CARE: TherapistNavItem[] = [
   { id: 'ai-assessment', label: 'AI assessment', route: CONSOLE_ROUTES.AI_ASSESSMENT, icon: 'sparkles' },
   { id: 'care-plans', label: 'Care plans', route: CONSOLE_ROUTES.PATIENTS, icon: 'clipboard' }, // plans are per patient: open one from Patients
   { id: 'circles', label: 'Circles', route: CONSOLE_ROUTES.CIRCLES, icon: 'circle-users' },
-  { id: 'reports', label: 'Reports', route: buildWeeklyReportRoute('p-layla'), icon: 'file' },
+  { id: 'reports', label: 'Reports', route: CONSOLE_ROUTES.PATIENTS, icon: 'file' }, // reports are per patient: open one from Patients
 ];
 
 export const THERAPIST_NAV_ACCOUNT: TherapistNavItem[] = [
@@ -697,60 +696,6 @@ export const MESSAGE_THREADS: MessageThread[] = [
     messages: [{ id: 'm1', sender: 'patient', content: 'Attached our couples session brief for Thursday.', time: '5d ago', dateGroup: '5 days ago' }],
   },
 ];
-
-// ——— Weekly report (T07) ———
-export const LAYLA_WEEKLY_REPORT: WeeklyReportData = {
-  patientId: 'p-layla',
-  patientName: 'Layla Siddiqui',
-  weekRange: 'May 15 – May 21',
-  weekLabel: 'Week 21',
-  generatedDate: 'May 22',
-  stats: [
-    { label: 'Mood avg', value: '3.4 / 5', delta: '+0.6', meta: 'vs last week', deltaPositive: true },
-    { label: 'Check-ins', value: '6 / 7', meta: 'missed Tuesday' },
-    { label: 'Exercises', value: '11 / 19', meta: '58% of plan' },
-    { label: 'Resting HR', value: '68 bpm', delta: '-4', meta: 'overnight median', deltaPositive: true },
-  ],
-  summaryTitle: 'A quieter week than last',
-  summaryText:
-    'Mood lifted on three of four days when Layla journaled in the evening. Sleep is the bright spot — six nights at or above 6h 30, the best stretch since onboarding.',
-  moodDaily: [
-    { day: 'Thu', value: 2.8 },
-    { day: 'Fri', value: 3.2 },
-    { day: 'Sat', value: 3.0 },
-    { day: 'Sun', value: 3.6 },
-    { day: 'Mon', value: 3.5 },
-    { day: 'Tue', value: 2.9 },
-    { day: 'Wed', value: 3.8 },
-  ],
-  sensorPatterns: [
-    { label: 'Resting HR overnight', value: '64–72', meta: 'Trending down — good sign', trend: [72, 71, 70, 69, 68, 65, 64], color: '#f97316' },
-    { label: 'Sleep duration', value: '6h 12 – 7h 04', meta: '+38 min on average', trend: [5.8, 6.0, 6.2, 6.4, 6.6, 6.9, 7.0], color: '#166534' },
-    { label: 'EDA evening peaks', value: '2.1 µS avg', meta: 'Spikes Tue eve only', trend: [2.4, 2.3, 2.2, 2.1, 2.6, 2.0, 2.0], color: '#eab308' },
-  ],
-  keyInsights: [
-    {
-      id: 'ki1',
-      tone: 'positive',
-      title: 'Sunday journaling lifts Monday mood',
-      description: 'Avg +0.6 the day after Sunday entries — keep it.',
-    },
-    {
-      id: 'ki2',
-      tone: 'warning',
-      title: 'Tuesday review days are spike days',
-      description: '3 of last 4 Tue eves show EDA peaks before sleep.',
-    },
-    {
-      id: 'ki3',
-      tone: 'negative',
-      title: 'Skipped exercises cluster mid-week',
-      description: 'Wed/Thu compliance 2/7 — possibly too dense.',
-    },
-  ],
-  noteToPatient:
-    "You showed up six days this week — and the body data is showing it. Let's leave Wed/Thu lighter and protect Sunday journaling. That's the lever right now.",
-};
 
 // ——— Profile & availability (T10) ———
 const buildStandardAvailability = (): AvailabilitySlot[] => {

@@ -116,7 +116,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
   return (
     <div className="min-h-screen bg-[#F5F0E8] flex">
       {/* Sidebar */}
-      <aside className="w-64 shrink-0 bg-gray-950 text-white flex flex-col px-4 py-6">
+      <aside className="print:hidden w-64 shrink-0 bg-gray-950 text-white flex flex-col px-4 py-6">
         <Link to="/" className="text-xl font-bold tracking-tight mb-1 px-2">
           MindCare<span className="text-orange-500">.</span>
         </Link>
@@ -161,7 +161,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
       {/* Main column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="flex items-center gap-4 px-8 py-4 border-b border-gray-200 bg-[#F5F0E8]">
+        <header className="print:hidden flex items-center gap-4 px-8 py-4 border-b border-gray-200 bg-[#F5F0E8]">
           <nav aria-label="Breadcrumb" className="text-sm text-gray-500 shrink-0">
             {breadcrumb.map((crumb, i) => (
               <span key={crumb}>
