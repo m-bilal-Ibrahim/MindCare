@@ -36,8 +36,7 @@ const CARDS: GalleryCard[] = [
   },
   {
     id: 'circle',
-    // Young woman in a hijab stretching (Unsplash, free licence); crop=faces keeps her face in frame.
-    image: 'https://images.unsplash.com/photo-1578704311507-15aa141d9a8e?q=80&w=900&h=600&auto=format&fit=crop&crop=faces',
+    image: 'https://images.unsplash.com/photo-1552196563-55cd4e45efb3?q=80&w=900&auto=format&fit=crop',
     tag: 'Anonymous · moderated',
     title: 'Quiet peer circles',
     description: 'Anxiety, grief, sober walks, new parents — held by people who get it.',
