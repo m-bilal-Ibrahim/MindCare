@@ -18,7 +18,6 @@ import 'package:mindcare_mobile/screens/care/wellbeing_view.dart';
 import 'package:mindcare_mobile/screens/home/aida_chat_screen.dart';
 import 'package:mindcare_mobile/screens/home/progress_screen.dart';
 import 'package:mindcare_mobile/screens/home/rewards_screen.dart';
-import 'package:mindcare_mobile/screens/home/wallet_screen.dart';
 import 'package:mindcare_mobile/widgets/care/small_step_tile.dart';
 
 Widget _wrap(Widget child, {CheckinProvider? checkin, ProgramProvider? program}) => MultiProvider(
@@ -107,18 +106,13 @@ void main() {
     expect(program.smallSteps.single.done, isTrue);
   });
 
-  testWidgets('Care tab, wallet, rewards and progress start empty', (tester) async {
+  testWidgets('Care tab, rewards and progress start empty', (tester) async {
     _phone(tester);
     await tester.pumpWidget(_wrap(const BrowseTherapistsScreen()));
     await tester.pump();
     expect(find.text('No psychologists listed yet'), findsOneWidget);
     expect(find.textContaining('Tariq'), findsNothing);
 
-    await tester.pumpWidget(_wrap(const WalletScreen()));
-    await tester.pump();
-    expect(find.text('No transactions yet.'), findsOneWidget);
-    expect(find.text('No saved cards yet.'), findsOneWidget);
-    expect(find.text('No upcoming charges.'), findsOneWidget);
 
     await tester.pumpWidget(_wrap(const RewardsScreen()));
     await tester.pump();

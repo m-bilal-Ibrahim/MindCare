@@ -13,9 +13,13 @@ class NotificationItem {
     required this.timeAgo,
     required this.isToday,
     this.isRead = false,
+    this.type = '',
     this.targetType = '',
     this.targetId,
   });
+
+  /// e.g. community_comment, payment_received.
+  final String type;
 
   final String id;
   final IconData icon;
@@ -40,6 +44,7 @@ class NotificationItem {
       timeAgo: timeAgo,
       isToday: isToday,
       isRead: isRead ?? this.isRead,
+      type: type,
       targetType: targetType,
       targetId: targetId,
     );
@@ -54,6 +59,7 @@ class NotificationItem {
       _ when type.startsWith('community_') => (Icons.groups_outlined, AppColors.chipUnselected),
       _ when type.startsWith('session') => (Icons.calendar_today_outlined, AppColors.infoBoxBackground),
       _ when type.startsWith('care') => (Icons.favorite_border, AppColors.insightBoltBg),
+      _ when type.startsWith('payment_') => (Icons.receipt_long_outlined, AppColors.insightSunBg),
       _ => (Icons.notifications_none, AppColors.insightSunBg),
     };
     return NotificationItem(
@@ -65,6 +71,7 @@ class NotificationItem {
       timeAgo: DateLabels.ago(created),
       isToday: created.year == today.year && created.month == today.month && created.day == today.day,
       isRead: j['is_read'] as bool? ?? false,
+      type: type,
       targetType: j['target_type'] as String? ?? '',
       targetId: j['target_id'] as int?,
     );

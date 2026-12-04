@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../../core/services/api_client.dart';
+import '../../core/services/payments_api.dart';
+import '../../core/services/share_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/date_labels.dart';
+import '../../models/payment_data.dart';
+import '../../widgets/common/primary_button.dart';
+import '../../widgets/profile/profile_widgets.dart' show ProfileFormSkeleton, ProfileTopBar;
+import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
+
+/// One payment as an invoice / receipt, with a share button.
+class ReceiptScreen extends StatefulWidget {
+  const ReceiptScreen({super.key, required this.paymentId, this.api});
+  final int paymentId;
+  final PaymentsApi? api;
+
+  @override
+  State<ReceiptScreen> createState() => _ReceiptScreenState();
+}
+
+class _ReceiptScreenState extends State<ReceiptScreen> {
+  late final PaymentsApi _api = widget.api ?? PaymentsApi();
+  Payment? _p;
+  ApiException? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await _api.payment(widget.paymentId);
+      if (mounted) setState(() => _p = p);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  List<(String, String)> _rows(Payment p) => [
+        ('Invoice', p.invoiceNumber),
+        ('Status', p.statusLabel),
+        ('Amount', pkr(p.amountPkr)),
+        if (p.paidAt != null) ('Paid on', '${DateLabels.long(p.paidAt!)}, ${DateLabels.time(p.paidAt!)}'),
+        if (p.psychologistName.isNotEmpty) ('Psychologist', p.psychologistName),
+        if (p.sessionStartsAt != null) ('Session', '${DateLabels.long(p.sessionStartsAt!)}, ${DateLabels.time(p.sessionStartsAt!)}'),
+        if (p.sessionMinutes != null) ('Length', '${p.sessionMinutes} minutes'),
+        if (p.patientName.isNotEmpty) ('Billed to', p.patientName),
+        if (p.refundedAt != null) ('Refunded on', DateLabels.long(p.refundedAt!)),
+      ];
+
+  void _share(Payment p) {
+    final text = ['MindCare receipt', for (final (k, v) in _rows(p)) '$k: $v', 'Paid by card through Stripe.'].join('\n');
+    ShareService.instance.shareText(text, subject: 'MindCare receipt ${p.invoiceNumber}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          children: [
+            const ProfileTopBar(label: 'RECEIPT'),
+            const SizedBox(height: 8),
+            if (p == null && _error != null)
+              WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
+            else if (p == null)
+              const ProfileFormSkeleton(fields: 4, withPhoto: false)
+            else ...[
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MindCare', style: AppTextStyles.heading(size: 22)),
+                    Text('Receipt for a therapy session', style: AppTextStyles.body(size: 13)),
+                    const SizedBox(height: 16),
+                    Text(pkr(p.amountPkr), style: AppTextStyles.heading(size: 32)),
+                    const Divider(height: 28, color: AppColors.border),
+                    for (final (k, v) in _rows(p))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(width: 110, child: Text(k, style: AppTextStyles.body(size: 13))),
+                            Expanded(child: Text(v, style: AppTextStyles.body(size: 13, color: AppColors.textDark, weight: FontWeight.w600))),
+                          ],
+                        ),
+                      ),
+                    if (p.refundReason.isNotEmpty) Text('Refund reason: ${refundReasonLabel(p.refundReason)}', style: AppTextStyles.body(size: 12)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              PrimaryButton(label: 'Share receipt', icon: Icons.ios_share, onPressed: () => _share(p)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

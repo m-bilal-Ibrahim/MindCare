@@ -10,6 +10,7 @@ import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
 import '../circles/activity_detail_screen.dart';
 import '../circles/creator_application_screen.dart';
 import '../circles/post_detail_screen.dart';
+import '../payments/payments_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -32,6 +33,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     context.read<NotificationsProvider>().markRead(item.id);
     final id = item.targetId;
     final Widget? screen = switch (item.targetType) {
+      _ when item.type.startsWith('payment_') => const PaymentsScreen(),
       'community_post' when id != null => PostDetailScreen(postId: id),
       'community_activity' when id != null => ActivityDetailScreen(id: id),
       'community_application' => const CreatorApplicationScreen(),
