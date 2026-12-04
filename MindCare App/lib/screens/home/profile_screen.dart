@@ -4,9 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
-import '../../core/utils/date_labels.dart';
 import '../../models/account_data.dart';
-import '../../models/premium_data.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../providers/motivation_provider.dart';
@@ -26,8 +24,8 @@ import '../profile/profile_privacy_screen.dart';
 import '../care/aida_personality_screen.dart';
 import '../care/past_sessions_screen.dart';
 import '../care/therapist_detail_screen.dart';
+import '../payments/payments_screen.dart';
 import '../premium/journal_screen.dart';
-import '../premium/manage_subscription_screen.dart';
 import '../premium/outings_screen.dart';
 import '../premium/premium_screen.dart';
 import '../settings/appearance_screen.dart';
@@ -36,7 +34,6 @@ import '../settings/privacy_data_screen.dart';
 import '../settings/wearables_screen.dart';
 import '../wellness/wellness_library_screen.dart';
 import 'rewards_screen.dart';
-import 'wallet_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -109,14 +106,7 @@ class ProfileScreen extends StatelessWidget {
       ProfileListItem(
         icon: Icons.workspace_premium_outlined,
         title: 'MindCare Premium',
-        subtitle: switch (premium.status) {
-          PremiumStatus.trial => 'Free trial · ${premium.trialDaysLeft} ${premium.trialDaysLeft == 1 ? 'day' : 'days'} left',
-          PremiumStatus.active => 'Renews ${DateLabels.day(premium.nextChargeAt!)}',
-          PremiumStatus.trialCancelled || PremiumStatus.cancelled => 'Ends ${DateLabels.day(premium.accessEndsAt!)}',
-          PremiumStatus.none => premium.trialUsed
-              ? 'Rs 1,500 / month'
-              : '${PremiumProvider.trialDays}-day free trial, then Rs 1,500 / month',
-        },
+        subtitle: premium.isPremium ? 'Active' : 'Coming soon',
       ),
       ProfileListItem(
         icon: Icons.menu_book_outlined,
@@ -128,32 +118,20 @@ class ProfileScreen extends StatelessWidget {
         icon: Icons.directions_walk,
         title: 'Outing activities',
         subtitle: premium.isPremium ? 'Walks, coffee, meals, hikes' : 'Premium',
-        showDivider: premium.trialUsed,
+        showDivider: false,
       ),
-      if (premium.trialUsed)
-        ProfileListItem(
-          icon: Icons.receipt_long_outlined,
-          title: 'Manage subscription',
-          subtitle: premium.card == null ? 'Billing and cancellation' : '${premium.card!.masked} · cancel any time',
-          showDivider: false,
-        ),
     ];
     final premiumScreens = <Widget>[
       const PremiumScreen(),
       const JournalScreen(),
       const OutingsScreen(),
-      if (premium.trialUsed) const ManageSubscriptionScreen(),
     ];
 
     final accountItems = [
       ProfileListItem(icon: Icons.watch_outlined, title: 'Wearables', subtitle: provider.wearableConnected ? 'MindBand · connected' : 'Not connected'),
       const ProfileListItem(icon: Icons.shield_outlined, title: 'Privacy & data', subtitle: 'What your therapist sees'),
       ProfileListItem(icon: Icons.notifications_none, title: 'Notifications', trailing: provider.notificationsOn ? 'On' : 'Off'),
-      ProfileListItem(
-        icon: Icons.credit_card,
-        title: 'Billing & wallet',
-        trailing: provider.walletBalance == null ? null : 'Rs ${provider.walletBalance}',
-      ),
+      const ProfileListItem(icon: Icons.receipt_long_outlined, title: 'Payments', subtitle: 'Pay for sessions, receipts'),
     ];
 
     return Scaffold(
@@ -277,7 +255,7 @@ class ProfileScreen extends StatelessWidget {
                         break;
                       case 3:
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MobileFrame(child: WalletScreen())),
+                          MaterialPageRoute(builder: (_) => const MobileFrame(child: PaymentsScreen())),
                         );
                         break;
                     }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/account_data.dart';
 
-/// Rewards, wallet, profile details, therapist, sessions and SOS contacts.
+/// Rewards, profile details, therapist, sessions and SOS contacts.
 ///
 /// Nothing here is made up: counts start at zero, lists start empty and
 /// the therapist is unknown until the backend says otherwise. The badge
@@ -105,76 +105,6 @@ class AccountProvider extends ChangeNotifier {
     if (badgeStates != null) badges = badgeStates;
     if (todayTasks != null) earnTasks = todayTasks;
     notifyListeners();
-  }
-
-  // ----- Wallet -----
-  /// Null until payments exist; the wallet screen shows an empty state.
-  int? walletBalance;
-
-  /// The next scheduled charge, as reported by the backend.
-  WalletCharge? upcomingCharge;
-
-  bool autoRenewEnabled = true;
-
-  void setAutoRenew(bool value) {
-    autoRenewEnabled = value;
-    notifyListeners();
-  }
-
-  /// Cards the patient saved. Only brand, last four and expiry are kept.
-  List<PaymentMethod> paymentMethods = const [];
-
-  List<WalletTransaction> transactions = const [];
-
-  void setWallet({int? balance, WalletCharge? nextCharge, List<WalletTransaction> history = const []}) {
-    walletBalance = balance;
-    upcomingCharge = nextCharge;
-    transactions = history;
-    notifyListeners();
-  }
-
-  void addPaymentMethod({required String name, required String lastFour, required String expiry}) {
-    final colors = _colorsForCardName(name);
-    paymentMethods = [
-      ...paymentMethods,
-      PaymentMethod(
-        id: 'pm_${DateTime.now().millisecondsSinceEpoch}',
-        name: name,
-        lastFour: lastFour,
-        expiry: expiry,
-        isDefault: paymentMethods.isEmpty,
-        gradientColors: colors,
-      ),
-    ];
-    notifyListeners();
-  }
-
-  void setDefaultPaymentMethod(String id) {
-    paymentMethods = paymentMethods.map((m) {
-      return PaymentMethod(id: m.id, name: m.name, lastFour: m.lastFour, expiry: m.expiry, isDefault: m.id == id, gradientColors: m.gradientColors);
-    }).toList();
-    notifyListeners();
-  }
-
-  void removePaymentMethod(String id) {
-    final wasDefault = paymentMethods.any((m) => m.id == id && m.isDefault);
-    paymentMethods = paymentMethods.where((m) => m.id != id).toList();
-    if (wasDefault && paymentMethods.isNotEmpty) {
-      final firstId = paymentMethods.first.id;
-      paymentMethods = paymentMethods.map((m) {
-        return PaymentMethod(id: m.id, name: m.name, lastFour: m.lastFour, expiry: m.expiry, isDefault: m.id == firstId, gradientColors: m.gradientColors);
-      }).toList();
-    }
-    notifyListeners();
-  }
-
-  List<Color> _colorsForCardName(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('visa')) return [const Color(0xFF264A73), const Color(0xFF122A47)];
-    if (lower.contains('mastercard')) return [const Color(0xFF7A2E22), const Color(0xFF4A1712)];
-    if (lower.contains('easypaisa')) return [const Color(0xFF2C6E4A), const Color(0xFF184630)];
-    if (lower.contains('jazzcash')) return [const Color(0xFFB8324A), const Color(0xFF6E1C2C)];
-    return [const Color(0xFF5A5040), const Color(0xFF33301E)];
   }
 
   // ----- Profile -----

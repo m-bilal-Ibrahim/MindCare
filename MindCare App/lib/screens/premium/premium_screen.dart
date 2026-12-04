@@ -3,17 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/utils/date_labels.dart';
 import '../../main.dart';
-import '../../models/premium_data.dart';
 import '../../providers/premium_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/premium/premium_widgets.dart';
 import 'journal_screen.dart';
-import 'manage_subscription_screen.dart';
 import 'outings_screen.dart';
-import 'premium_checkout_screen.dart';
 
 /// MindCare Premium — the same plan as the pricing page on the website.
 class PremiumScreen extends StatelessWidget {
@@ -111,21 +107,9 @@ class PremiumScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: PrimaryButton(
-                          label: premium.isPremium
-                              ? 'Manage subscription'
-                              : premium.trialUsed
-                              ? 'Subscribe · Rs 1,500 / month'
-                              : 'Start free trial',
-                          icon: premium.isPremium ? Icons.tune : Icons.arrow_forward,
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => MobileFrame(
-                                child: premium.isPremium
-                                    ? const ManageSubscriptionScreen()
-                                    : PremiumCheckoutScreen(mode: premium.trialUsed ? CheckoutMode.subscribe : CheckoutMode.trial),
-                              ),
-                            ),
-                          ),
+                          label: premium.isPremium ? 'You have Premium' : 'Coming soon',
+                          icon: null,
+                          onPressed: null,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -133,17 +117,7 @@ class PremiumScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    switch (premium.status) {
-                      PremiumStatus.trial => 'Trial ends ${DateLabels.long(premium.trialEndsAt!)}. Then Rs 1,500 / month on ${premium.card!.masked}.',
-                      PremiumStatus.active => 'Renews ${DateLabels.long(premium.nextChargeAt!)} · Rs 1,500 on ${premium.card!.masked}.',
-                      PremiumStatus.trialCancelled || PremiumStatus.cancelled => 'Auto-renew is off. Premium ends ${DateLabels.long(premium.accessEndsAt!)}.',
-                      PremiumStatus.none => premium.trialUsed
-                          ? 'Rs 1,500 / month. Cancel any time, no fee.'
-                          : 'Card needed to start · Rs 0 today · cancel any time.',
-                    },
-                    style: AppTextStyles.body(size: 11),
-                  ),
+                  Text("You can't buy Premium yet. We'll let you know when it's ready.", style: AppTextStyles.body(size: 11)),
                 ],
               ),
             ),
@@ -180,42 +154,27 @@ class _PlanCard extends StatelessWidget {
                 'PREMIUM',
                 style: TextStyle(color: Colors.white70, letterSpacing: 1.2, fontSize: 12, fontWeight: FontWeight.w600),
               ),
-              if (premium.isPremium)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
-                  child: Text(
-                    switch (premium.status) {
-                      PremiumStatus.trial => 'On free trial',
-                      PremiumStatus.trialCancelled || PremiumStatus.cancelled => 'Ending',
-                      _ => 'Active',
-                    },
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                  ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+                child: Text(
+                  premium.isPremium ? 'Active' : 'Coming soon',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                 ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('Rs 1,500', style: AppTextStyles.heading(size: 34).copyWith(color: Colors.white)),
-              const SizedBox(width: 6),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: Text('/ month', style: TextStyle(color: Colors.white70, fontSize: 13)),
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          Text('Coming soon', style: AppTextStyles.heading(size: 34).copyWith(color: Colors.white)),
           const SizedBox(height: 10),
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.eco_outlined, size: 15, color: Color(0xFFF0DEB9)),
-              const SizedBox(width: 6),
+              Icon(Icons.eco_outlined, size: 15, color: Color(0xFFF0DEB9)),
+              SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  '${PremiumProvider.trialDays}-day free trial · cancel any time',
-                  style: const TextStyle(color: Color(0xFFF0DEB9), fontSize: 13, fontWeight: FontWeight.w600),
+                  'Journal and Outings open with Premium.',
+                  style: TextStyle(color: Color(0xFFF0DEB9), fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),
             ],

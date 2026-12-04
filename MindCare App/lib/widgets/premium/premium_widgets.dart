@@ -117,7 +117,7 @@ class PremiumGate extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Included with Premium · Rs 1,500 / month · ${PremiumProvider.trialDays}-day free trial',
+                      'Part of MindCare Premium, which is coming soon.',
                       style: AppTextStyles.body(size: 13),
                     ),
                   ),

@@ -27,7 +27,6 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-const _testCard = PaymentCard(brand: 'Visa', last4: '4242', expMonth: 12, expYear: 2030, holderName: 'Test Patient');
 
 void main() {
   testWidgets('Journal is locked until Premium, then opens empty', (tester) async {
@@ -38,33 +37,33 @@ void main() {
     expect(find.text('Your private journal'), findsOneWidget);
     expect(find.text('See Premium'), findsOneWidget);
 
-    premium.startTrial(_testCard);
+    premium.setPremium(true);
     await tester.pump();
 
     expect(find.text('No entries yet'), findsOneWidget);
     expect(find.text('New entry'), findsOneWidget);
   });
 
-  testWidgets('Premium page matches the website plan and asks for a card first', (tester) async {
+  testWidgets('Premium page says coming soon and asks for no card', (tester) async {
     _phone(tester);
     final premium = PremiumProvider();
     await tester.pumpWidget(_wrap(const PremiumScreen(), premium: premium));
 
-    expect(find.text('Rs 1,500'), findsOneWidget);
     expect(find.text('Patient Journal'), findsOneWidget);
     expect(find.text('Outing activities'), findsOneWidget);
-    expect(find.text('COMING SOON'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Coming soon'), findsOneWidget);
+    expect(find.textContaining('Rs 1,500'), findsNothing);
+    expect(find.textContaining('trial'), findsNothing);
 
-    // Starting the trial asks for a card first.
-    await tester.tap(find.text('Start free trial'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Coming soon'));
     await tester.pumpAndSettle();
-    expect(find.text('START YOUR TRIAL'), findsOneWidget);
+    expect(find.byType(PremiumScreen), findsOneWidget);
     expect(premium.isPremium, isFalse);
   });
 
   testWidgets('Writing a journal entry adds it to the list', (tester) async {
     _phone(tester);
-    final premium = PremiumProvider()..startTrial(_testCard);
+    final premium = (PremiumProvider()..setPremium(true));
     final journal = JournalProvider();
     await tester.pumpWidget(_wrap(const JournalScreen(), premium: premium, journal: journal));
 
@@ -86,7 +85,7 @@ void main() {
 
   testWidgets('Outings shows an empty state, then offered outings', (tester) async {
     _phone(tester);
-    final premium = PremiumProvider()..startTrial(_testCard);
+    final premium = (PremiumProvider()..setPremium(true));
     final outings = OutingsProvider();
     await tester.pumpWidget(_wrap(const OutingsScreen(), premium: premium, outings: outings));
 
