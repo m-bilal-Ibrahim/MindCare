@@ -723,7 +723,7 @@ const buildStandardAvailability = (): AvailabilitySlot[] => {
 
 export const THERAPIST_AVAILABILITY: AvailabilitySlot[] = buildStandardAvailability();
 export const AVAILABILITY_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-export const PROFILE_TABS = ['Availability', 'Reviews', 'Earnings & wallet', 'Session logs', 'Credentials', 'Settings'] as const;
+export const PROFILE_TABS = ['Availability', 'Reviews', 'Earnings', 'Session logs', 'Credentials', 'Settings'] as const;
 
 export const THERAPIST_PROFILE: TherapistProfileData = {
   name: 'Dr. Tariq Mahmood',
@@ -740,11 +740,6 @@ export const THERAPIST_PROFILE: TherapistProfileData = {
   languages: ['Urdu', 'English'],
   rating: 4.9,
   reviewCount: 218,
-  walletBalance: 'Rs 184,500',
-  walletDeltaVsLastMonth: '+12% vs Apr',
-  sessionsBilled: 32,
-  payoutDate: 'May 31',
-  payoutAccount: 'HBL •••• 3412',
   ratingBreakdown: [
     { stars: 5, count: 186 },
     { stars: 4, count: 24 },

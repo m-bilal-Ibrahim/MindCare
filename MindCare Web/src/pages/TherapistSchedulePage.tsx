@@ -14,6 +14,7 @@ import Sheet from '../components/common/Sheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import { flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
+import { SESSION_PAYMENT_LABELS } from '../services/payments.service';
 import {
   addDayOff,
   cancelSession,
@@ -148,6 +149,7 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
                 </p>
                 {s.status === 'proposed' && <p className="text-xs text-violet-700 mt-0.5">You proposed this time; waiting for the patient.</p>}
                 {s.is_late_cancellation && <p className="text-xs text-red-600 mt-0.5">Late cancellation</p>}
+                {s.payment_status && SESSION_PAYMENT_LABELS[s.payment_status] && <p className="text-xs text-gray-500 mt-0.5">{SESSION_PAYMENT_LABELS[s.payment_status]}</p>}
               </div>
               <span className={`text-xs font-semibold px-2.5 py-1 rounded-full capitalize ${STATUS_STYLES[s.status] ?? 'bg-gray-100 text-gray-600'}`}>
                 {STATUS_LABEL[s.status] ?? s.status}

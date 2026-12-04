@@ -6,6 +6,7 @@
 
 import { apiFetch } from './api.service';
 import type { Page } from './admin.service';
+import type { SessionPaymentStatus } from './payments.service';
 
 export type SessionStatus = 'requested' | 'proposed' | 'confirmed' | 'cancelled' | 'expired' | 'completed' | 'no_show';
 export type SessionView = 'requests' | 'upcoming' | 'past';
@@ -26,6 +27,8 @@ export interface BookingSession {
   relationship_id: number;
   patient: { display_name: string; is_real_name: boolean };
   outcome_marked_at: string | null;
+  /** Payments 6.11; absent on older responses. */
+  payment_status?: SessionPaymentStatus;
 }
 
 export interface BookingSettings {

@@ -296,11 +296,6 @@ export interface TherapistProfileData {
   languages: string[];
   rating: number;
   reviewCount: number;
-  walletBalance: string;
-  walletDeltaVsLastMonth: string;
-  sessionsBilled: number;
-  payoutDate: string;
-  payoutAccount: string;
   ratingBreakdown: RatingBreakdown[];
   recentReviews: ReviewEntry[];
 }
