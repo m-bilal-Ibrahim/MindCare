@@ -36,8 +36,7 @@ const CARDS: GalleryCard[] = [
   },
   {
     id: 'circle',
-    // Woman in a hijab jogging (Unsplash, free licence); focal point keeps her face in the wide crop.
-    image: 'https://images.unsplash.com/photo-1787154604447-4a62ed6654e3?q=80&w=900&h=600&auto=format&fit=crop&crop=focalpoint&fp-y=0.35',
+    image: 'https://images.unsplash.com/photo-1552196563-55cd4e45efb3?q=80&w=900&auto=format&fit=crop',
     tag: 'Anonymous · moderated',
     title: 'Quiet peer circles',
     description: 'Anxiety, grief, sober walks, new parents — held by people who get it.',
