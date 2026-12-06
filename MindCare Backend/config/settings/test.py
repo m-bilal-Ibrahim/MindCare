@@ -65,5 +65,6 @@ SUPPORT_EMAIL = "support@mindcare.test"
 
 # Payments: off by default; tests that need them override these and mock Stripe.
 PAYMENTS_ENABLED = False
+MANUAL_PAYMENTS_ENABLED = False
 STRIPE_SECRET_KEY = ""
 STRIPE_WEBHOOK_SECRET = ""

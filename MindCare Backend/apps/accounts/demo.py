@@ -309,6 +309,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_journal()
     _ensure_demo_report_history()
     _ensure_demo_payments()
+    _ensure_demo_payment_methods()
     _ensure_demo_notifications()
     _ensure_demo_community()
     return {"created": created, "existing": existing}
@@ -1182,6 +1183,29 @@ def _ensure_demo_payments():
         Session.objects.filter(pk=session.pk).update(payment_required=True)
 
 
+def _ensure_demo_payment_methods():
+    """Fake payment details for manual payments, added once and flagged `is_demo`
+    so the apps show "Demo, no real money". Nothing here is a real account."""
+    from apps.payments.models import PaymentMethodDetail
+
+    if PaymentMethodDetail.objects.filter(is_demo=True).exists():
+        return
+    for order, (kind, title, number) in enumerate(
+        (
+            ("jazzcash", "MindCare Demo", "03001234567"),
+            ("raast", "MindCare Demo", "03001234567"),
+            ("bank_transfer", "MindCare Demo", "PK00DEMO0000000000000000"),
+        )
+    ):
+        PaymentMethodDetail.objects.create(
+            kind=kind,
+            account_title=title,
+            account_number=number,
+            is_demo=True,
+            sort_order=order,
+        )
+
+
 def _ensure_demo_community():
     """Added once. Rows are created directly, so seeding never notifies real
     admins."""
@@ -1320,9 +1344,12 @@ def remove_demo_accounts():
     from apps.appointments.models import Session
     from apps.payments.models import Payment
 
+    from apps.payments.models import PaymentMethodDetail
+
     Payment.objects.filter(  # PROTECT the sessions
         Q(patient__user__in=users) | Q(psychologist__user__in=users)
     ).delete()
+    PaymentMethodDetail.objects.filter(is_demo=True).delete()
     Session.objects.filter(  # PROTECT
         Q(patient__user__in=users) | Q(psychologist__user__in=users)
     ).delete()

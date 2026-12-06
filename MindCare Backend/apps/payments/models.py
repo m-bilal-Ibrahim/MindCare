@@ -1,16 +1,22 @@
 """Database models for the payments app (6.11).
 
-One `Payment` per attempt to pay a session through Stripe's hosted page (test
-mode only). No card data is stored or ever seen. No free text, so nothing to
-encrypt. Rows `PROTECT` their session and profiles: they are financial records.
+One `Payment` per attempt to pay a session, either through Stripe's hosted page
+(test mode only) or manually: the patient pays outside the app, uploads a
+screenshot and an admin confirms it (docs/decisions.md, 2026-12-06). No card
+data is stored or ever seen. No free text, so nothing to encrypt. Rows `PROTECT`
+their session and profiles: they are financial records.
 """
 
 from django.db import models
 from django.db.models import Q
 
+from core.fields import IdentifierField, OrganisationNameField
+from core.models import ValidatedModelMixin
+
 
 class PaymentStatus(models.TextChoices):
     PENDING = "pending", "Waiting for payment"
+    AWAITING_CONFIRMATION = "awaiting_confirmation", "Waiting for confirmation"
     PAID = "paid", "Paid"
     EXPIRED = "expired", "Not paid (page expired)"
     REFUND_PENDING = "refund_pending", "Refund in progress"
@@ -31,6 +37,19 @@ HELD_STATUSES = (
     PaymentStatus.REFUND_PENDING,
     PaymentStatus.REFUND_FAILED,
 )
+
+
+class PaymentMethod(models.TextChoices):
+    STRIPE = "stripe", "Stripe (test mode)"
+    MANUAL = "manual", "Manual (screenshot, confirmed by an admin)"
+
+
+class RejectionReason(models.TextChoices):
+    AMOUNT_NOT_RECEIVED = "amount_not_received", "Amount not received"
+    WRONG_AMOUNT = "wrong_amount", "Wrong amount"
+    UNREADABLE_PROOF = "unreadable_proof", "Screenshot unreadable"
+    WRONG_REFERENCE = "wrong_reference", "Wrong reference code"
+    OTHER = "other", "Other"
 
 
 class RefundReason(models.TextChoices):
@@ -66,7 +85,19 @@ class Payment(models.Model):
     )
     amount_pkr = models.PositiveIntegerField()
     status = models.CharField(
-        max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.PENDING
+        max_length=24, choices=PaymentStatus.choices, default=PaymentStatus.PENDING
+    )
+    method = models.CharField(
+        max_length=10, choices=PaymentMethod.choices, default=PaymentMethod.STRIPE
+    )
+    # Manual payments: the screenshot sits in private storage only until an admin
+    # decides (or it is replaced or the payment expires), then it is deleted.
+    proof_key = models.CharField(max_length=255, blank=True)
+    proof_uploaded_at = models.DateTimeField(null=True, blank=True)
+    received_amount_pkr = models.PositiveIntegerField(null=True, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.CharField(
+        max_length=30, choices=RejectionReason.choices, blank=True
     )
     checkout_session_id = models.CharField(max_length=255, blank=True)
     checkout_url = models.TextField(blank=True)
@@ -87,7 +118,7 @@ class Payment(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["session"],
-                condition=Q(status__in=["pending", "paid"]),
+                condition=Q(status__in=["pending", "awaiting_confirmation", "paid"]),
                 name="payments_one_active_per_session",
             ),
             models.UniqueConstraint(
@@ -110,3 +141,30 @@ class StripeEvent(models.Model):
 
     def __str__(self):
         return self.event_id
+
+
+class PaymentMethodDetail(ValidatedModelMixin, models.Model):
+    """Where to send a manual payment (JazzCash, Raast, bank). Edited by admins in
+    Django admin only. `is_demo` rows are shown with a "no real money" flag."""
+
+    class Kind(models.TextChoices):
+        JAZZCASH = "jazzcash", "JazzCash"
+        EASYPAISA = "easypaisa", "Easypaisa"
+        RAAST = "raast", "Raast"
+        BANK = "bank_transfer", "Bank transfer"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    account_title = OrganisationNameField(label="Account title")
+    account_number = IdentifierField(label="Account number")
+    qr_key = models.CharField(max_length=255, blank=True)
+    is_demo = models.BooleanField(
+        default=False, help_text="Fake details: the apps show 'Demo, no real money'."
+    )
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ({self.account_title})"

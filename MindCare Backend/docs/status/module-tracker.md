@@ -12,7 +12,7 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Last updated: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
 Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
@@ -112,7 +112,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
 | View session fees, total sessions and total paid | done (6.11, branch `payments`) | mock only | mock only | Patient summary and history, psychologist earnings, admin list. Screens: `docs/handoff/payments.md` |
-| Multiple secure payment methods (card, mobile wallets) | partial (6.11) | mock only | mock only | Stripe hosted page, **test mode only**: card, plus wallets Stripe offers for PKR. **JazzCash / Easypaisa deferred** (not in Stripe). Real test-page run still pending a Stripe account |
+| Multiple secure payment methods (card, mobile wallets) | partial (6.11) | mock only | mock only | **Manual payments** (branch `manual-payments`): the patient pays by JazzCash / Easypaisa / Raast / bank outside the app, uploads a screenshot, an admin confirms; demo details only, no real money. Stripe hosted page also built, **test mode only**, not run for real (no Stripe account in Pakistan). No online gateway yet |
 | Invoicing, receipts and session booking | done (6.11) | mock only | mock only | Numbered invoice that is also the receipt, as data (no PDF files); booking from Phase 2 module 4 |
 
 ## 6.12 NGO Onboarding and Emergency SOS

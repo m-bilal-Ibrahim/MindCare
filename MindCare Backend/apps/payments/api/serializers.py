@@ -8,10 +8,14 @@ from apps.payments.models import (
     ADMIN_REFUND_REASONS,
     CHARGED_STATUSES,
     Payment,
+    PaymentMethodDetail,
     PaymentStatus,
+    RejectionReason,
 )
 from apps.payments.selectors import SessionPaymentStatus
-from core.serializers import RejectUnknownFieldsMixin
+from core.files import PHOTO_KINDS, check_upload
+from core.serializers import RejectUnknownFieldsMixin, whole_number_field
+from integrations.storage_client import client as storage
 
 _SESSION_SCHEMA = {
     "type": "object",
@@ -34,6 +38,15 @@ _IDENTITY_SCHEMA = {
     },
 }
 CHARGED_CHOICES = [(s.value, s.label) for s in CHARGED_STATUSES]
+ADMIN_LIST_CHOICES = [
+    (
+        PaymentStatus.AWAITING_CONFIRMATION.value,
+        PaymentStatus.AWAITING_CONFIRMATION.label,
+    ),
+    *CHARGED_CHOICES,
+]
+PROOF_MAX_MB = 5
+PROOF_MAX_SIDE = 2000  # pixels; a screenshot stays readable
 
 
 class CheckoutSerializer(serializers.Serializer):
@@ -53,11 +66,14 @@ class _PaymentBase(serializers.ModelSerializer):
     currency = serializers.SerializerMethodField()
     status = serializers.ChoiceField(choices=PaymentStatus.choices, read_only=True)
     session = serializers.SerializerMethodField()
+    # Manual payments: the invoice number is also the reference code to quote.
 
     _FIELDS = [
         "id",
         "invoice_number",
+        "method",
         "status",
+        "rejection_reason",
         "amount_pkr",
         "currency",
         "paid_at",
@@ -116,11 +132,22 @@ class PsychologistPaymentSerializer(_PaymentBase):
 class AdminPaymentSerializer(_PaymentBase):
     patient_user_id = serializers.IntegerField(source="patient.user_id")
     psychologist = serializers.SerializerMethodField()
+    has_proof = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
-        fields = [*_PaymentBase._FIELDS, "patient_user_id", "psychologist"]
+        fields = [
+            *_PaymentBase._FIELDS,
+            "patient_user_id",
+            "psychologist",
+            "has_proof",
+            "proof_uploaded_at",
+            "received_amount_pkr",
+        ]
         read_only_fields = fields
+
+    def get_has_proof(self, obj) -> bool:
+        return bool(obj.proof_key)
 
     @extend_schema_field(_PERSON_SCHEMA)
     def get_psychologist(self, obj):
@@ -151,13 +178,94 @@ class AdminTotalsSerializer(serializers.Serializer):
     total_received_pkr = serializers.IntegerField()
     total_refunded_pkr = serializers.IntegerField()
     refunds_needing_attention = serializers.IntegerField()
+    awaiting_confirmation = serializers.IntegerField()
 
 
 class AdminPaymentQuerySerializer(serializers.Serializer):
-    status = serializers.ChoiceField(choices=CHARGED_CHOICES, required=False)
+    status = serializers.ChoiceField(choices=ADMIN_LIST_CHOICES, required=False)
 
 
 class RefundSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     reason = serializers.ChoiceField(
         choices=[(r.value, r.label) for r in ADMIN_REFUND_REASONS]
     )
+
+
+class MethodDetailSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source="get_kind_display")
+    qr_url = serializers.SerializerMethodField(
+        help_text="A link that works for 5 minutes, or null."
+    )
+
+    class Meta:
+        model = PaymentMethodDetail
+        fields = [
+            "id",
+            "kind",
+            "kind_label",
+            "account_title",
+            "account_number",
+            "qr_url",
+            "is_demo",
+        ]
+        read_only_fields = fields
+
+    def get_qr_url(self, obj) -> str | None:
+        return storage.url_or_none(obj.qr_key)
+
+
+class InstructionsSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    methods = MethodDetailSerializer(many=True)
+
+
+class ManualPaymentSerializer(serializers.Serializer):
+    payment_id = serializers.IntegerField()
+    reference_code = serializers.CharField(
+        help_text="Put this in the payment's note or reference. It becomes the invoice number."
+    )
+    amount_pkr = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=PaymentStatus.choices)
+    rejection_reason = serializers.ChoiceField(
+        choices=RejectionReason.choices, allow_blank=True
+    )
+    methods = MethodDetailSerializer(many=True)
+
+
+class ProofUploadSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    """multipart/form-data with one `proof` image, checked by content."""
+
+    proof = serializers.FileField(
+        error_messages={
+            "required": "Choose a screenshot to upload.",
+            "null": "Choose a screenshot to upload.",
+            "invalid": "Choose a screenshot to upload.",
+            "empty": "Screenshot is empty.",
+        }
+    )
+
+    def validate_proof(self, value):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        try:
+            return check_upload(
+                value,
+                label="Screenshot",
+                allowed=PHOTO_KINDS,
+                max_mb=PROOF_MAX_MB,
+                max_image_side=PROOF_MAX_SIDE,
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from exc
+
+
+class ProofLinkSerializer(serializers.Serializer):
+    url = serializers.URLField(help_text="Works for 5 minutes.")
+
+
+class ConfirmSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    received_amount_pkr = whole_number_field("Amount received", 1, 1000000)
+
+
+class PaymentRejectSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    reason = serializers.ChoiceField(choices=RejectionReason.choices)
