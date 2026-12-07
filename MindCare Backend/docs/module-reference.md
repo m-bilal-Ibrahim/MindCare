@@ -551,3 +551,18 @@ Paths are under `/api/v1/`.
 | `apps/payments/api/views.py` | patient, earnings, admin, webhook and return views | Thin views, throttled writes | `payments/...` | MindCare App, MindCare Web |
 | `integrations/stripe_client/client.py` | checkout, refund and `verify_webhook()` | Test-mode Stripe over HTTPS | — | — |
 | `apps/accounts/demo.py` | `_ensure_demo_payments()`, `_ensure_demo_payment_methods()` | Fictional demo payments and fake payment details | — (`manage.py seed_demo`) | — |
+| `apps/rewards/catalogue.py` | `POINTS`, `LEVELS`, `BADGE_RULES`, `VOUCHER_LEVELS` | The fixed rules: points per event, 10 levels, 12 badges, vouchers at levels 3/5/8/10 | — | — |
+| `apps/rewards/services.py` | `earn()` | Award points after another module's write; runs in a savepoint and never raises | — (called by journals, recommendations, appointments) | — |
+| `apps/rewards/services.py` | `award()` | One ledger row per event (unique key), daily cap on tasks and practices, level-ups, vouchers, badges, notifications | — | — |
+| `apps/rewards/services.py` | `wellness_done()` | Points for finishing a published practice or routine, once per item per day | `POST rewards/me/wellness/{item_id}/done/` | MindCare App |
+| `apps/rewards/services.py` | `set_enabled()` | Switch engagement off or on for a patient | `PATCH rewards/me/settings/` | MindCare App |
+| `apps/rewards/services.py` | `rebuild_progress()` | Recompute total, level, vouchers and badges from the ledger, quietly | — (`seed_demo`) | — |
+| `apps/rewards/services.py` | `add_correction()` | Audited admin points correction with a reason | — (Django admin) | — |
+| `apps/rewards/services.py` | `apply_voucher()` | Check a voucher and work out the discount (never below PKR 100 payable) | — (called by `apps/payments`) | — |
+| `apps/rewards/selectors.py` | `summary()`, `levels()`, `history()`, `badges()`, `vouchers()` | Patient-only progress reads; streak and today's points derived from the ledger | `GET rewards/me/`, `levels/`, `history/`, `badges/`, `vouchers/` | MindCare App |
+| `apps/rewards/selectors.py` | `streak()`, `longest_streak()` | Consecutive active days with one forgiven rest day per 7 | — | — |
+| `apps/rewards/selectors.py` | `voucher_state()` | available / in_use / used / expired, from the payments holding the voucher | `rewards/me/vouchers/` | MindCare App |
+| `apps/rewards/admin.py` | `PointEntryAdmin`, `PatientProgressAdmin` | Read-only ledger and progress; corrections go through the service | — (Django admin) | — |
+| `apps/rewards/api/views.py` | summary, levels, history, badges, vouchers, settings, wellness-done views | Thin patient-only views, throttled writes | `rewards/me/...` | MindCare App |
+| `apps/payments/services.py` | `_new_payment()` | Create a payment for the fee less a reward voucher (`discount_pkr`, `voucher`) | `POST payments/sessions/{id}/checkout/`, `/manual/` (optional `voucher_id`) | MindCare App |
+| `apps/accounts/demo.py` | `_ensure_demo_rewards()` | 12-day streak, points, badges and an unused voucher for demo patient 1 | — (`manage.py seed_demo`) | — |

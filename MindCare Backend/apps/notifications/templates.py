@@ -165,6 +165,16 @@ TEMPLATES = {
         "Your payment couldn't be confirmed. Open it to see why and upload again.",
         TargetType.PAYMENT,
     ),
+    T.LEVEL_UP: (
+        "New level reached",
+        "You reached a new level. Open your progress to see it.",
+        "",
+    ),
+    T.BADGE_EARNED: (
+        "Badge earned",
+        "You earned a new badge. Open your progress to see it.",
+        "",
+    ),
     T.COMMUNITY_APPLICATION_SUBMITTED: (
         "New community creator application",
         "A member applied to create communities.",

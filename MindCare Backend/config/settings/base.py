@@ -230,6 +230,7 @@ REST_FRAMEWORK = {
         "activity_signups": "60/hour",
         "content_reports": "20/day",
         "payments": "60/hour",  # 6.11
+        "rewards": "60/hour",  # 6.13
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }

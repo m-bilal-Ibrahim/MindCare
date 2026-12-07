@@ -43,6 +43,8 @@ from apps.patients.models import PatientProfile
 from apps.payments import services as payments
 from apps.psychologists.models import PsychologistProfile
 from apps.relationships.selectors import get_active_relationship
+from apps.rewards import services as rewards
+from apps.rewards.catalogue import PointEvent
 from core.exceptions import DomainValidationError
 
 NO_PSYCHOLOGIST = "You need an accepted psychologist before booking a session."
@@ -479,6 +481,13 @@ def mark_outcome(*, psychologist_profile, session_id, outcome, ip=None):
         session.outcome_marked_at = now
         session.save(update_fields=["status", "outcome_marked_at", "updated_at"])
         _audit(psychologist_profile.user, AuditAction.UPDATE, session, ip)
+        if outcome == SessionStatus.COMPLETED:
+            rewards.earn(
+                patient_profile=session.patient,
+                event=PointEvent.SESSION,
+                source_id=session.pk,
+                now=now,
+            )
         _notify_patient(
             NotificationType.SESSION_COMPLETED
             if outcome == SessionStatus.COMPLETED

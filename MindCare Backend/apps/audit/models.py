@@ -48,6 +48,7 @@ class AuditResource(models.TextChoices):
     COMMUNITY_REPORT = "community_report", "Community content report"
     COMMUNITY_CASE = "community_case", "Community moderation case"
     PAYMENT = "payment", "Payment"  # 6.11
+    REWARD_CORRECTION = "reward_correction", "Reward points correction"  # 6.13
 
 
 class AppendOnlyQuerySet(models.QuerySet):

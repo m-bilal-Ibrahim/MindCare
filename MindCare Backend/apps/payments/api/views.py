@@ -28,6 +28,7 @@ from apps.payments.api.serializers import (
     ManualPaymentSerializer,
     ProofLinkSerializer,
     ProofUploadSerializer,
+    VoucherBodySerializer,
     PaymentRejectSerializer,
     EarningsTotalsSerializer,
     PatientPaymentSerializer,
@@ -94,16 +95,20 @@ class PatientView(APIView):
 
 class CheckoutView(PatientView):
     @extend_schema(
-        request=None,
+        request=VoucherBodySerializer,
         responses={200: CheckoutSerializer, **ERRORS},
         description="Pay your confirmed session on Stripe's page (test mode). "
-        "Asking again returns the page that is still open.",
+        "Asking again returns the page that is still open. Optional `voucher_id`: "
+        "a reward voucher; `amount_pkr` is then the discounted amount.",
     )
     def post(self, request, session_id):
+        body = VoucherBodySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         payment = _run(
             services.start_checkout,
             patient_user=request.user,
             session_id=session_id,
+            voucher_id=body.validated_data.get("voucher_id"),
             return_url=request.build_absolute_uri(reverse("payments:return")),
             ip=_ip(request),
         )
@@ -113,6 +118,7 @@ class CheckoutView(PatientView):
                     "payment_id": payment.pk,
                     "checkout_url": payment.checkout_url,
                     "amount_pkr": payment.amount_pkr,
+                    "discount_pkr": payment.discount_pkr,
                 }
             ).data
         )
@@ -138,6 +144,7 @@ def _manual_response(payment):
             "payment_id": payment.pk,
             "reference_code": payment.invoice_number,
             "amount_pkr": payment.amount_pkr,
+            "discount_pkr": payment.discount_pkr,
             "status": payment.status,
             "rejection_reason": payment.rejection_reason,
             "methods": selectors.payment_methods(),
@@ -147,16 +154,20 @@ def _manual_response(payment):
 
 class ManualStartView(PatientView):
     @extend_schema(
-        request=None,
+        request=VoucherBodySerializer,
         responses={200: ManualPaymentSerializer, **ERRORS},
         description="Start (or reopen) a manual payment for your confirmed session: "
-        "pay outside the app using the reference code, then upload a screenshot.",
+        "pay outside the app using the reference code, then upload a screenshot. "
+        "Optional `voucher_id`: a reward voucher; pay the discounted `amount_pkr`.",
     )
     def post(self, request, session_id):
+        body = VoucherBodySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         payment = _run(
             services.start_manual,
             patient_user=request.user,
             session_id=session_id,
+            voucher_id=body.validated_data.get("voucher_id"),
             ip=_ip(request),
         )
         return Response(_manual_response(payment))

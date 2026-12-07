@@ -309,6 +309,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_journal()
     _ensure_demo_report_history()
     _ensure_demo_payments()
+    _ensure_demo_rewards()
     _ensure_demo_payment_methods()
     _ensure_demo_notifications()
     _ensure_demo_community()
@@ -1181,6 +1182,58 @@ def _ensure_demo_payments():
         payment.invoice_number = f"DEMO-{payment.pk:06d}"
         payment.save(update_fields=["invoice_number"])
         Session.objects.filter(pk=session.pk).update(payment_required=True)
+
+
+def _ensure_demo_rewards():
+    """6.13: demo patient 1 has a 12-day activity streak, completed sessions and
+    some care-plan tasks, so the progress screens show a level, badges and an
+    unused discount voucher. Demo patient 2 starts fresh. Added once, straight
+    into the ledger (no notifications); the totals are rebuilt from it."""
+    from datetime import datetime, time, timedelta
+
+    from django.utils import timezone
+
+    from apps.appointments.models import Session, SessionStatus
+    from apps.journals.selectors import patient_today
+    from apps.patients.models import PatientProfile
+    from apps.reports.selectors import patient_tz
+    from apps.rewards import services as reward_services
+    from apps.rewards.catalogue import POINTS, PointEvent
+    from apps.rewards.models import PointEntry
+
+    profile = PatientProfile.objects.filter(user__email=DEMO_PATIENT_EMAILS[0]).first()
+    if profile is None or PointEntry.objects.filter(patient=profile).exists():
+        return
+    today = patient_today(profile)
+    tz = patient_tz(profile)
+
+    def add(event, day, source_id=0):
+        PointEntry.objects.get_or_create(
+            patient=profile,
+            event=event,
+            source_id=source_id,
+            local_date=day,
+            defaults={
+                "points": POINTS[event],
+                "created_at": datetime.combine(day, time(12), tzinfo=tz),
+            },
+        )
+
+    for days_ago in range(12):
+        day = today - timedelta(days=days_ago)
+        add(PointEvent.CHECK_IN, day)
+        if days_ago % 2 == 0:
+            add(PointEvent.TASK, day, source_id=1)
+        if days_ago % 3 == 0:
+            add(PointEvent.JOURNAL, day)
+    done = Session.objects.filter(patient=profile, status=SessionStatus.COMPLETED)
+    for session in done.order_by("starts_at"):
+        add(
+            PointEvent.SESSION,
+            session.starts_at.astimezone(tz).date(),
+            source_id=session.pk,
+        )
+    reward_services.rebuild_progress(patient_profile=profile, now=timezone.now())
 
 
 def _ensure_demo_payment_methods():

@@ -14,6 +14,8 @@ from django.db import IntegrityError, transaction
 from apps.audit.models import AuditAction, AuditResource
 from apps.audit.services import record_access
 from apps.journals.models import MAX_ENTRIES_PER_DAY, JournalEntry, MoodCheckIn
+from apps.rewards import services as rewards
+from apps.rewards.catalogue import PointEvent
 from apps.journals.selectors import (
     insights,
     mood_history_for_psychologist,
@@ -62,6 +64,12 @@ def create_check_in(*, patient_profile, mood, tags=(), note="", ip=None, now=Non
                 check_in.pk,
                 patient_profile.user_id,
                 ip,
+            )
+            rewards.earn(
+                patient_profile=patient_profile,
+                event=PointEvent.CHECK_IN,
+                local_date=today,
+                now=now,
             )
     except IntegrityError as exc:  # the one-per-day constraint
         raise DomainValidationError({"non_field_errors": [ALREADY_TODAY]}) from exc
@@ -177,6 +185,12 @@ def create_entry(
             check_in=_check_in_for(patient_profile, check_in, today),
         )
         _entry_audit(patient_profile, AuditAction.CREATE, entry.pk, ip)
+        rewards.earn(
+            patient_profile=patient_profile,
+            event=PointEvent.JOURNAL,
+            local_date=today,
+            now=now,
+        )
     return entry
 
 

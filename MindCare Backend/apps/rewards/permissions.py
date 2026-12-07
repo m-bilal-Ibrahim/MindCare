@@ -1,1 +1,1 @@
-"""DRF permission classes specific to the rewards app."""
+"""Permissions for the rewards API: patients only (core.permissions.IsPatient)."""

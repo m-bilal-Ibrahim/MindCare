@@ -31,6 +31,7 @@ from apps.audit.models import AuditAction, AuditResource
 from apps.audit.services import record_access
 from apps.notifications.models import NotificationType
 from apps.notifications.services import notify, notify_admins
+from apps.rewards import services as rewards
 from apps.payments.models import (
     ADMIN_REFUND_REASONS,
     CHARGED_STATUSES,
@@ -126,7 +127,28 @@ def _locked_payment(**filters):
 # --- paying -------------------------------------------------------------------
 
 
-def start_checkout(*, patient_user, session_id, return_url, ip=None):
+def _new_payment(session, *, voucher_id, **extra):
+    """A payment for the session fee, less the reward voucher if one is used
+    (6.13: the discount is the platform's cost; `session.fee_pkr` is unchanged)."""
+    voucher, discount = None, 0
+    if voucher_id:
+        voucher, discount = rewards.apply_voucher(
+            patient_profile=session.patient,
+            voucher_id=voucher_id,
+            fee_pkr=session.fee_pkr,
+        )
+    return Payment.objects.create(
+        session=session,
+        patient=session.patient,
+        psychologist_id=session.psychologist_id,
+        amount_pkr=session.fee_pkr - discount,
+        discount_pkr=discount,
+        voucher=voucher,
+        **extra,
+    )
+
+
+def start_checkout(*, patient_user, session_id, return_url, voucher_id=None, ip=None):
     """The Stripe page for one session. Asking again returns the open page."""
     if not stripe_enabled():
         raise _error(NOT_AVAILABLE)
@@ -149,12 +171,7 @@ def start_checkout(*, patient_user, session_id, return_url, ip=None):
                 if open_payment.method != PaymentMethod.STRIPE:
                     raise _error(ALREADY_OPEN)
                 return open_payment
-            payment = Payment.objects.create(
-                session=session,
-                patient=session.patient,
-                psychologist_id=session.psychologist_id,
-                amount_pkr=session.fee_pkr,
-            )
+            payment = _new_payment(session, voucher_id=voucher_id)
             checkout = stripe.create_checkout_session(
                 amount_pkr=payment.amount_pkr,
                 payment_id=payment.pk,
@@ -420,7 +437,7 @@ def _payable(session):
     )
 
 
-def start_manual(*, patient_user, session_id, ip=None):
+def start_manual(*, patient_user, session_id, voucher_id=None, ip=None):
     """The patient's open manual payment for one session (created if needed); its
     invoice number is the reference code they put on their transfer."""
     if not manual_enabled():
@@ -437,12 +454,8 @@ def start_manual(*, patient_user, session_id, ip=None):
             if open_payment.method != PaymentMethod.MANUAL:
                 raise _error(ALREADY_OPEN)
             return open_payment
-        payment = Payment.objects.create(
-            session=session,
-            patient=session.patient,
-            psychologist_id=session.psychologist_id,
-            amount_pkr=session.fee_pkr,
-            method=PaymentMethod.MANUAL,
+        payment = _new_payment(
+            session, voucher_id=voucher_id, method=PaymentMethod.MANUAL
         )
         payment.invoice_number = f"MC-{timezone.now().year}-{payment.pk:06d}"
         payment.save(update_fields=["invoice_number", "updated_at"])
