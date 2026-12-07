@@ -1905,3 +1905,49 @@ and metadata work).
 integration); a simulated "Pay" button for demo accounts (misleading, and the manual flow
 shows the real screens); keeping screenshots 30 days (needs storage keys in the scheduler);
 automatic matching of bank statements (no API).
+
+## 2026-12-07 - 6.13 Engagement and rewards: points, levels, badges and discount vouchers, patient-only
+**Decision (14 interview answers, all option A; plan:
+`docs/superpowers/plans/2026-12-07-engagement-rewards.md`; handoff: `docs/handoff/rewards.md`).**
+- **Events and points (Q1, Q2):** daily mood check-in 10, journal entry 5 (the content is never read),
+  care-plan task done 5, wellness practice or routine done 5 (new "mark done" endpoint), completed
+  therapy session 50. No-shows and cancellations earn nothing.
+- **Anti-abuse (Q3):** the point ledger has a unique key (patient, event, source, day), so one award per
+  event; deleting and redoing a check-in, or undoing and logging a task again, pays nothing more. Only
+  today's activity counts (a task logged for yesterday earns nothing). Tasks and practices share a
+  40-point daily cap. Points are never taken back automatically; an admin adds a visible, audited
+  correction (Django admin only, reason 10-200 characters).
+- **Streaks (Q4):** one activity streak (any qualifying activity in a local day). One missing day in any
+  7 is forgiven as a rest day and not counted. The mood-check-in streak in `journals` is unchanged.
+  Care-plan completions now count here, as promised on 2026-11-19.
+- **Levels (Q5):** 10 fixed levels (0, 50, 150, 300, 500, 800, 1200, 1700, 2400, 3200 XP) in code; a level
+  never goes down.
+- **Badges (Q6):** 12 fixed badges (first check-in, 3/7/30-day streak, first journal entry, first wellness
+  practice, 10 tasks, first and fifth session, levels 3/5/10), each awarded once.
+- **Rewards (Q7, Q8, Q10):** unlocked automatically by reaching a level; XP is never spent. Only session
+  discount vouchers now: 5% at level 3, 10% at 5, 15% at 8, 20% at 10; single use, valid 90 days.
+  Premium content and other "session benefits" are **deferred**: the premium model is still undecided
+  (project-vision section 28), so nothing is gated.
+- **Discounts and payments (Q9):** the patient chooses a voucher when starting a payment (`voucher_id`).
+  `Payment.amount_pkr` is the fee less the discount (never below PKR 100); `Session.fee_pkr` is unchanged.
+  The platform absorbs the discount: the psychologist is credited the full fee and never sees the discount
+  or any engagement data. A voucher is "in use" while its payment is waiting, "used" once paid, and free
+  again if the payment expires or is refunded (cancelled unpaid or fully refunded). Admins confirm the
+  discounted amount. Vouchers can't change an open payment; they apply when it is created.
+- **Leaderboards (Q11): not built.** Competition can hurt vulnerable patients and ranking against others
+  conflicts with the pseudonym rules. Listed as deferred in the PR; an opt-in board under a per-board
+  nickname is the option if it is wanted later (needs its own privacy review).
+- **Who sees what (Q12):** the patient only. Psychologists, admins (through the API) and reports (6.14)
+  see none of it. Admins see the ledger in Django admin for support only.
+- **Opt-out (Q13):** a patient setting switches engagement off: nothing shown, earned or notified; points
+  already earned are kept. Vouchers already unlocked stay usable.
+- **Other (Q14):** no backfill, so points start at launch. `level_up` and `badge_earned` notifications use
+  fixed generic wording. No streak reminders. `seed_demo` gives demo patient 1 a 12-day streak, sessions,
+  badges and an unused voucher; demo patient 2 starts fresh.
+- **Wiring:** other modules call `rewards.services.earn()` right after their own write; it runs in a
+  savepoint and never raises, so a rewards problem can't block a check-in, task or session. Nothing about
+  the activity is logged.
+**Alternatives considered:** spendable points (invites farming); separate streak per activity; database
+editable levels and badges (more work than the demo needs); lowering `Session.fee_pkr` (breaks the
+fee-equals-payment rule); psychologists seeing streaks (turns a game into a compliance score); backfilling
+live data (a production action).

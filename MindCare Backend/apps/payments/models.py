@@ -83,7 +83,16 @@ class Payment(models.Model):
         on_delete=models.PROTECT,
         related_name="payments",
     )
+    # What the patient pays: the session fee minus `discount_pkr` (6.13 voucher).
     amount_pkr = models.PositiveIntegerField()
+    discount_pkr = models.PositiveIntegerField(default=0)
+    voucher = models.ForeignKey(
+        "rewards.RewardVoucher",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="payments",
+    )
     status = models.CharField(
         max_length=24, choices=PaymentStatus.choices, default=PaymentStatus.PENDING
     )

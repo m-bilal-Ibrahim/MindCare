@@ -75,6 +75,9 @@ class NotificationType(models.TextChoices):
     PAYMENT_REFUNDED = "payment_refunded", "Payment refunded"
     PAYMENT_PROOF_RECEIVED = "payment_proof_received", "Payment proof received"
     PAYMENT_REJECTED = "payment_rejected", "Payment not confirmed"
+    # Engagement and rewards (6.13)
+    LEVEL_UP = "level_up", "New level reached"
+    BADGE_EARNED = "badge_earned", "Badge earned"
 
 
 class TargetType(models.TextChoices):

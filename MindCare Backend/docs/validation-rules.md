@@ -371,3 +371,8 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | QR image | Django admin (payment method details) | QR image | File: JPG, PNG, WEBP; 5 MB; shrunk to 1000 px | no | |
 | body | `payments/sessions/{id}/manual/` (POST) | — | empty | — | the amount comes from the session |
 | body | `payments/sessions/{id}/checkout/`, `/refresh/` | — | empty | — | amounts come from the session, never the client |
+| `enabled` | `rewards/me/settings/` (PATCH) | — | Boolean | yes | |
+| `voucher_id` | `payments/sessions/{id}/checkout/`, `/manual/` | — | Whole number ≥ 1 | no | must be your own, unused, unexpired voucher → `This reward can't be used.` |
+| `points` | Django admin (points correction) | Points | Whole number −1000 to 1000, not 0 | yes | |
+| `reason` | Django admin (points correction) | Reason | Free text 10–200 | yes | `Enter a reason.` when empty |
+| body | `rewards/me/wellness/{item_id}/done/` (POST) | — | empty | — | the points come from the server |

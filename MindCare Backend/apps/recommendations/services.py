@@ -27,6 +27,8 @@ from apps.journals.selectors import patient_today
 from apps.notifications.models import NotificationType
 from apps.notifications.services import notify
 from apps.recommendations import selectors
+from apps.rewards import services as rewards
+from apps.rewards.catalogue import PointEvent
 from apps.recommendations.models import (
     MAX_ACTIVE_GOALS,
     MAX_ACTIVE_TASKS,
@@ -529,6 +531,13 @@ def log_completion(
             patient_profile.user_id,
             ip,
         )
+        if day == today:  # only today's activity earns points (6.13)
+            rewards.earn(
+                patient_profile=patient_profile,
+                event=PointEvent.TASK,
+                source_id=task.pk,
+                local_date=today,
+            )
     return completion
 
 

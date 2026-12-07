@@ -49,10 +49,21 @@ PROOF_MAX_MB = 5
 PROOF_MAX_SIDE = 2000  # pixels; a screenshot stays readable
 
 
+class VoucherBodySerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    voucher_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=1,
+        help_text="A reward voucher of yours (rewards/me/vouchers/) to use on this "
+        "payment. Only applies when the payment is created.",
+    )
+
+
 class CheckoutSerializer(serializers.Serializer):
     payment_id = serializers.IntegerField()
     checkout_url = serializers.URLField(help_text="Open this in a browser to pay.")
     amount_pkr = serializers.IntegerField()
+    discount_pkr = serializers.IntegerField()
 
 
 class SessionPaymentSerializer(serializers.Serializer):
@@ -104,7 +115,7 @@ class PatientPaymentSerializer(_PaymentBase):
 
     class Meta:
         model = Payment
-        fields = [*_PaymentBase._FIELDS, "psychologist", "patient_name"]
+        fields = [*_PaymentBase._FIELDS, "discount_pkr", "psychologist", "patient_name"]
         read_only_fields = fields
 
     @extend_schema_field(_PERSON_SCHEMA)
@@ -116,11 +127,17 @@ class PsychologistPaymentSerializer(_PaymentBase):
     patient = serializers.SerializerMethodField(
         help_text="Real name while the patient is yours, else the pseudonym."
     )
+    # The full session fee: a patient's reward discount (6.13) is the platform's
+    # cost and the psychologist never sees it.
+    amount_pkr = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
         fields = [*_PaymentBase._FIELDS, "patient"]
         read_only_fields = fields
+
+    def get_amount_pkr(self, obj) -> int:
+        return obj.amount_pkr + obj.discount_pkr
 
     @extend_schema_field(_IDENTITY_SCHEMA)
     def get_patient(self, obj):
@@ -138,6 +155,7 @@ class AdminPaymentSerializer(_PaymentBase):
         model = Payment
         fields = [
             *_PaymentBase._FIELDS,
+            "discount_pkr",
             "patient_user_id",
             "psychologist",
             "has_proof",
@@ -224,7 +242,8 @@ class ManualPaymentSerializer(serializers.Serializer):
     reference_code = serializers.CharField(
         help_text="Put this in the payment's note or reference. It becomes the invoice number."
     )
-    amount_pkr = serializers.IntegerField()
+    amount_pkr = serializers.IntegerField(help_text="What to pay, after any discount.")
+    discount_pkr = serializers.IntegerField()
     status = serializers.ChoiceField(choices=PaymentStatus.choices)
     rejection_reason = serializers.ChoiceField(
         choices=RejectionReason.choices, allow_blank=True

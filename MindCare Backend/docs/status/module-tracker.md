@@ -12,7 +12,7 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Last updated: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
 Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
@@ -127,9 +127,9 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| Points, badges and streaks for activities, sessions and check-ins | partial (Phase 2 module 3) | — | mock only | Daily mood check-ins and their streak exist; points and badges are 6.13 |
-| Levels and milestones | not started | — | mock only | |
-| Rewards (discounts, premium content, session benefits), optional leaderboards | not started | — | mock only | Premium model not decided (project-vision §28); leaderboards need a privacy review against the pseudonym rules |
+| Points, badges and streaks for activities, sessions and check-ins | done (6.13) | — | mock only | Ledger with one award per event: check-in 10, journal 5, task 5, wellness practice 5 (new `me/wellness/{id}/done/`), completed session 50; 40-point daily cap on tasks and practices; 12 badges; activity streak with a weekly rest day. Patient only. App screens: `docs/handoff/rewards.md`
+| Levels and milestones | done (6.13) | — | mock only | 10 fixed levels, level-up and badge notifications (generic wording)
+| Rewards (discounts, premium content, session benefits), optional leaderboards | partial (6.13) | — | mock only | Session discount vouchers done (5/10/15/20% at levels 3/5/8/10, applied through `voucher_id` when paying; psychologist credited the full fee). **Deferred:** premium content and other benefits (premium model undecided, §28); leaderboards (privacy: competition and pseudonym rules; see decisions.md 2026-12-07)
 
 ## 6.14 Automated Reports
 

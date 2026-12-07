@@ -16,7 +16,7 @@ method has `is_demo: true`.
 | Method | Path | Returns |
 |---|---|---|
 | GET | `instructions/` | `{"enabled", "methods": [{"id", "kind", "kind_label", "account_title", "account_number", "qr_url", "is_demo"}]}` (`qr_url` works 5 minutes, may be null) |
-| POST | `sessions/{session_id}/manual/` (empty body) | `{"payment_id", "reference_code", "amount_pkr", "status", "rejection_reason", "methods": [...]}`; asking again returns the same open payment |
+| POST | `sessions/{session_id}/manual/` (empty body, or `{"voucher_id"}` for a reward discount, see `docs/handoff/rewards.md`) | `{"payment_id", "reference_code", "amount_pkr", "discount_pkr", "status", "rejection_reason", "methods": [...]}`; asking again returns the same open payment |
 | POST | `{payment_id}/proof/` (multipart, field `proof`) | the same object with `status: "awaiting_confirmation"`; JPG, PNG or WEBP, 5 MB; uploading again replaces the screenshot |
 | GET | `{payment_id}/` | the open payment too (`method`, `status`, `rejection_reason`) |
 

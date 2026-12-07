@@ -56,8 +56,11 @@ def _related(qs):
     return qs.select_related("session", "patient__user", "psychologist__user")
 
 
-def _total(qs, statuses):
-    return qs.filter(status__in=statuses).aggregate(t=Sum("amount_pkr"))["t"] or 0
+def _total(qs, statuses, *, full_fee=False):
+    """Money in `statuses`. `full_fee` adds back the patient's reward discount:
+    psychologists are credited the whole session fee (6.13)."""
+    amount = F("amount_pkr") + F("discount_pkr") if full_fee else F("amount_pkr")
+    return qs.filter(status__in=statuses).aggregate(t=Sum(amount))["t"] or 0
 
 
 def _charged(qs):
@@ -125,8 +128,8 @@ def psychologist_totals(*, psychologist_profile):
     rows = Payment.objects.filter(psychologist=psychologist_profile)
     return {
         # A refund in progress or failed is money on its way back, not earned.
-        "total_earned_pkr": _total(rows, [PaymentStatus.PAID]),
-        "total_refunded_pkr": _total(rows, [PaymentStatus.REFUNDED]),
+        "total_earned_pkr": _total(rows, [PaymentStatus.PAID], full_fee=True),
+        "total_refunded_pkr": _total(rows, [PaymentStatus.REFUNDED], full_fee=True),
         "sessions_completed": Session.objects.filter(
             psychologist=psychologist_profile, status=SessionStatus.COMPLETED
         ).count(),
