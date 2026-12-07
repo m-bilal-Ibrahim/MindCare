@@ -73,6 +73,8 @@ class NotificationType(models.TextChoices):
     # Payments (6.11)
     PAYMENT_RECEIVED = "payment_received", "Payment received"
     PAYMENT_REFUNDED = "payment_refunded", "Payment refunded"
+    PAYMENT_PROOF_RECEIVED = "payment_proof_received", "Payment proof received"
+    PAYMENT_REJECTED = "payment_rejected", "Payment not confirmed"
 
 
 class TargetType(models.TextChoices):
@@ -89,6 +91,7 @@ class TargetType(models.TextChoices):
     COMMUNITY_APPLICATION = "community_application", "Community creator application"
     COMMUNITY_POST = "community_post", "Community post"
     COMMUNITY_ACTIVITY = "community_activity", "Community activity"
+    PAYMENT = "payment", "Payment"
 
 
 class Notification(models.Model):

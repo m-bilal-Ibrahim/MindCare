@@ -334,6 +334,9 @@ SPECTACULAR_SETTINGS = {
         "ContentKindEnum": "apps.moderation.models.ContentKind",
         "CaseStatusEnum": "apps.moderation.models.CaseStatus",
         "PaymentStatusEnum": "apps.payments.models.PaymentStatus",
+        "PaymentMethodEnum": "apps.payments.models.PaymentMethod",
+        "PaymentRejectionReasonEnum": "apps.payments.models.RejectionReason",
+        "PaymentMethodKindEnum": "apps.payments.models.PaymentMethodDetail.Kind",
         "SessionPaymentStatusEnum": (
             "apps.payments.selectors.SessionPaymentStatus.CHOICES"
         ),
@@ -361,6 +364,10 @@ STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 # Online session payments (6.11). Off until switched on; needs a test-mode key.
 PAYMENTS_ENABLED = env.bool("PAYMENTS_ENABLED", default=False)
+# Manual payments (docs/decisions.md, 2026-12-06): the patient pays outside the app,
+# uploads a screenshot and an admin confirms. Off until switched on; also needs at
+# least one active payment method (Django admin). Demo details only for now.
+MANUAL_PAYMENTS_ENABLED = env.bool("MANUAL_PAYMENTS_ENABLED", default=False)
 ZOOM_API_KEY = env("ZOOM_API_KEY", default="")
 ZOOM_API_SECRET = env("ZOOM_API_SECRET", default="")
 FCM_SERVER_KEY = env("FCM_SERVER_KEY", default="")

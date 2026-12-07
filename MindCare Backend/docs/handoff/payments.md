@@ -1,7 +1,54 @@
 # Payments (6.11): handoff for Web and App
 
-Stripe **test mode only**. Base: `/api/v1/payments/`. Money is whole PKR. No card form
-anywhere: card details are typed only on Stripe's page.
+Two ways to pay, each off until switched on: **manual** (the patient pays outside the app,
+uploads a screenshot, an admin confirms; **demo details only for now**, no real money) and
+Stripe's hosted page (**test mode only**). Base: `/api/v1/payments/`. Money is whole PKR. No
+card form anywhere: card details are typed only on Stripe's page.
+
+## Manual payments (use this one for the demo)
+
+Switched on by `MANUAL_PAYMENTS_ENABLED=true` plus at least one active payment method
+(`seed_demo` adds three fake ones flagged `is_demo`). Show "Demo, no real money" whenever a
+method has `is_demo: true`.
+
+**Patient (App)**
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `instructions/` | `{"enabled", "methods": [{"id", "kind", "kind_label", "account_title", "account_number", "qr_url", "is_demo"}]}` (`qr_url` works 5 minutes, may be null) |
+| POST | `sessions/{session_id}/manual/` (empty body) | `{"payment_id", "reference_code", "amount_pkr", "status", "rejection_reason", "methods": [...]}`; asking again returns the same open payment |
+| POST | `{payment_id}/proof/` (multipart, field `proof`) | the same object with `status: "awaiting_confirmation"`; JPG, PNG or WEBP, 5 MB; uploading again replaces the screenshot |
+| GET | `{payment_id}/` | the open payment too (`method`, `status`, `rejection_reason`) |
+
+Screens: "How to pay" (methods, QR, account details, the **reference code** to put on the
+transfer, the amount), a screenshot picker, then a "Waiting for confirmation" state. If the
+admin rejects, `status` returns to `pending` with `rejection_reason`
+(`amount_not_received`, `wrong_amount`, `unreadable_proof`, `wrong_reference`, `other`):
+show it and offer the upload again. Session `payment_status` gains `awaiting_confirmation`;
+the video link stays hidden until `paid`. A rejected or cancelled payment never shows in the
+history; the history lists money received.
+
+**Admin (Web)**
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `admin/?status=awaiting_confirmation` | the list (waiting ones come first); each row has `method`, `has_proof`, `proof_uploaded_at`; `totals.awaiting_confirmation` counts them |
+| GET | `admin/{payment_id}/proof/` | `{"url"}`: the screenshot, works 5 minutes, every call audited |
+| POST | `admin/{payment_id}/confirm/` `{"received_amount_pkr"}` | paid; the amount must equal the session fee, else 400 on `received_amount_pkr`. Check the real statement first |
+| POST | `admin/{payment_id}/reject/` `{"reason"}` | back to the patient, who is told |
+| POST | `admin/{payment_id}/refund/` `{"reason"}` | for a manual payment: send the money back outside the app **first**, then call this to mark it refunded |
+
+The screenshot is deleted as soon as the admin confirms or rejects it. A refund due after a
+cancellation shows as `refund_pending` until an admin marks it refunded. Admins are
+notified (`payment_proof_received`) and patients too when rejected (`payment_rejected`);
+both use `target_type: payment` (`target_id` = the payment id).
+
+Errors (400 `{"payment": [...]}`) also include `A card payment is already open for this
+session.`, `You can't upload a screenshot for this payment now.`, `This payment isn't
+waiting for confirmation.`, `There is no screenshot to open.`; and `{"received_amount_pkr":
+["The amount received must match the session fee."]}`.
+
+## Stripe (test mode only)
 
 ## Patient (App)
 
@@ -33,7 +80,8 @@ plain "Return to MindCare" page.
 
 ## Changes to session responses (both apps)
 
-- `payment_status`: `not_required`, `unpaid`, `paid`, `refund_pending`, `refunded`.
+- `payment_status`: `not_required`, `unpaid`, `awaiting_confirmation`, `paid`,
+  `refund_pending`, `refunded`.
 - Patient `video_link` is null while a payment is needed and not paid. Say "Pay to see the
   video link".
 
@@ -48,9 +96,9 @@ is refunded in full, automatically.
 
 ## Admin (Web)
 
-- `GET admin/?status=paid|refund_pending|refunded|refund_failed`: paginated payments (with
-  `patient_user_id`) plus `totals: {"total_received_pkr", "total_refunded_pkr",
-  "refunds_needing_attention"}`.
+- `GET admin/?status=awaiting_confirmation|paid|refund_pending|refunded|refund_failed`:
+  paginated payments (with `patient_user_id`) plus `totals: {"total_received_pkr",
+  "total_refunded_pkr", "refunds_needing_attention", "awaiting_confirmation"}`.
 - `POST admin/{payment_id}/refund/` `{"reason": "service_not_provided" | "payment_error" |
   "complaint_upheld" | "other"}`: full refund, or retry of a failed one.
 

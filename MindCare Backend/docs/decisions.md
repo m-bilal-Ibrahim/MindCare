@@ -1870,3 +1870,38 @@ and metadata work).
 - **Privacy:** Stripe gets the amount, the words "MindCare session" and internal ids. Payment writes and admin reads are audited; notifications carry no amount or name. Payments `PROTECT` their session and profiles.
 - **Minimum fee** stays PKR 100; if Stripe refuses small amounts the patient sees "This amount can't be paid online." Check with the test account.
 **Alternatives considered:** the official Stripe library (a new package); paying at booking (refunds for every declined request); auto-cancelling unpaid sessions (relies on the scheduler); a card form in the app (card data would pass through MindCare).
+
+## 2026-12-06 - 6.11 manual payments: screenshot confirmed by an admin, demo details only
+**Decision (answers to the 6-question batch: all recommended; plan
+`docs/superpowers/plans/2026-12-06-manual-payments.md`):**
+- **Why:** Stripe doesn't register Pakistani businesses and no gateway account exists. A
+  patient can instead pay by JazzCash, Easypaisa, Raast or bank transfer outside the app,
+  upload a screenshot, and an admin confirms it against the real statement.
+- **Demo only (Q1):** the payment details are fake rows flagged `is_demo`, and the apps show
+  "Demo, no real money". Taking real money into an account is a separate decision (it changes
+  the 2026-12-03 "test money only" position, and brings fraud, accounting and legal questions).
+- **Reference code (Q2):** the invoice number (`MC-2026-000123`), created when the patient
+  taps Pay, so it can go on the transfer; it stays the invoice number once paid.
+- **Rejected proof (Q3):** the payment returns to waiting with a fixed reason and the
+  patient uploads again on the same payment. Uploading again also replaces a screenshot
+  that is still waiting.
+- **Confirmation (Q4):** the admin enters the amount received; it must equal the session fee.
+- **Screenshot (Q5, adjusted):** private storage, re-encoded (EXIF removed), opened only by
+  admins through audited 5-minute links, and **deleted when the admin confirms or rejects
+  it**, when replaced, or never stored if the upload fails. A 30-day delete job was
+  dropped: the scheduler role has no storage keys (2026-11-23) and nothing needs the
+  file after the decision.
+- **Refunds:** the same rules as card payments, but the admin sends the money back outside
+  the app and marks the payment refunded; until then it reads `refund_pending`. A confirmed
+  payment for a session that was cancelled meanwhile is marked for refund.
+- **Switches:** `MANUAL_PAYMENTS_ENABLED` (off by default) and at least one active payment
+  method (Django admin only). Either way of paying being on makes a newly confirmed session
+  need payment. A session can have one open payment at a time (card or manual).
+- **Stripe (Q6):** code stays, switched off.
+- **Privacy:** no amounts or names in notifications (`payment_proof_received` goes to
+  admins, `payment_rejected` to the patient). Uploads, admin screenshot views, confirms and
+  rejects are audited, fail closed.
+**Alternatives considered:** a JazzCash online gateway (needs a merchant account and a new
+integration); a simulated "Pay" button for demo accounts (misleading, and the manual flow
+shows the real screens); keeping screenshots 30 days (needs storage keys in the scheduler);
+automatic matching of bank statements (no API).

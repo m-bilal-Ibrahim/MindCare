@@ -4,7 +4,7 @@ Every patient and psychologist query starts from their own profile. "Total
 paid" is money received and not yet returned.
 """
 
-from django.db.models import Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.appointments.models import Session, SessionStatus
@@ -12,6 +12,8 @@ from apps.payments.models import (
     CHARGED_STATUSES,
     HELD_STATUSES,
     Payment,
+    PaymentMethod,
+    PaymentMethodDetail,
     PaymentStatus,
 )
 
@@ -19,6 +21,7 @@ from apps.payments.models import (
 class SessionPaymentStatus:
     NOT_REQUIRED = "not_required"
     UNPAID = "unpaid"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
     PAID = "paid"
     REFUND_PENDING = "refund_pending"
     REFUNDED = "refunded"
@@ -26,6 +29,7 @@ class SessionPaymentStatus:
     CHOICES = [
         (NOT_REQUIRED, "No online payment needed"),
         (UNPAID, "Not paid"),
+        (AWAITING_CONFIRMATION, "Waiting for confirmation"),
         (PAID, "Paid"),
         (REFUND_PENDING, "Refund in progress"),
         (REFUNDED, "Refunded"),
@@ -37,6 +41,8 @@ def session_payment_status(session):
     statuses = {p.status for p in session.payments.all()}
     if PaymentStatus.PAID in statuses:
         return SessionPaymentStatus.PAID
+    if PaymentStatus.AWAITING_CONFIRMATION in statuses:
+        return SessionPaymentStatus.AWAITING_CONFIRMATION
     if statuses & {PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED}:
         return SessionPaymentStatus.REFUND_PENDING
     if PaymentStatus.REFUNDED in statuses:
@@ -76,9 +82,23 @@ def patient_payments(*, patient_profile):
 
 
 def patient_payment(*, patient_profile, payment_id):
+    """A charged payment, or the patient's open manual one (reference code,
+    waiting status, why a screenshot was rejected)."""
     return (
-        patient_payments(patient_profile=patient_profile).filter(pk=payment_id).first()
+        _related(Payment.objects.filter(patient=patient_profile, pk=payment_id))
+        .filter(
+            Q(status__in=CHARGED_STATUSES)
+            | Q(
+                method=PaymentMethod.MANUAL,
+                status__in=[PaymentStatus.PENDING, PaymentStatus.AWAITING_CONFIRMATION],
+            )
+        )
+        .first()
     )
+
+
+def payment_methods():
+    return PaymentMethodDetail.objects.filter(is_active=True)
 
 
 def patient_summary(*, patient_profile):
@@ -115,7 +135,12 @@ def psychologist_totals(*, psychologist_profile):
 
 
 def admin_payments(*, status=None):
-    qs = _charged(Payment.objects.all())
+    """Charged payments plus the ones waiting for an admin, those first."""
+    qs = _related(
+        Payment.objects.filter(
+            status__in=[PaymentStatus.AWAITING_CONFIRMATION, *CHARGED_STATUSES]
+        )
+    ).order_by(F("paid_at").desc(nulls_first=True), "-id")
     return qs.filter(status=status) if status else qs
 
 
@@ -126,5 +151,8 @@ def admin_totals():
         "total_refunded_pkr": _total(rows, [PaymentStatus.REFUNDED]),
         "refunds_needing_attention": rows.filter(
             status__in=[PaymentStatus.REFUND_FAILED, PaymentStatus.REFUND_PENDING]
+        ).count(),
+        "awaiting_confirmation": rows.filter(
+            status=PaymentStatus.AWAITING_CONFIRMATION
         ).count(),
     }

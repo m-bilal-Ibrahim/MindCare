@@ -155,6 +155,16 @@ TEMPLATES = {
         "A session payment was refunded.",
         TargetType.SESSION,
     ),
+    T.PAYMENT_PROOF_RECEIVED: (
+        "Payment proof to check",
+        "A patient uploaded a payment screenshot for confirmation.",
+        TargetType.PAYMENT,
+    ),
+    T.PAYMENT_REJECTED: (
+        "Payment not confirmed",
+        "Your payment couldn't be confirmed. Open it to see why and upload again.",
+        TargetType.PAYMENT,
+    ),
     T.COMMUNITY_APPLICATION_SUBMITTED: (
         "New community creator application",
         "A member applied to create communities.",

@@ -238,6 +238,21 @@ Only after the deploy that contains 6.11. All steps are done by the project owne
 4. Test with Stripe's published test cards only. Book, confirm, pay, then cancel and
    check the refund in the Stripe dashboard.
 
+### Manual payments (demo)
+
+No Stripe account needed. After the deploy that contains it:
+
+1. Render → Environment: set `MANUAL_PAYMENTS_ENABLED=true`.
+2. Load the demo data (it adds three **fake** payment methods flagged `is_demo`): run
+   `seed_demo` as for the other demo accounts, or add a method yourself in Django admin →
+   Payments → Payment method details, with **Demo** ticked. Never enter a real account
+   number here without a decision recorded in `decisions.md`.
+3. Test: a demo patient books, the demo psychologist confirms, the patient taps Pay and
+   uploads any screenshot, an admin confirms it with the session fee.
+
+The screenshot is deleted at the admin's decision. Switching `MANUAL_PAYMENTS_ENABLED` off
+stops new manual payments; sessions already waiting keep their status.
+
 Turning `PAYMENTS_ENABLED` off stops new payments; sessions already marked as needing
 payment keep their video link hidden until paid.
 

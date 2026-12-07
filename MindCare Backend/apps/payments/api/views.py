@@ -9,6 +9,7 @@ from django.http import Http404, HttpResponse
 from django.urls import reverse
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
@@ -22,6 +23,12 @@ from apps.payments.api.serializers import (
     AdminPaymentSerializer,
     AdminTotalsSerializer,
     CheckoutSerializer,
+    ConfirmSerializer,
+    InstructionsSerializer,
+    ManualPaymentSerializer,
+    ProofLinkSerializer,
+    ProofUploadSerializer,
+    PaymentRejectSerializer,
     EarningsTotalsSerializer,
     PatientPaymentSerializer,
     PatientSummarySerializer,
@@ -109,6 +116,72 @@ class CheckoutView(PatientView):
                 }
             ).data
         )
+
+
+class InstructionsView(PatientView):
+    @extend_schema(
+        responses={200: InstructionsSerializer},
+        description="Where to send a manual payment. `enabled` is false while manual "
+        "payments are off. Methods with `is_demo` are fake: show 'Demo, no real money'.",
+    )
+    def get(self, request):
+        data = {
+            "enabled": services.manual_enabled(),
+            "methods": selectors.payment_methods(),
+        }
+        return Response(InstructionsSerializer(data).data)
+
+
+def _manual_response(payment):
+    return ManualPaymentSerializer(
+        {
+            "payment_id": payment.pk,
+            "reference_code": payment.invoice_number,
+            "amount_pkr": payment.amount_pkr,
+            "status": payment.status,
+            "rejection_reason": payment.rejection_reason,
+            "methods": selectors.payment_methods(),
+        }
+    ).data
+
+
+class ManualStartView(PatientView):
+    @extend_schema(
+        request=None,
+        responses={200: ManualPaymentSerializer, **ERRORS},
+        description="Start (or reopen) a manual payment for your confirmed session: "
+        "pay outside the app using the reference code, then upload a screenshot.",
+    )
+    def post(self, request, session_id):
+        payment = _run(
+            services.start_manual,
+            patient_user=request.user,
+            session_id=session_id,
+            ip=_ip(request),
+        )
+        return Response(_manual_response(payment))
+
+
+class ProofUploadView(PatientView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        request={"multipart/form-data": ProofUploadSerializer},
+        responses={200: ManualPaymentSerializer, **ERRORS},
+        description="JPG, PNG or WEBP screenshot, max 5 MB. Sets the payment to "
+        "'waiting for confirmation'; uploading again replaces it.",
+    )
+    def post(self, request, payment_id):
+        body = ProofUploadSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        payment = _run(
+            services.upload_proof,
+            patient_user=request.user,
+            payment_id=payment_id,
+            checked=body.validated_data["proof"],
+            ip=_ip(request),
+        )
+        return Response(_manual_response(payment))
 
 
 class RefreshView(PatientView):
@@ -216,11 +289,66 @@ class AdminPaymentsView(AdminView):
             )
 
 
+class AdminProofView(AdminView):
+    @extend_schema(
+        responses={200: ProofLinkSerializer, **ERRORS},
+        description="A 5-minute link to the screenshot. Every call is audited.",
+    )
+    def get(self, request, payment_id):
+        url = _run(
+            services.admin_proof_url,
+            admin=request.user,
+            payment_id=payment_id,
+            ip=_ip(request),
+        )
+        return Response({"url": url})
+
+
+class AdminConfirmView(AdminView):
+    @extend_schema(
+        request=ConfirmSerializer,
+        responses={200: AdminPaymentSerializer, **ERRORS},
+        description="Confirm a manual payment after checking the real statement. "
+        "The amount received must equal the session fee.",
+    )
+    def post(self, request, payment_id):
+        body = ConfirmSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        payment = _run(
+            services.admin_confirm,
+            admin=request.user,
+            payment_id=payment_id,
+            received_amount_pkr=body.validated_data["received_amount_pkr"],
+            ip=_ip(request),
+        )
+        return Response(AdminPaymentSerializer(payment).data)
+
+
+class AdminRejectView(AdminView):
+    @extend_schema(
+        request=PaymentRejectSerializer,
+        responses={200: AdminPaymentSerializer, **ERRORS},
+        description="Reject the screenshot. The patient is told why and can upload again.",
+    )
+    def post(self, request, payment_id):
+        body = PaymentRejectSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        payment = _run(
+            services.admin_reject,
+            admin=request.user,
+            payment_id=payment_id,
+            reason=body.validated_data["reason"],
+            ip=_ip(request),
+        )
+        return Response(AdminPaymentSerializer(payment).data)
+
+
 class AdminRefundView(AdminView):
     @extend_schema(
         request=RefundSerializer,
         responses={200: AdminPaymentSerializer, **ERRORS},
-        description="Full refund, or retry one that failed.",
+        description="Full refund, or retry one that failed. For a manual payment, "
+        "send the money back first, then call this to mark it refunded.",
     )
     def post(self, request, payment_id):
         body = RefundSerializer(data=request.data)

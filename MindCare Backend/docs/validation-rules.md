@@ -363,5 +363,11 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | `description` | `communities/reports/` | Description | Free text 10–1000 | no | encrypted |
 | `days` | `moderation/admin/content-cases/{id}/remove-and-ban/` | — | Choice (7, 15, 30) | yes | `Choose 7, 15 or 30 days.` |
 | `reason` | `payments/admin/{id}/refund/` | — | Choice (`service_not_provided`, `payment_error`, `complaint_upheld`, `other`) | yes | |
-| `status` | `payments/admin/` (query) | — | Choice (`paid`, `refund_pending`, `refunded`, `refund_failed`) | no | |
+| `status` | `payments/admin/` (query) | — | Choice (`awaiting_confirmation`, `paid`, `refund_pending`, `refunded`, `refund_failed`) | no | |
+| `proof` | `payments/{id}/proof/` (multipart) | Screenshot | File: JPG, PNG, WEBP; 5 MB; shrunk to 2000 px; EXIF removed | yes | missing → `Choose a screenshot to upload.`; only while the payment waits for payment or confirmation (`You can't upload a screenshot for this payment now.`) |
+| `received_amount_pkr` | `payments/admin/{id}/confirm/` | Amount received | Number 1–1000000 | yes | must equal the session fee → `The amount received must match the session fee.` |
+| `reason` | `payments/admin/{id}/reject/` | — | Choice (`amount_not_received`, `wrong_amount`, `unreadable_proof`, `wrong_reference`, `other`) | yes | |
+| method `account_title`, `account_number` | Django admin (payment method details) | Account title / Account number | Organisation name / Identifier | yes | `kind` is JazzCash, Easypaisa, Raast or bank transfer; `is_demo` marks fake details |
+| QR image | Django admin (payment method details) | QR image | File: JPG, PNG, WEBP; 5 MB; shrunk to 1000 px | no | |
+| body | `payments/sessions/{id}/manual/` (POST) | — | empty | — | the amount comes from the session |
 | body | `payments/sessions/{id}/checkout/`, `/refresh/` | — | empty | — | amounts come from the session, never the client |
