@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/api_client.dart';
 import '../../core/services/payments_api.dart';
@@ -12,47 +11,29 @@ import '../../widgets/circles/circle_tag_card.dart' show CircleRowsSkeleton;
 import '../../widgets/common/skeleton.dart';
 import '../../widgets/profile/profile_widgets.dart' show ProfileTopBar;
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError, WellnessMessage;
+import 'manual_payment_screen.dart';
 import 'receipt_screen.dart';
 
-/// Totals, sessions to pay (Stripe's page), and the payment history.
-/// A session only counts as paid when the backend says so after [_check];
-/// coming back from the browser proves nothing.
+/// Totals, sessions to pay, and the payment history. Paying happens on
+/// [ManualPaymentScreen]; a session is only paid once an admin confirms it.
 class PaymentsScreen extends StatefulWidget {
-  const PaymentsScreen({super.key, this.api, this.openUrl});
+  const PaymentsScreen({super.key, this.api});
   final PaymentsApi? api;
-
-  /// For tests: replaces opening Stripe's page in the browser.
-  final Future<bool> Function(Uri url)? openUrl;
 
   @override
   State<PaymentsScreen> createState() => _PaymentsScreenState();
 }
 
-class _PaymentsScreenState extends State<PaymentsScreen> with WidgetsBindingObserver {
+class _PaymentsScreenState extends State<PaymentsScreen> {
   late final PaymentsApi _api = widget.api ?? PaymentsApi();
   PaymentSummary? _summary;
   List<Payment>? _history;
   ApiException? _error;
-  int? _paying; // session id whose checkout is being opened
-  int? _waiting; // session id opened on Stripe, not confirmed yet
-  bool _checking = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _load();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _waiting != null) _check();
   }
 
   Future<void> _load() async {
@@ -69,48 +50,11 @@ class _PaymentsScreenState extends State<PaymentsScreen> with WidgetsBindingObse
     }
   }
 
-  void _say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
-
   Future<void> _pay(UnpaidSession s) async {
-    setState(() => _paying = s.id);
-    try {
-      final url = await _api.checkout(s.id);
-      final open = widget.openUrl ?? (Uri u) => launchUrl(u, mode: LaunchMode.externalApplication);
-      final opened = await open(Uri.parse(url));
-      if (!mounted) return;
-      if (opened) {
-        setState(() => _waiting = s.id);
-      } else {
-        _say("The payment page couldn't be opened. Try again in a few minutes.");
-      }
-    } on ApiException catch (e) {
-      if (mounted) _say(e.message);
-    } finally {
-      if (mounted) setState(() => _paying = null);
-    }
-  }
-
-  Future<void> _check() async {
-    final id = _waiting;
-    if (id == null || _checking) return;
-    setState(() => _checking = true);
-    try {
-      final status = await _api.refresh(id);
-      if (!mounted) return;
-      if (status == 'paid') {
-        setState(() => _waiting = null);
-        _say('Payment received. Thank you.');
-        await _load();
-      } else {
-        _say("We haven't received this payment yet. If you finished on Stripe's page, check again in a minute.");
-      }
-    } on ApiException catch (e) {
-      if (mounted) _say(e.message);
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => MobileFrame(child: ManualPaymentScreen(sessionId: s.id, startsAt: s.startsAt, api: _api))),
+    );
+    if (mounted) _load();
   }
 
   @override
@@ -130,7 +74,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> with WidgetsBindingObse
               const SizedBox(height: 8),
               Text('Your payments.', style: AppTextStyles.heading(size: 28)),
               const SizedBox(height: 6),
-              Text("You pay for each session on Stripe's secure page. MindCare never sees your card.", style: AppTextStyles.body()),
+              Text('Pay for each session from your own JazzCash, bank or Raast app, then upload a screenshot. We confirm it for you.', style: AppTextStyles.body()),
               const SizedBox(height: 20),
               if (summary == null && _error != null)
                 WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
@@ -157,28 +101,6 @@ class _PaymentsScreenState extends State<PaymentsScreen> with WidgetsBindingObse
           Expanded(child: _Total(label: 'Sessions', value: '${s.sessionsCompleted}')),
         ],
       ),
-      if (_waiting != null) ...[
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                "Finished paying on Stripe's page? Check it here. A session is only paid once we've received the payment.",
-                style: TextStyle(fontSize: 13, color: AppColors.infoBoxText),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: _checking ? null : _check,
-                style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.infoBoxText)),
-                child: Text(_checking ? 'Checking…' : 'Check payment', style: const TextStyle(color: AppColors.infoBoxText)),
-              ),
-            ],
-          ),
-        ),
-      ],
       const SizedBox(height: 22),
       Text('TO PAY', style: AppTextStyles.label()),
       const SizedBox(height: 10),
@@ -202,15 +124,13 @@ class _PaymentsScreenState extends State<PaymentsScreen> with WidgetsBindingObse
                   ),
                 ),
                 ElevatedButton(
-                  onPressed: _paying != null ? null : () => _pay(u),
+                  onPressed: () => _pay(u),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryDark,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: _paying == u.id
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : Text('Pay ${pkr(u.feePkr)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  child: Text('Pay ${pkr(u.feePkr)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),

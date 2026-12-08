@@ -1,5 +1,5 @@
-// Payments (6.11): Stripe test mode, whole PKR. Card details are only typed
-// on Stripe's own page, never in the app.
+// Payments (6.11), whole PKR. Patients pay outside the app (JazzCash, Raast,
+// bank transfer), upload a screenshot, and an admin confirms it.
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
@@ -8,6 +8,78 @@ String pkr(int amount) {
   final digits = amount.abs().toString();
   final grouped = digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
   return 'PKR ${amount < 0 ? '-' : ''}$grouped';
+}
+
+/// Why an admin sent a screenshot back, in plain words.
+String rejectionReasonLabel(String reason) => switch (reason) {
+      'amount_not_received' => "We couldn't find this payment in our account yet.",
+      'wrong_amount' => "The amount sent doesn't match the session fee.",
+      'unreadable_proof' => "We couldn't read the screenshot. Please upload a clearer one.",
+      'wrong_reference' => "The reference code on the transfer doesn't match.",
+      _ => 'The payment could not be confirmed. Please check the details and upload again.',
+    };
+
+/// One way to pay: JazzCash, Raast or a bank account.
+class PayMethod {
+  const PayMethod({required this.id, required this.kindLabel, required this.accountTitle, required this.accountNumber, this.qrUrl, this.isDemo = false});
+  final int id;
+  final String kindLabel;
+  final String accountTitle;
+  final String accountNumber;
+
+  /// Signed link valid for 5 minutes; may be null.
+  final String? qrUrl;
+  final bool isDemo;
+
+  factory PayMethod.fromJson(Map<String, dynamic> j) => PayMethod(
+        id: j['id'] as int,
+        kindLabel: j['kind_label'] as String? ?? j['kind'] as String? ?? '',
+        accountTitle: j['account_title'] as String? ?? '',
+        accountNumber: j['account_number'] as String? ?? '',
+        qrUrl: j['qr_url'] as String?,
+        isDemo: j['is_demo'] as bool? ?? false,
+      );
+}
+
+/// The open manual payment for a session (POST sessions/{id}/manual/).
+class ManualPayment {
+  const ManualPayment({
+    required this.id,
+    required this.referenceCode,
+    required this.amountPkr,
+    required this.status,
+    required this.methods,
+    this.discountPkr = 0,
+    this.rejectionReason = '',
+  });
+
+  final int id;
+
+  /// Goes on the transfer; it becomes the invoice number.
+  final String referenceCode;
+  final int amountPkr;
+  final int discountPkr;
+
+  /// pending (pay and upload), awaiting_confirmation, or paid.
+  final String status;
+
+  /// Set when an admin sent the screenshot back (status is pending again).
+  final String rejectionReason;
+  final List<PayMethod> methods;
+
+  bool get isWaiting => status == 'awaiting_confirmation';
+  bool get isPaid => status == 'paid';
+  bool get wasRejected => status == 'pending' && rejectionReason.isNotEmpty;
+
+  factory ManualPayment.fromJson(Map<String, dynamic> j) => ManualPayment(
+        id: j['payment_id'] as int,
+        referenceCode: j['reference_code'] as String? ?? '',
+        amountPkr: j['amount_pkr'] as int? ?? 0,
+        discountPkr: j['discount_pkr'] as int? ?? 0,
+        status: j['status'] as String? ?? 'pending',
+        rejectionReason: j['rejection_reason'] as String? ?? '',
+        methods: (j['methods'] as List? ?? const []).whereType<Map<String, dynamic>>().map(PayMethod.fromJson).toList(),
+      );
 }
 
 String refundReasonLabel(String reason) => switch (reason) {

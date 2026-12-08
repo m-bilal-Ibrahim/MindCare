@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:mindcare_mobile/core/services/api_client.dart';
 import 'package:mindcare_mobile/core/services/payments_api.dart';
 import 'package:mindcare_mobile/models/payment_data.dart';
+import 'package:mindcare_mobile/screens/payments/manual_payment_screen.dart';
 import 'package:mindcare_mobile/screens/payments/payments_screen.dart';
 import 'package:mindcare_mobile/screens/payments/receipt_screen.dart';
 
@@ -35,8 +36,23 @@ const _payment = {
 /// A fake backend with the shapes from docs/handoff/payments.md.
 class _Backend {
   final requests = <String>[];
-  bool paid = false;
+  String status = 'pending';
+  String rejection = '';
   bool switchedOff = false;
+  bool? lastUploadWasMultipart;
+
+  Map<String, dynamic> get _manual => {
+        'payment_id': 13,
+        'reference_code': 'MC-2026-000013',
+        'amount_pkr': 3000,
+        'discount_pkr': 0,
+        'status': status,
+        'rejection_reason': rejection,
+        'methods': [
+          {'id': 1, 'kind': 'jazzcash', 'kind_label': 'JazzCash', 'account_title': 'MindCare Demo', 'account_number': '0300 0000000', 'qr_url': null, 'is_demo': true},
+          {'id': 2, 'kind': 'bank', 'kind_label': 'Bank transfer', 'account_title': 'MindCare Demo', 'account_number': 'PK00DEMO0000000000000000', 'qr_url': null, 'is_demo': true},
+        ],
+      };
 
   MockClient get client => MockClient((req) async {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -47,23 +63,28 @@ class _Backend {
           case 'GET /payments/summary/':
             return _json({
               'sessions_completed': 1,
-              'total_paid_pkr': paid ? 6000 : 3000,
+              'total_paid_pkr': 3000,
               'total_refunded_pkr': 0,
-              'unpaid_sessions': paid ? [] : [{'id': 41, 'starts_at': '2026-12-08T10:00:00Z', 'fee_pkr': 3000}],
+              'unpaid_sessions': [{'id': 41, 'starts_at': '2026-12-08T10:00:00Z', 'fee_pkr': 3000}],
             });
           case 'GET /payments/':
             return _json({'count': 1, 'next': null, 'previous': null, 'results': [_payment]});
           case 'GET /payments/12/':
             return _json(_payment);
-          case 'POST /payments/sessions/41/checkout/':
+          case 'POST /payments/sessions/41/manual/':
             if (switchedOff) return _json({'payment': ["Online payment isn't available right now."]}, 400);
-            return _json({'payment_id': 13, 'checkout_url': 'https://checkout.stripe.com/c/pay/test_123', 'amount_pkr': 3000});
-          case 'POST /payments/sessions/41/refresh/':
-            return _json({'session_id': 41, 'payment_status': paid ? 'paid' : 'unpaid'});
+            return _json(_manual);
+          case 'POST /payments/13/proof/':
+            lastUploadWasMultipart = req.headers['content-type']?.startsWith('multipart/form-data');
+            status = 'awaiting_confirmation';
+            rejection = '';
+            return _json(_manual);
         }
         return _json({'detail': 'Not found.'}, 404);
       });
 }
+
+PaymentsApi _api(_Backend b) => PaymentsApi(ApiClient(client: b.client, tokens: _Tokens()));
 
 void _bigScreen(WidgetTester tester) {
   tester.view.physicalSize = const Size(1500, 4200);
@@ -82,53 +103,74 @@ void main() {
     expect(Payment.fromJson({..._payment, 'status': 'refund_failed'}).statusLabel, 'Refund in progress');
   });
 
-  testWidgets('pay opens Stripe and only counts as paid once the backend says so', (tester) async {
+  testWidgets('Pay opens How to pay with the reference code and demo methods', (tester) async {
     _bigScreen(tester);
     final b = _Backend();
-    Uri? opened;
-    await tester.pumpWidget(MaterialApp(
-      home: PaymentsScreen(
-        api: PaymentsApi(ApiClient(client: b.client, tokens: _Tokens())),
-        openUrl: (u) async {
-          opened = u;
-          return true;
-        },
-      ),
-    ));
-    await tester.pump();
+    await tester.pumpWidget(MaterialApp(home: PaymentsScreen(api: _api(b))));
     await tester.pumpAndSettle();
-
-    expect(find.text('PKR 3,000'), findsWidgets);
     expect(find.text('Session with Dr. Sara Ahmed'), findsOneWidget);
 
     await tester.tap(find.text('Pay PKR 3,000'));
     await tester.pumpAndSettle();
-    expect(opened.toString(), 'https://checkout.stripe.com/c/pay/test_123');
-    expect(find.text('Pay PKR 3,000'), findsOneWidget); // still unpaid
-
-    await tester.tap(find.text('Check payment'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining("haven't received this payment yet"), findsOneWidget);
-    expect(find.text('Pay PKR 3,000'), findsOneWidget);
-
-    b.paid = true;
-    await tester.tap(find.text('Check payment'));
-    await tester.pumpAndSettle();
-    expect(find.text('Payment received. Thank you.'), findsOneWidget);
-    expect(find.text('Nothing to pay right now.'), findsOneWidget);
+    expect(b.requests, contains('POST /payments/sessions/41/manual/'));
+    expect(find.text('How to pay'), findsOneWidget);
+    expect(find.text('MC-2026-000013'), findsOneWidget);
+    expect(find.text('JazzCash'), findsOneWidget);
+    expect(find.text('Demo, no real money'), findsNWidgets(2));
   });
 
-  testWidgets('when online payment is switched off the backend message shows', (tester) async {
+  testWidgets('uploading a screenshot sends multipart and shows waiting', (tester) async {
     _bigScreen(tester);
-    final b = _Backend()..switchedOff = true;
+    final b = _Backend();
     await tester.pumpWidget(MaterialApp(
-      home: PaymentsScreen(api: PaymentsApi(ApiClient(client: b.client, tokens: _Tokens())), openUrl: (_) async => true),
+      home: ManualPaymentScreen(sessionId: 41, api: _api(b), pickProof: () async => (bytes: List.filled(100, 1), name: 'proof.png')),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pay PKR 3,000'));
+
+    await tester.tap(find.text('Upload screenshot'));
+    await tester.pumpAndSettle();
+    expect(b.lastUploadWasMultipart, isTrue);
+    expect(find.text('Waiting for confirmation'), findsOneWidget);
+  });
+
+  testWidgets('a wrong file type or a big file is stopped before upload', (tester) async {
+    _bigScreen(tester);
+    final b = _Backend();
+    var file = (bytes: List.filled(10, 1), name: 'proof.pdf');
+    await tester.pumpWidget(MaterialApp(home: ManualPaymentScreen(sessionId: 41, api: _api(b), pickProof: () async => file)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Upload screenshot'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a JPG, PNG or WEBP screenshot.'), findsOneWidget);
+
+    file = (bytes: List.filled(5 * 1024 * 1024 + 1, 1), name: 'proof.jpg');
+    await tester.tap(find.text('Upload screenshot'));
+    await tester.pumpAndSettle();
+    expect(find.text('The screenshot must be 5 MB or smaller.'), findsOneWidget);
+    expect(b.requests, isNot(contains('POST /payments/13/proof/')));
+  });
+
+  testWidgets('a rejected payment shows the reason in plain words and allows a new upload', (tester) async {
+    _bigScreen(tester);
+    final b = _Backend()..rejection = 'wrong_reference';
+    await tester.pumpWidget(MaterialApp(
+      home: ManualPaymentScreen(sessionId: 41, api: _api(b), pickProof: () async => (bytes: List.filled(100, 1), name: 'proof.jpg')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text("The reference code on the transfer doesn't match."), findsOneWidget);
+
+    await tester.tap(find.text('Upload again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for confirmation'), findsOneWidget);
+  });
+
+  testWidgets('when payments are switched off the backend message shows', (tester) async {
+    _bigScreen(tester);
+    final b = _Backend()..switchedOff = true;
+    await tester.pumpWidget(MaterialApp(home: ManualPaymentScreen(sessionId: 41, api: _api(b))));
     await tester.pumpAndSettle();
     expect(find.text("Online payment isn't available right now."), findsOneWidget);
-    expect(find.text('Check payment'), findsNothing);
   });
 
   testWidgets('the receipt shows the invoice and can be shared', (tester) async {
