@@ -17,15 +17,11 @@ class PaymentsApi {
 
   Future<Payment> payment(int id) async => Payment.fromJson(await _api.get('/payments/$id/') as Map<String, dynamic>);
 
-  /// Returns Stripe's page to open in the browser.
-  Future<String> checkout(int sessionId) async {
-    final body = await _api.post('/payments/sessions/$sessionId/checkout/', const {}) as Map<String, dynamic>;
-    return body['checkout_url'] as String;
-  }
+  /// Opens (or returns the already open) manual payment for a session.
+  Future<ManualPayment> startManual(int sessionId) async =>
+      ManualPayment.fromJson(await _api.post('/payments/sessions/$sessionId/manual/', const {}) as Map<String, dynamic>);
 
-  /// Asks the backend (which asks Stripe) whether the session is paid now.
-  Future<String> refresh(int sessionId) async {
-    final body = await _api.post('/payments/sessions/$sessionId/refresh/', const {}) as Map<String, dynamic>;
-    return body['payment_status'] as String? ?? 'unpaid';
-  }
+  /// Sends the transfer screenshot; uploading again replaces it.
+  Future<ManualPayment> uploadProof(int paymentId, List<int> bytes, String filename) async =>
+      ManualPayment.fromJson(await _api.postFile('/payments/$paymentId/proof/', field: 'proof', bytes: bytes, filename: filename) as Map<String, dynamic>);
 }
