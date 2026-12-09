@@ -1951,3 +1951,52 @@ automatic matching of bank statements (no API).
 editable levels and badges (more work than the demo needs); lowering `Session.fee_pkr` (breaks the
 fee-equals-payment rule); psychologists seeing streaks (turns a game into a compliance score); backfilling
 live data (a production action).
+
+## 2026-12-08 - 6.6 AI recommendations: drafts reviewed by the psychologist, then landed in the care plan
+**Decision (6 interview answers, all recommended; plan:
+`docs/superpowers/plans/2026-12-08-ai-recommendations.md`; handoff:
+`docs/handoff/ai-recommendations.md`). This settles the 2026-09-27 Phase 6 notes (stored triple,
+separate training consent, age gate) and the 2026-10-07 "age range mismatch".**
+- **Input (Q1):** the psychologist fills the existing AI form for a CURRENT patient
+  (`POST psychologist/patients/{relationship_id}/ai-drafts/`). The form no longer takes `Age`: the
+  backend works it out from the patient's date of birth when the draft is generated. No sensor or
+  automatic prefill (6.5 later). The old stateless `/ai/anxiety-prediction/` stays unchanged (Q6).
+- **Age gate:** the AI service only accepts ages **18-49**, so the gate is **18 to 49 in whole years**
+  (eligible from the 18th birthday until the day before the 50th). This replaces the "18-50" working
+  reading in 2026-09-27; the AI side is the one that is enforced, so the two now agree. No date of
+  birth or outside the range gives a 400 with the reason and **no AI call and no record**, so
+  ineligible data never leaves the backend. Such patients get the plan written by hand in the care
+  plan. Because no draft exists for them, `ai_used` / skip-reason fields are not stored (nothing to
+  mark); the 400 message is the "why" for the dashboard.
+- **Stored triple (distinct, encrypted fields on `AIDraft`):** `input_snapshot` (the form plus the
+  computed age), `ai_response` (exactly as returned), `final_version` (the approved items), plus the
+  editable `items`, a `change_summary` of counts (accepted / edited / dropped / added; matched on
+  category + title, so a rename counts as one dropped and one added), and the reject reason and an
+  encrypted optional note. Health data is never logged; every read and write is audited (`ai_draft`,
+  fail closed).
+- **Landing (Q2):** the AI's three `;`-separated blocks become proposed items (exercise / sleep /
+  diet; at most 10 per category). The AI never says how often, so every item starts `daily` and the
+  psychologist adjusts it. The psychologist edits, drops or adds items (`PATCH`), then **approves**:
+  one care-plan goal per category ("Exercise", "Sleep schedule", "Nutrition") and one task per item
+  are created in **one plan version**, with the usual audit row and content-free `care_plan_updated`
+  notification. Plan limits (10 goals, 30 tasks) can fail the approval, which changes nothing. Each
+  approval creates new goals (no merging into existing ones); the psychologist can drop extras.
+  **The patient never sees a draft or any AI text before approval**: the approved items are ordinary
+  care-plan tasks.
+- **Lifecycle (Q5):** `draft` -> `approved` / `rejected` (a fixed reason is required, optional note
+  10-500 characters) or `discarded` (a mistaken form, no feedback) or `expired` (30 days, evaluated
+  on read). One open draft per pair (partial unique constraint). A finalised draft can't change.
+- **Separate training consent (Q3):** `TrainingConsent` on the patient (`GET/PUT
+  recommendations/patient/ai-training-consent/`): **off by default, never needed for anything**,
+  versioned wording returned by the API, withdrawable at any time (withdrawing also marks the
+  patient's drafts as not usable). The consent at the moment a draft is approved or rejected is
+  copied onto it; granting later does not cover earlier drafts. The psychologist never sees whether
+  a patient consented.
+- **Learning (Q4):** `manage.py export_ai_training_triples` writes de-identified JSON lines: only
+  approved or rejected drafts with consent both when finalised and now. No ids, names, dates beyond
+  the month, or the free-text reject note. **No retraining pipeline** (still deliberately undecided,
+  2026-09-27). Run by hand, locally; the file holds health data and is never committed.
+**Alternatives considered:** a patient-submitted form (AI output would be one step from the patient);
+auto-prefilling the form from check-ins (mapping rules to invent); approving whole text blocks (no
+trackable tasks); an export endpoint for the AI service (a data-leaving path before retraining is
+designed); keeping an "ai_used = false" record for ineligible patients (a row with no data).

@@ -12,7 +12,7 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Last updated: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
 Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
@@ -71,9 +71,9 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| AI analyses mental health and sensor data to recommend exercises, sleep schedule and diet | partial | partial | — | `/ai/anxiety-prediction/` forwards to `/patient-summary` (PR ai-patient-summary): self-rated social anxiety prediction, estimated tier and exercise/sleep/nutrition bundle from form input; nothing stored. Web display on branch `web/ai-recommendations`, needs no change. Sensor data and stored, approved recommendations are Phase 6/7 |
-| AI learns from psychologist feedback (approval or update) | not started | not started | — | Needs the stored triple and separate training consent (decisions.md 2026-09-27) |
-| Psychologist approves or updates recommendations | partial (care plan) | mock only | mock only | The care plan (psychologist-written goals and tasks the patient tracks) is built and is where approved recommendations will land. AI drafts and their approval step are Phase 6. Care plan editor on the Web is still mock: `docs/handoff/care-plan-journal.md` |
+| AI analyses mental health and sensor data to recommend exercises, sleep schedule and diet | partial (6.6) | partial | — | Per-patient AI **drafts**: the psychologist fills the AI form for a current patient (`POST recommendations/psychologist/patients/{id}/ai-drafts/`); age comes from the date of birth and is gated 18-49 before the AI is called. The old stateless `/ai/anxiety-prediction/` is unchanged. **Sensor data deferred to 6.5.** Screens: `docs/handoff/ai-recommendations.md` |
+| AI learns from psychologist feedback (approval or update) | partial (6.6) | not started | — | The triple (input, raw AI answer, final version) is stored encrypted with a counts-only change summary and a rejection reason; the patient's separate training consent (off by default) gates `manage.py export_ai_training_triples`. **Not built:** retraining, evaluation, model versioning (decisions.md 2026-09-27 left them open) |
+| Psychologist approves or updates recommendations | done (6.6) | not started | — | Edit, drop or add items, then approve (lands as care-plan goals and tasks in one plan version) or reject with a reason; the patient never sees a draft. The Web screens and the App consent toggle are the partners' |
 
 ## 6.7 AI Chat Assistance
 

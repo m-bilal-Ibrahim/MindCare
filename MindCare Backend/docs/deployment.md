@@ -171,6 +171,10 @@ DELETE FROM recommendations_careplanversion WHERE plan_id IN (
 DELETE FROM recommendations_careplan
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+-- AI drafts (6.6; they PROTECT the profiles)
+DELETE FROM recommendations_aidraft
+ WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
+    OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 DELETE FROM journals_journalentry
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>));
 -- payments (6.11; they PROTECT sessions and profiles)

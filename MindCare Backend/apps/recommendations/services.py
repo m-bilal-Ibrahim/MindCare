@@ -12,7 +12,8 @@
 - Every psychologist read and every write is audited in the same transaction
   (fail closed). The patient's own reads aren't.
 - The patient gets a content-free "care plan updated" notification.
-- Content is psychologist-written only: no AI output enters a plan here.
+- Content is psychologist-written only. AI output enters a plan solely through
+  `approve_draft()` below, after the psychologist has reviewed and edited it.
 """
 
 import json
@@ -26,23 +27,30 @@ from apps.audit.services import record_access
 from apps.journals.selectors import patient_today
 from apps.notifications.models import NotificationType
 from apps.notifications.services import notify
-from apps.recommendations import selectors
+from apps.ai import services as ai
+from apps.recommendations import drafts, selectors
 from apps.rewards import services as rewards
 from apps.rewards.catalogue import PointEvent
 from apps.recommendations.models import (
+    DRAFT_LIFETIME_DAYS,
     MAX_ACTIVE_GOALS,
     MAX_ACTIVE_TASKS,
     MAX_ACTIVE_TASKS_PER_GOAL,
+    AIDraft,
     CarePlan,
     CarePlanGoal,
     CarePlanTask,
     CarePlanVersion,
+    DraftStatus,
     GoalStatus,
+    RejectReason,
     TaskCompletion,
     TaskFrequency,
     TaskStatus,
+    TrainingConsent,
 )
 from core.exceptions import DomainValidationError
+from core.validators import age_on
 
 NotFound = selectors.NotFound
 
@@ -565,3 +573,332 @@ def undo_completion(*, patient_profile, plan_id, task_id, completion_id, ip=None
             ip,
         )
         completion.delete()
+
+
+# --- AI drafts (6.6; docs/decisions.md, 2026-12-08) ---------------------------
+#
+# The psychologist fills the AI form for a CURRENT patient. The backend checks
+# the age gate BEFORE any AI call, stores the triple (input snapshot, the AI's
+# raw answer, the psychologist's final version) as distinct encrypted fields,
+# and only on approval do the reviewed items land in the care plan. The patient
+# never sees a draft. Every read and write is audited (fail closed); no health
+# data is logged.
+
+AIServiceUnavailable = ai.AIServiceUnavailable
+AIPredictionRejected = ai.AIPredictionRejected
+
+NO_DOB = (
+    "AI recommendations aren't available for this patient: there is no date of "
+    "birth on file. Write the plan yourself in the care plan."
+)
+AGE_RANGE = (
+    f"AI recommendations are only available for patients aged {drafts.AGE_MIN} to "
+    f"{drafts.AGE_MAX}, the range the AI is validated for. Write the plan yourself "
+    "in the care plan."
+)
+OPEN_DRAFT_EXISTS = (
+    "This patient already has an open AI draft. Approve, reject or discard it first."
+)
+DRAFT_CLOSED = "This draft is no longer open."
+DRAFT_EXPIRED = "This draft has expired. Generate a new one."
+NEED_ITEM = "Keep at least one item before approving."
+TOO_MANY_ITEMS = (
+    f"A draft can have at most {drafts.MAX_ITEMS_PER_CATEGORY} items per category "
+    f"and {drafts.MAX_ITEMS} in total."
+)
+REJECT_REASON_REQUIRED = "Choose why you are rejecting this draft."
+
+
+def _ai_age(patient):
+    """The patient's age in whole years today (their timezone), or an error: no
+    date of birth, or outside the range the AI is validated for."""
+    if patient.date_of_birth is None:
+        raise _invalid("non_field_errors", NO_DOB)
+    age = age_on(patient.date_of_birth, patient_today(patient))
+    if not drafts.AGE_MIN <= age <= drafts.AGE_MAX:
+        raise _invalid("non_field_errors", AGE_RANGE)
+    return age
+
+
+def _expire_stale(patient, psychologist):
+    AIDraft.objects.filter(
+        patient=patient,
+        psychologist=psychologist,
+        status=DraftStatus.DRAFT,
+        expires_at__lte=timezone.now(),
+    ).update(status=DraftStatus.EXPIRED)
+
+
+def _consent_granted(patient):
+    return TrainingConsent.objects.filter(patient=patient, granted=True).exists()
+
+
+def create_draft(*, psychologist_user, relationship_id, features, ip=None):
+    """Ask the AI for a recommendation for a current patient. Raises
+    `AIServiceUnavailable` / `AIPredictionRejected` (from the AI) or a 400."""
+    rel = _current(psychologist_user, relationship_id)
+    patient, psychologist = rel.patient, rel.psychologist
+    age = _ai_age(patient)  # before any call: ineligible data never leaves
+    _expire_stale(patient, psychologist)
+    if AIDraft.objects.filter(
+        patient=patient, psychologist=psychologist, status=DraftStatus.DRAFT
+    ).exists():
+        raise _invalid("non_field_errors", OPEN_DRAFT_EXISTS)
+    snapshot = {**features, "Age": age}
+    response = ai.predict_anxiety_risk(features=snapshot)  # slow: no transaction
+    now = timezone.now()
+    try:
+        with transaction.atomic():
+            draft = AIDraft.objects.create(
+                patient=patient,
+                psychologist=psychologist,
+                input_snapshot=drafts.dump(snapshot),
+                ai_response=drafts.dump(response),
+                items=drafts.dump(
+                    drafts.items_from_bundle(response.get("recommendation_bundle"))
+                ),
+                created_at=now,
+                expires_at=now + timedelta(days=DRAFT_LIFETIME_DAYS),
+            )
+            _audit(
+                psychologist_user,
+                AuditAction.CREATE,
+                AuditResource.AI_DRAFT,
+                draft.pk,
+                patient.user_id,
+                ip,
+            )
+    except IntegrityError:  # a parallel request created the open draft
+        raise _invalid("non_field_errors", OPEN_DRAFT_EXISTS) from None
+    return selectors.draft_detail(draft)
+
+
+def _locked_draft(rel, draft_id):
+    """The pair's draft, row-locked, or NotFound."""
+    draft = (
+        AIDraft.objects.select_for_update()
+        .filter(pk=draft_id, patient=rel.patient, psychologist=rel.psychologist)
+        .first()
+    )
+    if draft is None:
+        raise NotFound()
+    return draft
+
+
+def _open(draft):
+    """The draft must still be open: not finalised, discarded or past 30 days."""
+    if draft.status == DraftStatus.DRAFT and draft.expires_at <= timezone.now():
+        draft.status = DraftStatus.EXPIRED
+        draft.save(update_fields=["status"])
+    if draft.status == DraftStatus.EXPIRED:
+        raise _invalid("non_field_errors", DRAFT_EXPIRED)
+    if draft.status != DraftStatus.DRAFT:
+        raise _invalid("non_field_errors", DRAFT_CLOSED)
+
+
+def _check_items(items):
+    per_category = {}
+    for item in items:
+        per_category[item["category"]] = per_category.get(item["category"], 0) + 1
+        if item["frequency"] == TaskFrequency.WEEKLY and not item["times_per_week"]:
+            raise _invalid("items", WEEKLY_NEEDS_TIMES)
+        if item["frequency"] != TaskFrequency.WEEKLY and item["times_per_week"]:
+            raise _invalid("items", TIMES_ONLY_WEEKLY)
+    if len(items) > drafts.MAX_ITEMS or any(
+        n > drafts.MAX_ITEMS_PER_CATEGORY for n in per_category.values()
+    ):
+        raise _invalid("items", TOO_MANY_ITEMS)
+
+
+def update_draft_items(
+    *, psychologist_user, relationship_id, draft_id, items, ip=None
+):
+    """Replace the proposed items with the psychologist's edits."""
+    rel = _current(psychologist_user, relationship_id)
+    with transaction.atomic():
+        draft = _locked_draft(rel, draft_id)
+        _open(draft)
+        _check_items(items)
+        draft.items = drafts.dump(items)
+        draft.save(update_fields=["items"])
+        _audit(
+            psychologist_user,
+            AuditAction.UPDATE,
+            AuditResource.AI_DRAFT,
+            draft.pk,
+            rel.patient.user_id,
+            ip,
+        )
+    return selectors.draft_detail(draft)
+
+
+def approve_draft(*, psychologist_user, relationship_id, draft_id, ip=None):
+    """Land the reviewed items in the care plan (one goal per category, one
+    task per item), in one plan version, and store the final version."""
+    rel = _current(psychologist_user, relationship_id)
+    with transaction.atomic():
+        draft = _locked_draft(rel, draft_id)
+        _open(draft)
+        items = json.loads(draft.items)
+        if not items:
+            raise _invalid("non_field_errors", NEED_ITEM)
+        categories = [c for c in drafts.CATEGORIES if any(i["category"] == c for i in items)]
+        plan = _plan(rel, create=True)
+        active_goals = plan.goals.filter(status=GoalStatus.ACTIVE).count()
+        if active_goals + len(categories) > MAX_ACTIVE_GOALS:
+            raise _invalid("non_field_errors", TOO_MANY_GOALS)
+        if _active_task_count(plan) + len(items) > MAX_ACTIVE_TASKS:
+            raise _invalid("non_field_errors", TOO_MANY_TASKS)
+        for category in categories:
+            goal = CarePlanGoal.objects.create(
+                plan=plan, title=drafts.GOAL_TITLES[category], category=category
+            )
+            for item in (i for i in items if i["category"] == category):
+                CarePlanTask.objects.create(
+                    goal=goal,
+                    title=item["title"],
+                    instructions=item["instructions"],
+                    frequency=item["frequency"],
+                    times_per_week=item["times_per_week"],
+                )
+        draft.status = DraftStatus.APPROVED
+        draft.final_version = drafts.dump(items)
+        draft.change_summary = drafts.change_summary(
+            drafts.items_from_bundle(
+                json.loads(draft.ai_response).get("recommendation_bundle")
+            ),
+            items,
+        )
+        draft.training_consent = _consent_granted(rel.patient)
+        draft.finalised_at = timezone.now()
+        draft.save()
+        _audit(
+            psychologist_user,
+            AuditAction.UPDATE,
+            AuditResource.AI_DRAFT,
+            draft.pk,
+            rel.patient.user_id,
+            ip,
+        )
+        _changed(plan, psychologist_user, AuditAction.CREATE, plan.pk, ip)
+    return selectors.draft_detail(draft)
+
+
+def reject_draft(
+    *, psychologist_user, relationship_id, draft_id, reason, note="", ip=None
+):
+    """Reject a draft: nothing lands, the reason is kept as feedback."""
+    if reason not in RejectReason.values:
+        raise _invalid("reason", REJECT_REASON_REQUIRED)
+    rel = _current(psychologist_user, relationship_id)
+    with transaction.atomic():
+        draft = _locked_draft(rel, draft_id)
+        _open(draft)
+        draft.status = DraftStatus.REJECTED
+        draft.reject_reason = reason
+        draft.reject_note = note
+        draft.training_consent = _consent_granted(rel.patient)
+        draft.finalised_at = timezone.now()
+        draft.save()
+        _audit(
+            psychologist_user,
+            AuditAction.UPDATE,
+            AuditResource.AI_DRAFT,
+            draft.pk,
+            rel.patient.user_id,
+            ip,
+        )
+    return selectors.draft_detail(draft)
+
+
+def discard_draft(*, psychologist_user, relationship_id, draft_id, ip=None):
+    """Drop an open draft without feedback (a mistaken form, for example). It is
+    never used for training."""
+    rel = _current(psychologist_user, relationship_id)
+    with transaction.atomic():
+        draft = _locked_draft(rel, draft_id)
+        _open(draft)
+        draft.status = DraftStatus.DISCARDED
+        draft.finalised_at = timezone.now()
+        draft.save()
+        _audit(
+            psychologist_user,
+            AuditAction.DELETE,
+            AuditResource.AI_DRAFT,
+            draft.pk,
+            rel.patient.user_id,
+            ip,
+        )
+
+
+def get_draft(*, psychologist_user, relationship_id, draft_id, ip=None):
+    rel = _current(psychologist_user, relationship_id)
+    with transaction.atomic():
+        draft = AIDraft.objects.filter(
+            pk=draft_id, patient=rel.patient, psychologist=rel.psychologist
+        ).first()
+        if draft is None:
+            raise NotFound()
+        _audit(
+            psychologist_user,
+            AuditAction.VIEW,
+            AuditResource.AI_DRAFT,
+            draft.pk,
+            rel.patient.user_id,
+            ip,
+        )
+    return selectors.draft_detail(draft)
+
+
+def list_drafts(*, psychologist_user, relationship_id, ip=None):
+    rel = _current(psychologist_user, relationship_id)
+    with transaction.atomic():
+        found = list(
+            AIDraft.objects.filter(
+                patient=rel.patient, psychologist=rel.psychologist
+            )
+        )
+        _audit(
+            psychologist_user,
+            AuditAction.VIEW,
+            AuditResource.AI_DRAFT,
+            "",
+            rel.patient.user_id,
+            ip,
+        )
+    return [selectors.draft_summary(d) for d in found]
+
+
+# --- patient: separate consent for training use -------------------------------
+
+
+def set_training_consent(*, patient_profile, granted, ip=None):
+    """Grant or withdraw the separate permission to use finalised drafts to
+    improve the model. Withdrawing also removes the patient's finalised drafts
+    from any future export. Nothing about receiving recommendations changes."""
+    now = timezone.now()
+    with transaction.atomic():
+        consent, _ = TrainingConsent.objects.select_for_update().get_or_create(
+            patient=patient_profile
+        )
+        if granted and not consent.granted:
+            consent.granted_at, consent.withdrawn_at = now, None
+        elif not granted and consent.granted:
+            consent.withdrawn_at = now
+        consent.granted = granted
+        consent.wording_version = drafts.CONSENT_VERSION
+        consent.updated_at = now
+        consent.save()
+        if not granted:
+            AIDraft.objects.filter(patient=patient_profile).update(
+                training_consent=False
+            )
+        _audit(
+            patient_profile.user,
+            AuditAction.UPDATE,
+            AuditResource.AI_DRAFT,
+            "consent",
+            patient_profile.user_id,
+            ip,
+        )
+    return selectors.training_consent(patient_profile)

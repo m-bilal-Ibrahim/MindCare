@@ -104,3 +104,122 @@ Psychologist-facing only: never show any of this to a patient.
 
 ## Merge order
 Merge `web/ai-recommendations` right after this backend PR is deployed.
+
+---
+
+# Part 2 (6.6): AI drafts for a patient, approved into the care plan
+
+Decisions: `docs/decisions.md` (2026-12-08). The stateless endpoint above is unchanged and
+still useful as a scratch assessment. Everything below is **psychologist-facing (Web)**
+except the consent switch, which is the patient's (App). **The patient never receives a draft
+or any AI text**: they only see the care-plan goals and tasks created when you approve.
+
+## Psychologist (MindCare Web)
+
+Base: `/api/v1/recommendations/psychologist/patients/{relationship_id}/ai-drafts/`
+(`relationship_id` is the id from the current-patients list, as for the care plan). Approved,
+active psychologists only; not your current patient → 404; every read and write is audited.
+
+| Method | Path | What |
+|---|---|---|
+| POST | `` | Generate a draft. Body: the AI form **without `Age`** (the backend uses the patient's date of birth). 201 → draft detail |
+| GET | `` | Every draft for this patient (id, status, predicted class, tier, dates), newest first |
+| GET | `{id}/` | Detail: `assessment` (the AI's answer, same shape as the scratch endpoint), `input`, `suggested_items` (never changes), `items` (your edit), `final_items`, `change_summary`, `reject_reason` |
+| PATCH | `{id}/` | `{"items": [...]}` replaces the current items (edit, drop, add). Open drafts only |
+| POST | `{id}/approve/` | No body. Lands one care-plan goal per category and one task per item |
+| POST | `{id}/reject/` | `{"reason": "...", "note": "..."}`; `reason` required, `note` optional (10-500 characters) |
+| DELETE | `{id}/` | Discard an open draft (e.g. wrong form). 204 |
+
+Statuses: `draft`, `approved`, `rejected`, `discarded`, `expired` (30 days). One open draft per
+patient at a time.
+
+```json
+POST .../ai-drafts/   (no "Age")
+{"Sleep Hours": 8.2, "Physical Activity (hrs/week)": 5.5, "cups_of_coffee": 1, "cups_of_tea": 0,
+ "energy_drinks": 0, "cans_of_soda": 0, "pss_uncontrollable": 0, "pss_confident": 3,
+ "pss_going_your_way": 4, "pss_difficulties_piling_up": 0, "Heart Rate (bpm)": 68,
+ "Breathing Rate (breaths/min)": 14, "Therapy Sessions (per month)": 0, "Diet Quality (1-10)": 9,
+ "Occupation": "Teacher", "Family History of Anxiety": "No"}
+→ 201 {"id": 7, "status": "draft", "assessment": {...}, "input": {..., "Age": 31},
+       "suggested_items": [{"category": "exercise", "title": "Walking 30 min/day",
+         "instructions": "", "frequency": "daily", "times_per_week": null}, ...],
+       "items": [...same as suggested...], "final_items": null, "change_summary": null, ...}
+
+PATCH .../ai-drafts/7/
+{"items": [{"category": "exercise", "title": "Walking 30 min/day", "frequency": "weekly",
+            "times_per_week": 4},
+           {"category": "sleep", "title": "In bed by 22:30", "instructions": "Phone away from the bed.",
+            "frequency": "daily"}]}
+```
+
+Item fields: `category` (`exercise`, `sleep`, `diet`), `title` (3-120), `instructions` (optional, 10-1000),
+`frequency` (`once`/`daily`/`weekly`), `times_per_week` (1-7, weekly only). Every AI item starts
+`daily`: the AI never says how often, so show that as something to review. At most 10 items per
+category, 30 in total. Approval needs at least one item.
+
+**Show first:** the `assessment.caveat`; label the tier "Estimated, not predicted"; the class is
+self-rated **social** anxiety. After approval, send the psychologist to the care-plan editor, where
+the new goals ("Exercise", "Sleep schedule", "Nutrition") and tasks appear and can be refined.
+
+### Errors
+
+| Status | Body | When |
+|---|---|---|
+| 400 | `{"<key>": ["<message>"]}` | Invalid form; `Age` sent (`This field can't be set.`); bad items |
+| 400 | `{"non_field_errors": ["AI recommendations aren't available for this patient: there is no date of birth on file. ..."]}` | No date of birth, or the patient isn't 18-49 today: **no AI call was made**. Say why, and offer the care-plan editor |
+| 400 | `{"non_field_errors": ["This patient already has an open AI draft. ..."]}` | Approve, reject or discard the open one first |
+| 400 | `{"non_field_errors": ["This draft has expired. Generate a new one."]}` / `["This draft is no longer open."]` | Acting on a closed or expired draft |
+| 400 | `{"non_field_errors": [...]}` | Approval blocked by care-plan limits (10 active goals, 30 active tasks) |
+| 400 | `{"detail": "<the AI's explanation>"}` | The AI refused the input |
+| 403 / 404 / 429 | `{"detail": ...}` | Not a psychologist / not your current patient / more than 20 generations a minute |
+| 503 | `{"detail": "The AI service is waking up. Please try again in a minute."}` | AI asleep: retry |
+
+## Patient (MindCare App): training-use consent
+
+`GET` / `PUT /api/v1/recommendations/patient/ai-training-consent/` (patients only).
+
+```json
+GET → {"granted": false, "granted_at": null, "withdrawn_at": null, "wording_version": 1,
+       "wording": "Allow MindCare to use the AI recommendations written for you, ..."}
+PUT {"granted": true}  → the same object, granted: true
+```
+
+Put it in privacy settings as its **own switch, off by default**, with the returned `wording`
+shown as is. It must **not** be bundled with anything else, and the app must say that care is the
+same either way. Withdrawing is allowed at any time. The psychologist never sees this setting.
+
+## Learning export (backend owner)
+
+`python manage.py export_ai_training_triples --output triples.jsonl` writes one de-identified
+JSON object per consented, approved or rejected draft: `input`, `ai_response`, `suggested_items`,
+`outcome`, `final_items`, `change_summary`, `reject_reason`, `finalised_month`. Run locally by hand;
+keep the file private (it is health data). Retraining is not part of this module.
+
+## Ready-to-send prompts
+
+**To the AI member:**
+> MindCare backend 6.6 is built on branch `claude/ai-recommendations-f2b183`. For each patient the
+> backend now calls your `/patient-summary` once per draft, sending the same 17 inputs (plus optional
+> Gender and Alcohol) with `Age` computed from the patient's date of birth, only for ages 18-49 (your
+> supported range). It stores your response exactly as returned and turns `recommendation_bundle` into
+> editable items by splitting each block on `;`. Please (1) keep the response fields and the `;`
+> layout stable, or tell me before changing them; (2) tell me whether a block may ever contain `;`
+> inside one item; (3) say what format you want for training data. The export is JSON lines with
+> `input`, `ai_response`, the psychologist's `final_items` and counts of accepted / edited / dropped /
+> added items, only for patients who consented. Retraining and versioning are not decided yet.
+
+**To the Web member (Malaika):**
+> Backend 6.6 is ready: `docs/handoff/ai-recommendations.md`, "Part 2". On the patient's page, add an
+> "AI draft" flow for a current patient: the existing AI form without the Age field -> POST
+> `.../ai-drafts/` -> review screen (caveat first, "Estimated, not predicted", suggested items as an
+> editable list with category, title, instructions, frequency, times per week) -> PATCH to save edits,
+> then Approve or Reject (reason required). Show the 400 messages when the patient has no date of
+> birth or isn't 18-49 (no AI is called; point to the care-plan editor), and when a draft is already
+> open. After approving, link to the care plan, where the new goals and tasks appear. Never show any
+> of this to a patient. Use the same validation messages as `docs/validation-rules.md`.
+
+**To the App member (Malaika):**
+> Backend 6.6 adds one patient screen only: a privacy switch "Help improve the AI" using GET/PUT
+> `/api/v1/recommendations/patient/ai-training-consent/`. Off by default, show the returned `wording`
+> as is, make clear that care is the same either way and that it can be withdrawn any time. The
+> approved AI suggestions arrive as ordinary care-plan goals and tasks, so no AI screen is needed.

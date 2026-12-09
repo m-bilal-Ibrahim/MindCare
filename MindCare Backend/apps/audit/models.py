@@ -38,6 +38,7 @@ class AuditResource(models.TextChoices):
     MESSAGE = "message", "Message"
     CARE_PLAN = "care_plan", "Care plan"
     CARE_PLAN_COMPLETION = "care_plan_completion", "Care plan completion"
+    AI_DRAFT = "ai_draft", "AI draft"
     JOURNAL_ENTRY = "journal_entry", "Journal entry"
     PATIENT_REPORT = "patient_report", "Patient report"
     # 6.8 community support
