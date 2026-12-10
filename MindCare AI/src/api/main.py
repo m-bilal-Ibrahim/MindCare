@@ -13,6 +13,7 @@ Run with: uvicorn src.api.main:app --reload
 
 from __future__ import annotations
 
+import math
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -20,8 +21,10 @@ from typing import Literal
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.inference.confidence import confidence_label
@@ -228,6 +231,25 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     preprocessor_loaded: bool
     label_encoder_loaded: bool
+
+
+def _json_safe(value: object) -> object:
+    """Write NaN/Infinity as text: JSON has no such numbers, so encoding them raises."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's default 422, except that its echoed `input` is made JSON-safe first. Without this,
+    a request with NaN or Infinity in an integer field (e.g. "Age": Infinity) is rejected by the
+    schema but then crashes with a 500 while writing that rejection."""
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
 
 
 @app.get("/form", include_in_schema=False)

@@ -24,7 +24,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import app, estimate_caffeine_mg
-from src.inference.input_validation import InputValidationError
+from src.inference.input_validation import InputValidationError, validate_patient
 from src.inference.predict_single import EXAMPLE_PATIENTS
 from src.inference.stress_scale import PSS_FIELDS, estimate_stress_level
 
@@ -363,6 +363,35 @@ def test_age_out_of_range_is_rejected(client: TestClient) -> None:
     print(f"status: {response.status_code}")
     print(json.dumps(response.json(), indent=2))
     assert response.status_code == 422
+
+
+NUMBER_FIELDS = [
+    "Age", "Sleep Hours", "Physical Activity (hrs/week)", "Heart Rate (bpm)",
+    "Breathing Rate (breaths/min)", "Therapy Sessions (per month)", "Diet Quality (1-10)",
+    "cups_of_coffee", "pss_confident", "Alcohol Consumption (drinks/week)",
+]
+
+
+@pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("field", NUMBER_FIELDS)
+def test_non_finite_number_is_rejected(client: TestClient, field: str, value: float, path: str) -> None:
+    """NaN fails every comparison, so it used to pass the plausibility check and get a prediction
+    (Low, not flagged). The JSON literals NaN/Infinity are sent as raw text: json.dumps writes them,
+    and the client's own encoder would refuse to."""
+    if path == "/predict" and field == "Alcohol Consumption (drinks/week)":
+        pytest.skip("/predict ignores this /patient-summary-only field")
+    body = json.dumps({**SUMMARY_WITH_EXTRAS, field: value})
+    response = client.post(path, content=body, headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+    response.json()  # the 422 body itself must be valid JSON (it used to crash with a 500)
+
+
+def test_validate_patient_rejects_nan_directly() -> None:
+    patient = {k: v for k, v in EXAMPLE_PATIENTS["clearly_low_risk"].items() if not k.startswith("pss_")}
+    patient["Stress Level (1-10)"] = 2
+    with pytest.raises(InputValidationError, match="not a finite number"):
+        validate_patient({**patient, "Heart Rate (bpm)": float("nan")})
 
 
 @pytest.mark.parametrize("age", [0, 16, 17])
