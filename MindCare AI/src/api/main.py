@@ -13,6 +13,7 @@ Run with: uvicorn src.api.main:app --reload
 
 from __future__ import annotations
 
+import hashlib
 import math
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -31,7 +32,7 @@ from src.inference.confidence import confidence_label
 from src.inference.input_validation import ALL_FEATURES, InputValidationError, validate_patient
 from src.inference.stress_scale import PSS_FIELDS, PSS_ITEM_MAX, PSS_ITEM_MIN, estimate_stress_level
 from src.inference.template_advice import CAVEAT as SUMMARY_CAVEAT
-from src.inference.template_advice import estimate_tier, render
+from src.inference.template_advice import TEMPLATE_VERSION, estimate_tier, render
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,6 +105,16 @@ def estimate_caffeine_mg(cups_of_coffee: int, cups_of_tea: int, energy_drinks: i
         + cans_of_soda * SODA_MG_PER_CAN
     )
 
+
+def model_version() -> str:
+    """Name plus the first 8 hex digits of the served files' SHA-256, so it changes whenever any of
+    them does, with nothing to bump by hand. Covers the model only, not thresholds or safety rules."""
+    digest = hashlib.sha256()
+    for path in (PREPROCESSOR_PATH, MODEL_PATH, LABEL_ENCODER_PATH):
+        digest.update(path.read_bytes())
+    return f"11feature_v2_xgb-{digest.hexdigest()[:8]}"
+
+
 # Populated once at startup (see `lifespan` below) - never reloaded per-request.
 ml_artifacts: dict[str, object] = {}
 
@@ -116,6 +127,7 @@ async def lifespan(app: FastAPI):
     class_names = list(ml_artifacts["label_encoder"].classes_)
     ml_artifacts["class_names"] = class_names
     ml_artifacts["high_index"] = class_names.index("High")
+    ml_artifacts["model_version"] = model_version()
     yield
     ml_artifacts.clear()
 
@@ -224,6 +236,7 @@ class PredictionResponse(BaseModel):
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
     borderline_between: list[str] | None
+    model_version: str
 
 
 class HealthResponse(BaseModel):
@@ -347,6 +360,7 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
         estimated_stress_level=stress_level,
         # Model flag only: a sleep-forced flag is not evidence of "possible High".
         **confidence_label(probability_by_class, predicted_class, model_review_flag),
+        model_version=ml_artifacts["model_version"],
     )
 
 
@@ -385,9 +399,11 @@ class PatientSummaryResponse(BaseModel):
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
     borderline_between: list[str] | None
+    model_version: str
     estimated_severity_tier: Literal["Minimal (1-2)", "Mild (3-4)", "Moderate (5-6)", "High (7-8)", "Severe (9-10)"]
     severity_tier_basis: SeverityTierBasis
     recommendation_bundle: RecommendationBundle
+    template_version: str
 
 
 @app.post("/patient-summary", response_model=PatientSummaryResponse)
@@ -415,4 +431,5 @@ def patient_summary(request: PatientSummaryRequest) -> PatientSummaryResponse:
         severity_tier_basis=SeverityTierBasis(
             method=tier["basis"], share_of_matching_patients=tier["share"], matching_patients=tier["n"]),
         recommendation_bundle=RecommendationBundle(**bundle),
+        template_version=TEMPLATE_VERSION,
     )

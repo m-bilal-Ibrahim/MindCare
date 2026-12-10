@@ -18,6 +18,8 @@ Run with: pytest tests/test_api.py -s -v
 
 from __future__ import annotations
 
+import hashlib
+import itertools
 import json
 
 import pytest
@@ -27,6 +29,7 @@ from src.api.main import app, estimate_caffeine_mg
 from src.inference.input_validation import InputValidationError, validate_patient
 from src.inference.predict_single import EXAMPLE_PATIENTS
 from src.inference.stress_scale import PSS_FIELDS, estimate_stress_level
+from src.inference.template_advice import TEMPLATE_VERSION, TIERS, estimate_tier, render
 
 
 @pytest.fixture(scope="module")
@@ -606,3 +609,35 @@ def test_confidence_label_matches_report_on_validation() -> None:
     assert round(float(correct[confident].mean()), 4) == 0.8530
     assert round(float(correct[~confident].mean()), 4) == 0.6792
     assert int(((y == 2) & confident & (pred != 2)).sum()) == 7
+
+
+def _every_bundle() -> list[dict[str, str]]:
+    """Every template branch: each tier and gender, sleep on/off target, caffeine and alcohol slots."""
+    return [render(tier, gender, sleep, caffeine, alcohol) for tier, gender, sleep, caffeine, alcohol in itertools.product(
+        TIERS, [None, "Female", "Male", "Other"], [2.0, 9.0], [95, 285], [None, 0, 2.5, 6])]
+
+
+def test_bundle_blocks_split_cleanly_on_semicolons() -> None:
+    """The contract MindCare Backend relies on: "; " between items, never ";" inside one, and at
+    most 10 items per block (its cap; the rest would be dropped silently)."""
+    for bundle in _every_bundle():
+        for block in bundle.values():
+            items = block.split(";")
+            assert [item.strip() for item in items] == block.split("; ")
+            assert all(item.strip() for item in items)
+            assert len(items) <= 10
+
+
+def test_template_version_is_bumped_with_the_output() -> None:
+    tiers = [estimate_tier(label, stress) for label in ("Low", "Medium", "High") for stress in range(1, 11)]
+    output = json.dumps([_every_bundle(), tiers], sort_keys=True)
+    assert (TEMPLATE_VERSION, hashlib.sha256(output.encode()).hexdigest()[:12]) == ("1", "bf895a10db30"), (
+        "The recommendation output changed: bump TEMPLATE_VERSION, then update this pair.")
+
+
+def test_responses_carry_versions(client: TestClient) -> None:
+    prediction = client.post("/predict", json=API_PATIENTS["clearly_low_risk"]).json()
+    summary = client.post("/patient-summary", json=API_PATIENTS["clearly_low_risk"]).json()
+    assert prediction["model_version"] == summary["model_version"] == "11feature_v2_xgb-18087e13"
+    assert summary["template_version"] == TEMPLATE_VERSION
+    assert "template_version" not in prediction

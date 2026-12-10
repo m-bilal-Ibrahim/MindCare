@@ -28,6 +28,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_PATH = ROOT / "data" / "processed" / "recommendation_templates.json"
 
+# Bump when the bundle text, its slot wording or the tier lookup changes. A test pins the output,
+# so a change without a bump fails. MindCare Backend splits each block on ";" into items, at most 10
+# per block: keep ";" out of items, and tell the backend before adding an 11th.
+TEMPLATE_VERSION = "1"
+
 TIERS = ["Minimal (1-2)", "Mild (3-4)", "Moderate (5-6)", "High (7-8)", "Severe (9-10)"]
 # Representative Anxiety Level per 3-class label, used only when a (label, stress)
 # combination never occurred in the data: the midpoint of the label's 1-3 / 4-6 / 7-10 range.
