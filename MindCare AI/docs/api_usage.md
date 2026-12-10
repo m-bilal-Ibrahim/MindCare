@@ -11,6 +11,9 @@ this service may reach a patient without psychologist review. The service itself
 of a patient-facing UI or a review workflow — the calling backend is responsible for routing
 every prediction through psychologist review before any patient sees it.
 
+`POST /chat` is the one endpoint whose answer is meant for patients. It is separate from the model and
+never uses a prediction.
+
 ## Running the service
 
 ```bash
@@ -438,6 +441,48 @@ answers 3/1/1/3, plus `"Gender": "Female"` and `"Alcohol Consumption (drinks/wee
 
 Without `Gender` and `Alcohol Consumption`, the same request returns the same fields, and `nutrition`
 reads `Protein: not provided (needs Gender); ... Alcohol: not provided (needs Alcohol Consumption)`.
+
+## `POST /chat`
+
+"Aida", the supportive chat assistant, for the MindCare backend only. Aida is an AI, not a psychologist.
+It never uses the anxiety model. Source: [`src/chat/assistant.py`](../src/chat/assistant.py).
+
+Header: `X-Service-Token`, equal to the service's `AI_SERVICE_TOKEN`.
+
+**Request:**
+```json
+{
+  "messages": [{"role": "user", "text": "I can't sleep."}],
+  "tone": "gentle",
+  "context": {"has_psychologist": true, "country": "PK"}
+}
+```
+- `messages`: 1-10 items, oldest first; `role` is `user` or `assistant`; `text` is 1-4000 characters.
+- `tone`: `gentle`, `direct`, `playful` or `analytical`.
+- `country`: text or `null`.
+
+**Response — 200:**
+```json
+{"reply": "…", "safety": "none", "suggestions": ["wellness:sleep", "psychologist"]}
+```
+- `reply`: at most 1200 characters.
+- `safety`: `none`, `concern` or `crisis`.
+- `suggestions`: at most 2 of `wellness:nutrition`, `wellness:exercise`, `wellness:yoga`,
+  `wellness:stress_reduction`, `wellness:mindfulness`, `wellness:relaxation`, `wellness:sleep`,
+  `psychologist`, `check_in`, `journal`, `sos`.
+
+| Status | Meaning |
+|---|---|
+| 200 | A reply, a safety label and up to 2 suggestions |
+| 401 | Missing or wrong token |
+| 422 | Bad body. The answer never repeats the message text |
+| 503 | Not configured, the provider failed, or the model gave two unusable answers |
+
+- `safety` is the language model's own judgement, not a validated screening tool. It can be wrong. SOS
+  must stay reachable in the app whatever the label says.
+- `country` is accepted but not sent to the provider, because replies never name local services.
+- Message text is never stored or logged here, only status codes and timings.
+- Both attempts share a 30-second limit.
 
 ## Known limitations to be aware of when integrating
 

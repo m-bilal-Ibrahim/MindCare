@@ -129,11 +129,12 @@ Contains the AI/ML work, including:
   `MindCare AI/reports/recommendation_mapping_investigation.md`)
 * inference
 * AI services
+* the patient chat assistant's AI endpoint (`POST /chat`, §14)
 * model evaluation
 * AI-specific experimentation
 
-The emergency/SOS mechanism (§27) and the AI chat assistants (§14) are not part of MindCare AI's
-current deliverables.
+The emergency/SOS mechanism (§27) and the psychologist-side AI assistant (§14) are not part of MindCare
+AI's current deliverables. The patient chat assistant's AI endpoint is, since 2026-12-11.
 
 ### MindCare App
 
