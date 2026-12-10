@@ -20,7 +20,6 @@ from apps.recommendations.models import (
     AIDraft,
     CarePlan,
     CarePlanTask,
-    DraftStatus,
     TrainingConsent,
 )
 from apps.relationships.selectors import patient_current
@@ -185,7 +184,9 @@ class CreateDraftTests(DraftTestCase):
         self.assertTrue(
             AccessLog.objects.filter(resource_type=AuditResource.AI_DRAFT).exists()
         )
-        self.assertFalse(Notification.objects.filter(recipient=self.patient.user).exists())
+        self.assertFalse(
+            Notification.objects.filter(recipient=self.patient.user).exists()
+        )
 
     def test_one_open_draft_per_pair(self):
         self.create()
@@ -319,9 +320,7 @@ class ReviewTests(DraftTestCase):
         data = self.create()
         from apps.recommendations.models import CarePlanGoal
 
-        plan = CarePlan.objects.create(
-            patient=self.patient, psychologist=self.psych
-        )
+        plan = CarePlan.objects.create(patient=self.patient, psychologist=self.psych)
         for n in range(9):
             CarePlanGoal.objects.create(
                 plan=plan, title=f"Goal number {n}", category="other"

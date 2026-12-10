@@ -710,9 +710,7 @@ def _check_items(items):
         raise _invalid("items", TOO_MANY_ITEMS)
 
 
-def update_draft_items(
-    *, psychologist_user, relationship_id, draft_id, items, ip=None
-):
+def update_draft_items(*, psychologist_user, relationship_id, draft_id, items, ip=None):
     """Replace the proposed items with the psychologist's edits."""
     rel = _current(psychologist_user, relationship_id)
     with transaction.atomic():
@@ -742,7 +740,9 @@ def approve_draft(*, psychologist_user, relationship_id, draft_id, ip=None):
         items = json.loads(draft.items)
         if not items:
             raise _invalid("non_field_errors", NEED_ITEM)
-        categories = [c for c in drafts.CATEGORIES if any(i["category"] == c for i in items)]
+        categories = [
+            c for c in drafts.CATEGORIES if any(i["category"] == c for i in items)
+        ]
         plan = _plan(rel, create=True)
         active_goals = plan.goals.filter(status=GoalStatus.ACTIVE).count()
         if active_goals + len(categories) > MAX_ACTIVE_GOALS:
@@ -854,9 +854,7 @@ def list_drafts(*, psychologist_user, relationship_id, ip=None):
     rel = _current(psychologist_user, relationship_id)
     with transaction.atomic():
         found = list(
-            AIDraft.objects.filter(
-                patient=rel.patient, psychologist=rel.psychologist
-            )
+            AIDraft.objects.filter(patient=rel.patient, psychologist=rel.psychologist)
         )
         _audit(
             psychologist_user,

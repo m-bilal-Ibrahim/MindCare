@@ -272,9 +272,7 @@ class TrainingConsent(models.Model):
         related_name="training_consent",
     )
     granted = models.BooleanField(default=False)
-    wording_version = models.PositiveSmallIntegerField(
-        default=TRAINING_CONSENT_VERSION
-    )
+    wording_version = models.PositiveSmallIntegerField(default=TRAINING_CONSENT_VERSION)
     granted_at = models.DateTimeField(null=True, blank=True)
     withdrawn_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(default=timezone.now)

@@ -4,15 +4,43 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('audit', '0012_alter_accesslog_resource_type'),
+        ("audit", "0012_alter_accesslog_resource_type"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='accesslog',
-            name='resource_type',
-            field=models.CharField(choices=[('patient_identity', 'Patient identity'), ('mental_health_history', 'Mental health history'), ('credential_document', 'Credential document'), ('report_description', 'Report description'), ('emergency_contact', 'Emergency contact'), ('sos_event', 'SOS event'), ('mood_check_in', 'Mood check-in'), ('appointment', 'Appointment'), ('therapy_note', 'Therapy note'), ('progress_summary', 'Progress summary'), ('notification', 'Notification'), ('message', 'Message'), ('care_plan', 'Care plan'), ('care_plan_completion', 'Care plan completion'), ('ai_draft', 'AI draft'), ('journal_entry', 'Journal entry'), ('patient_report', 'Patient report'), ('community_application', 'Community creator application'), ('community_post', 'Community post'), ('community_comment', 'Community comment'), ('community_activity', 'Community activity'), ('community_report', 'Community content report'), ('community_case', 'Community moderation case'), ('payment', 'Payment'), ('reward_correction', 'Reward points correction')], max_length=40),
+            model_name="accesslog",
+            name="resource_type",
+            field=models.CharField(
+                choices=[
+                    ("patient_identity", "Patient identity"),
+                    ("mental_health_history", "Mental health history"),
+                    ("credential_document", "Credential document"),
+                    ("report_description", "Report description"),
+                    ("emergency_contact", "Emergency contact"),
+                    ("sos_event", "SOS event"),
+                    ("mood_check_in", "Mood check-in"),
+                    ("appointment", "Appointment"),
+                    ("therapy_note", "Therapy note"),
+                    ("progress_summary", "Progress summary"),
+                    ("notification", "Notification"),
+                    ("message", "Message"),
+                    ("care_plan", "Care plan"),
+                    ("care_plan_completion", "Care plan completion"),
+                    ("ai_draft", "AI draft"),
+                    ("journal_entry", "Journal entry"),
+                    ("patient_report", "Patient report"),
+                    ("community_application", "Community creator application"),
+                    ("community_post", "Community post"),
+                    ("community_comment", "Community comment"),
+                    ("community_activity", "Community activity"),
+                    ("community_report", "Community content report"),
+                    ("community_case", "Community moderation case"),
+                    ("payment", "Payment"),
+                    ("reward_correction", "Reward points correction"),
+                ],
+                max_length=40,
+            ),
         ),
     ]

@@ -24,7 +24,9 @@ class DraftAPITests(APITestCase):
         self.psych = make_psychologist()
         self.patient = in_care(self.psych)
         self.rel = patient_current(patient_user=self.patient.user)
-        self.base = f"/api/v1/recommendations/psychologist/patients/{self.rel.pk}/ai-drafts/"
+        self.base = (
+            f"/api/v1/recommendations/psychologist/patients/{self.rel.pk}/ai-drafts/"
+        )
         self.client.force_authenticate(self.psych.user)
 
     def tearDown(self):

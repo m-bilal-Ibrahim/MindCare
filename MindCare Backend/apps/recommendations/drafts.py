@@ -8,12 +8,16 @@
 import json
 import re
 
-from apps.ai.api.serializers import AGE_MAX, AGE_MIN  # the AI's supported ages
+from apps.ai.api import serializers as ai_form
 from apps.recommendations.models import (
     TITLE_MAX,
-    TRAINING_CONSENT_VERSION as CONSENT_VERSION,
+    TRAINING_CONSENT_VERSION,
     TaskFrequency,
 )
+
+# The age gate matches the AI's supported range (apps/ai/api/serializers.py).
+AGE_MIN, AGE_MAX = ai_form.AGE_MIN, ai_form.AGE_MAX
+CONSENT_VERSION = TRAINING_CONSENT_VERSION
 
 # bundle key -> care-plan goal category
 BUNDLE_CATEGORIES = {
