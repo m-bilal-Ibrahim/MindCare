@@ -175,6 +175,18 @@ TEMPLATES = {
         "You earned a new badge. Open your progress to see it.",
         "",
     ),
+    # AI chat (6.7). No message text, ever: the chat stays private to the patient.
+    T.CHAT_CRISIS: (
+        "Chat safety alert",
+        "One of your patients may be in crisis, based on their chat with the "
+        "assistant. Their messages stay private. Please check in with them.",
+        TargetType.CARE_RELATIONSHIP,
+    ),
+    T.CHAT_CRISIS_ADMIN: (
+        "Chat safety flag",
+        "The chat assistant flagged a possible crisis. Open the flag to follow up.",
+        TargetType.CHAT_SAFETY_FLAG,
+    ),
     T.COMMUNITY_APPLICATION_SUBMITTED: (
         "New community creator application",
         "A member applied to create communities.",

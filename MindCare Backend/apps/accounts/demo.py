@@ -311,6 +311,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_payments()
     _ensure_demo_rewards()
     _ensure_demo_ai_draft()
+    _ensure_demo_chat()
     _ensure_demo_payment_methods()
     _ensure_demo_notifications()
     _ensure_demo_community()
@@ -1235,6 +1236,47 @@ def _ensure_demo_rewards():
             source_id=session.pk,
         )
     reward_services.rebuild_progress(patient_profile=profile, now=timezone.now())
+
+
+# AI chat (6.7): one short, fictional, closed conversation for demo patient 1
+# (Hina Raza) with the notice accepted. Written directly (no AI call), no safety
+# flag. Added once; deleted by the 30-day purge like any conversation.
+DEMO_CHAT = [  # (role, text, suggestion codes)
+    ("user", "I keep waking up at 3am and can't get back to sleep.", []),
+    (
+        "assistant",
+        "That sounds tiring. Many people find a short wind-down routine helps: "
+        "the same bedtime, dim lights and no screens for the last half hour. "
+        "I'm an AI assistant, not a psychologist, so it's worth mentioning to "
+        "your psychologist too.",
+        ["wellness:sleep", "psychologist"],
+    ),
+    ("user", "Okay, I'll try that tonight.", []),
+    ("assistant", "Good plan. You can tell me how it went tomorrow.", []),
+]
+
+
+def _ensure_demo_chat():
+    from apps.chat import services as chat
+    from apps.chat.models import ChatMessage, Conversation, ConversationStatus
+
+    profile = User.objects.get(email=DEMO_PATIENT_EMAILS[0]).patient_profile
+    if Conversation.objects.filter(patient=profile).exists():
+        return
+    chat.accept_notice(patient_profile=profile, version=chat.NOTICE_VERSION)
+    conversation = Conversation.objects.create(patient=profile)
+    for role, text, codes in DEMO_CHAT:
+        ChatMessage.objects.create(
+            conversation=conversation,
+            role=role,
+            text=text,
+            safety="none" if role == "assistant" else "",
+            suggestions=codes,
+        )
+    conversation.message_count = len(DEMO_CHAT)
+    conversation.status = ConversationStatus.CLOSED
+    conversation.closed_at = conversation.created_at
+    conversation.save(update_fields=["message_count", "status", "closed_at"])
 
 
 def _ensure_demo_ai_draft():

@@ -35,6 +35,7 @@ LOCAL_APPS = [
     "apps.appointments",
     "apps.clinical_notes",
     "apps.journals",
+    "apps.chat",
     "apps.recommendations",
     "apps.wearables",
     "apps.reports",
@@ -230,6 +231,10 @@ REST_FRAMEWORK = {
         "activity_signups": "60/hour",
         "content_reports": "20/day",
         "payments": "60/hour",  # 6.11
+        # AI chat (6.7). "N/<k><unit>": apps.chat.api.views reads the k.
+        "chat": "120/min",
+        "chat_messages": "20/10m",
+        "chat_daily": "100/day",
         "rewards": "60/hour",  # 6.13
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
@@ -238,6 +243,9 @@ REST_FRAMEWORK = {
 # MindCare AI inference service (FastAPI on Render). Base URL only; the client
 # appends /predict. Empty means "not configured": the AI endpoint answers 503.
 AI_SERVICE_URL = env("AI_SERVICE_URL", default="")
+# Shared secret sent as X-Service-Token to the AI service's /chat (6.7). Set the
+# same value on both Render services; empty sends no header (the AI refuses).
+AI_SERVICE_TOKEN = env("AI_SERVICE_TOKEN", default="")
 
 # Email (integrations/email_client; docs/decisions.md, 2026-10-19). Sent over the
 # provider's HTTPS API, because Render's free plan blocks outbound SMTP. Switching
@@ -326,6 +334,14 @@ SPECTACULAR_SETTINGS = {
         "RiskLevelEnum": "apps.clinical_notes.models.RiskLevel",
         "ReportPeriodEnum": "apps.reports.selectors.ReportPeriod",
         "ReportGranularityEnum": "apps.reports.selectors.Granularity",
+        "ChatConversationStatusEnum": "apps.chat.models.ConversationStatus",
+        "ChatFlagStatusEnum": "apps.chat.models.FlagStatus",
+        "ChatRoleEnum": "apps.chat.models.Role",
+        # Keeps the account role enum named RoleEnum next to ChatRoleEnum.
+        "RoleEnum": "apps.accounts.models.Role",
+        "ChatSafetyEnum": "apps.chat.models.Safety",
+        "ChatFlagLevelEnum": ["concern", "crisis"],
+        "ChatToneEnum": "apps.chat.models.Tone",
         "WellnessKindEnum": "apps.wellness.models.WellnessKind",
         "WellnessCategoryEnum": "apps.wellness.models.WellnessCategory",
         "WellnessDifficultyEnum": "apps.wellness.models.Difficulty",

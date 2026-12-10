@@ -50,6 +50,10 @@ class AuditResource(models.TextChoices):
     COMMUNITY_CASE = "community_case", "Community moderation case"
     PAYMENT = "payment", "Payment"  # 6.11
     REWARD_CORRECTION = "reward_correction", "Reward points correction"  # 6.13
+    # 6.7 AI chat
+    CHAT_CONVERSATION = "chat_conversation", "Chat conversation"
+    CHAT_MESSAGE = "chat_message", "Chat message"
+    CHAT_SAFETY_FLAG = "chat_safety_flag", "Chat safety flag"
 
 
 class AppendOnlyQuerySet(models.QuerySet):

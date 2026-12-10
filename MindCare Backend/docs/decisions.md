@@ -2000,3 +2000,52 @@ separate training consent, age gate) and the 2026-10-07 "age range mismatch".**
 auto-prefilling the form from check-ins (mapping rules to invent); approving whole text blocks (no
 trackable tasks); an export endpoint for the AI service (a data-leaving path before retraining is
 designed); keeping an "ai_used = false" record for ineligible patients (a row with no data).
+
+## 2026-12-11 - 6.7 AI chat assistance: a patient assistant that never replaces the psychologist
+**Decision (16 interview answers, all recommended; plan:
+`docs/superpowers/plans/2026-12-11-ai-chat.md`; handoff: `docs/handoff/ai-chat.md`). Settles the
+6.12 "chatbot trigger deferred to 6.7" note.**
+- **Where (Q1, Q15):** the AI service gets `POST /chat` and owns the system prompt, the provider call
+  and the safety label; the backend owns login, storage, limits, SOS and links. Calls carry
+  `X-Service-Token` (`AI_SERVICE_TOKEN`, the same on both Render services). Backend client: stdlib,
+  no new package.
+- **Provider (Q2):** Groq free tier, an open Llama-class model, **zero data retention switched on**.
+  Gemini's free tier was rejected: Google may use free-tier prompts to improve products and have
+  people read them. The AI partner confirms Groq's current terms before going live.
+- **Scope (Q3):** the patient assistant ("Aida", App) only. The psychologist assistant (§14) is a
+  later module: it would read clinical data and needs its own design.
+- **Distress (Q4, Q5; 6.12 bullet 3):** the AI labels each reply `none` / `concern` / `crisis` from its
+  own judgement. **No numeric thresholds or keyword lists** (project-vision §27). On `crisis` the
+  backend replaces the AI's text with a fixed message (not a psychologist; call your local emergency
+  number; press SOS), returns the SOS resources and a one-tap SOS action (`chat/.../sos/`, the normal
+  SOS). **The assistant never presses SOS itself**: auto-pressing would email families on a model's
+  false positive, an escalation rule §27 forbids inventing. A content-free `ChatSafetyFlag` (one per
+  conversation and level) is the "logged for admin monitoring" part: admins get a notification and
+  an audited flag list; the current psychologist gets a content-free in-app alert, at most once per
+  30 minutes. `concern` is recorded quietly and adds a "message your psychologist" link. No message
+  text ever goes to anyone but the patient.
+- **Data sent (Q6):** the last 10 messages of the conversation, the tone, `has_psychologist` and the
+  profile country code. No name, id, email, date of birth, check-ins, notes or journal.
+- **Storage (Q7, Q16):** separate conversations (one open at a time, closed at 50 messages, 5 started
+  per 24 hours); text encrypted; **the patient only** (no psychologist or admin path, not in Django
+  admin); hard delete by the patient; deleted 30 days after the last activity (`run_maintenance`
+  job `chat_conversations`). Writes audited by id; the patient's own reads aren't (journal rule).
+  Flags survive deletion (no text).
+- **Training (Q8):** chat is never used for training or exported; the 6.6 consent is unchanged.
+- **Suggestions (Q9):** the AI returns up to 2 codes from a fixed list (`wellness:<category>`,
+  `psychologist`, `check_in`, `journal`, `sos`); the backend turns them into links when read: up to 3
+  **published** library items ("general resources, not a personal plan"), the patient's own
+  psychologist or the directory. The model never names items or people, so the 6.6 approval rule for
+  personal AI recommendations is untouched.
+- **Notice (Q10):** a versioned one-time notice (not a psychologist, can be wrong, not for
+  emergencies, external AI provider, 30-day deletion); chatting before accepting → 409.
+- **Limits (Q11, Q12):** message 1-1,000 (message rule); 20 per 10 minutes and 100 a day; the chat
+  SOS is never throttled. AI down, slow (60 s) or malformed (an unknown safety label counts as
+  malformed, never as `none`) → 503 with a fixed message pointing to SOS and the psychologist; the
+  patient's message is kept for `retry/`; nothing is made up.
+- **Tone (Q13) and language (Q14):** tone (gentle / direct / playful / analytical) is a style hint
+  only; English only for now (safety wording reviewed in English).
+**Alternatives considered:** calling the provider from Django (prompts and safety in the backend);
+a scripted FAQ (not AI chat); Gemini's free tier (training and human review of prompts); auto-SOS on
+`crisis` (§27); sharing chats with the psychologist (breaks the patient-only promise); storing chat
+only in the App (no history across devices, no server-side limits).

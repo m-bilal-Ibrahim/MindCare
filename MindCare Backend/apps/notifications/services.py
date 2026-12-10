@@ -242,6 +242,7 @@ MAINTENANCE_JOBS = (
     "reset_codes",
     "sent_reminders",
     "community_content",
+    "chat_conversations",
 )
 # pg_try_advisory_lock keys: one run of each command at a time.
 LOCK_KEYS = {"maintenance": 730_101, "reminders": 730_102}
@@ -506,6 +507,7 @@ def run_maintenance(*, now=None, only=None):
     also count as activity for Supabase's free-tier pause, so this doubles as
     the heartbeat; a database that can't be reached makes the run fail."""
     from apps.accounts.services import purge_old_reset_codes
+    from apps.chat.services import purge_old_conversations
     from apps.communities.services import purge_deleted_content
     from apps.emergency.services import purge_old_locations
 
@@ -522,6 +524,7 @@ def run_maintenance(*, now=None, only=None):
         ),
         "sent_reminders": ("sent_reminders_deleted", purge_old_sent_reminders),
         "community_content": ("community_content_erased", purge_deleted_content),
+        "chat_conversations": ("chat_conversations_deleted", purge_old_conversations),
     }
     counts = {"database": "ok"}
     for name in only or MAINTENANCE_JOBS:

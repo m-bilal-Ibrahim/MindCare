@@ -54,6 +54,7 @@ CACHES = {
 # Tests mock every AI call; this placeholder never resolves, so a missing mock
 # fails instead of reaching the real service.
 AI_SERVICE_URL = "http://ai.invalid"
+AI_SERVICE_TOKEN = "test-service-token"
 
 # Emails land in django.core.mail.outbox, sent synchronously on commit.
 EMAIL_PROVIDER = "console"
