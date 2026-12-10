@@ -135,9 +135,11 @@ such as `1122` that E.164 refuses. Single-line normalisation.
 3. At least 2 digits → `{Label} must contain at least 2 digits.`
 
 ### Message
-Used for: patient ↔ psychologist messages. Multi-line normalisation. Looser than
-free text so short replies ("ok", "10?") work.
-1. Length 1–2000 → `Message must be between 1 and 2000 characters.`
+Used for: patient ↔ psychologist messages (1–2000) and AI chat messages (6.7,
+1–1000). Multi-line normalisation. Looser than free text so short replies ("ok",
+"10?") work.
+1. Length 1–2000 (chat: 1–1000) → `Message must be between 1 and 2000 characters.`
+   (chat: `... 1 and 1000 characters.`)
 2. No HTML (same test as free text) → `Message can't contain HTML tags.`
 3. At least one letter or digit (not only spaces or symbols)
    → `Message must contain at least one letter or number.`
@@ -380,3 +382,10 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | draft `items[]` | `.../ai-drafts/{draft}/` (PATCH) | Title / Instructions / Times per week | `category` Choice (`exercise`, `sleep`, `diet`); `title` Free text 3-120 single line; `instructions` Free text 10-1000 (may be empty); `frequency` Choice (`once`, `daily`, `weekly`); `times_per_week` Number 1-7 | the whole list replaces the current one | weekly without times → `Choose how many times a week (1 to 7).`; times on another frequency → `Times per week is only for weekly tasks.`; more than 10 in a category or 30 in total → `A draft can have at most 10 items per category and 30 in total.`; approving none → `Keep at least one item before approving.`; finalised → `This draft is no longer open.`; past 30 days → `This draft has expired. Generate a new one.` |
 | draft `reason`, `note` | `.../ai-drafts/{draft}/reject/` | Note | `reason` Choice (`not_appropriate`, `too_generic`, `conflicts_with_care`, `other`); `note` Free text 10-500 | reason yes, note no | encrypted; never exported for training |
 | `granted` | patient `recommendations/patient/ai-training-consent/` (PUT) | — | Boolean | yes | off by default; withdrawing leaves every earlier draft out of any future export |
+| chat `text` | `chat/conversations/{id}/messages/` (POST) | Message | Message 1–1000 | yes | encrypted; missing → `Write a message.`; closed or full (50 messages) → `This conversation has ended. Start a new one.`; last message still unanswered → `Aida hasn't answered your last message yet. Send it again first.`; 20 per 10 minutes and 100 a day → 429 |
+| chat `version` | `chat/notice/` (POST) | — | Text, must equal the current notice version | yes | old version → `This notice has been updated. Please read it again.`; chatting without accepting → 409 `Please read and accept the chat notice first.` |
+| chat `tone` | `chat/preferences/` (PUT) | — | Choice (`gentle`, `direct`, `playful`, `analytical`) | yes | style only, never the safety wording |
+| new conversation | `chat/conversations/` (POST) | — | empty body | — | more than 5 started in 24 hours → `You can start up to 5 conversations a day.` |
+| retry | `chat/conversations/{id}/retry/` (POST) | — | empty body | — | nothing unanswered → `There is no unanswered message to send again.` |
+| `latitude`, `longitude` | `chat/conversations/{id}/sos/` | as `emergency/sos/` | as `emergency/sos/` | no | never blocks the SOS, like `emergency/sos/` |
+| `level`, `status` | admin `chat/admin/flags/` (query) | — | Choice (`concern`, `crisis`; default `crisis`) / Choice (`open`, `reviewed`) | no | |

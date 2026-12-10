@@ -297,6 +297,18 @@ class SeedDemoCommunityTests(TestCase):
             ).exists()
         )
 
+    def test_chat_conversation_is_seeded_once(self):
+        from apps.chat.models import ChatSafetyFlag, Conversation
+
+        demo.seed_demo_accounts(password=PASSWORD)
+        demo.seed_demo_accounts(password=PASSWORD)
+        conversation = Conversation.objects.get()
+        self.assertEqual(conversation.patient.user.email, demo.DEMO_PATIENT_EMAILS[0])
+        self.assertEqual(conversation.messages.count(), len(demo.DEMO_CHAT))
+        self.assertEqual(conversation.message_count, len(demo.DEMO_CHAT))
+        self.assertEqual(conversation.status, "closed")
+        self.assertFalse(ChatSafetyFlag.objects.exists())
+
     def test_remove_deletes_community_data_including_others_content(self):
         demo.seed_demo_accounts(password=PASSWORD)
         community = Community.objects.get()

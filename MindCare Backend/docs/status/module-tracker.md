@@ -12,7 +12,7 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Last updated: 2026-12-11 (6.7 AI chat assistance, backend, branch `claude/ai-chat-0c5710`). Before that: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
 Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
@@ -79,9 +79,9 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| 24/7 chatbot answering common mental health questions | not started | — | mock only | Aida chat screen is mock |
-| Suggests therapy or wellness options | not started | — | mock only | |
-| Initial triage, coping strategies, directs to resources or psychologists | not started | — | mock only | |
+| 24/7 chatbot answering common mental health questions | done (6.7, backend) | — | mock only | Patient assistant "Aida": versioned notice, conversations (encrypted, patient only, deleted after 30 days idle), tone, 20/10 min and 100/day. **Needs the AI partner's `POST /chat`** (Groq, zero retention) and `AI_SERVICE_TOKEN` on both Render services; until then the chat answers 503 "Aida is waking up". Psychologist assistant (§14) deferred to a later module. Screens: `docs/handoff/ai-chat.md` |
+| Suggests therapy or wellness options | done (6.7, backend) | — | mock only | Fixed suggestion codes turned into links by the backend: published library items ("general resources, not a personal plan"), the patient's psychologist or the directory. No personal plans (6.6 approval untouched) |
+| Initial triage, coping strategies, directs to resources or psychologists | done (6.7, backend) | partial (admin flags) | mock only | Safety label per reply; crisis → fixed message + SOS resources + one-tap SOS. Web: admin chat-flag list is the partner's |
 
 ## 6.8 Community Support
 
@@ -121,7 +121,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 |---|---|---|---|---|
 | SOS button on every screen starts an emergency flow | done (Phase 2 module 2) | — | mock only | `POST /emergency/sos/`: manual button only, never throttled or blocked, cancel within 5 min. App screens are the partner's: `docs/handoff/sos.md` |
 | Helplines, nearby hospitals, emergency contacts, live psychologist connection | done (Phase 2 module 2) | not started | mock only | Admin-entered helplines (per country) and hospitals (per city), none seeded; up to 3 encrypted contacts emailed on SOS; the current psychologist is emailed (no on-call pool); approved NGOs serving the area. Device coordinates encrypted, cleared after 90 days |
-| Chatbot detects distress and activates SOS; emergency activity logged for admins | partial (Phase 2 module 2) | not started | — | Admin SOS log done (audited detail, follow up, close with an outcome) plus a psychologist alert list. **Chatbot trigger deferred to 6.7** (no chatbot yet; thresholds must not be invented) |
+| Chatbot detects distress and activates SOS; emergency activity logged for admins | done (Phase 2 module 2; 6.7) | not started | mock only | Admin SOS log done plus a psychologist alert list. 6.7: the AI's `crisis` label shows the SOS resources and a one-tap SOS (`chat/.../sos/`, linked to the flag); **the bot never presses SOS itself** (§27: no invented escalation); content-free `chat/admin/flags/` for admins and an in-app alert to the current psychologist |
 
 ## 6.13 Engagement and Rewards
 

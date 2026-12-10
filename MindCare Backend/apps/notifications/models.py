@@ -78,6 +78,9 @@ class NotificationType(models.TextChoices):
     # Engagement and rewards (6.13)
     LEVEL_UP = "level_up", "New level reached"
     BADGE_EARNED = "badge_earned", "Badge earned"
+    # AI chat (6.7): content-free safety alerts
+    CHAT_CRISIS = "chat_crisis", "Chat safety alert"
+    CHAT_CRISIS_ADMIN = "chat_crisis_admin", "Chat safety flag"
 
 
 class TargetType(models.TextChoices):
@@ -95,6 +98,7 @@ class TargetType(models.TextChoices):
     COMMUNITY_POST = "community_post", "Community post"
     COMMUNITY_ACTIVITY = "community_activity", "Community activity"
     PAYMENT = "payment", "Payment"
+    CHAT_SAFETY_FLAG = "chat_safety_flag", "Chat safety flag"
 
 
 class Notification(models.Model):

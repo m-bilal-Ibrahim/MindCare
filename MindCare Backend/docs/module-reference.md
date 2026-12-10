@@ -54,6 +54,7 @@ new service, selector, or API endpoint. Keep entries one row per function/class.
 
 | File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
 |------|-------------------|---------|--------------|--------------------|
+| `integrations/ai_service/client.py` | `chat()` | 6.7: `POST /chat` with the `X-Service-Token` header (`AI_SERVICE_TOKEN`); same error mapping as `predict()`; never logs the conversation | — | neither (internal) |
 | `integrations/ai_service/client.py` | `predict()`, `AIServiceUnavailable`, `AIServiceRejected` | Stdlib HTTP call to the AI service's `POST /patient-summary` (a superset of `/predict`) (base URL from `AI_SERVICE_URL`); 400/422 → rejected with the AI's flattened `detail`; timeout, connection error, 5xx, other 4xx, non-JSON or no URL → unavailable; never logs the body | — | neither (internal) |
 | `apps/ai/services.py` | `predict_anxiety_risk()` | Forwards the features to the AI's `/patient-summary` with a 60 s timeout; returns the self-rated social anxiety prediction (Low / Medium / High) plus caveat, estimated severity tier and recommendation bundle; nothing stored or logged | `POST /api/v1/ai/anxiety-prediction/` | MindCare Web |
 | `apps/ai/api/serializers.py` | `AnxietyPredictionRequestSerializer`, `AnxietyPredictionResponseSerializer`, `OCCUPATIONS`, `GENDERS`, `SEVERITY_TIERS` | Request keys exactly as the AI expects (17 required fields with explicit bounds, plus optional `Gender` and `Alcohol Consumption (drinks/week)`; unknown keys rejected); response documents the `/patient-summary` shape (`caveat`, `estimated_severity_tier`, `severity_tier_basis`, `recommendation_bundle`) | — | MindCare Web |
@@ -578,3 +579,20 @@ Paths are under `/api/v1/`.
 | `apps/recommendations/selectors.py` | `training_export_rows()` | De-identified triples, consented drafts only | — (`manage.py export_ai_training_triples`) | — |
 | `apps/recommendations/api/draft_views.py` | drafts, detail, approve, reject, consent views | Thin views; creation throttled with the AI endpoint | `recommendations/...ai-drafts/`, `patient/ai-training-consent/` | MindCare Web, MindCare App |
 | `apps/accounts/demo.py` | `_ensure_demo_ai_draft()` | One open, fictional AI draft for demo patient 1's psychologist (no AI call, consent off); removed with the demo accounts | — (`manage.py seed_demo`) | — |
+
+### 6.7 AI chat assistance (apps/chat)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/chat/models.py` | `ChatSettings`, `Conversation`, `ChatMessage`, `ChatSafetyFlag` | Accepted notice version and tone per patient; conversations (one open at a time, closed at 50 messages); encrypted messages with the reply's safety label and suggestion codes; content-free safety flags (one per conversation and level) | — | — |
+| `apps/chat/services.py` | `accept_notice()`, `set_tone()`, `chat_settings_for()` | The one-time, versioned notice (409 until accepted); Aida's tone | `GET/POST chat/notice/`, `GET/PUT chat/preferences/` | MindCare App |
+| `apps/chat/services.py` | `start_conversation()`, `close_conversation()`, `delete_conversation()` | New conversation (closes the open one; 5 a day), "End chat", hard delete (flags stay); audited | `POST chat/conversations/`, `POST .../{id}/close/`, `DELETE .../{id}/` | MindCare App |
+| `apps/chat/services.py` | `send_message()`, `retry_message()` | Store the patient's message, send the last 10 messages + tone + two non-identifying flags to the AI, store the reply; crisis → fixed reply, flag, content-free notifications (admins; current psychologist at most once per 30 min); AI down → 503, message kept for `retry/` | `POST .../{id}/messages/`, `POST .../{id}/retry/` | MindCare App |
+| `apps/chat/services.py` | `press_sos_from_chat()` | The normal SOS (never blocked), linked to the chat's safety flag | `POST chat/conversations/{id}/sos/` | MindCare App |
+| `apps/chat/services.py` | `read_flag_for_admin()`, `review_flag()` | Audited flag detail (reveals the patient) and "followed up" | `GET chat/admin/flags/{id}/`, `POST .../review/` | MindCare Web |
+| `apps/chat/services.py` | `purge_old_conversations()` | Delete conversations idle for 30 days | — (`run_maintenance`, job `chat_conversations`) | — |
+| `apps/chat/selectors.py` | `conversations_for()`, `conversation_for()` | The patient's own conversations (others 404) | `GET chat/conversations/`, `GET .../{id}/` | MindCare App |
+| `apps/chat/selectors.py` | `resolve_actions()` | Suggestion codes → links: up to 3 published library items per category ("general resources, not a personal plan"), message your psychologist / find one, check-in, journal, SOS | — (in every reply) | MindCare App |
+| `apps/chat/selectors.py` | `flags_for_admin()` | Crisis flags by default; `status=open` oldest first | `GET chat/admin/flags/` | MindCare Web |
+| `apps/chat/api/views.py` | notice, preferences, conversations, messages, retry, close, SOS, admin flag views | Thin views; patients only (admins for flags); throttles `chat` 120/min, `chat_messages` 20/10 min, `chat_daily` 100/day; the SOS view is never throttled | `chat/...` | MindCare App, MindCare Web |
+| `apps/accounts/demo.py` | `_ensure_demo_chat()` | One fictional, closed conversation for demo patient 1 (no AI call, no flag) | — (`manage.py seed_demo`) | — |

@@ -41,6 +41,7 @@ Production backend runs on **Render**, with **Supabase** (Postgres) and
 | `REQUIRE_CREDENTIAL_DOCS` | optional; `true` makes the license and degree files required at psychologist registration. Default `false`, so the current JSON therapist signup keeps working. Turn on only when the Web sends the files |
 | `NUM_PROXIES` | `3`: measured 2026-10-11, `X-Forwarded-For` = `client, cloudflare, render-internal` (see @decisions.md). Re-measure if the proxy chain changes |
 | `AI_SERVICE_URL` | the MindCare AI service's base URL, no trailing `/predict` (e.g. `https://mindcare-api-fysd.onrender.com`). Unset → `POST /api/v1/ai/anxiety-prediction/` answers 503 |
+| `AI_SERVICE_TOKEN` | 6.7 chat: a long random secret, **the same value** as `AI_SERVICE_TOKEN` on the MindCare AI service (its `/chat` refuses calls without it). Unset → the chat answers 503 "Aida is waking up" |
 | `PAYMENTS_ENABLED` | optional; `true` switches on session payments (6.11). Default `false`. Sessions confirmed while off are never charged |
 | `STRIPE_SECRET_KEY` | the Stripe **test** secret key (starts `sk_test_`). Anything else is refused and payments stay off. Never put it in the repo |
 | `STRIPE_WEBHOOK_SECRET` | the signing secret (`whsec_…`) of the webhook endpoint below |
