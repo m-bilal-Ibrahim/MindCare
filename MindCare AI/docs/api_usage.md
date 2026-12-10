@@ -230,7 +230,8 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
   "confidence": 0.9660,
   "confidence_label": "confident",
   "borderline_reasons": [],
-  "borderline_between": null
+  "borderline_between": null,
+  "model_version": "11feature_v2_xgb-18087e13"
 }
 ```
 
@@ -278,6 +279,9 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
 - `borderline_between`: `null` when confident. Otherwise the classes the prediction is unsure
   between: its two most likely classes when the top probability is low, plus `"High"` when it is
   flagged as possibly High. Example: `["Medium", "Low"]`, `["Medium", "High"]`.
+- `model_version`: which model files answered, e.g. `"11feature_v2_xgb-18087e13"`. The suffix
+  comes from the files themselves, so it changes whenever they do. Store it with any saved
+  prediction. It does not cover the review threshold or the safety rules.
 
 ### Response body — 422 (rejected)
 
@@ -353,7 +357,8 @@ Content-Type: application/json
   "confidence": 0.9660267233848572,
   "confidence_label": "confident",
   "borderline_reasons": [],
-  "borderline_between": null
+  "borderline_between": null,
+  "model_version": "11feature_v2_xgb-18087e13"
 }
 ```
 
@@ -390,10 +395,16 @@ access logs as query parameters.
 | Field | Meaning |
 |---|---|
 | `caveat` | The fixed caveat above. Always present. |
-| `predicted_class`, `probabilities`, `uncertainty_flag`, `warnings`, `estimated_caffeine_mg`, `estimated_stress_level`, `confidence`, `confidence_label`, `borderline_reasons`, `borderline_between` | Identical to `/predict` for identical input. `predicted_class` is the **model's actual prediction**. |
+| `predicted_class`, `probabilities`, `uncertainty_flag`, `review_reasons`, `warnings`, `estimated_caffeine_mg`, `estimated_stress_level`, `confidence`, `confidence_label`, `borderline_reasons`, `borderline_between`, `model_version` | Identical to `/predict` for identical input. `predicted_class` is the **model's actual prediction**. |
 | `estimated_severity_tier` | One of `Minimal (1-2)`, `Mild (3-4)`, `Moderate (5-6)`, `High (7-8)`, `Severe (9-10)`. **An estimate, not a model prediction** (see below). |
 | `severity_tier_basis` | How the tier was chosen: `method`, `share_of_matching_patients` (how often this tier was right for dataset patients with the same predicted level and stress level; `null` if there were none) and `matching_patients`. |
 | `recommendation_bundle` | `exercises`, `sleep_schedule`, `nutrition`: the dataset's fixed template text for the estimated tier, with the patient's Sleep Hours, caffeine (over/under 200 mg), alcohol (0 or not) and protein (by Gender) filled in. |
+| `template_version` | Version of the bundle text, its slot wording and the tier lookup, e.g. `"1"`. |
+
+**Stable layout (MindCare Backend relies on it).** Each `recommendation_bundle` block is a list of
+items joined with `"; "`. An item never contains `;`, and a block has at most 10 items. Some items are
+status lines, not actions (for example `On target` or `Caffeine OK: 95 mg/day`). Existing fields keep
+their names and types; new fields may be added, so ignore unknown ones.
 
 **How the tier is estimated.** The dataset's Severity is a band of (Anxiety Level + Stress Level) / 2.
 The model never sees Anxiety Level, so the tier is the **most common tier among the 9,350 train +
@@ -422,6 +433,7 @@ answers 3/1/1/3, plus `"Gender": "Female"` and `"Alcohol Consumption (drinks/wee
   "confidence_label": "confident",
   "borderline_reasons": [],
   "borderline_between": null,
+  "model_version": "11feature_v2_xgb-18087e13",
   "estimated_severity_tier": "Moderate (5-6)",
   "severity_tier_basis": {
     "method": "most common tier for this predicted level and stress level in the data",
@@ -432,7 +444,8 @@ answers 3/1/1/3, plus `"Gender": "Female"` and `"Alcohol Consumption (drinks/wee
     "exercises": "4-7-8 Breathing 3x/day 5 min each; Alternate Nostril Breathing 10 min/day; Walking/Swimming 30 min/day 5x/week; Yoga or Tai Chi 3x/week 45 min; PMR 20 min/day; Mindfulness Meditation 15 min/day",
     "sleep_schedule": "Target: 8 hrs/night; Fixed wake time daily; No screens 1 hr before bed; Blue-light filter from 20:00; No caffeine after 13:00; Magnesium 200 mg before bed (consult physician); Current: 6.5 hrs; Increase by 1.5 hrs",
     "nutrition": "Protein: 50 g/day; Omega-3: 1000 mg EPA+DHA/day; Magnesium: 400-420 mg/day; Zinc: 8-11 mg/day; Probiotics daily (yogurt/kefir); Free sugar <5% total energy; Eliminate ultra-processed foods; Reduce caffeine to <200 mg/day (current: 284 mg); Eliminate alcohol (current: 6 drinks/week)"
-  }
+  },
+  "template_version": "1"
 }
 ```
 
