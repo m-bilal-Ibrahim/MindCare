@@ -54,7 +54,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       ];
 
   void _share(Payment p) {
-    final text = ['MindCare receipt', for (final (k, v) in _rows(p)) '$k: $v', 'Paid by card through Stripe.'].join('\n');
+    final text = ['MindCare receipt', for (final (k, v) in _rows(p)) '$k: $v'].join('\n');
     ShareService.instance.shareText(text, subject: 'MindCare receipt ${p.invoiceNumber}');
   }
 

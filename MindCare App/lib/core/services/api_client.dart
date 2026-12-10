@@ -42,6 +42,9 @@ class ApiClient {
   Future<Object?> putFile(String path, {required String field, required List<int> bytes, required String filename}) =>
       _send('PUT', path, file: _UploadFile(field, bytes, filename));
 
+  Future<Object?> postFile(String path, {required String field, required List<int> bytes, required String filename}) =>
+      _send('POST', path, file: _UploadFile(field, bytes, filename));
+
   Future<Object?> _send(String method, String path, {Map<String, String>? query, Map<String, dynamic>? body, _UploadFile? file}) async {
     var response = await _request(method, path, query: query, body: body, file: file);
     if (response.statusCode == 401) {
