@@ -310,6 +310,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_report_history()
     _ensure_demo_payments()
     _ensure_demo_rewards()
+    _ensure_demo_ai_draft()
     _ensure_demo_payment_methods()
     _ensure_demo_notifications()
     _ensure_demo_community()
@@ -1236,6 +1237,79 @@ def _ensure_demo_rewards():
     reward_services.rebuild_progress(patient_profile=profile, now=timezone.now())
 
 
+def _ensure_demo_ai_draft():
+    """6.6: one open, fictional AI draft for demo patient 1's psychologist to
+    review (no AI call; training consent stays off). Added once."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.recommendations import drafts
+    from apps.recommendations.models import DRAFT_LIFETIME_DAYS, AIDraft
+
+    patient = User.objects.get(email=DEMO_PATIENT_EMAILS[0])
+    rel = patient_current(patient_user=patient)
+    if rel is None or rel.status != RelationshipStatus.ACCEPTED:
+        return
+    if AIDraft.objects.filter(
+        patient=rel.patient, psychologist=rel.psychologist
+    ).exists():
+        return
+    form = {
+        "Age": 31,
+        "Sleep Hours": 6.0,
+        "Physical Activity (hrs/week)": 2.0,
+        "cups_of_coffee": 3,
+        "cups_of_tea": 1,
+        "energy_drinks": 0,
+        "cans_of_soda": 1,
+        "pss_uncontrollable": 3,
+        "pss_confident": 1,
+        "pss_going_your_way": 1,
+        "pss_difficulties_piling_up": 3,
+        "Heart Rate (bpm)": 84,
+        "Breathing Rate (breaths/min)": 17,
+        "Therapy Sessions (per month)": 2,
+        "Diet Quality (1-10)": 5,
+        "Occupation": "Teacher",
+        "Family History of Anxiety": "No",
+    }
+    response = {
+        "caveat": "Demo data: fictional, not clinical advice.",
+        "predicted_class": "Medium",
+        "probabilities": {"Low": 0.31, "Medium": 0.67, "High": 0.02},
+        "uncertainty_flag": False,
+        "warnings": [],
+        "estimated_caffeine_mg": 285.0,
+        "estimated_stress_level": 6,
+        "confidence": 0.67,
+        "confidence_label": "borderline",
+        "borderline_reasons": ["top two classes are close"],
+        "borderline_between": ["Low", "Medium"],
+        "estimated_severity_tier": "Moderate (5-6)",
+        "severity_tier_basis": {
+            "method": "demo",
+            "share_of_matching_patients": None,
+            "matching_patients": 0,
+        },
+        "recommendation_bundle": {
+            "exercises": "4-7-8 Breathing 3x/day 5 min each; Walking 30 min/day",
+            "sleep_schedule": "Target: 8 hrs/night; Screens off 30 min before bed",
+            "nutrition": "Limit caffeine after noon; Drink water through the day",
+        },
+    }
+    now = timezone.now()
+    AIDraft.objects.create(
+        patient=rel.patient,
+        psychologist=rel.psychologist,
+        input_snapshot=drafts.dump(form),
+        ai_response=drafts.dump(response),
+        items=drafts.dump(drafts.items_from_bundle(response["recommendation_bundle"])),
+        created_at=now,
+        expires_at=now + timedelta(days=DRAFT_LIFETIME_DAYS),
+    )
+
+
 def _ensure_demo_payment_methods():
     """Fake payment details for manual payments, added once and flagged `is_demo`
     so the apps show "Demo, no real money". Nothing here is a real account."""
@@ -1383,13 +1457,14 @@ def remove_demo_accounts():
     from apps.clinical_notes.models import ProgressSummary, TherapyNote
 
     from apps.messaging.models import Conversation
-    from apps.recommendations.models import CarePlan
+    from apps.recommendations.models import AIDraft, CarePlan
 
     for model in (
         TherapyNote,
         ProgressSummary,
         Conversation,
         CarePlan,
+        AIDraft,
     ):  # PROTECT; children cascade
         model.objects.filter(
             Q(patient__user__in=users) | Q(psychologist__user__in=users)

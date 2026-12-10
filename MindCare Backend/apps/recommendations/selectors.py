@@ -22,6 +22,7 @@ Reports (6.14) reuse `expected_and_done()` over past periods with
 they were archived or closed.
 """
 
+import json
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
@@ -348,3 +349,97 @@ def plans_with_tasks_due(*, patients_today):
         if open_:
             due.setdefault(task["goal__plan__patient_id"], task["goal__plan_id"])
     return due
+
+
+# --- AI drafts (6.6; docs/decisions.md, 2026-12-08) ---------------------------
+
+
+def _effective_status(draft):
+    from django.utils import timezone
+
+    from apps.recommendations.models import DraftStatus
+
+    if draft.status == DraftStatus.DRAFT and draft.expires_at <= timezone.now():
+        return DraftStatus.EXPIRED
+    return draft.status
+
+
+def draft_summary(draft):
+    """A list row: no input, no items."""
+    response = json.loads(draft.ai_response)
+    return {
+        "id": draft.pk,
+        "status": _effective_status(draft),
+        "predicted_class": response.get("predicted_class"),
+        "estimated_severity_tier": response.get("estimated_severity_tier"),
+        "created_at": draft.created_at,
+        "expires_at": draft.expires_at,
+        "finalised_at": draft.finalised_at,
+    }
+
+
+def draft_detail(draft):
+    """Everything the psychologist needs to review a draft. The patient never
+    sees it. `training_consent` is deliberately left out: the patient's consent
+    isn't the psychologist's business."""
+    from apps.recommendations import drafts
+
+    response = json.loads(draft.ai_response)
+    return {
+        **draft_summary(draft),
+        "assessment": response,
+        "input": json.loads(draft.input_snapshot),
+        "suggested_items": drafts.items_from_bundle(
+            response.get("recommendation_bundle")
+        ),
+        "items": json.loads(draft.items),
+        "final_items": json.loads(draft.final_version) if draft.final_version else None,
+        "change_summary": draft.change_summary,
+        "reject_reason": draft.reject_reason,
+        "reject_note": draft.reject_note,
+    }
+
+
+def training_consent(patient_profile):
+    from apps.recommendations import drafts
+    from apps.recommendations.models import TrainingConsent
+
+    row = TrainingConsent.objects.filter(patient=patient_profile).first()
+    return {
+        "granted": bool(row and row.granted),
+        "granted_at": row.granted_at if row else None,
+        "withdrawn_at": row.withdrawn_at if row else None,
+        "wording_version": drafts.CONSENT_VERSION,
+        "wording": drafts.CONSENT_TEXT,
+    }
+
+
+def training_export_rows():
+    """De-identified triples for the model's future training: only approved or
+    rejected drafts whose patient agreed when they were finalised AND still
+    agrees. No ids, names or exact dates; the free-text rejection note and the
+    patient's other data are never included."""
+    from apps.recommendations import drafts
+    from apps.recommendations.models import AIDraft, DraftStatus
+
+    found = AIDraft.objects.filter(
+        status__in=[DraftStatus.APPROVED, DraftStatus.REJECTED],
+        training_consent=True,
+        patient__training_consent__granted=True,
+    ).order_by("finalised_at", "pk")
+    for draft in found:
+        response = json.loads(draft.ai_response)
+        yield {
+            "input": json.loads(draft.input_snapshot),
+            "ai_response": response,
+            "suggested_items": drafts.items_from_bundle(
+                response.get("recommendation_bundle")
+            ),
+            "outcome": draft.status,
+            "final_items": (
+                json.loads(draft.final_version) if draft.final_version else None
+            ),
+            "change_summary": draft.change_summary,
+            "reject_reason": draft.reject_reason or None,
+            "finalised_month": draft.finalised_at.strftime("%Y-%m"),
+        }

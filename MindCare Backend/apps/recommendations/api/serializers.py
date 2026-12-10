@@ -282,3 +282,126 @@ class CarePlanVersionSerializer(serializers.Serializer):
     version = serializers.IntegerField()
     saved_at = serializers.DateTimeField()
     goals = _VersionGoal(many=True)
+
+
+# --- AI drafts (6.6) ------------------------------------------------------------
+
+from apps.ai.api.serializers import (  # noqa: E402
+    AnxietyPredictionRequestSerializer,
+    AnxietyPredictionResponseSerializer,
+)
+from apps.recommendations.drafts import CATEGORIES, MAX_ITEMS  # noqa: E402
+from apps.recommendations.models import (  # noqa: E402
+    REJECT_NOTE_MAX,
+    REJECT_NOTE_MIN,
+    DraftStatus,
+    RejectReason,
+)
+
+
+class DraftCreateSerializer(AnxietyPredictionRequestSerializer):
+    """The AI form without `Age`: the backend works the age out from the
+    patient's date of birth, so it can't disagree with the profile."""
+
+    def get_fields(self):
+        fields = super().get_fields()
+        fields.pop("Age")
+        return fields
+
+
+class DraftItemSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    category = serializers.ChoiceField(choices=CATEGORIES)
+    title = title_field()
+    instructions = free_text_field(
+        "Instructions",
+        DESCRIPTION_MIN,
+        DESCRIPTION_MAX,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+    frequency = serializers.ChoiceField(choices=TaskFrequency.choices)
+    times_per_week = whole_number_field(
+        "Times per week",
+        TIMES_PER_WEEK_MIN,
+        TIMES_PER_WEEK_MAX,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+
+
+class DraftItemsSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    items = DraftItemSerializer(
+        many=True,
+        max_length=MAX_ITEMS,
+        help_text="The whole list: it replaces the current items.",
+    )
+
+
+class DraftRejectSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    reason = serializers.ChoiceField(choices=RejectReason.choices)
+    note = free_text_field(
+        "Note",
+        REJECT_NOTE_MIN,
+        REJECT_NOTE_MAX,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="Optional. Encrypted; never used for training.",
+    )
+
+
+class DraftItemOutSerializer(serializers.Serializer):
+    category = serializers.ChoiceField(choices=CATEGORIES)
+    title = serializers.CharField()
+    instructions = serializers.CharField()
+    frequency = serializers.ChoiceField(choices=TaskFrequency.choices)
+    times_per_week = serializers.IntegerField(allow_null=True)
+
+
+class DraftSummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=DraftStatus.choices)
+    predicted_class = serializers.CharField(allow_null=True)
+    estimated_severity_tier = serializers.CharField(allow_null=True)
+    created_at = serializers.DateTimeField()
+    expires_at = serializers.DateTimeField()
+    finalised_at = serializers.DateTimeField(allow_null=True)
+
+
+class _ChangeSummary(serializers.Serializer):
+    accepted = serializers.IntegerField()
+    edited = serializers.IntegerField()
+    dropped = serializers.IntegerField()
+    added = serializers.IntegerField()
+
+
+class DraftDetailSerializer(DraftSummarySerializer):
+    assessment = AnxietyPredictionResponseSerializer(
+        help_text="The AI's answer exactly as returned (social anxiety estimate; "
+        "decision support, never shown to the patient)."
+    )
+    input = serializers.DictField(
+        help_text="The form as sent to the AI, with `Age` worked out by the backend."
+    )
+    suggested_items = DraftItemOutSerializer(
+        many=True, help_text="What the AI's bundle was turned into (never changes)."
+    )
+    items = DraftItemOutSerializer(many=True, help_text="Your current edit.")
+    final_items = DraftItemOutSerializer(many=True, allow_null=True)
+    change_summary = _ChangeSummary(allow_null=True)
+    reject_reason = serializers.CharField()
+    reject_note = serializers.CharField()
+
+
+class TrainingConsentSerializer(serializers.Serializer):
+    granted = serializers.BooleanField()
+    granted_at = serializers.DateTimeField(allow_null=True)
+    withdrawn_at = serializers.DateTimeField(allow_null=True)
+    wording_version = serializers.IntegerField()
+    wording = serializers.CharField()
+
+
+class TrainingConsentUpdateSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    granted = serializers.BooleanField()
