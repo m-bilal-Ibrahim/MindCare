@@ -21,12 +21,13 @@ from typing import Literal
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.chat.assistant import ChatRequest, ChatResponse, ChatUnavailable, generate_reply, require_service_token
 from src.inference.confidence import confidence_label
 from src.inference.input_validation import ALL_FEATURES, InputValidationError, validate_patient
 from src.inference.stress_scale import PSS_FIELDS, PSS_ITEM_MAX, PSS_ITEM_MIN, estimate_stress_level
@@ -248,8 +249,13 @@ def _json_safe(value: object) -> object:
 async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """FastAPI's default 422, except that its echoed `input` is made JSON-safe first. Without this,
     a request with NaN or Infinity in an integer field (e.g. "Age": Infinity) is rejected by the
-    schema but then crashes with a 500 while writing that rejection."""
-    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
+    schema but then crashes with a 500 while writing that rejection.
+
+    For /chat the echo is left out: it would repeat the patient's message text."""
+    errors = exc.errors()
+    if request.url.path == "/chat":
+        errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(errors))})
 
 
 @app.get("/form", include_in_schema=False)
@@ -416,3 +422,13 @@ def patient_summary(request: PatientSummaryRequest) -> PatientSummaryResponse:
             method=tier["basis"], share_of_matching_patients=tier["share"], matching_patients=tier["n"]),
         recommendation_bundle=RecommendationBundle(**bundle),
     )
+
+
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(require_service_token)])
+def chat(request: ChatRequest) -> ChatResponse:
+    """Aida, the patient chat assistant, for the MindCare backend only (X-Service-Token). It never
+    uses the anxiety model or its predictions. See src/chat/assistant.py."""
+    try:
+        return generate_reply(request)
+    except ChatUnavailable:
+        raise HTTPException(status_code=503, detail="The chat assistant is unavailable.") from None
