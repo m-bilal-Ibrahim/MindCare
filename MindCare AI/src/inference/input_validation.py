@@ -41,11 +41,13 @@ Two tiers per numeric feature, derived (not guessed) as follows:
   (168 hours in a week; at most 31 days in a month).
 
 A value outside [hard_min, hard_max] is rejected outright (physically
-impossible). A value inside the hard range but outside the observed CSV
-range is allowed through with a warning (valid but untested territory for
-this model). Categorical features are closed sets (exact values observed in
-the training data); anything else is rejected - there is no "unusual but
-valid" tier for a fixed category list.
+impossible), and so is NaN or infinity: NaN fails every comparison, so without
+its own check it would slip past both tiers and reach the model. A value
+inside the hard range but outside the observed CSV range is allowed through
+with a warning (valid but untested territory for this model). Categorical
+features are closed sets (exact values observed in the training data);
+anything else is rejected - there is no "unusual but valid" tier for a fixed
+category list.
 
 Separately from those tiers, Age must fall in the model's supported range,
 ELIGIBLE_AGE_MIN-ELIGIBLE_AGE_MAX (18-49, decided 2026-09-27). These are
@@ -62,6 +64,7 @@ differently (decided 2026-09-28):
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -167,6 +170,9 @@ def validate_patient(patient: dict) -> list[str]:
         value = patient[feature]
         if not isinstance(value, (int, float)) or isinstance(value, bool):
             errors.append(f"{feature}: expected a number, got {value!r} ({type(value).__name__})")
+            continue
+        if not math.isfinite(value):
+            errors.append(f"{feature}={value} is not a finite number")
             continue
         if value < bounds.hard_min or value > bounds.hard_max:
             errors.append(
