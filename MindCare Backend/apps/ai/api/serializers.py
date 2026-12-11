@@ -121,7 +121,14 @@ class AnxietyPredictionResponseSerializer(serializers.Serializer):
     )
     probabilities = _Probabilities()
     uncertainty_flag = serializers.BooleanField(
-        help_text="P(High) >= 0.025: recommend priority review."
+        help_text="Recommend priority review. True when P(High) >= 0.025 or a safety "
+        "rule fired: see `review_reasons`."
+    )
+    review_reasons = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Why the review flag is set: any of `model_p_high`, `severe_sleep`, "
+        "`abnormal_vital_signs`. New values may appear; ignore ones you don't know.",
     )
     warnings = serializers.ListField(child=serializers.CharField())
     estimated_caffeine_mg = serializers.FloatField()

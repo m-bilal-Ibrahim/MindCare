@@ -2049,3 +2049,30 @@ designed); keeping an "ai_used = false" record for ineligible patients (a row wi
 a scripted FAQ (not AI chat); Gemini's free tier (training and human review of prompts); auto-SOS on
 `crisis` (§27); sharing chats with the psychologist (breaks the patient-only promise); storing chat
 only in the App (no history across devices, no server-side limits).
+
+## 2026-12-11 - 6.6 follow-up: status lines as notes, `source_index`, a stricter de-identified export
+**Decision (answers to the AI partner's questions on 6.6; three options, all recommended):**
+- **Status lines are notes, not tasks.** The AI's templates mix tasks with lines that only describe the
+  patient ("Current: 6.5 hrs", "Increase by 1.5 hrs", "On target", "Caffeine OK: ...", "No alcohol:
+  good", "... not provided (needs ...)"). They are recognised by those fixed phrases in
+  `drafts.py` and returned as read-only `notes` on the draft; they never become items or care-plan
+  tasks. Tasks such as "Reduce caffeine to <200 mg/day (current: N mg)" stay. Drafts created before
+  this change keep the lines in their stored items, as the psychologist saw them.
+- **Edit tracking through `source_index`.** Every proposed item carries its position in the AI's list;
+  the psychologist's edited list sends it back (optional: a missing one is matched by category and title,
+  so the Web built in #121 keeps working). A renamed item is now one "edited", not one dropped plus one
+  added. The index is stored with the final items.
+- **The training export holds no text typed by the psychologist** (`schema_version` 2). Items kept exactly as
+  the AI wrote them carry their template text; edited items carry only their structure and which fields
+  changed; added items only category, frequency and times per week. This makes "de-identified" true by
+  construction instead of relying on scrubbing free text. `patient_key` is random per export run, so a
+  patient's drafts can stay on one side of a train/test split without linking exports.
+- **Not built:** retraining the Low / Medium / High model. `predicted_class` is the model's own output, not a
+  true label; that needs the patient's own consented 1-10 social anxiety rating recorded at the same time.
+  `model_version` and `template_version` (proposed by the AI side) need nothing here: they arrive inside
+  the stored `ai_response`.
+- **Heads-up from the AI side:** the Severe nutrition block has exactly 10 items, which is the per-category
+  cap; the AI will warn before adding an 11th.
+**Alternatives considered:** dropping status lines silently (the psychologist loses the context they
+carry); scrubbing the patient's name from typed text (misses names of anyone else); keeping title
+matching only (renames stay invisible to learning).
