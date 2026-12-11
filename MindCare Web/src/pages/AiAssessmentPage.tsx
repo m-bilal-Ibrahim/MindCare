@@ -10,6 +10,8 @@ import React, { useState } from 'react';
 import { AlertTriangle, Apple, Dumbbell, Info, Moon, RotateCcw, Sparkles } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, WakingHint } from '../components/therapist/ApiStates';
+import { flattenFieldErrors } from '../services/api.service';
+import type { ApiResponse } from '../types';
 import {
   AI_OCCUPATIONS,
   AI_WAKING_MESSAGE,
@@ -29,30 +31,35 @@ const ALCOHOL_KEY = 'Alcohol Consumption (drinks/week)';
 interface NumberField {
   key: NumericKey;
   label: string;
+  /** Field name used in validation-rules.md messages, when it differs from the label. */
+  ruleLabel?: string;
   hint?: string;
   min: number;
-  max?: number;
+  max: number;
   step: number;
+  /** Whole numbers only (the other fields accept decimals). */
+  whole?: boolean;
 }
 
+const AGE: NumberField = { key: 'Age', label: 'Age', hint: 'The model supports ages 18–49', min: 18, max: 49, step: 1, whole: true };
+
 const BASICS: NumberField[] = [
-  { key: 'Age', label: 'Age', hint: 'The model supports ages 18–49', min: 18, max: 120, step: 1 },
-  { key: 'Sleep Hours', label: 'Sleep (hours/night)', min: 0, max: 24, step: 0.5 },
-  { key: 'Physical Activity (hrs/week)', label: 'Physical activity (hours/week)', min: 0, max: 168, step: 0.5 },
-  { key: 'Diet Quality (1-10)', label: 'Diet quality (1–10)', min: 1, max: 10, step: 1 },
-  { key: 'Therapy Sessions (per month)', label: 'Therapy sessions (per month)', min: 0, max: 31, step: 1 },
+  { key: 'Sleep Hours', label: 'Sleep (hours/night)', ruleLabel: 'Sleep hours', min: 0, max: 24, step: 0.5 },
+  { key: 'Physical Activity (hrs/week)', label: 'Physical activity (hours/week)', ruleLabel: 'Physical activity', min: 0, max: 168, step: 0.5 },
+  { key: 'Diet Quality (1-10)', label: 'Diet quality (1–10)', ruleLabel: 'Diet quality', min: 1, max: 10, step: 1 },
+  { key: 'Therapy Sessions (per month)', label: 'Therapy sessions (per month)', ruleLabel: 'Therapy sessions', min: 0, max: 31, step: 1 },
 ];
 
 const VITALS: NumberField[] = [
-  { key: 'Heart Rate (bpm)', label: 'Resting heart rate (bpm)', min: 30, max: 220, step: 1 },
-  { key: 'Breathing Rate (breaths/min)', label: 'Breathing rate (breaths/min)', min: 5, max: 60, step: 1 },
+  { key: 'Heart Rate (bpm)', label: 'Resting heart rate (bpm)', ruleLabel: 'Heart rate', min: 30, max: 220, step: 1 },
+  { key: 'Breathing Rate (breaths/min)', label: 'Breathing rate (breaths/min)', ruleLabel: 'Breathing rate', min: 5, max: 60, step: 1 },
 ];
 
 const CAFFEINE: NumberField[] = [
-  { key: 'cups_of_coffee', label: 'Cups of coffee', min: 0, max: 20, step: 1 },
-  { key: 'cups_of_tea', label: 'Cups of tea', min: 0, max: 20, step: 1 },
-  { key: 'energy_drinks', label: 'Energy drinks', min: 0, max: 20, step: 1 },
-  { key: 'cans_of_soda', label: 'Cans of soda', min: 0, max: 20, step: 1 },
+  { key: 'cups_of_coffee', label: 'Cups of coffee', min: 0, max: 20, step: 1, whole: true },
+  { key: 'cups_of_tea', label: 'Cups of tea', min: 0, max: 20, step: 1, whole: true },
+  { key: 'energy_drinks', label: 'Energy drinks', min: 0, max: 20, step: 1, whole: true },
+  { key: 'cans_of_soda', label: 'Cans of soda', min: 0, max: 20, step: 1, whole: true },
 ];
 
 const PSS_QUESTIONS: { key: NumericKey; text: string }[] = [
@@ -93,32 +100,34 @@ const EMPTY_FORM: FormState = {
   [ALCOHOL_KEY]: '',
 };
 
-const ALL_NUMBER_FIELDS = [...BASICS, ...VITALS, ...CAFFEINE];
+const numberFields = (withAge: boolean) => [...(withAge ? [AGE] : []), ...BASICS, ...VITALS, ...CAFFEINE];
 
-/** Client-side check mirroring the backend's bounds; returns errors by key. */
-function validate(form: FormState): Record<string, string> {
+const REQUIRED = 'This field is required.';
+
+/** Client-side check with the bounds and messages of validation-rules.md; returns errors by key. */
+function validate(form: FormState, withAge: boolean): Record<string, string> {
   const errors: Record<string, string> = {};
-  for (const f of ALL_NUMBER_FIELDS) {
+  for (const f of numberFields(withAge)) {
     const raw = form[f.key].trim();
     const n = Number(raw);
-    if (raw === '' || Number.isNaN(n)) errors[f.key] = 'Required';
-    else if (n < f.min || (f.max !== undefined && n > f.max)) errors[f.key] = `Between ${f.min} and ${f.max}`;
-    else if (f.step === 1 && !Number.isInteger(n)) errors[f.key] = 'Whole number';
+    if (raw === '') errors[f.key] = REQUIRED;
+    else if (Number.isNaN(n) || n < f.min || n > f.max || (f.whole && !Number.isInteger(n)))
+      errors[f.key] = `${f.ruleLabel ?? f.label} must be a ${f.whole ? 'whole ' : ''}number between ${f.min} and ${f.max}.`;
   }
-  for (const q of PSS_QUESTIONS) if (form[q.key] === '') errors[q.key] = 'Choose an answer';
-  if (!form.Occupation) errors.Occupation = 'Required';
-  if (!form['Family History of Anxiety']) errors['Family History of Anxiety'] = 'Required';
+  for (const q of PSS_QUESTIONS) if (form[q.key] === '') errors[q.key] = REQUIRED;
+  if (!form.Occupation) errors.Occupation = REQUIRED;
+  if (!form['Family History of Anxiety']) errors['Family History of Anxiety'] = REQUIRED;
   const alcohol = form[ALCOHOL_KEY].trim();
   if (alcohol !== '') {
     const n = Number(alcohol);
-    if (Number.isNaN(n) || n < 0 || n > 100) errors[ALCOHOL_KEY] = 'Between 0 and 100';
+    if (Number.isNaN(n) || n < 0 || n > 100) errors[ALCOHOL_KEY] = 'Alcohol consumption must be a number between 0 and 100.';
   }
   return errors;
 }
 
-function toPayload(form: FormState): AnxietyPredictionInput {
+function toPayload(form: FormState, withAge: boolean): AnxietyPredictionInput {
   const out: Record<string, unknown> = {};
-  for (const f of ALL_NUMBER_FIELDS) out[f.key] = Number(form[f.key]);
+  for (const f of numberFields(withAge)) out[f.key] = Number(form[f.key]);
   for (const q of PSS_QUESTIONS) out[q.key] = Number(form[q.key]);
   out.Occupation = form.Occupation;
   out['Family History of Anxiety'] = form['Family History of Anxiety'];
@@ -147,12 +156,23 @@ const Section: React.FC<{ title: string; note?: string; children: React.ReactNod
   </section>
 );
 
-const AiAssessmentPage: React.FC = () => {
+/**
+ * The AI form, shared with the per-patient AI draft page. Without `withAge` the Age
+ * field is left out of the form and the payload (the backend uses the date of birth).
+ */
+export const AssessmentForm: React.FC<{
+  withAge?: boolean;
+  submitLabel: string;
+  onSubmit: (input: AnxietyPredictionInput) => Promise<ApiResponse<unknown>>;
+  onReset?: () => void;
+  /** Shown under an error the server gave for the whole form (not one field). */
+  refusedAction?: React.ReactNode;
+}> = ({ withAge = false, submitLabel, onSubmit, onReset, refusedAction }) => {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [result, setResult] = useState<AnxietyPrediction | null>(null);
+  const [refused, setRefused] = useState(false);
 
   const set = (key: keyof FormState, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -166,30 +186,31 @@ const AiAssessmentPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const found = validate(form);
+    const found = validate(form, withAge);
     setErrors(found);
+    setRefused(false);
     if (Object.keys(found).length) {
       setApiError('Some answers are missing or out of range — see the highlighted fields.');
       return;
     }
     setSubmitting(true);
     setApiError(null);
-    setResult(null);
-    const res = await predictAnxiety(toPayload(form));
+    const res = await onSubmit(toPayload(form, withAge));
     setSubmitting(false);
-    if (res.data) {
-      setResult(res.data);
-      requestAnimationFrame(() => document.getElementById('ai-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    } else {
-      setApiError(res.error ?? 'The prediction failed. Please try again.');
-    }
+    if (res.data) return;
+    const server = res.status === 400 && res.errorBody ? flattenFieldErrors(res.errorBody) : {};
+    const { _: general, ...fields } = server;
+    setErrors(fields);
+    setRefused(!!general);
+    setApiError(general ?? res.error ?? 'The prediction failed. Please try again.');
   };
 
   const reset = () => {
     setForm(EMPTY_FORM);
     setErrors({});
     setApiError(null);
-    setResult(null);
+    setRefused(false);
+    onReset?.();
   };
 
   const numberInput = (f: NumberField) => (
@@ -214,33 +235,13 @@ const AiAssessmentPage: React.FC = () => {
     </label>
   );
 
-  const notApproved = apiError === NOT_APPROVED_MESSAGE;
   const waking = apiError === AI_WAKING_MESSAGE;
 
   return (
-    <TherapistLayout breadcrumb={['Care', 'AI assessment']}>
-      <h1 className="text-5xl font-black text-gray-900 mb-2">
-        Social anxiety <span className="italic font-serif font-normal">assessment.</span>
-      </h1>
-      <p className="text-gray-500 mb-4 max-w-2xl">
-        Enter a patient’s answers to get the AI model’s social-anxiety estimate. It supports your judgement — it doesn’t
-        replace it.
-      </p>
-      <div className="flex items-start gap-3 bg-white/70 border border-gray-200 rounded-xl px-4 py-3 mb-8 max-w-3xl text-sm text-gray-600">
-        <Info size={16} className="shrink-0 mt-0.5 text-gray-500" aria-hidden="true" />
-        <span>
-          Decision support only. Nothing you enter is saved, and the result is never shown to the patient. Every
-          prediction needs your clinical review.
-        </span>
-      </div>
-
-      {notApproved ? (
-        <ErrorPanel message={apiError} />
-      ) : (
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <Section title="About the patient">
               <div className="grid gap-4 sm:grid-cols-2">
+                {withAge && numberInput(AGE)}
                 {BASICS.map(numberInput)}
                 <label className="block">
                   <span className="block text-sm font-medium text-gray-700 mb-1.5">Occupation</span>
@@ -369,7 +370,7 @@ const AiAssessmentPage: React.FC = () => {
               </div>
             </Section>
 
-            {apiError && !notApproved && (
+            {apiError && (
               <div
                 role="alert"
                 className={`rounded-xl border px-4 py-3 text-sm ${
@@ -377,6 +378,7 @@ const AiAssessmentPage: React.FC = () => {
                 }`}
               >
                 {apiError}
+                {refused && refusedAction}
               </div>
             )}
 
@@ -391,7 +393,7 @@ const AiAssessmentPage: React.FC = () => {
                 ) : (
                   <Sparkles size={15} aria-hidden="true" />
                 )}
-                {submitting ? 'Assessing…' : waking ? 'Try again' : 'Get assessment'}
+                {submitting ? 'Assessing…' : waking ? 'Try again' : submitLabel}
               </button>
               <button
                 type="button"
@@ -404,6 +406,46 @@ const AiAssessmentPage: React.FC = () => {
             </div>
             {submitting && <WakingHint active />}
           </form>
+  );
+};
+
+const AiAssessmentPage: React.FC = () => {
+  const [result, setResult] = useState<AnxietyPrediction | null>(null);
+  const [notApproved, setNotApproved] = useState(false);
+
+  const assess = async (input: AnxietyPredictionInput) => {
+    setResult(null);
+    const res = await predictAnxiety(input);
+    if (res.data) {
+      setResult(res.data);
+      requestAnimationFrame(() => document.getElementById('ai-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+    if (res.error === NOT_APPROVED_MESSAGE) setNotApproved(true);
+    return res;
+  };
+
+  return (
+    <TherapistLayout breadcrumb={['Care', 'AI assessment']}>
+      <h1 className="text-5xl font-black text-gray-900 mb-2">
+        Social anxiety <span className="italic font-serif font-normal">assessment.</span>
+      </h1>
+      <p className="text-gray-500 mb-4 max-w-2xl">
+        Enter a patient’s answers to get the AI model’s social-anxiety estimate. It supports your judgement — it doesn’t
+        replace it.
+      </p>
+      <div className="flex items-start gap-3 bg-white/70 border border-gray-200 rounded-xl px-4 py-3 mb-8 max-w-3xl text-sm text-gray-600">
+        <Info size={16} className="shrink-0 mt-0.5 text-gray-500" aria-hidden="true" />
+        <span>
+          Decision support only. Nothing you enter is saved, and the result is never shown to the patient. Every
+          prediction needs your clinical review.
+        </span>
+      </div>
+
+      {notApproved ? (
+        <ErrorPanel message={NOT_APPROVED_MESSAGE} />
+      ) : (
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
+          <AssessmentForm withAge submitLabel="Get assessment" onSubmit={assess} onReset={() => setResult(null)} />
 
           <aside
             id="ai-result"
@@ -429,7 +471,7 @@ const AiAssessmentPage: React.FC = () => {
   );
 };
 
-const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
+export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
   const style = RISK_STYLES[result.predicted_class];
   const classes: RiskClass[] = ['Low', 'Medium', 'High'];
   return (
@@ -504,9 +546,9 @@ const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
           <div className="col-span-2">
             <dt className="text-xs text-gray-500">Estimated severity tier</dt>
             <dd className="font-semibold text-gray-900">{result.estimated_severity_tier}</dd>
-            {result.severity_tier_basis && (
-              <dd className="text-xs text-gray-500 mt-0.5">{tierBasisText(result.severity_tier_basis)}</dd>
-            )}
+            <dd className="text-xs text-gray-500 mt-0.5">
+              {result.severity_tier_basis ? tierBasisText(result.severity_tier_basis) : 'Estimated, not predicted.'}
+            </dd>
           </div>
         )}
       </dl>

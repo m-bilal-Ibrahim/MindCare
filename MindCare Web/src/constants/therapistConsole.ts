@@ -42,11 +42,13 @@ export const CONSOLE_ROUTES = {
   CIRCLES: '/therapist/circles',
   PROFILE: '/therapist/profile',
   PATIENT_NOTES: '/therapist/patients/:rel/notes',
+  PATIENT_AI_DRAFT: '/therapist/patients/:rel/ai-draft',
   AI_ASSESSMENT: '/therapist/ai-assessment',
 } as const;
 
 export const buildPatientDetailRoute = (patientId: string) => `/therapist/patients/${patientId}`;
 export const buildPatientNotesRoute = (relationshipId: number) => `/therapist/patients/${relationshipId}/notes`;
+export const buildAiDraftRoute = (relationshipId: number) => `/therapist/patients/${relationshipId}/ai-draft`;
 export const buildCarePlanRoute = (patientId: string) => `/therapist/care-plans/${patientId}`;
 export const buildWeeklyReportRoute = (patientId: string) => `/therapist/reports/${patientId}`;
 
