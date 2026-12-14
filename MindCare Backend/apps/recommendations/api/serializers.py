@@ -329,6 +329,14 @@ class DraftItemSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         allow_null=True,
         default=None,
     )
+    source_index = serializers.IntegerField(
+        min_value=0,
+        required=False,
+        allow_null=True,
+        default=None,
+        help_text="Which AI suggestion this item came from (`suggested_items[].source_index`). "
+        "Send back what you received; null or missing for an item you added.",
+    )
 
 
 class DraftItemsSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -358,6 +366,16 @@ class DraftItemOutSerializer(serializers.Serializer):
     instructions = serializers.CharField()
     frequency = serializers.ChoiceField(choices=TaskFrequency.choices)
     times_per_week = serializers.IntegerField(allow_null=True)
+    source_index = serializers.IntegerField(
+        allow_null=True,
+        required=False,
+        help_text="Position of the AI suggestion this came from; null if you added it.",
+    )
+
+
+class DraftNoteSerializer(serializers.Serializer):
+    category = serializers.ChoiceField(choices=CATEGORIES)
+    text = serializers.CharField()
 
 
 class DraftSummarySerializer(serializers.Serializer):
@@ -387,6 +405,11 @@ class DraftDetailSerializer(DraftSummarySerializer):
     )
     suggested_items = DraftItemOutSerializer(
         many=True, help_text="What the AI's bundle was turned into (never changes)."
+    )
+    notes = DraftNoteSerializer(
+        many=True,
+        help_text="Status lines from the AI (current sleep, 'On target', 'not provided'...). "
+        "Read-only: they are not tasks and never reach the care plan.",
     )
     items = DraftItemOutSerializer(many=True, help_text="Your current edit.")
     final_items = DraftItemOutSerializer(many=True, allow_null=True)

@@ -385,13 +385,13 @@ def draft_detail(draft):
     from apps.recommendations import drafts
 
     response = json.loads(draft.ai_response)
+    suggested, notes = drafts.parse_bundle(response.get("recommendation_bundle"))
     return {
         **draft_summary(draft),
         "assessment": response,
         "input": json.loads(draft.input_snapshot),
-        "suggested_items": drafts.items_from_bundle(
-            response.get("recommendation_bundle")
-        ),
+        "suggested_items": suggested,
+        "notes": notes,
         "items": json.loads(draft.items),
         "final_items": json.loads(draft.final_version) if draft.final_version else None,
         "change_summary": draft.change_summary,
@@ -417,11 +417,17 @@ def training_consent(patient_profile):
 def training_export_rows():
     """De-identified triples for the model's future training: only approved or
     rejected drafts whose patient agreed when they were finalised AND still
-    agrees. No ids, names or exact dates; the free-text rejection note and the
-    patient's other data are never included."""
+    agrees. No ids, names or exact dates; the free-text rejection note, the
+    patient's other data and any text the psychologist typed are never included
+    (see `drafts.export_final_items`). `patient_key` is random and made fresh for
+    each run, so one patient's drafts can be kept on the same side of a
+    train/test split without being linkable across exports."""
+    import uuid
+
     from apps.recommendations import drafts
     from apps.recommendations.models import AIDraft, DraftStatus
 
+    keys = {}
     found = AIDraft.objects.filter(
         status__in=[DraftStatus.APPROVED, DraftStatus.REJECTED],
         training_consent=True,
@@ -429,15 +435,19 @@ def training_export_rows():
     ).order_by("finalised_at", "pk")
     for draft in found:
         response = json.loads(draft.ai_response)
+        suggested = drafts.items_from_bundle(response.get("recommendation_bundle"))
+        final = json.loads(draft.final_version) if draft.final_version else None
         yield {
+            "schema_version": drafts.EXPORT_SCHEMA_VERSION,
+            "patient_key": keys.setdefault(draft.patient_id, uuid.uuid4().hex),
             "input": json.loads(draft.input_snapshot),
             "ai_response": response,
-            "suggested_items": drafts.items_from_bundle(
-                response.get("recommendation_bundle")
-            ),
+            "suggested_items": suggested,
             "outcome": draft.status,
             "final_items": (
-                json.loads(draft.final_version) if draft.final_version else None
+                drafts.export_final_items(suggested, final)
+                if final is not None
+                else None
             ),
             "change_summary": draft.change_summary,
             "reject_reason": draft.reject_reason or None,

@@ -65,7 +65,8 @@ always present.
 | `caveat` | string | Show first: the tier and bundle are an estimate for clinician review, not validated advice |
 | `predicted_class` | string | `Low`, `Medium` or `High`: predicted self-rated social anxiety |
 | `probabilities` | object | `Low`, `Medium`, `High`: each a number (0–1) |
-| `uncertainty_flag` | boolean | `true` when P(High) ≥ 0.025: recommend priority review |
+| `uncertainty_flag` | boolean | `true` when the answer needs priority review: P(High) ≥ 0.025 **or a safety rule fired** (see `review_reasons`) |
+| `review_reasons` | array of string | Why the flag is set: `model_p_high`, `severe_sleep` and/or `abnormal_vital_signs`. New values and new fields may appear: ignore what you don't know. Don't match on the exact words of `caveat` |
 | `warnings` | array of string | May be empty |
 | `estimated_caffeine_mg` | number | From the four caffeine servings |
 | `estimated_stress_level` | integer | From the four stress answers |
@@ -142,12 +143,13 @@ POST .../ai-drafts/   (no "Age")
  "Occupation": "Teacher", "Family History of Anxiety": "No"}
 → 201 {"id": 7, "status": "draft", "assessment": {...}, "input": {..., "Age": 31},
        "suggested_items": [{"category": "exercise", "title": "Walking 30 min/day",
-         "instructions": "", "frequency": "daily", "times_per_week": null}, ...],
+         "instructions": "", "frequency": "daily", "times_per_week": null, "source_index": 0}, ...],
+       "notes": [{"category": "diet", "text": "Protein: not provided (needs Gender)"}],
        "items": [...same as suggested...], "final_items": null, "change_summary": null, ...}
 
 PATCH .../ai-drafts/7/
 {"items": [{"category": "exercise", "title": "Walking 30 min/day", "frequency": "weekly",
-            "times_per_week": 4},
+            "times_per_week": 4, "source_index": 0},
            {"category": "sleep", "title": "In bed by 22:30", "instructions": "Phone away from the bed.",
             "frequency": "daily"}]}
 ```
@@ -156,6 +158,18 @@ Item fields: `category` (`exercise`, `sleep`, `diet`), `title` (3-120), `instruc
 `frequency` (`once`/`daily`/`weekly`), `times_per_week` (1-7, weekly only). Every AI item starts
 `daily`: the AI never says how often, so show that as something to review. At most 10 items per
 category, 30 in total. Approval needs at least one item.
+
+**Notes (new):** the AI also returns lines that describe the patient instead of asking for anything
+("Current: 6.5 hrs", "Increase by 1.5 hrs", "On target", "Caffeine OK: 95 mg/day", "No alcohol: good",
+"Protein: not provided (needs Gender)"). They are **not items**: they come as `notes`
+(`{category, text}`), read-only, shown next to their category (for example under the item list) and never
+sent back or turned into tasks.
+
+**`source_index` (new, optional):** each item says which AI suggestion it came from. Send it back
+unchanged when you PATCH the list (copy the item you received, change what the psychologist edited);
+leave it out, or send `null`, for an item the psychologist adds. It lets a renamed item count as
+"edited" instead of "one dropped and one added". Missing or unknown = matched by category and title, as
+before, so existing screens keep working. An index that doesn't exist or is used twice is a 400.
 
 **Show first:** the `assessment.caveat`; label the tier "Estimated, not predicted"; the class is
 self-rated **social** anxiety. After approval, send the psychologist to the care-plan editor, where
@@ -191,9 +205,21 @@ same either way. Withdrawing is allowed at any time. The psychologist never sees
 ## Learning export (backend owner)
 
 `python manage.py export_ai_training_triples --output triples.jsonl` writes one de-identified
-JSON object per consented, approved or rejected draft: `input`, `ai_response`, `suggested_items`,
-`outcome`, `final_items`, `change_summary`, `reject_reason`, `finalised_month`. Run locally by hand;
-keep the file private (it is health data). Retraining is not part of this module.
+JSON object per consented, approved or rejected draft (`schema_version` 2): `input`, `ai_response`,
+`suggested_items` (each with `source_index`), `outcome`, `final_items`, `change_summary`,
+`reject_reason`, `finalised_month`, and `patient_key`.
+- `patient_key` is random and **new for every export run**: one patient's drafts share it within a
+  file (keep them on one side of a train/test split) but it never links two exports.
+- `final_items` has **no text typed by the psychologist**. An item kept exactly as the AI wrote it
+  carries its text (`status: "kept"`); an edited item carries only `status: "edited"`, its
+  `source_index` and `changed` (which of `title`, `instructions`, `frequency`, `times_per_week` changed);
+  an added item only `status: "added"`. Category, `frequency` and `times_per_week` are always there.
+  Reason: what a psychologist types could contain a name.
+- The file can show which suggestions psychologists keep. It **cannot retrain the Low / Medium / High
+  model**: `predicted_class` is the model's own output, not the true answer. That would need the
+  patient's own social anxiety rating (1-10), recorded at the same time and with consent. Not built;
+  see decisions.md 2026-12-11.
+Run locally by hand; keep the file private (it is health data). Retraining is not part of this module.
 
 ## Ready-to-send prompts
 
@@ -207,6 +233,15 @@ keep the file private (it is health data). Retraining is not part of this module
 > inside one item; (3) say what format you want for training data. The export is JSON lines with
 > `input`, `ai_response`, the psychologist's `final_items` and counts of accepted / edited / dropped /
 > added items, only for patients who consented. Retraining and versioning are not decided yet.
+>
+> **Update 2026-12-11 (your answers are handled):** status lines ("Current: 6.5 hrs", "On target",
+> "Caffeine OK...", "...not provided (needs ...)") are now shown as read-only notes, never tasks. Export
+> is `schema_version` 2 with `source_index` on each suggested and final item, a random `patient_key`
+> per export run, and no psychologist-typed text in `final_items` (kept template text only, structure
+> for edited and added items). `review_reasons` is documented and the `uncertainty_flag` text is
+> fixed. Your `model_version` / `template_version` will be stored automatically with each draft's
+> `ai_response` and passed through: tell me when they ship. Still open: the Severe nutrition block
+> has exactly 10 items (my cap per category): keep it at 10 or warn me first.
 
 **To the Web member (Malaika):**
 > Backend 6.6 is ready: `docs/handoff/ai-recommendations.md`, "Part 2". On the patient's page, add an
@@ -217,6 +252,14 @@ keep the file private (it is health data). Retraining is not part of this module
 > birth or isn't 18-49 (no AI is called; point to the care-plan editor), and when a draft is already
 > open. After approving, link to the care plan, where the new goals and tasks appear. Never show any
 > of this to a patient. Use the same validation messages as `docs/validation-rules.md`.
+>
+> **Update 2026-12-11 (two small additions to the draft screen, backward compatible):** (1) the draft
+> now has `notes` (`[{category, text}]`): AI status lines such as "Current: 6.5 hrs" or "Protein: not
+> provided (needs Gender)". Show them as read-only text under their category, not as editable items
+> (they no longer appear in `items`). (2) each item has an optional `source_index`: when you PATCH the
+> list, send back the item as you received it, so a rename counts as an edit; leave it out for items the
+> psychologist adds. The response also has `assessment.review_reasons` (why the review flag is set):
+> show them next to the priority-review badge.
 
 **To the App member (Malaika):**
 > Backend 6.6 adds one patient screen only: a privacy switch "Help improve the AI" using GET/PUT

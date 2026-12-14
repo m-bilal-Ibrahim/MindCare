@@ -42,7 +42,13 @@ class DraftAPITests(APITestCase):
         draft = r.json()
         self.assertEqual(draft["status"], "draft")
         self.assertEqual(draft["assessment"]["predicted_class"], "Low")
-        self.assertEqual(len(draft["items"]), 3)
+        # the fixture's "Protein: not provided" line is a note, not a task
+        self.assertEqual(len(draft["items"]), 2)
+        self.assertEqual(
+            draft["notes"],
+            [{"category": "diet", "text": "Protein: not provided (needs Gender)"}],
+        )
+        self.assertEqual([i["source_index"] for i in draft["items"]], [0, 1])
         url = f"{self.base}{draft['id']}/"
         r = self.client.patch(
             url,
@@ -53,6 +59,7 @@ class DraftAPITests(APITestCase):
                         "title": "Walking 30 min/day",
                         "frequency": "weekly",
                         "times_per_week": 4,
+                        "source_index": 0,
                     }
                 ]
             },
@@ -60,6 +67,7 @@ class DraftAPITests(APITestCase):
         )
         self.assertEqual(r.status_code, 200, r.json())
         self.assertEqual(r.json()["items"][0]["times_per_week"], 4)
+        self.assertEqual(r.json()["items"][0]["source_index"], 0)
         r = self.client.post(url + "approve/")
         self.assertEqual(r.status_code, 200, r.json())
         self.assertEqual(r.json()["status"], "approved")

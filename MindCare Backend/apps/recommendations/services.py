@@ -606,6 +606,7 @@ TOO_MANY_ITEMS = (
     f"A draft can have at most {drafts.MAX_ITEMS_PER_CATEGORY} items per category "
     f"and {drafts.MAX_ITEMS} in total."
 )
+BAD_SOURCE = "An item points to an AI suggestion that doesn't exist or is used twice."
 REJECT_REASON_REQUIRED = "Choose why you are rejecting this draft."
 
 
@@ -673,6 +674,13 @@ def create_draft(*, psychologist_user, relationship_id, features, ip=None):
     return selectors.draft_detail(draft)
 
 
+def _proposed(draft):
+    """What the AI's answer was turned into (recomputed; never stored twice)."""
+    return drafts.items_from_bundle(
+        json.loads(draft.ai_response).get("recommendation_bundle")
+    )
+
+
 def _locked_draft(rel, draft_id):
     """The pair's draft, row-locked, or NotFound."""
     draft = (
@@ -696,9 +704,15 @@ def _open(draft):
         raise _invalid("non_field_errors", DRAFT_CLOSED)
 
 
-def _check_items(items):
+def _check_items(items, source_count):
     per_category = {}
+    seen = set()
     for item in items:
+        index = item.get("source_index")
+        if index is not None:
+            if index >= source_count or index in seen:
+                raise _invalid("items", BAD_SOURCE)
+            seen.add(index)
         per_category[item["category"]] = per_category.get(item["category"], 0) + 1
         if item["frequency"] == TaskFrequency.WEEKLY and not item["times_per_week"]:
             raise _invalid("items", WEEKLY_NEEDS_TIMES)
@@ -716,8 +730,9 @@ def update_draft_items(*, psychologist_user, relationship_id, draft_id, items, i
     with transaction.atomic():
         draft = _locked_draft(rel, draft_id)
         _open(draft)
-        _check_items(items)
-        draft.items = drafts.dump(items)
+        proposed = _proposed(draft)
+        _check_items(items, len(proposed))
+        draft.items = drafts.dump(drafts.link_sources(proposed, items))
         draft.save(update_fields=["items"])
         _audit(
             psychologist_user,
@@ -762,13 +777,9 @@ def approve_draft(*, psychologist_user, relationship_id, draft_id, ip=None):
                     times_per_week=item["times_per_week"],
                 )
         draft.status = DraftStatus.APPROVED
-        draft.final_version = drafts.dump(items)
-        draft.change_summary = drafts.change_summary(
-            drafts.items_from_bundle(
-                json.loads(draft.ai_response).get("recommendation_bundle")
-            ),
-            items,
-        )
+        proposed = _proposed(draft)
+        draft.final_version = drafts.dump(drafts.link_sources(proposed, items))
+        draft.change_summary = drafts.change_summary(proposed, items)
         draft.training_consent = _consent_granted(rel.patient)
         draft.finalised_at = timezone.now()
         draft.save()

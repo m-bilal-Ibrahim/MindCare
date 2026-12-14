@@ -116,6 +116,81 @@ class BundleToItemsTests(TestCase):
         )
 
 
+class StatusLineTests(TestCase):
+    STATUS = [
+        "Current: 6.5 hrs",
+        "Increase by 1.5 hrs",
+        "On target",
+        "Caffeine OK: 95 mg/day",
+        "No alcohol: good",
+        "Protein: not provided (needs Gender)",
+        "Alcohol: not provided (needs Alcohol Consumption)",
+    ]
+
+    def test_status_lines_become_notes_not_tasks(self):
+        bundle = {
+            "exercises": "Walking 30 min/day",
+            "sleep_schedule": "Sleep hygiene basics; Current: 6.5 hrs; Increase by 1.5 hrs",
+            "nutrition": "; ".join(
+                ["Reduce caffeine to <200 mg/day (current: 250 mg)"] + self.STATUS[3:]
+            ),
+        }
+        items, notes = helpers.parse_bundle(bundle)
+        self.assertEqual(
+            [i["title"] for i in items],
+            [
+                "Walking 30 min/day",
+                "Sleep hygiene basics",
+                "Reduce caffeine to <200 mg/day (current: 250 mg)",
+            ],
+        )
+        self.assertEqual([i["source_index"] for i in items], [0, 1, 2])
+        self.assertEqual(
+            [n["text"] for n in notes],
+            ["Current: 6.5 hrs", "Increase by 1.5 hrs", *self.STATUS[3:]],
+        )
+
+    def test_every_known_status_line_is_recognised(self):
+        for line in self.STATUS:
+            items, notes = helpers.parse_bundle({"sleep_schedule": line})
+            self.assertEqual((items, len(notes)), ([], 1), line)
+
+    def test_real_tasks_are_not_mistaken_for_status_lines(self):
+        for line in (
+            "Target: 8 hrs/night",
+            "Protein: 50 g/day",
+            "Eliminate alcohol (current: 4 drinks/week)",
+        ):
+            items, notes = helpers.parse_bundle({"nutrition": line})
+            self.assertEqual((len(items), notes), (1, []), line)
+
+
+class SourceIndexTests(TestCase):
+    def test_rename_counts_as_one_edit_with_an_index(self):
+        proposed = [
+            item(title="A one", source_index=0),
+            item(title="B two", source_index=1),
+        ]
+        final = [item(title="A one renamed", source_index=0)]
+        self.assertEqual(
+            helpers.change_summary(proposed, final),
+            {"accepted": 0, "edited": 1, "dropped": 1, "added": 0},
+        )
+
+    def test_missing_index_falls_back_to_the_title(self):
+        proposed = [item(title="A one"), item(title="B two")]
+        linked = helpers.link_sources(
+            proposed, [item(title="B two"), item(title="New")]
+        )
+        self.assertEqual([i["source_index"] for i in linked], [1, None])
+
+    def test_bad_index_is_dropped_by_link_sources(self):
+        linked = helpers.link_sources(
+            [item(title="A one")], [item(title="Z", source_index=9)]
+        )
+        self.assertIsNone(linked[0]["source_index"])
+
+
 class AgeGateTests(DraftTestCase):
     def test_no_date_of_birth_never_calls_the_ai(self):
         self.patient.date_of_birth = None
@@ -376,6 +451,57 @@ class ConsentAndExportTests(DraftTestCase):
         for secret in (self.patient.user.email, self.patient.user.full_name):
             self.assertNotIn(secret, text)
         self.assertEqual(set(row) & {"id", "patient", "psychologist"}, set())
+
+    def test_export_has_no_psychologist_text_and_a_random_key(self):
+        services.set_training_consent(patient_profile=self.patient, granted=True)
+        data = self.create()
+        secret = "Call Ayesha Khan on 0300"
+        self.draft_call(
+            services.update_draft_items,
+            data["id"],
+            items=[
+                item(title="4-7-8 Breathing 3x/day 5 min each", source_index=0),
+                item(
+                    title="Walking 30 min/day",
+                    source_index=1,
+                    instructions="Walk with " + secret,
+                ),
+                item(title=secret),
+            ],
+        )
+        self.draft_call(services.approve_draft, data["id"])
+        rows = list(selectors.training_export_rows())
+        again = list(selectors.training_export_rows())
+        row = rows[0]
+        self.assertEqual(row["schema_version"], 2)
+        self.assertNotIn(secret, json.dumps(row, default=str))
+        final = row["final_items"]
+        self.assertEqual([f["status"] for f in final], ["kept", "edited", "added"])
+        self.assertEqual(final[0]["title"], "4-7-8 Breathing 3x/day 5 min each")
+        self.assertEqual(final[1]["changed"], ["instructions"])
+        self.assertNotIn("title", final[1])
+        self.assertIsNone(final[2]["source_index"])
+        self.assertEqual(row["change_summary"]["edited"], 1)
+        # the key identifies nothing and is new for every export run
+        self.assertEqual(len(row["patient_key"]), 32)
+        self.assertNotEqual(row["patient_key"], again[0]["patient_key"])
+
+    def test_one_patient_has_one_key_within_a_run(self):
+        services.set_training_consent(patient_profile=self.patient, granted=True)
+        self.finalise()
+        self.finalise(approve=False)
+        rows = list(selectors.training_export_rows())
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["patient_key"], rows[1]["patient_key"])
+
+    def test_bad_source_index_is_refused(self):
+        data = self.create()
+        for items in (
+            [item(source_index=99)],
+            [item(source_index=0), item(title="Other thing", source_index=0)],
+        ):
+            with self.assertRaises(DomainValidationError):
+                self.draft_call(services.update_draft_items, data["id"], items=items)
 
     def test_no_consent_means_no_export(self):
         self.finalise()
