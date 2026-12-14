@@ -23,9 +23,7 @@ class AiConsentApi {
 
   final ApiClient _api;
 
-  // shortcut: names assumed, backend 6.6 was not published when this was
-  // written; check both against its serializer before merging.
-  static const consentedKey = 'consented';
+  static const consentedKey = 'granted';
   static const wordingKey = 'wording';
 
   static const _path = '/recommendations/patient/ai-training-consent/';

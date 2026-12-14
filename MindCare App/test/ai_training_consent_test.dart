@@ -45,11 +45,11 @@ void main() {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
         puts.add(body);
         if (failPut != null) return failPut!;
-        saved = body['consented'] as bool;
+        saved = body['granted'] as bool;
       } else if (getBody != null) {
         return _json(getBody!);
       }
-      return _json({'consented': saved, 'wording': _wording});
+      return _json({'granted': saved, 'wording': _wording});
     });
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: AiTrainingConsentCard(api: AiConsentApi(ApiClient(client: client, tokens: _Tokens())))),
@@ -74,8 +74,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(isOn(tester), isFalse);
     expect(puts, [
-      {'consented': true},
-      {'consented': false},
+      {'granted': true},
+      {'granted': false},
     ]);
   });
 
