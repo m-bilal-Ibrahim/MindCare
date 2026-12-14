@@ -125,13 +125,6 @@ class AccountProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  String aidaPersonality = 'Gentle';
-
-  void setAidaPersonality(String personality) {
-    aidaPersonality = personality;
-    notifyListeners();
-  }
-
   bool wearableConnected = false;
   final bool notificationsOn = true;
 

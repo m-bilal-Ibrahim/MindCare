@@ -6,6 +6,7 @@ import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
 import '../../models/account_data.dart';
 import '../../providers/account_provider.dart';
+import '../../providers/aida_chat_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../providers/motivation_provider.dart';
 import '../../providers/premium_provider.dart';
@@ -59,6 +60,7 @@ class ProfileScreen extends StatelessWidget {
       context.read<ProfileProvider>().reset();
       context.read<CirclesProvider>().reset();
       context.read<NotificationsProvider>().reset();
+      context.read<AidaChatProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);
@@ -94,7 +96,7 @@ class ProfileScreen extends StatelessWidget {
         title: 'Your therapist',
         subtitle: therapist == null ? 'Not matched yet · find a therapist' : '${therapist.name} · ${therapist.since}',
       ),
-      ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: provider.aidaPersonality),
+      ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone)),
       ProfileListItem(icon: Icons.bookmark_border, title: 'Past sessions & notes', trailing: '${provider.pastSessionsCount}'),
       const ProfileListItem(icon: Icons.spa_outlined, title: 'Wellness library', subtitle: 'Reading, breathing, routines'),
       const ProfileListItem(icon: Icons.favorite_border, title: 'Saved', subtitle: 'What you kept from the library', showDivider: false),

@@ -107,6 +107,15 @@ class Validators {
     return null;
   }
 
+  /// Message rule (validation-rules.md); Aida chat allows 1–1000 characters.
+  static String? chatMessage(String? value) {
+    final v = normalizeMultiline(value ?? '');
+    if (v.isEmpty || v.length > 1000) return 'Message must be between 1 and 1000 characters.';
+    if (RegExp(r'<[A-Za-z/!?]').hasMatch(v)) return "Message can't contain HTML tags.";
+    if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(v)) return 'Message must contain at least one letter or number.';
+    return null;
+  }
+
   /// Industry-standard password strength rule — min 8 chars, upper,
   /// lower, digit, and symbol. Use this wherever a password field
   /// is added later (e.g. a dedicated "set password" step).
