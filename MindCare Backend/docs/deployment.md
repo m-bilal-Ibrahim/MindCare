@@ -336,6 +336,14 @@ TO mindcare_scheduler;
 GRANT SELECT, UPDATE (post_id, comment_id)
   ON moderation_contentcase TO mindcare_scheduler;
 
+-- 6.7: delete AI chat conversations idle for 30 days (the text is never read)
+GRANT SELECT, DELETE ON
+  chat_conversation,
+  chat_chatmessage
+TO mindcare_scheduler;
+GRANT SELECT, UPDATE (conversation_id)
+  ON chat_chatsafetyflag TO mindcare_scheduler;
+
 -- The two tables it inserts into get their ids from these sequences
 DO $$
 DECLARE seq text;
@@ -356,9 +364,10 @@ This SQL hasn't been run anywhere yet (local runs used the local owner role). If
 a grant is missing, the first dry run fails with `permission denied for table …`
 or `… column …`: add that grant and run again.
 
-**If the role already exists** (created before 6.8), run only the two `6.8` grants
-above, **after** the deploy has applied the migrations and before the next
-maintenance run; until then that run fails with `permission denied`.
+**If the role already exists**, run only the grants above for the modules added
+since it was created (`6.8`, `6.7`), **after** the deploy has applied the
+migrations and before the next maintenance run; until then that run fails with
+`permission denied`.
 
 **When a later module adds a reminder or a purge on another table, grant it here
 and in this list.** A missing grant fails the run with `permission denied for
