@@ -15,8 +15,11 @@ import 'wellness_detail_screen.dart';
 /// Wellness library: search, category chips, filters, cards with a heart.
 /// With [savedOnly] it lists the patient's saved items instead.
 class WellnessLibraryScreen extends StatefulWidget {
-  const WellnessLibraryScreen({super.key, this.savedOnly = false});
+  const WellnessLibraryScreen({super.key, this.savedOnly = false, this.initialCategory});
   final bool savedOnly;
+
+  /// Opens the library on one category (e.g. from an Aida suggestion).
+  final WellnessCategory? initialCategory;
 
   @override
   State<WellnessLibraryScreen> createState() => _WellnessLibraryScreenState();
@@ -40,7 +43,13 @@ class _WellnessLibraryScreenState extends State<WellnessLibraryScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final p = context.read<WellnessProvider>();
-      widget.savedOnly ? p.loadSaved() : p.ensureLibrary();
+      if (widget.savedOnly) {
+        p.loadSaved();
+      } else if (widget.initialCategory != null) {
+        p.loadLibrary(WellnessFilters(category: widget.initialCategory));
+      } else {
+        p.ensureLibrary();
+      }
     });
   }
 

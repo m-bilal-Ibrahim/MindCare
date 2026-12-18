@@ -201,6 +201,7 @@ class ApiException implements Exception {
       403 => detail ?? "You're not allowed to see this.",
       404 => detail ?? "This couldn't be found.",
       429 => 'Too many attempts. Please wait a minute and try again.',
+      503 => detail ?? 'MindCare is having trouble right now. Please try again shortly.', // e.g. "Aida is waking up…"
       >= 500 => 'MindCare is having trouble right now. Please try again shortly.',
       _ => detail ?? 'Something went wrong. Please try again.',
     };
