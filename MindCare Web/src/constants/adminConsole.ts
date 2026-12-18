@@ -15,9 +15,6 @@ import type {
   NgoVerificationDetail,
   PlatformUser,
   UsersSummary,
-  SosEventSummary,
-  SosCaseDetail,
-  SafetyStats,
   TherapistDirectoryEntry,
   TherapistDirectorySummary,
   SosRoutingStep,
@@ -359,44 +356,6 @@ export const PLATFORM_USERS: PlatformUser[] = [
   { id: 'u-fatima', initials: 'FA', avatarColor: 'bg-amber-700', name: 'Fatima Aslam', emailMasked: 'fa.couples@gmail', city: 'Islamabad', plan: 'Monthly', therapistName: 'Dr. Sana', joined: 'Mar 26', status: 'Active' },
   { id: 'u-ahmed', initials: 'AW', avatarColor: 'bg-violet-500', name: 'Ahmed Wali', emailMasked: 'a.wali@gmail.com', city: 'Faisalabad', plan: 'Trial', therapistName: null, joined: 'May 25', status: 'Onboarding' },
 ];
-
-// ——— Safety / SOS (A05) ———
-export const SAFETY_STATS: SafetyStats = {
-  sosCount30d: 14,
-  delta30d: -3,
-  avgResponse: '4:12',
-  hospitalEscalations: 1,
-  hospitalEscalationMeta: 'May 18 · Lahore',
-  falsePositives: 2,
-  falsePositivesPercent: 14,
-};
-
-export const SOS_EVENTS: SosEventSummary[] = [
-  { id: 'sos-1', caseCode: 'MC-SOS-0231', anonId: 'anon-71f8', realNameHint: 'Layla S.', city: 'Islamabad', timeLabel: 'Today · 14:22', triggerType: 'user-initiated', triggerLabel: 'User-initiated · SOS button (Pulse screen)', durationLabel: '4 min 12s', status: 'resolved' },
-  { id: 'sos-2', caseCode: 'MC-SOS-0230', anonId: 'anon-2a3c', city: 'Lahore', timeLabel: 'Today · 03:08', triggerType: 'aida-detected', triggerLabel: 'Aida detection · keyword + EDA spike', durationLabel: '6 min 41s', status: 'resolved' },
-  { id: 'sos-3', caseCode: 'MC-SOS-0229', anonId: 'anon-9012', city: 'Karachi', timeLabel: 'Yest · 21:14', triggerType: 'sensor-flag', triggerLabel: 'Sensor flag · resolved by check-in', durationLabel: '3 min 02s', status: 'resolved-false-positive' },
-  { id: 'sos-4', caseCode: 'MC-SOS-0228', anonId: 'anon-44e1', city: 'Multan', timeLabel: 'May 19 · 11:50', triggerType: 'user-initiated', triggerLabel: 'User-initiated', durationLabel: '5 min 37s', status: 'resolved' },
-];
-
-export const SOS_CASE_DETAIL: SosCaseDetail = {
-  caseCode: 'MC-SOS-0231',
-  openedLabel: 'Today · 14:22',
-  resolvedInLabel: '4:12',
-  description:
-    'User pressed SOS from the Pulse screen during work hours. EDA had been climbing for 30 min. Aida went into crisis mode within 3 seconds.',
-  region: 'Islamabad',
-  triggerLabel: 'User · button',
-  responder: 'Crisis helpline',
-  handoffTo: 'Dr. Tariq',
-  timeline: [
-    { time: '14:22:08', label: 'SOS triggered' },
-    { time: '14:22:11', label: 'Aida crisis mode engaged · grounding script' },
-    { time: '14:23:40', label: 'Crisis helpline auto-dialed' },
-    { time: '14:24:01', label: 'Therapist Dr. Tariq notified' },
-    { time: '14:24:18', label: 'Helpline answered · user transferred' },
-    { time: '14:26:20', label: 'Resolved · user safe at home' },
-  ],
-};
 
 // ——— Therapists directory (A06) ———
 export const THERAPIST_DIRECTORY_SUMMARY: TherapistDirectorySummary = {
