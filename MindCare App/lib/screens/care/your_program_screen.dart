@@ -4,18 +4,101 @@ import '../../core/services/share_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
-import '../../models/account_data.dart';
-import '../../providers/account_provider.dart';
-import '../../providers/program_provider.dart';
-import '../../widgets/care/program_task_tile.dart';
+import '../../models/care_plan_data.dart';
+import '../../providers/care_plan_provider.dart';
+import '../../widgets/care/care_plan_widgets.dart';
 import '../../widgets/common/sos_button.dart';
-import 'past_programs_screen.dart';
+import '../../widgets/wellness/wellness_widgets.dart';
 import 'request_change_screen.dart';
 
-class YourProgramScreen extends StatelessWidget {
-  const YourProgramScreen({super.key});
+/// "My care plan": today's tasks with a done checkbox, goals with progress,
+/// and older plans read-only. [planId] opens a specific plan (e.g. from a
+/// `care_plan_updated` notification, whose `target_id` is the plan id).
+class YourProgramScreen extends StatefulWidget {
+  const YourProgramScreen({super.key, this.planId});
+  final int? planId;
 
-  void _showMoreOptions(BuildContext context) {
+  @override
+  State<YourProgramScreen> createState() => _YourProgramScreenState();
+}
+
+class _YourProgramScreenState extends State<YourProgramScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CarePlanProvider>().load(planId: widget.planId);
+    });
+  }
+
+  Future<void> _markDone(CareTask task) async {
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => ChangeNotifierProvider.value(value: context.read<CarePlanProvider>(), child: MarkDoneSheet(task: task)),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Marked "${task.title}" done.')));
+    }
+  }
+
+  Future<void> _undo(CareTask task) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Not done after all?', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+        content: Text('This removes today\'s tick for "${task.title}", with its note.', style: AppTextStyles.body(size: 14)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it', style: TextStyle(color: AppColors.textMuted))),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Undo', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final error = await context.read<CarePlanProvider>().undoToday(task);
+    if (error != null && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
+
+  void _showPlans(List<CarePlanSummary> plans, int? selected) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final p in plans)
+                ListTile(
+                  leading: Icon(p.canTrack ? Icons.event_note_outlined : Icons.lock_outline, color: AppColors.textDark),
+                  title: Text(p.psychologist.name, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                  subtitle: Text(
+                    '${p.activeGoals} active goal${p.activeGoals == 1 ? '' : 's'}${p.canTrack ? '' : ' · read-only'}',
+                    style: AppTextStyles.body(size: 12),
+                  ),
+                  trailing: p.id == selected ? const Icon(Icons.check, color: AppColors.progressActive) : null,
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    if (p.id != selected) context.read<CarePlanProvider>().open(p.id);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showMoreOptions() {
+    final provider = context.read<CarePlanProvider>();
+    final plan = provider.plan.data;
+    final plans = provider.plans.data ?? const [];
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.background,
@@ -37,28 +120,28 @@ class YourProgramScreen extends StatelessWidget {
                     );
                   },
                 ),
-                ListTile(
-                  leading: const Icon(Icons.history, color: AppColors.textDark),
-                  title: const Text('View past programs', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MobileFrame(child: PastProgramsScreen())),
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.ios_share, color: AppColors.textDark),
-                  title: const Text('Share with someone', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    final provider = context.read<ProgramProvider>();
-                    ShareService.instance.shareText(
-                      "My weekly care program on MindCare: ${provider.totalDone} of ${provider.totalTasks} tasks done this week.",
-                      subject: 'My MindCare program',
-                    );
-                  },
-                ),
+                if (plans.length > 1)
+                  ListTile(
+                    leading: const Icon(Icons.history, color: AppColors.textDark),
+                    title: const Text('Other care plans', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _showPlans(plans, provider.selectedId);
+                    },
+                  ),
+                if (plan != null)
+                  ListTile(
+                    leading: const Icon(Icons.ios_share, color: AppColors.textDark),
+                    title: const Text('Share with someone', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      final today = plan.todaysTasks;
+                      ShareService.instance.shareText(
+                        'My care plan on MindCare: ${today.where((t) => t.isChecked).length} of ${today.length} tasks done today.',
+                        subject: 'My MindCare care plan',
+                      );
+                    },
+                  ),
               ],
             ),
           ),
@@ -67,10 +150,108 @@ class YourProgramScreen extends StatelessWidget {
     );
   }
 
+  List<Widget> _body(CarePlanProvider p) {
+    final plans = p.plans;
+    if (plans.error != null) {
+      return [WellnessError(message: plans.error!, sessionExpired: plans.sessionExpired, onRetry: () => p.load())];
+    }
+    if (!plans.hasData) return const [CarePlanSkeleton()];
+    if (plans.data!.isEmpty) {
+      return const [
+        WellnessMessage(
+          icon: Icons.event_note_outlined,
+          title: 'No care plan yet',
+          body: 'Your psychologist builds your plan with you after your first session.',
+        ),
+      ];
+    }
+    final state = p.plan;
+    if (state.error != null) {
+      return [WellnessError(message: state.error!, sessionExpired: state.sessionExpired, onRetry: () => p.load())];
+    }
+    final plan = state.data;
+    if (plan == null) return const [CarePlanSkeleton()];
+
+    final today = plan.todaysTasks;
+    final doneToday = today.where((t) => t.isChecked).length;
+    return [
+      _PsychologistCard(plan: plan, otherPlans: plans.data!.length > 1 ? () => _showPlans(plans.data!, p.selectedId) : null),
+      if (!plan.canTrack) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(16)),
+          child: Row(
+            children: [
+              const Icon(Icons.lock_outline, size: 18, color: AppColors.infoBoxText),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'This plan is read-only because care with ${plan.psychologist.name} has ended or is paused.',
+                  style: AppTextStyles.body(size: 13, color: AppColors.infoBoxText),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 22),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text('TODAY', style: AppTextStyles.label()),
+          if (today.isNotEmpty) Text('$doneToday of ${today.length} done', style: AppTextStyles.body(size: 13)),
+        ],
+      ),
+      const SizedBox(height: 12),
+      if (today.isEmpty)
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
+          child: Row(
+            children: [
+              const Icon(Icons.event_note_outlined, size: 20, color: AppColors.textMuted),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Nothing scheduled for today.', style: AppTextStyles.body(size: 13))),
+            ],
+          ),
+        ),
+      for (final t in today) CareTaskTile(task: t, canTrack: plan.canTrack, onMarkDone: () => _markDone(t), onUndo: () => _undo(t)),
+      const SizedBox(height: 22),
+      Text('GOALS', style: AppTextStyles.label()),
+      const SizedBox(height: 12),
+      if (plan.goals.isEmpty) Text('No goals yet.', style: AppTextStyles.body(size: 13)),
+      for (final g in plan.activeGoals) CareGoalCard(goal: g),
+      for (final g in plan.closedGoals) CareGoalCard(goal: g),
+      const SizedBox(height: 8),
+      GestureDetector(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const MobileFrame(child: RequestChangeScreen())),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: RichText(
+                text: TextSpan(
+                  style: AppTextStyles.body(size: 12),
+                  children: [
+                    TextSpan(text: 'Only ${plan.psychologist.name} can change your plan. '),
+                    const TextSpan(text: 'Request a change →', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<ProgramProvider>();
-    final therapist = context.watch<AccountProvider>().therapistProfile;
+    final provider = context.watch<CarePlanProvider>();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -98,7 +279,7 @@ class YourProgramScreen extends StatelessWidget {
                       shape: const CircleBorder(),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: () => _showMoreOptions(context),
+                        onTap: _showMoreOptions,
                         child: const SizedBox(
                           width: 42,
                           height: 42,
@@ -113,113 +294,64 @@ class YourProgramScreen extends StatelessWidget {
                   TextSpan(
                     style: AppTextStyles.heading(size: 30),
                     children: [
-                      const TextSpan(text: 'Your weekly\n'),
-                      TextSpan(text: 'program.', style: AppTextStyles.heading(size: 30, style: FontStyle.italic)),
+                      const TextSpan(text: 'Your care\n'),
+                      TextSpan(text: 'plan.', style: AppTextStyles.heading(size: 30, style: FontStyle.italic)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: therapist == null ? AppColors.chipUnselected : AppColors.progressActive,
-                        child: therapist == null
-                            ? const Icon(Icons.person_outline, color: AppColors.primaryDark)
-                            : Text(therapist.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              therapist == null ? 'No plan yet' : 'Set by ${therapist.name}',
-                              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              therapist == null
-                                  ? 'Your therapist builds your weekly plan after your first session.'
-                                  : 'Your therapist reviews it with you in sessions.',
-                              style: AppTextStyles.body(size: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(20)),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.shield_outlined, size: 12, color: AppColors.progressActive),
-                            SizedBox(width: 4),
-                            Text('permanent', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.progressActive)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('THIS WEEK', style: AppTextStyles.label()),
-                    if (provider.weeklyTasks.isNotEmpty)
-                      Text('${provider.totalDone} of ${provider.totalTasks} done', style: AppTextStyles.body(size: 13)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (provider.weeklyTasks.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.event_note_outlined, size: 20, color: AppColors.textMuted),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text('No tasks this week yet.', style: AppTextStyles.body(size: 13))),
-                      ],
-                    ),
-                  ),
-                ...provider.weeklyTasks.map((task) => ProgramTaskTile(task: task)),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const MobileFrame(child: RequestChangeScreen())),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: RichText(
-                          text: TextSpan(
-                            style: AppTextStyles.body(size: 12),
-                            children: [
-                              TextSpan(text: 'Only ${therapist?.name ?? 'your therapist'} can change your program. '),
-                              const TextSpan(text: 'Request a change →', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text('QUICK RELIEF FROM AIDA', style: AppTextStyles.label()),
-                const SizedBox(height: 8),
-                Text('temporary · for right now', style: AppTextStyles.body(size: 12)),
+                ..._body(provider),
               ],
             ),
             const Positioned(right: 0, bottom: 24, child: SosButton()),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PsychologistCard extends StatelessWidget {
+  const _PsychologistCard({required this.plan, this.otherPlans});
+  final CarePlan plan;
+  final VoidCallback? otherPlans;
+
+  @override
+  Widget build(BuildContext context) {
+    final week = plan.adherence.week;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: AppColors.progressActive,
+            child: Text(plan.psychologist.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Set by ${plan.psychologist.name}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                const SizedBox(height: 2),
+                Text(
+                  week == null ? 'Your psychologist reviews it with you in sessions.' : '$week% of tasks done in the last 7 days',
+                  style: AppTextStyles.body(size: 12),
+                ),
+                if (otherPlans != null)
+                  GestureDetector(
+                    onTap: otherPlans,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('Other care plans →', style: AppTextStyles.body(size: 12, color: AppColors.textDark, weight: FontWeight.w600)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

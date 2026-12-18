@@ -14,6 +14,7 @@ import '../../providers/circles_provider.dart';
 import '../../providers/notifications_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
+import '../../providers/care_plan_provider.dart';
 import '../../providers/wellness_provider.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/profile/complete_profile_card.dart';
@@ -61,6 +62,7 @@ class ProfileScreen extends StatelessWidget {
       context.read<CirclesProvider>().reset();
       context.read<NotificationsProvider>().reset();
       context.read<AidaChatProvider>().reset();
+      context.read<CarePlanProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);

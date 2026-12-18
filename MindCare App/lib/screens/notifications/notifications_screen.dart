@@ -7,6 +7,7 @@ import '../../providers/notifications_provider.dart';
 import '../../widgets/circles/circle_tag_card.dart' show CircleRowsSkeleton;
 import '../../widgets/notifications/notification_tile.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
+import '../care/your_program_screen.dart';
 import '../circles/activity_detail_screen.dart';
 import '../circles/creator_application_screen.dart';
 import '../circles/post_detail_screen.dart';
@@ -28,12 +29,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  /// Marks it read, then opens what it is about (community items for now).
+  /// Marks it read, then opens what it is about.
   void _open(NotificationItem item) {
     context.read<NotificationsProvider>().markRead(item.id);
     final id = item.targetId;
     final Widget? screen = switch (item.targetType) {
       _ when item.type.startsWith('payment_') => const PaymentsScreen(),
+      _ when item.type == 'care_plan_updated' => YourProgramScreen(planId: id),
       'community_post' when id != null => PostDetailScreen(postId: id),
       'community_activity' when id != null => ActivityDetailScreen(id: id),
       'community_application' => const CreatorApplicationScreen(),
