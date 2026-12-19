@@ -17,7 +17,8 @@ What a report contains, and what it never contains:
   how many there are).
 - SOS: the number of alerts and their dates and status. Never location or
   contacts.
-- sensors: not available until 6.5.
+- sensors (6.5): resting heart and breathing averages, steps, sleep entries;
+  only while the patient shares them. Never minute readings.
 - The journal is never read here, not even counted (project-vision section 11).
 
 Everything is calculated, not AI-generated. Indicators are factual statements
@@ -449,6 +450,39 @@ def sos_section(*, rel, start, end):
     return {"count": len(alerts), "alerts": alerts}
 
 
+def sensors_section(*, rel, start, end, bucket_rows):
+    """Calculated from the daily summaries; `available` is false without consent
+    or data."""
+    from apps.wearables import selectors as sensors  # it imports patient_tz
+
+    profile = rel.patient
+    if not sensors.has_consent(patient_profile=profile):
+        return {"available": False}
+    days = sensors.day_summaries(patient_profile=profile, start=start, end=end)
+    nights = sensors.sleep_logs(patient_profile=profile, start=start, end=end)
+    if not days and not nights:
+        return {"available": False}
+
+    def series(rows, field, digits=0):
+        return _series(
+            bucket_rows,
+            lambda first, last: sensors.mean(
+                [r[field] for r in rows if _in(r["date"], first, last)], digits
+            ),
+        )
+
+    return {
+        "available": True,
+        **sensors.totals(days, nights),
+        "series": {
+            "resting_heart_rate": series(days, "resting_heart_rate"),
+            "resting_breathing_rate": series(days, "resting_breathing_rate"),
+            "steps": series(days, "steps"),
+            "sleep_hours": series(nights, "hours", 1),
+        },
+    }
+
+
 # --- comparison and indicators --------------------------------------------------
 
 
@@ -458,6 +492,10 @@ def headline(report):
         "average_mood": report["mood"]["average_mood"],
         "adherence": report["care_plan"]["adherence"],
         "average_progress_rating": report["therapy_notes"]["progress"]["average"],
+        "resting_heart_rate": report["sensors"].get("resting_heart_rate"),
+        "resting_breathing_rate": report["sensors"].get("resting_breathing_rate"),
+        "average_daily_steps": report["sensors"].get("average_daily_steps"),
+        "average_sleep_hours": report["sensors"].get("average_sleep_hours"),
     }
 
 
@@ -510,6 +548,10 @@ def indicators(report):
         "average_progress_rating": ("Average progress rating", ""),
         "adherence": ("Care plan adherence", "%"),
         "attendance_rate": ("Attendance", "%"),
+        "resting_heart_rate": ("Resting heart rate", ""),
+        "resting_breathing_rate": ("Resting breathing rate", ""),
+        "average_daily_steps": ("Average daily steps", ""),
+        "average_sleep_hours": ("Average sleep hours", ""),
     }
     for key, (label, unit) in labels.items():
         row = report["comparison"][key]
@@ -567,7 +609,9 @@ def sections(*, rel, start, end, today, now, with_series=True):
             rel=rel, start=start, end=end, today=today, bucket_rows=bucket_rows
         ),
         "sos": sos_section(rel=rel, start=start, end=end),
-        "sensors": {"available": False},
+        "sensors": sensors_section(
+            rel=rel, start=start, end=end, bucket_rows=bucket_rows
+        ),
     }
 
 

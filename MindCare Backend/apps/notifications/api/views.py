@@ -102,7 +102,8 @@ class ReminderPreferenceView(NotificationView):
         responses={200: ReminderPreferenceSerializer},
         description=(
             "Your reminder switches (all on by default). check_in_reminders and "
-            "care_plan_reminders apply to patients; session_reminder_emails to "
+            "care_plan_reminders and sensor_reminders apply to patients; "
+            "session_reminder_emails to "
             "patients and psychologists. In-app session and care-request "
             "reminders can't be turned off."
         ),

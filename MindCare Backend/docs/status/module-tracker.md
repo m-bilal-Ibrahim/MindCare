@@ -63,15 +63,15 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| Track breathing rate, heart rate and sweating through sensors | not started | — | mock only | project-vision §15 dropped sweating for motion; resolve before this module starts |
-| Use the data to monitor mental/physical state in real time and personalise exercise recommendations | not started | — | mock only | |
-| Notifications and reminders based on sensor data | not started | — | mock only | Needs notifications (roadmap Phase 10) |
+| Track breathing rate, heart rate and sweating through sensors | done (6.5) | not started | mock only | Heart rate, breathing rate and **motion as steps** (sweating replaced by motion, project-vision §15; tell the supervisor). Band → App (Bluetooth) → `wearables/readings/`; consent first. Screens and the band contract: `docs/handoff/sensors.md` |
+| Use the data to monitor mental/physical state in real time and personalise exercise recommendations | done (6.5) | not started | mock only | Patient and current psychologist read latest, daily summaries and sleep; the report gets a sensors section; the AI form can be prefilled from 7-day averages. No vital-sign limits or alerts by design |
+| Notifications and reminders based on sensor data | done (6.5) | — | mock only | Step goal, sleep tips and "band not synced", at most one of each a day, never a number; `sensor_reminders` preference. Scheduler role needs new grants: `docs/deployment.md` |
 
 ## 6.6 AI Recommendations with Therapy Sessions
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| AI analyses mental health and sensor data to recommend exercises, sleep schedule and diet | partial (6.6) | partial | — | Per-patient AI **drafts**: the psychologist fills the AI form for a current patient (`POST recommendations/psychologist/patients/{id}/ai-drafts/`); age comes from the date of birth and is gated 18-49 before the AI is called. The old stateless `/ai/anxiety-prediction/` is unchanged. **Sensor data deferred to 6.5.** Screens: `docs/handoff/ai-recommendations.md` |
+| AI analyses mental health and sensor data to recommend exercises, sleep schedule and diet | partial (6.6) | partial | — | Per-patient AI **drafts**: the psychologist fills the AI form for a current patient (`POST recommendations/psychologist/patients/{id}/ai-drafts/`); age comes from the date of birth and is gated 18-49 before the AI is called. The old stateless `/ai/anxiety-prediction/` is unchanged. **Sensor data: 6.5 provides `GET wearables/psychologist/patients/{id}/ai-prefill/` to prefill the form.** Screens: `docs/handoff/ai-recommendations.md` |
 | AI learns from psychologist feedback (approval or update) | partial (6.6) | not started | — | The triple (input, raw AI answer, final version) is stored encrypted with a counts-only change summary and a rejection reason; the patient's separate training consent (off by default) gates `manage.py export_ai_training_triples`. **Not built:** retraining, evaluation, model versioning (decisions.md 2026-09-27 left them open) |
 | Psychologist approves or updates recommendations | done (6.6) | not started | — | Edit, drop or add items, then approve (lands as care-plan goals and tasks in one plan version) or reject with a reason; the patient never sees a draft. The Web screens and the App consent toggle are the partners' |
 
@@ -96,7 +96,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
 | Content: diet plans, exercise routines, stress-reduction techniques | done (6.9 library) | not started | mock only | Admin-managed articles, practices (with an optional breathing pattern for the App's player) and routines; cover image, audio, YouTube / Vimeo link; favourites; psychologists link items to care-plan tasks. 14 seeded items are **hidden placeholders awaiting clinical review**. Screens are the partner's: `docs/handoff/wellness.md` |
-| Personalised suggestions from mental health needs and sensor data | deferred to 6.6 / 6.5 | — | mock only | AI suggestions need the Phase 6 approval workflow; sensor-based ones need 6.5. Until then the psychologist personalises by linking library items to care-plan tasks |
+| Personalised suggestions from mental health needs and sensor data | partial (6.5 gives step and sleep goal suggestions) | — | mock only | AI suggestions need the Phase 6 approval workflow; sensor-based ones need 6.5. Until then the psychologist personalises by linking library items to care-plan tasks |
 | Resources: mindfulness, yoga, nutrition, relaxation | done (6.9 library) | not started | mock only | Same library: categories `mindfulness`, `yoga`, `nutrition`, `relaxation`, plus `exercise`, `stress_reduction`, `sleep` |
 
 ## 6.10 Motivation Corner
@@ -136,7 +136,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
 | Weekly and monthly reports on activity, mood and therapy progress | done (reports, on demand) | mock only | — | `GET reports/psychologist/patients/{id}/report/` (`period` = week, month or custom): sessions, note ratings and risk levels, mood, care-plan adherence, SOS; never note, check-in or journal text. On demand only (no scheduler, so no automatic weekly email). Web screens: `docs/handoff/reports.md` |
-| Visual insights: trends, behaviour changes, sensor indicators | partial (reports) | mock only | — | Chart-ready series (daily ≤ 31 days, else weekly), comparison with the previous period, factual indicators. **Sensor indicators wait for 6.5** (`sensors.available: false`) |
+| Visual insights: trends, behaviour changes, sensor indicators | partial (reports) | mock only | — | Chart-ready series (daily ≤ 31 days, else weekly), comparison with the previous period, factual indicators. **Sensor indicators (6.5):** `sensors.available` is true while the patient shares and has data |
 | Psychologists use reports to adjust treatment | done (reports) | mock only | — | Current psychologist only, audited; per-goal and per-task adherence feeds care-plan edits |
 
 ## Cross-cutting

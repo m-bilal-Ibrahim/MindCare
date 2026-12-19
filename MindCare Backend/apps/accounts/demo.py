@@ -315,6 +315,7 @@ def seed_demo_accounts(*, password):
     _ensure_demo_payment_methods()
     _ensure_demo_notifications()
     _ensure_demo_community()
+    _ensure_demo_sensors()
     return {"created": created, "existing": existing}
 
 
@@ -1254,6 +1255,17 @@ DEMO_CHAT = [  # (role, text, suggestion codes)
     ("user", "Okay, I'll try that tonight.", []),
     ("assistant", "Good plan. You can tell me how it went tomorrow.", []),
 ]
+
+
+def _ensure_demo_sensors():
+    """6.5: 30 days of fictional band readings, sleep and goals for patient 1."""
+    from apps.wearables.demo import ensure_demo_sensors
+
+    patient = User.objects.get(email=DEMO_PATIENT_EMAILS[0])
+    current = patient_current(patient_user=patient)
+    if current is None or current.status != RelationshipStatus.ACCEPTED:
+        return
+    ensure_demo_sensors(patient_profile=patient.patient_profile, relationship=current)
 
 
 def _ensure_demo_chat():

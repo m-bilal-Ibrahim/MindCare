@@ -389,3 +389,11 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | retry | `chat/conversations/{id}/retry/` (POST) | — | empty body | — | nothing unanswered → `There is no unanswered message to send again.` |
 | `latitude`, `longitude` | `chat/conversations/{id}/sos/` | as `emergency/sos/` | as `emergency/sos/` | no | never blocks the SOS, like `emergency/sos/` |
 | `level`, `status` | admin `chat/admin/flags/` (query) | — | Choice (`concern`, `crisis`; default `crisis`) / Choice (`open`, `reviewed`) | no | |
+| `device_id` | `wearables/device/`, `wearables/readings/` | Device ID | 6-64 characters: letters, numbers, `:` `-` `_` | yes | `Device ID must be 6-64 characters: letters, numbers, colons, hyphens and underscores.`; readings for a band that isn't the active one → 409 `band_not_paired` |
+| `name`, `firmware_version` | `wearables/device/` (POST) | Name / Firmware | Name up to 40 characters; firmware 1-20 of letters, numbers, `.` `_` `-` | no | unknown fields → 400 |
+| `granted`, `version` | `wearables/consent/` (PUT) | — | Boolean; `version` must equal `current_version` when granting | yes | wrong version → `The consent text has changed. Read it and agree again.`; uploads, pairing and sleep without consent → 409 `consent_required` |
+| `samples` | `wearables/readings/` (POST) | — | 1-500 items, each with `at` (date-time with offset, not older than 7 days, not more than 5 minutes ahead), heart rate 30-220, breathing rate 5-60, steps 0-300 in that minute; at least one value | yes | `Send between 1 and 500 samples.`; a bad sample is listed in `rejected` with its index and the rest are stored |
+| `battery_percent` | `wearables/readings/` | Battery | Whole number 0-100 | no | |
+| `hours` | `wearables/sleep/` (POST) | Sleep hours | Number 0-24 (the date: up to 7 days back, not in the future) | yes | consent required (409) |
+| `daily_steps`, `sleep_hours` | `wearables/goals/` (PUT), psychologist `.../goals/` (PUT) | Daily step goal / Sleep goal | Whole number 500-100000 / number 1-16 (one decimal); `null` clears | no | the psychologist's goal wins while they are the current psychologist |
+| `days` | `wearables/summary/` (query) | — | Choice 7, 30, 90, 365 (default 30) | no | |

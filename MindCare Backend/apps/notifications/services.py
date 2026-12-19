@@ -228,6 +228,8 @@ def delete_notification(*, user, notification_id, ip=None):
 QUIET_START_HOUR, QUIET_END_HOUR = 22, 8  # recipient's local time
 CARE_PLAN_HOUR = 18
 CHECK_IN_HOUR = 20
+SENSOR_SYNC_HOUR = 10
+SENSOR_SYNC_GAP = timedelta(hours=24)  # how long without an upload
 SESSION_24H_MAX = timedelta(hours=24)
 SESSION_24H_MIN = timedelta(hours=2)
 SESSION_1H_MAX = timedelta(minutes=90)
@@ -235,7 +237,13 @@ SESSION_1H_MIN = timedelta(minutes=5)
 CARE_REQUEST_WINDOW = timedelta(hours=5)
 DEFAULT_TZ = "Asia/Karachi"
 
-REMINDER_JOBS = ("sessions", "care_requests", "care_plan", "check_in")
+REMINDER_JOBS = (
+    "sessions",
+    "care_requests",
+    "care_plan",
+    "check_in",
+    "sensor_sync",
+)
 MAINTENANCE_JOBS = (
     "notifications",
     "sos_locations",
@@ -243,6 +251,7 @@ MAINTENANCE_JOBS = (
     "sent_reminders",
     "community_content",
     "chat_conversations",
+    "sensor_data",
 )
 # pg_try_advisory_lock keys: one run of each command at a time.
 LOCK_KEYS = {"maintenance": 730_101, "reminders": 730_102}
@@ -479,6 +488,39 @@ def send_check_in_reminders(*, now):
     return counts
 
 
+def send_sensor_sync_reminders(*, now):
+    """From 10:00 local, once per gap, when a paired band with sharing on hasn't
+    uploaded for 24 hours. Reads times and ids only, never a reading (6.5)."""
+    from apps.notifications.models import NotificationType, ReminderKind
+    from apps.wearables.selectors import devices_not_synced
+
+    counts = {"sensor_sync_reminders": 0}
+    candidates = _daily_candidates(
+        now=now, hour=SENSOR_SYNC_HOUR, pref_field="sensor_reminders"
+    )
+    if not candidates:
+        return counts
+    stale = devices_not_synced(
+        patient_ids=[p.pk for p in candidates], before=now - SENSOR_SYNC_GAP
+    )
+    for profile in candidates:
+        since = stale.get(profile.pk)
+        if since is None:
+            continue
+        with transaction.atomic():
+            if not _claim(
+                user_id=profile.user_id,
+                kind=ReminderKind.SENSOR_NOT_SYNCED,
+                slot=since.astimezone(UTC).isoformat(timespec="minutes"),
+            ):
+                continue
+            notify(
+                recipients=[profile.user_id], type=NotificationType.SENSOR_NOT_SYNCED
+            )
+            counts["sensor_sync_reminders"] += 1
+    return counts
+
+
 def send_reminders(*, now=None, only=None):
     """Run the reminder jobs (`only`: a subset of REMINDER_JOBS). Returns counts."""
     now = now or timezone.now()
@@ -487,6 +529,7 @@ def send_reminders(*, now=None, only=None):
         "care_requests": send_care_request_reminders,
         "care_plan": send_care_plan_reminders,
         "check_in": send_check_in_reminders,
+        "sensor_sync": send_sensor_sync_reminders,
     }
     counts = {}
     for name in only or REMINDER_JOBS:
@@ -510,6 +553,7 @@ def run_maintenance(*, now=None, only=None):
     from apps.chat.services import purge_old_conversations
     from apps.communities.services import purge_deleted_content
     from apps.emergency.services import purge_old_locations
+    from apps.wearables.services import purge_old_sensor_data
 
     now = now or timezone.now()
     with connection.cursor() as cursor:
@@ -525,6 +569,7 @@ def run_maintenance(*, now=None, only=None):
         "sent_reminders": ("sent_reminders_deleted", purge_old_sent_reminders),
         "community_content": ("community_content_erased", purge_deleted_content),
         "chat_conversations": ("chat_conversations_deleted", purge_old_conversations),
+        "sensor_data": ("sensor_rows_deleted", purge_old_sensor_data),
     }
     counts = {"database": "ok"}
     for name in only or MAINTENANCE_JOBS:

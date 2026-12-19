@@ -236,6 +236,10 @@ REST_FRAMEWORK = {
         "chat_messages": "20/10m",
         "chat_daily": "100/day",
         "rewards": "60/hour",  # 6.13
+        # 6.5 sensors
+        "sensor_reads": "120/min",
+        "sensor_writes": "60/hour",
+        "sensor_uploads": "60/hour",
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }

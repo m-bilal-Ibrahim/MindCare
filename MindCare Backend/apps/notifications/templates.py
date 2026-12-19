@@ -138,6 +138,22 @@ TEMPLATES = {
         "You have care-plan tasks for today. Mark them done when you can.",
         TargetType.CARE_PLAN,
     ),
+    # Sensor monitoring (6.5). Never a reading, a count or the goal.
+    T.SENSOR_STEPS_REMINDER: (
+        "Daily steps",
+        "You haven't reached today's step goal yet. Some gentle activity might help.",
+        TargetType.SENSORS,
+    ),
+    T.SENSOR_SLEEP_TIP: (
+        "Sleep tips",
+        "Here are some general sleep tips you might like.",
+        TargetType.SENSORS,
+    ),
+    T.SENSOR_NOT_SYNCED: (
+        "Your band hasn't synced",
+        "Open MindCare with your band nearby to sync it.",
+        TargetType.SENSORS,
+    ),
     T.CHECK_IN_REMINDER: (
         "Daily check-in",
         "You haven't checked in today. How are you feeling?",

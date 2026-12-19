@@ -54,6 +54,12 @@ class AuditResource(models.TextChoices):
     CHAT_CONVERSATION = "chat_conversation", "Chat conversation"
     CHAT_MESSAGE = "chat_message", "Chat message"
     CHAT_SAFETY_FLAG = "chat_safety_flag", "Chat safety flag"
+    # 6.5 sensors
+    SENSOR_DATA = "sensor_data", "Sensor data"
+    SENSOR_CONSENT = "sensor_consent", "Sensor consent"
+    SENSOR_DEVICE = "sensor_device", "Sensor device"
+    SENSOR_GOAL = "sensor_goal", "Sensor goal"
+    SLEEP_LOG = "sleep_log", "Sleep log"
 
 
 class AppendOnlyQuerySet(models.QuerySet):

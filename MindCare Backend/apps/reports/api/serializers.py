@@ -211,8 +211,33 @@ class SOSSectionSerializer(serializers.Serializer):
     alerts = SOSAlertSerializer(many=True)
 
 
+class SensorSeriesSerializer(serializers.Serializer):
+    resting_heart_rate = NumberPointSerializer(many=True)
+    resting_breathing_rate = NumberPointSerializer(many=True)
+    steps = NumberPointSerializer(many=True)
+    sleep_hours = NumberPointSerializer(many=True)
+
+
 class SensorsSectionSerializer(serializers.Serializer):
-    available = serializers.BooleanField(help_text="false until 6.5 ships.")
+    """Only `available` is present when it is false."""
+
+    available = serializers.BooleanField(
+        help_text="false without the patient's sharing consent or without data."
+    )
+    days_with_data = serializers.IntegerField(required=False)
+    worn_minutes = serializers.IntegerField(required=False)
+    steps_total = serializers.IntegerField(required=False)
+    average_daily_steps = serializers.IntegerField(required=False, allow_null=True)
+    resting_heart_rate = serializers.IntegerField(required=False, allow_null=True)
+    resting_breathing_rate = serializers.IntegerField(required=False, allow_null=True)
+    nights_logged = serializers.IntegerField(required=False)
+    average_sleep_hours = serializers.FloatField(required=False, allow_null=True)
+    series = SensorSeriesSerializer(required=False)
+
+    def to_representation(self, instance):
+        if not instance["available"]:
+            return {"available": False}
+        return super().to_representation(instance)
 
 
 class ComparisonRowSerializer(serializers.Serializer):
@@ -226,6 +251,10 @@ class ComparisonSerializer(serializers.Serializer):
     average_mood = ComparisonRowSerializer()
     adherence = ComparisonRowSerializer()
     average_progress_rating = ComparisonRowSerializer()
+    resting_heart_rate = ComparisonRowSerializer()
+    resting_breathing_rate = ComparisonRowSerializer()
+    average_daily_steps = ComparisonRowSerializer()
+    average_sleep_hours = ComparisonRowSerializer()
 
 
 class IndicatorSerializer(serializers.Serializer):

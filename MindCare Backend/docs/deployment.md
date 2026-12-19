@@ -312,7 +312,9 @@ GRANT SELECT ON
   recommendations_careplantask,
   recommendations_taskcompletion,
   journals_moodcheckin,
-  notifications_reminderpreference
+  notifications_reminderpreference,
+  wearables_sensorconsent,
+  wearables_sensordevice
 TO mindcare_scheduler;
 
 -- Reminders write notifications and their sent-records; maintenance deletes old ones
@@ -335,6 +337,13 @@ GRANT SELECT, DELETE ON
 TO mindcare_scheduler;
 GRANT SELECT, UPDATE (post_id, comment_id)
   ON moderation_contentcase TO mindcare_scheduler;
+
+-- 6.5: purge old sensor rows (the encrypted data is never read)
+GRANT SELECT, DELETE ON
+  wearables_sensorhour,
+  wearables_sensorday,
+  wearables_sleeplog
+TO mindcare_scheduler;
 
 -- The two tables it inserts into get their ids from these sequences
 DO $$
@@ -363,6 +372,11 @@ maintenance run; until then that run fails with `permission denied`.
 **When a later module adds a reminder or a purge on another table, grant it here
 and in this list.** A missing grant fails the run with `permission denied for
 table …`.
+
+**If the role already exists** (created before 6.5), run the grants marked `6.5` above and the
+`wearables_sensorconsent`, `wearables_sensordevice` read grant **after** the deploy has applied the
+migrations and before the next reminders or maintenance run; until then those runs fail with
+`permission denied`.
 
 To remove the role: `DROP OWNED BY mindcare_scheduler; DROP ROLE mindcare_scheduler;`.
 

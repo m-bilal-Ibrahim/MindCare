@@ -2076,3 +2076,46 @@ only in the App (no history across devices, no server-side limits).
 **Alternatives considered:** dropping status lines silently (the psychologist loses the context they
 carry); scrubbing the patient's name from typed text (misses names of anyone else); keeping title
 matching only (renames stay invisible to learning).
+
+## 2026-12-14 - Sensor monitoring (6.5): band to App to backend, consent first, no invented limits
+**Why:** the last backend module. The user approved every proposed option; the answers:
+1. **Signals:** heart rate, breathing rate and **motion as steps**. Sweating from `modules.md` is
+   replaced by motion (project-vision section 15); tell the supervisor.
+2. **Path:** band to the patient's App over Bluetooth, App to the backend with the patient's own login.
+   The band never talks to the backend. No new infrastructure, no Celery, no new backend package.
+3. **One active band per patient**; pairing a new one replaces the old one.
+4. **Rhythm:** one sample a minute, uploaded about every 5 minutes while the App is open and when it
+   reopens; samples up to 7 days old are accepted; duplicates are ignored (the first value wins). The
+   upload also keeps the free Render service awake, which counts against the shared 750 hours.
+5. **Retention:** minute detail 90 days, daily summaries 365 days, both encrypted; the patient can delete
+   everything. Deleting keeps the consent, the band and the goals.
+6. **Consent:** one explicit, versioned consent, off by default, covering collection and viewing by the
+   current psychologist. Withdrawing stops uploads and psychologist viewing; stored data stays until
+   deleted (delete is a separate action). Samples from the gap are never accepted afterwards.
+7. **Who sees it:** the patient and the current psychologist, from the day care started; never admins.
+8. **Live view:** the App shows values straight from the band; the Web polls `latest` every 60 seconds.
+9. **Removed:** the App's calm/activated label (100 bpm and 20 breaths/min were invented limits).
+10. **No vital-sign alerts and no SOS from sensors.** Emergency and medical thresholds are not ours to invent.
+11. **Sleep** is logged by the patient (hours slept last night), not measured.
+12. **Reminders and suggestions** only against the step and sleep goals set by the psychologist (or by the
+    patient when there is none), plus "band not synced". At most one of each a day; suggestions link
+    published library items. Reminder texts never contain a number.
+13. **Where reminders run:** the web server checks when data arrives (steps after 18:00 local) or sleep is
+    logged, so the GitHub scheduler never gets the encryption key. "Band not synced" uses timestamps only
+    and lives in the existing scheduler.
+14. **AI form prefill:** the psychologist can prefill the AI-draft form with 7-day averages (editable). No
+    change to the AI service; its own provisional vital rules are not reused.
+15. **Demo tooling:** `manage.py simulate_sensor` (local servers only), 30 days of seeded fictional data
+    for demo patient 1, and a debug-only fake band in the App.
+16. **Hardware** is built by the hardware member to the Bluetooth contract in `docs/handoff/sensors.md`.
+
+Small decisions (logged, not asked): "band not synced" is sent once per gap, from 10:00 local, after 24
+hours without an upload; the steps reminder window is 18:00 to 22:00 local; "resting" means minutes with
+0 steps; plausibility ranges (heart 30-220, breathing 5-60, steps 0-300 a minute) reject sensor glitches
+and are **not** health limits; the upload is written to the audit trail once a day, not per request;
+the report's comparison table gains four sensor rows; the psychologist's goal counts only while that
+psychologist is the patient's current one.
+**Alternatives considered:** a watch or phone as the sensor (works later through the same endpoint, but
+breathing rate is rarely available); alerts on high heart rate (would need invented limits); a Celery
+worker for ingestion (unneeded at one request per band per five minutes); letting the scheduler decrypt
+readings (would put the encryption key in GitHub).

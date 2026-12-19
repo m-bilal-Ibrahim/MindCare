@@ -78,6 +78,10 @@ class NotificationType(models.TextChoices):
     # Engagement and rewards (6.13)
     LEVEL_UP = "level_up", "New level reached"
     BADGE_EARNED = "badge_earned", "Badge earned"
+    # Sensor monitoring (6.5). Never a reading.
+    SENSOR_STEPS_REMINDER = "sensor_steps_reminder", "Step goal reminder"
+    SENSOR_SLEEP_TIP = "sensor_sleep_tip", "Sleep tips"
+    SENSOR_NOT_SYNCED = "sensor_not_synced", "Band not synced"
     # AI chat (6.7): content-free safety alerts
     CHAT_CRISIS = "chat_crisis", "Chat safety alert"
     CHAT_CRISIS_ADMIN = "chat_crisis_admin", "Chat safety flag"
@@ -99,6 +103,7 @@ class TargetType(models.TextChoices):
     COMMUNITY_ACTIVITY = "community_activity", "Community activity"
     PAYMENT = "payment", "Payment"
     CHAT_SAFETY_FLAG = "chat_safety_flag", "Chat safety flag"
+    SENSORS = "sensors", "Sensors"
 
 
 class Notification(models.Model):
@@ -158,6 +163,8 @@ class ReminderPreference(models.Model):
     care_plan_reminders = models.BooleanField(default=True)
     # Patients and psychologists: the email copy of the 24-hour session reminder.
     session_reminder_emails = models.BooleanField(default=True)
+    # Patients only (in-app): step goal, sleep tips and "band not synced" (6.5).
+    sensor_reminders = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -170,6 +177,9 @@ class ReminderKind(models.TextChoices):
     CARE_REQUEST_EXPIRING = "care_request_expiring", "Care request expiring"
     CARE_PLAN_DAILY = "care_plan_daily", "Care-plan tasks today"
     CHECK_IN_DAILY = "check_in_daily", "No check-in today"
+    SENSOR_STEPS = "sensor_steps", "Step goal not met today"
+    SENSOR_SLEEP = "sensor_sleep", "Slept under the goal"
+    SENSOR_NOT_SYNCED = "sensor_not_synced", "Band not synced"
 
 
 class SentReminder(models.Model):
