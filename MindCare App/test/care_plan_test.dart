@@ -200,6 +200,13 @@ void main() {
 
     expect(find.text('Set by Dr. Sara Ahmed'), findsOneWidget);
     expect(find.text('0 of 3 done'), findsOneWidget);
+    expect(find.text('Only Dr. Sara Ahmed can change your plan.'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('Share with someone'), findsOneWidget);
+    expect(find.textContaining('Request a change'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     expect(find.byType(CareTaskTile), findsNWidgets(3));
     expect(find.text('Old task'), findsNothing);
     expect(find.text('Sleep better before exams'), findsOneWidget);
@@ -317,6 +324,7 @@ void main() {
     await tester.pumpWidget(_wrap(_FakeBackend()..noPlans = true));
     await tester.pumpAndSettle();
     expect(find.text('No care plan yet'), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
   });
 
   for (final c in [

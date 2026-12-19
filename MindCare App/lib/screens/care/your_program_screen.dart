@@ -3,13 +3,11 @@ import 'package:provider/provider.dart';
 import '../../core/services/share_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../main.dart';
 import '../../models/care_plan_data.dart';
 import '../../providers/care_plan_provider.dart';
 import '../../widgets/care/care_plan_widgets.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
-import 'request_change_screen.dart';
 
 /// "My care plan": today's tasks with a done checkbox, goals with progress,
 /// and older plans read-only. [planId] opens a specific plan (e.g. from a
@@ -110,16 +108,6 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(
-                  leading: const Icon(Icons.edit_note_outlined, color: AppColors.textDark),
-                  title: const Text('Request a change', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MobileFrame(child: RequestChangeScreen())),
-                    );
-                  },
-                ),
                 if (plans.length > 1)
                   ListTile(
                     leading: const Icon(Icons.history, color: AppColors.textDark),
@@ -224,27 +212,13 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
       for (final g in plan.activeGoals) CareGoalCard(goal: g),
       for (final g in plan.closedGoals) CareGoalCard(goal: g),
       const SizedBox(height: 8),
-      GestureDetector(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const MobileFrame(child: RequestChangeScreen())),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: RichText(
-                text: TextSpan(
-                  style: AppTextStyles.body(size: 12),
-                  children: [
-                    TextSpan(text: 'Only ${plan.psychologist.name} can change your plan. '),
-                    const TextSpan(text: 'Request a change →', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+      // "Request a change" (request_change_screen.dart) stays hidden until messaging exists.
+      Row(
+        children: [
+          const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Only ${plan.psychologist.name} can change your plan.', style: AppTextStyles.body(size: 12))),
+        ],
       ),
     ];
   }
@@ -274,19 +248,22 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
                         style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
-                    Material(
-                      color: Colors.transparent,
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _showMoreOptions,
-                        child: const SizedBox(
-                          width: 42,
-                          height: 42,
-                          child: Icon(Icons.more_horiz, color: AppColors.textDark),
+                    if (provider.plan.data == null && (provider.plans.data?.length ?? 0) < 2)
+                      const SizedBox(width: 42)
+                    else
+                      Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _showMoreOptions,
+                          child: const SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Icon(Icons.more_horiz, color: AppColors.textDark),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
