@@ -311,3 +311,23 @@ class ServiceNumberRuleTests(SimpleTestCase):
         for bad in ("12a", "1", "+", "<1122>", "1" * 21):
             with self.assertRaises(ValidationError, msg=bad):
                 check(bad)
+
+
+class OpenSOSCountTests(SOSTestCase):
+    def test_count_matches_admin_open_filter_and_overview(self):
+        from apps.emergency import selectors
+        from apps.emergency.models import SOSStatus
+
+        for status in (SOSStatus.OPEN, SOSStatus.OPEN, SOSStatus.CLOSED):
+            SOSEvent.objects.create(
+                patient=self.patient, location_source="none", status=status
+            )
+        SOSEvent.objects.create(
+            patient=self.patient, location_source="none", status=SOSStatus.CANCELLED
+        )
+        self.assertEqual(selectors.open_sos_count(), 2)
+        self.client.force_authenticate(make_admin())
+        queue = self.client.get(BASE + "admin/sos/?status=open").json()
+        overview = self.client.get("/api/v1/accounts/admin/overview/").json()
+        self.assertEqual(overview["open_sos_count"], 2)
+        self.assertEqual(overview["open_sos_count"], queue["count"])

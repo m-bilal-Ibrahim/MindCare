@@ -163,6 +163,7 @@ def admin_psychologists(*, accepting=None, status=None, search=None, now=None):
 
 def platform_overview():
     """Counts for the admin Overview. Numbers only: no names, no health data."""
+    from apps.emergency.selectors import open_sos_count
     from apps.moderation.models import Report, ReportStatus
     from apps.relationships.models import CareRelationship
 
@@ -219,6 +220,7 @@ def platform_overview():
         },
         "relationships": relationships,
         "open_reports": Report.objects.filter(status=ReportStatus.OPEN).count(),
+        "open_sos_count": open_sos_count(),
         "weekly_signups": list(signups.values()),
         "recent_account_actions": recent_account_actions(),
     }

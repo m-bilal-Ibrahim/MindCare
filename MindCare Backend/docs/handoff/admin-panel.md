@@ -46,6 +46,7 @@ access audit trail. 404 if the document doesn't exist.
   "pending_approvals": {"psychologist": 3, "ngo": 1},
   "relationships": {"pending": 4, "accepted": 37, "ended": 12, "declined": 3, "cancelled": 1, "expired": 2},
   "open_reports": 2,
+  "open_sos_count": 1,
   "weekly_signups": [{"week_start": "2026-09-28", "patient": 9, "psychologist": 2, "ngo": 0}]
 }
 ```

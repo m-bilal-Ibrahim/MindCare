@@ -273,6 +273,12 @@ class OverviewSerializer(serializers.Serializer):
         help_text="Count per relationship status (pending, accepted, ended, ...).",
     )
     open_reports = serializers.IntegerField()
+    open_sos_count = serializers.IntegerField(
+        help_text=(
+            "SOS alerts still open (same rule as "
+            "`GET /emergency/admin/sos/?status=open`)."
+        )
+    )
     weekly_signups = _WeeklySignups(many=True, help_text="Last 12 weeks.")
     recent_account_actions = serializers.SerializerMethodField(
         help_text=(

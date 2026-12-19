@@ -96,6 +96,12 @@ def events_for_admin(*, status=None):
     return qs.order_by("-created_at", "-id")
 
 
+def open_sos_count():
+    """How many alerts are still open: the same rule as the admin queue's
+    `status=open` filter, so the Overview bell and the queue always agree."""
+    return events_for_admin(status="open").count()
+
+
 def events_for_psychologist(*, psychologist_user, now=None):
     """SOS alerts from the psychologist's CURRENT patients in the last 30 days.
     Object-level: only patients with an accepted relationship with this
