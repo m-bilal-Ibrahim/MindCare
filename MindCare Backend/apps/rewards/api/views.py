@@ -33,11 +33,17 @@ class RewardsThrottle(UserRateThrottle):
     scope = "rewards"
 
 
+class RewardsReadThrottle(UserRateThrottle):
+    scope = "rewards_read"
+
+
 class PatientView(APIView):
     permission_classes = [IsAuthenticated, IsPatient, PasswordChangeNotRequired]
 
     def get_throttles(self):
-        return [RewardsThrottle()] if self.request.method != "GET" else []
+        return [
+            RewardsReadThrottle() if self.request.method == "GET" else RewardsThrottle()
+        ]
 
     def profile(self):
         return self.request.user.patient_profile

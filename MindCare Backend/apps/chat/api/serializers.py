@@ -18,7 +18,11 @@ from apps.emergency.api.serializers import (
     EmergencyResourcesSerializer,
     SOSRequestSerializer,
 )
-from core.serializers import NormalizedCharField, RejectUnknownFieldsMixin
+from core.serializers import (
+    NormalizedCharField,
+    RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
+)
 from core.validators import MessageTextValidator, normalize_multiline_text
 
 
@@ -127,7 +131,7 @@ class ChatSOSRequestSerializer(SOSRequestSerializer):
     pass
 
 
-class AdminFlagQuerySerializer(serializers.Serializer):
+class AdminFlagQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
     level = serializers.ChoiceField(
         choices=[Safety.CONCERN, Safety.CRISIS], required=False, default=Safety.CRISIS
     )

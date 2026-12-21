@@ -45,16 +45,28 @@ class RejectUnknownFieldsMixin:
     ignoring them. Used where a client sending e.g. `pseudonym` must get a 400,
     not a 200 that quietly did nothing."""
 
+    # Keys that belong to the view, not the serializer (e.g. pagination).
+    allowed_extra_keys = ()
+
     def to_internal_value(self, data):
         # Checked here, not in validate(): `initial_data` only exists on the root
         # serializer, so nested / many=True children would silently accept typos.
         if isinstance(data, Mapping):
-            unknown = sorted(set(data) - set(self.fields))
+            unknown = sorted(
+                set(data) - set(self.fields) - set(self.allowed_extra_keys)
+            )
             if unknown:
                 raise serializers.ValidationError(
                     {key: ["This field can't be set."] for key in unknown}
                 )
         return super().to_internal_value(data)
+
+
+class RejectUnknownQueryKeysMixin(RejectUnknownFieldsMixin):
+    """The same for list endpoints' query strings: a typo like `?staus=open` gets
+    a 400 instead of the unfiltered list. Pagination keys are allowed."""
+
+    allowed_extra_keys = ("page", "page_size")
 
 
 # --- Validated input fields (docs/validation-rules.md) ------------------------

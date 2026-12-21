@@ -124,7 +124,9 @@ The frontends check length (8+) and "not only digits" while typing. "Too common"
 
 ### Unknown fields
 Any key a serializer doesn't declare → `This field can't be set.`
-(`RejectUnknownFieldsMixin`).
+(`RejectUnknownFieldsMixin`). List endpoints' query strings follow the same rule
+(`RejectUnknownQueryKeysMixin`; `page` and `page_size` are always allowed) for the
+6.7, 6.8 and 6.11 admin and community lists.
 
 ### Service number
 Used for: helpline and hospital numbers (admin-entered), which include short codes

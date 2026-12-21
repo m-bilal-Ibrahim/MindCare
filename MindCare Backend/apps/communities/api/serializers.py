@@ -38,6 +38,7 @@ from apps.reference.api.serializers import CitySerializer
 from core.serializers import (
     NormalizedCharField,
     RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
     free_text_field,
     organisation_name_field,
     search_field,
@@ -106,7 +107,7 @@ class CommunityWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer)
     topic = serializers.ChoiceField(choices=Topic.choices)
 
 
-class CommunityQuerySerializer(serializers.Serializer):
+class CommunityQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
     search = search_field(required=False, allow_blank=True)
     topic = serializers.ChoiceField(choices=Topic.choices, required=False)
     joined = serializers.BooleanField(required=False, default=False)
@@ -151,7 +152,7 @@ class ActivityWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     spots = whole_number_field("Spots", SPOTS_MIN, SPOTS_MAX)
 
 
-class ActivityQuerySerializer(serializers.Serializer):
+class ActivityQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
     when = serializers.ChoiceField(
         choices=["upcoming", "past"], required=False, default="upcoming"
     )
@@ -329,7 +330,9 @@ class ContentReportResultSerializer(serializers.Serializer):
 # --- admin -------------------------------------------------------------------------
 
 
-class AdminApplicationQuerySerializer(serializers.Serializer):
+class AdminApplicationQuerySerializer(
+    RejectUnknownQueryKeysMixin, serializers.Serializer
+):
     status = serializers.ChoiceField(choices=ApplicationStatus.choices, required=False)
 
 
@@ -366,7 +369,9 @@ class AdminApplicationDetailSerializer(AdminApplicationSerializer):
         read_only_fields = fields
 
 
-class AdminCommunityQuerySerializer(serializers.Serializer):
+class AdminCommunityQuerySerializer(
+    RejectUnknownQueryKeysMixin, serializers.Serializer
+):
     search = search_field(required=False, allow_blank=True)
     status = serializers.ChoiceField(choices=CommunityStatus.choices, required=False)
 

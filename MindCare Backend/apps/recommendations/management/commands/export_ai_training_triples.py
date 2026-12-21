@@ -13,7 +13,10 @@ itself is not part of this module.
 import json
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
+from apps.audit.models import AuditAction, AuditResource
+from apps.audit.services import record_access
 from apps.recommendations.selectors import training_export_rows
 
 
@@ -24,6 +27,15 @@ class Command(BaseCommand):
         parser.add_argument("--output", help="Write to this file instead of stdout.")
 
     def handle(self, *args, **options):
+        # The export decrypts health data, so it leaves an audit row first (no
+        # row, no export). There is no user: the actor is recorded as "system".
+        with transaction.atomic():
+            record_access(
+                actor=None,
+                action=AuditAction.DOWNLOAD,
+                resource_type=AuditResource.AI_DRAFT,
+                resource_id="training_export",
+            )
         lines = (
             json.dumps(row, ensure_ascii=False, default=str)
             for row in training_export_rows()

@@ -117,6 +117,7 @@ ADMIN_EVENTS = {
     "community_content_removed",
     "community_ban_imposed",
     "community_ban_lifted",
+    "community_member_removed",
 }
 
 

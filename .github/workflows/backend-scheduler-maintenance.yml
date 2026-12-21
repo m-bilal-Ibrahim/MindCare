@@ -31,6 +31,7 @@ on:
           - reset_codes
           - sent_reminders
           - community_content
+          - chat_conversations
 
 permissions:
   contents: read

@@ -71,6 +71,15 @@ class PaymentThrottle(UserRateThrottle):
     scope = "payments"
 
 
+class PaymentReadThrottle(UserRateThrottle):
+    scope = "payments_read"
+
+
+def _throttles(request):
+    """Writes: 60 an hour. Reads: 240 a minute."""
+    return [PaymentThrottle() if request.method == "POST" else PaymentReadThrottle()]
+
+
 def _page(view, rows, serializer_cls, **extra):
     paginator = StandardPagination()
     page = paginator.paginate_queryset(rows, view.request, view=view)
@@ -87,7 +96,7 @@ class PatientView(APIView):
     permission_classes = [IsAuthenticated, IsPatient]
 
     def get_throttles(self):
-        return [PaymentThrottle()] if self.request.method == "POST" else []
+        return _throttles(self.request)
 
     def profile(self):
         return self.request.user.patient_profile
@@ -273,7 +282,7 @@ class AdminView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin, PasswordChangeNotRequired]
 
     def get_throttles(self):
-        return [PaymentThrottle()] if self.request.method == "POST" else []
+        return _throttles(self.request)
 
 
 class AdminPaymentsView(AdminView):

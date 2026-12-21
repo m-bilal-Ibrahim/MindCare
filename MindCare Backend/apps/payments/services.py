@@ -243,9 +243,24 @@ def _apply_paid(checkout):
             or checkout.get("currency") != stripe.CURRENCY
         ):
             logger.error("stripe amount mismatch for payment %s", payment.pk)
+            _refund_mismatch(payment, checkout)
             return
         payment.payment_intent_id = checkout.get("payment_intent") or ""
         _settle(payment, session)
+
+
+def _refund_mismatch(payment, checkout):
+    """Stripe took a different amount or currency than we asked for: send it all
+    back and tell the admins. The event is already recorded, so without this the
+    money would just sit there. Needs the locked payment."""
+    payment.payment_intent_id = checkout.get("payment_intent") or ""
+    payment.paid_at = timezone.now()
+    payment.status = PaymentStatus.REFUND_PENDING
+    payment.refund_reason = RefundReason.PAYMENT_ERROR
+    payment.save()
+    _audit(None, AuditAction.UPDATE, payment)
+    _send_refund_after_commit(payment)
+    notify_admins(type=NotificationType.PAYMENT_NEEDS_ATTENTION, target_id=payment.pk)
 
 
 def _settle(payment, session, *, actor=None, ip=None, now=None):

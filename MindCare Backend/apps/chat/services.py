@@ -353,7 +353,13 @@ def _answer(patient_profile, conversation, user_message, ip, now):
         suggestions = ["psychologist", *suggestions][:MAX_SUGGESTIONS]
     with transaction.atomic():
         conversation = _own(patient_profile, conversation.pk, lock=True)
-        ChatMessage.objects.filter(pk=user_message.pk).update(answered=True)
+        # A parallel retry may have answered this message while the AI was thinking:
+        # claim it under the lock, so only one reply is stored.
+        claimed = ChatMessage.objects.filter(pk=user_message.pk, answered=False).update(
+            answered=True
+        )
+        if not claimed:
+            raise DomainValidationError({"non_field_errors": [NOTHING_TO_RETRY]})
         message = ChatMessage.objects.create(
             conversation=conversation,
             role=Role.ASSISTANT,

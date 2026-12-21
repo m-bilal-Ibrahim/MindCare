@@ -54,6 +54,23 @@ def check_object_storage(app_configs, **kwargs):
 
 
 @register()
+def check_ai_service_url(app_configs, **kwargs):
+    """E005: production would send the chat text and X-Service-Token to the AI
+    service over plain http."""
+    url = getattr(settings, "AI_SERVICE_URL", "")
+    if getattr(settings, "REQUIRE_HTTPS_AI_SERVICE", False) and url:
+        if not url.lower().startswith("https://"):
+            return [
+                Error(
+                    "AI_SERVICE_URL must start with https://.",
+                    hint="Chat messages and the service token would travel unencrypted.",
+                    id="mindcare.E005",
+                )
+            ]
+    return []
+
+
+@register()
 def check_email_provider(app_configs, **kwargs):
     """E003: production would print emails (with one-time codes) to the logs.
     E004: unknown provider, or an API provider without its key. W001: email is
