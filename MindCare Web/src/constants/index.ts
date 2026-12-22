@@ -50,9 +50,9 @@ export const PARTNERS: Partner[] = [];
 
 // ——— Team behind MindCare — photoUrl is populated from the backend ———
 export const TEAM_MEMBERS: TeamMember[] = [
-  { id: 'team-1', name: 'Muhammad Bilal Ibrahim', role: 'Full-Stack Developer' },
-  { id: 'team-2', name: 'Raja Rehan Mustafa', role: 'Backend Developer' },
-  { id: 'team-3', name: 'Malaika Irfan', role: 'Frontend Developer' },
+  { id: 'team-1', name: 'Muhammad Bilal Ibrahim', role: 'Full-Stack Developer', photoUrl: '/team/bilal.jpg' },
+  { id: 'team-2', name: 'Raja Rehan Mustafa', role: 'Backend Developer', photoUrl: '/team/rehan.jpg' },
+  { id: 'team-3', name: 'Malaika Irfan', role: 'Frontend Developer', photoUrl: '/team/malaika.jpg' },
 ];
 
 // ——— How It Works steps ———
@@ -154,6 +154,7 @@ export const ROUTES = {
   HIPAA: '/hipaa-alignment',
   COOKIES: '/cookies',
   CHANGE_PASSWORD: '/account/password',
+  FORGOT_PASSWORD: '/forgot-password',
 } as const;
 
 // ——— Stories page ———

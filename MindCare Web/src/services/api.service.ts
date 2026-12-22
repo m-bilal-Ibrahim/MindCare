@@ -142,6 +142,27 @@ export function changePassword(currentPassword: string, newPassword: string) {
   });
 }
 
+/**
+ * POST /accounts/password/reset/ — emails a 6-digit reset code. Always 200 (same answer
+ * whether or not the email has an account); 400 only for a malformed email.
+ */
+export function requestPasswordReset(email: string) {
+  return apiFetch<{ detail: string }>('/accounts/password/reset/', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+    skipAuth: true,
+  });
+}
+
+/** POST /accounts/password/reset/confirm/ — 200 signs every session out. 400 keys: code, new_password, email. */
+export function confirmPasswordReset(email: string, code: string, newPassword: string) {
+  return apiFetch<{ detail: string }>('/accounts/password/reset/confirm/', {
+    method: 'POST',
+    body: JSON.stringify({ email, code, new_password: newPassword }),
+    skipAuth: true,
+  });
+}
+
 /** POST /accounts/logout/ — blacklists the refresh token server-side. Best effort. */
 export async function logoutRequest(): Promise<void> {
   const refresh = getRefreshToken();

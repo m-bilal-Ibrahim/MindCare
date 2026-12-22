@@ -51,6 +51,7 @@ const BillingPage = lazy(() => import('../pages/BillingPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const AiAssessmentPage = lazy(() => import('../pages/AiAssessmentPage'));
 const ChangePasswordPage = lazy(() => import('../pages/ChangePasswordPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
 const AdminAdminsPage = lazy(() => import('../pages/AdminAdminsPage'));
 const TherapistNotesPage = lazy(() => import('../pages/TherapistNotesPage'));
 const TherapistAiDraftPage = lazy(() => import('../pages/TherapistAiDraftPage'));
@@ -86,6 +87,7 @@ const AppRouter: React.FC = () => (
             <Route path={ROUTES.HIPAA} element={<HipaaAlignmentPage />} />
             <Route path={ROUTES.COOKIES} element={<CookiePolicyPage />} />
             <Route path={ROUTES.CHANGE_PASSWORD} element={<ChangePasswordPage />} />
+            <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
 
             <Route path={CONSOLE_ROUTES.TODAY} element={<RequireTherapistAuth><TherapistTodayPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.PATIENTS} element={<RequireTherapistAuth><TherapistPatientsPage /></RequireTherapistAuth>} />
