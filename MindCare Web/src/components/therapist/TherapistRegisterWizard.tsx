@@ -17,6 +17,7 @@ import Button from '../common/Button';
 import PasswordStrengthMeter from '../common/PasswordStrengthMeter';
 import { AdultConfirm, ChipGroup, SelectField, TextAreaField, TextField } from '../forms/Fields';
 import CityField from '../forms/CityField';
+import AuthBand, { BandAccent } from '../motion/AuthBand';
 import FileField from '../forms/FileField';
 import {
   ROUTES,
@@ -370,7 +371,9 @@ const TherapistRegisterWizard: React.FC = () => {
     ) : (
       <>
         <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
-          <SignupBand step={stepIndex} />
+          <AuthBand eyebrow="Psychologist application" titleKey={stepIndex}>
+            {STEP_LEAD[stepIndex]} <BandAccent>{STEP_ACCENT[stepIndex]}</BandAccent>
+          </AuthBand>
 
           {/* Progress: done steps can be revisited */}
           <div className="px-6 sm:px-8 pt-5">
@@ -784,71 +787,6 @@ const stepSlide = {
 
 const STEP_ACCENT = ['identity.', 'credentials.', 'practice.', 'application.'];
 const STEP_LEAD = ['Your', 'Your', 'Your', 'Review your'];
-
-/** Dark header of the form: slow-shifting warm gradient, floating spheres and a running heartbeat line. */
-const SignupBand: React.FC<{ step: number }> = ({ step }) => (
-  <div className="relative overflow-hidden rounded-t-3xl text-white px-6 sm:px-8 pt-7 pb-10 min-h-[11rem]">
-    <motion.div
-      className="absolute inset-0"
-      style={{ backgroundImage: 'linear-gradient(120deg, #111827 0%, #431407 35%, #881337 65%, #111827 100%)', backgroundSize: '220% 220%' }}
-      animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
-      transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-      aria-hidden="true"
-    />
-    {/* Floating spheres */}
-    {[
-      'w-28 h-28 -right-6 top-4',
-      'w-12 h-12 right-24 top-3',
-      'w-8 h-8 right-32 bottom-8',
-    ].map((pos, i) => (
-      <motion.span
-        key={pos}
-        aria-hidden="true"
-        className={`absolute rounded-full shadow-2xl ${pos}`}
-        style={{ background: 'radial-gradient(circle at 30% 28%, #FFEDD5 0%, #FB923C 32%, #E11D48 72%, #4C0519 100%)' }}
-        animate={{ y: [0, i % 2 ? 8 : -10, 0] }}
-        transition={{ duration: 5 + i * 1.5, repeat: Infinity, ease: 'easeInOut' }}
-      />
-    ))}
-    {/* Heartbeat line running across */}
-    <svg className="absolute left-0 bottom-3 w-full h-10" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 26 H150 l10 -14 l10 26 l9 -20 l7 8 H400" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
-      <motion.path
-        d="M0 26 H150 l10 -14 l10 26 l9 -20 l7 8 H400"
-        fill="none"
-        stroke="#FDBA74"
-        strokeWidth="2"
-        strokeLinecap="round"
-        pathLength={1}
-        strokeDasharray="0.18 1"
-        animate={{ strokeDashoffset: [0.18, -1] }}
-        transition={{ duration: 2.6, repeat: Infinity, ease: 'linear' }}
-        style={{ filter: 'drop-shadow(0 0 4px rgba(251,146,60,0.9))' }}
-      />
-    </svg>
-
-    <div className="relative">
-      <span className="inline-block text-[10px] font-bold tracking-[0.2em] uppercase bg-white/10 border border-white/20 rounded-full px-3 py-1 mb-4">
-        Psychologist application
-      </span>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.h2
-          key={step}
-          className="text-3xl sm:text-4xl font-black leading-tight"
-          initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {STEP_LEAD[step]}{' '}
-          <em className="text-orange-300" style={{ fontFamily: "'Playfair Display', serif" }}>
-            {STEP_ACCENT[step]}
-          </em>
-        </motion.h2>
-      </AnimatePresence>
-    </div>
-  </div>
-);
 
 const StepNav: React.FC<{
   onBack?: () => void;
