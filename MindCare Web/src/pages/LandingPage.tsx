@@ -2,7 +2,7 @@
 // MindCare — Screen 1: Landing Page
 // ============================================================
 
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, type Variants } from 'framer-motion';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -15,6 +15,7 @@ import PathBannerSection from '../components/sections/PathBannerSection';
 import VisionMissionSection from '../components/sections/VisionMissionSection';
 import FeaturesSection from '../components/sections/FeaturesSection';
 import TeamSection from '../components/sections/TeamSection';
+import IntroLoader, { shouldPlayIntro } from '../components/motion/IntroLoader';
 
 // Calm, short fade + slight upward slide — used for every section below the fold.
 const fadeUp: Variants = {
@@ -23,18 +24,26 @@ const fadeUp: Variants = {
 };
 
 const LandingPage: React.FC = () => {
+  const [playIntro] = useState(shouldPlayIntro);
+  // While the intro plays, hold the hero back so its entrance starts as the circle opens.
+  const [revealed, setRevealed] = useState(!playIntro);
   return (
   <>
+    {playIntro && <IntroLoader onReveal={() => setRevealed(true)} />}
     <Navbar />
     <main id="main-content" className="mc-page-glow">
       {/* Hero is above the fold — fades in once on page load, not on scroll */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: 'easeOut' }}
-      >
-        <HeroSection />
-      </motion.div>
+      {revealed ? (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: 'easeOut' }}
+        >
+          <HeroSection />
+        </motion.div>
+      ) : (
+        <div className="min-h-screen" />
+      )}
 
       <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}>
         <PartnersSection />

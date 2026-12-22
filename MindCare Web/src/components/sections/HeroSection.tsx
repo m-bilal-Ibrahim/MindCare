@@ -2,7 +2,7 @@
 // MindCare — Hero Section (Screen 1)
 // ============================================================
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion, type Variants } from 'framer-motion';
 import { Shield, Lock, Stethoscope } from 'lucide-react';
@@ -10,6 +10,7 @@ import Button from '../common/Button';
 import { ROUTES } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
 import AnimatedCounter from '../motion/AnimatedCounter';
+import HeroScanPortrait from '../motion/HeroScanPortrait';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
 
 // ——— Headline word-stagger: each phrase swings and focuses into place ———
@@ -40,6 +41,7 @@ const AppointmentCard: React.FC = () => (
       scale: { duration: 0.6, delay: 0.5 },
       y: { duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1.1 },
     }}
+    whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
     className="absolute top-3 right-3 sm:top-8 sm:right-0 bg-gray-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-2xl sm:min-w-[220px] z-10"
   >
     <p className="text-[10px] font-semibold tracking-widest text-gray-400 uppercase mb-2 sm:mb-3">
@@ -67,6 +69,7 @@ const MoodCard: React.FC = () => (
       scale: { duration: 0.6, delay: 0.7 },
       y: { duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 1.3 },
     }}
+    whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
     className="absolute bottom-3 left-3 sm:left-auto sm:bottom-0 sm:right-8 bg-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-xl border border-gray-100 w-[170px] sm:w-auto sm:min-w-[200px] z-10"
   >
     <p className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mb-2">
@@ -134,70 +137,6 @@ const TrustBadges: React.FC = () => (
     ))}
   </div>
 );
-
-// ——— Looping meditation clip, standing in for "the work" ———
-// React sets `muted` only as a property (never the attribute), which mobile
-// autoplay policies can reject — so set both and start playback ourselves,
-// retrying on the first touch/scroll or when the tab becomes visible again.
-function useMobileSafeAutoplay() {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    video.muted = true;
-    video.setAttribute('muted', '');
-
-    const tryPlay = () => {
-      if (video.paused) video.play().catch(() => {});
-    };
-    const onVisible = () => document.visibilityState === 'visible' && tryPlay();
-
-    tryPlay();
-    video.addEventListener('canplay', tryPlay);
-    window.addEventListener('touchstart', tryPlay, { passive: true });
-    window.addEventListener('scroll', tryPlay, { passive: true });
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      video.removeEventListener('canplay', tryPlay);
-      window.removeEventListener('touchstart', tryPlay);
-      window.removeEventListener('scroll', tryPlay);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
-
-  return ref;
-}
-
-const HeroVisualBackdrop: React.FC = () => {
-  const videoRef = useMobileSafeAutoplay();
-  return (
-  <div className="relative w-full h-full" aria-hidden="true">
-    <div className="absolute inset-0 bg-gray-900 rounded-3xl overflow-hidden">
-      {/* Short looping clip — poster shows instantly, video fades in once it can play */}
-      <video
-        ref={videoRef}
-        autoPlay
-        preload="auto"
-        muted
-        loop
-        playsInline
-        poster="https://images.unsplash.com/photo-1519834785169-98be25ec3f84?q=80&w=1200&auto=format&fit=crop"
-        className="absolute inset-0 w-full h-full object-cover opacity-80"
-      >
-        <source src="https://assets.mixkit.co/videos/15715/15715-360.mp4" type="video/mp4" />
-      </video>
-      <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/30 to-gray-900/10" />
-      {/* Breathing blobs */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-gradient-to-br from-orange-300/25 to-rose-400/30 blur-2xl animate-breathe" />
-      <div
-        className="absolute top-8 left-8 w-32 h-32 rounded-full bg-gradient-to-br from-orange-400/20 to-amber-300/10 blur-xl animate-breathe"
-        style={{ animationDelay: '1.5s' }}
-      />
-    </div>
-  </div>
-  );
-};
 
 // ——— Main Hero Section ———
 const HeroSection: React.FC = () => (
@@ -297,7 +236,7 @@ const HeroSection: React.FC = () => (
                 <span className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
                   ▶
                 </span>
-                Watch · 90 seconds
+                Watch · 14 seconds
               </a>
               <AvatarGroup />
             </div>
@@ -313,11 +252,9 @@ const HeroSection: React.FC = () => (
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="relative h-[340px] sm:h-96 lg:h-[520px]"
+          className="relative h-[440px] sm:h-[520px] lg:h-[580px]"
         >
-          <div className="absolute inset-0 lg:inset-8">
-            <HeroVisualBackdrop />
-          </div>
+          <HeroScanPortrait />
           <AppointmentCard />
           <MoodCard />
         </motion.div>

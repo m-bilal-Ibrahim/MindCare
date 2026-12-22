@@ -8,6 +8,8 @@ import { Stethoscope, Bot, Watch, NotebookPen, HeartHandshake, LifeBuoy, type Lu
 import { FEATURES } from '../../constants';
 import Reveal, { RevealGroup, RevealItem } from '../motion/Reveal';
 import type { FeatureIcon } from '../../types';
+import RiseText from '../motion/RiseText';
+import TiltCard, { hoverPop } from '../motion/TiltCard';
 
 const ICON_MAP: Record<FeatureIcon, LucideIcon> = {
   therapist: Stethoscope,
@@ -37,11 +39,11 @@ const FeaturesSection: React.FC = () => (
             <h2
               id="features-heading"
               className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight"
-            >
+            ><RiseText>
               What you get
               <br />
               with MindCare.
-            </h2>
+            </RiseText></h2>
           </Reveal>
         </div>
         <Reveal delay={0.1}>
@@ -59,20 +61,17 @@ const FeaturesSection: React.FC = () => (
           const Icon = ICON_MAP[feature.icon];
           return (
             <RevealItem key={feature.id}>
-              <motion.article
-                whileHover={{ y: -6 }}
-                transition={{ duration: 0.25, ease: 'easeOut' }}
-                className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md h-full"
-              >
-                <div
+              <TiltCard className="bg-white rounded-2xl p-6 border border-gray-100">
+                <motion.div
+                  variants={hoverPop}
                   className={`w-11 h-11 rounded-xl flex items-center justify-center mb-5 bg-gradient-to-br text-white shadow-sm ${feature.color}`}
                   aria-hidden="true"
                 >
                   <Icon size={20} strokeWidth={2.25} />
-                </div>
+                </motion.div>
                 <h3 className="text-base font-bold text-gray-900 mb-2">{feature.title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
-              </motion.article>
+              </TiltCard>
             </RevealItem>
           );
         })}

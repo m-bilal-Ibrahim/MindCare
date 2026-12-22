@@ -3,7 +3,8 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import Logo from '../common/Logo';
 import Button from '../common/Button';
@@ -28,6 +29,8 @@ const DEFAULT_CTA: NavLink = { label: 'Get started →', to: ROUTES.CLIENT_APP }
 const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
   const scrollY = useScrollPosition();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const { pathname } = useLocation();
   const scrolled = scrollY > 20;
 
   return (
@@ -48,27 +51,41 @@ const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
         <Logo />
 
         {/* Desktop Nav */}
-        <ul className="hidden lg:flex items-center gap-1" role="list">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.label}>
-              {item.href.startsWith('/') ? (
-                <Link
-                  to={item.href}
-                  className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
-                >
-                  {item.label}
-                </Link>
-
-              ) : (
-                <a 
-                  href={item.href}
-                  className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
-                >
-                {item.label}
-                </a>
-              )}
-            </li>
-          ))}
+        {/* A white pill slides to the hovered link, and rests on the current page's link */}
+        <ul className="hidden lg:flex items-center gap-1" role="list" onMouseLeave={() => setHovered(null)}>
+          {NAV_ITEMS.map((item) => {
+            const current = item.href === pathname;
+            const pill = (hovered ?? NAV_ITEMS.find((i) => i.href === pathname)?.label) === item.label;
+            const className = cn(
+              'relative block px-3 py-2 text-sm transition-colors',
+              current || pill ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'
+            );
+            const content = (
+              <>
+                {pill && (
+                  <motion.span
+                    layoutId="nav-pill"
+                    className="absolute inset-0 rounded-full bg-white shadow-sm"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className="relative">{item.label}</span>
+              </>
+            );
+            return (
+              <li key={item.label} onMouseEnter={() => setHovered(item.label)}>
+                {item.href.startsWith('/') ? (
+                  <Link to={item.href} className={className} aria-current={current ? 'page' : undefined}>
+                    {content}
+                  </Link>
+                ) : (
+                  <a href={item.href} className={className}>
+                    {content}
+                  </a>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         {/* Right side */}
