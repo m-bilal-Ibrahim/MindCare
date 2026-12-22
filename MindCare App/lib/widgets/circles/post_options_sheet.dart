@@ -50,7 +50,11 @@ Future<ContentAction?> showContentOptions(
   }
 
   final (String title, String body, String confirm)? ask = switch (choice) {
-    'block' => ('Block ${author.name}?', "You won't see their posts or comments any more. You can unblock them from Blocked people.", 'Block'),
+    'block' => (
+        'Block ${author.name}?',
+        "You won't see their posts or comments any more. You can unblock them from Blocked people.",
+        'Block',
+      ),
     'remove' => ('Remove ${author.name}?', "They'll leave this circle and can't join it again.", 'Remove'),
     'delete' => ('Delete this $noun?', "This can't be undone.", 'Delete'),
     _ => null,
@@ -91,23 +95,11 @@ Future<bool> confirmDialog(BuildContext context, {required String title, require
     builder: (d) => AlertDialog(
       backgroundColor: AppColors.background,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
-      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
       content: Text(body, style: AppTextStyles.body(size: 14)),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(d, false),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(d, true),
-          child: Text(
-            confirm,
-            style: const TextStyle(color: AppColors.sos, fontWeight: FontWeight.w700),
-          ),
-        ),
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted))),
+        TextButton(onPressed: () => Navigator.pop(d, true), child: Text(confirm, style: const TextStyle(color: AppColors.sos, fontWeight: FontWeight.w700))),
       ],
     ),
   );
@@ -211,10 +203,7 @@ class _ReportFormState extends State<_ReportForm> {
                   errorMaxLines: 2,
                   filled: true,
                   fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
                 ),
               ),
               if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),
@@ -231,10 +220,7 @@ class _ReportFormState extends State<_ReportForm> {
                   ),
                   child: _sending
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2))
-                      : const Text(
-                          'Send report',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                        ),
+                      : const Text('Send report', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],
@@ -274,10 +260,7 @@ Future<void> showSafetyNotice(BuildContext context, SafetyNotice safety) {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            h.name,
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
-                          ),
+                          Text(h.name, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
                           Text(h.number, style: AppTextStyles.body(size: 13)),
                           if (h.description.isNotEmpty) Text(h.description, style: AppTextStyles.body(size: 12)),
                         ],
@@ -286,10 +269,7 @@ Future<void> showSafetyNotice(BuildContext context, SafetyNotice safety) {
                     TextButton.icon(
                       onPressed: () => launchUrl(Uri(scheme: 'tel', path: h.number.replaceAll(RegExp(r'[^\d+]'), ''))),
                       icon: const Icon(Icons.call, size: 18, color: AppColors.sos),
-                      label: const Text(
-                        'Call',
-                        style: TextStyle(color: AppColors.sos, fontWeight: FontWeight.w700),
-                      ),
+                      label: const Text('Call', style: TextStyle(color: AppColors.sos, fontWeight: FontWeight.w700)),
                     ),
                   ],
                 ),
@@ -297,10 +277,7 @@ Future<void> showSafetyNotice(BuildContext context, SafetyNotice safety) {
             const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.pop(sheet),
-                child: const Text('Close', style: TextStyle(color: AppColors.textMuted)),
-              ),
+              child: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close', style: TextStyle(color: AppColors.textMuted))),
             ),
           ],
         ),
@@ -356,13 +333,7 @@ class _SheetOption extends StatelessWidget {
           children: [
             Icon(icon, size: 20, color: color),
             const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
-              ),
-            ),
+            Expanded(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color))),
           ],
         ),
       ),
