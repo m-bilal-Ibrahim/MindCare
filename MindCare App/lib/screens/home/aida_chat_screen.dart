@@ -14,6 +14,7 @@ import '../../widgets/chat/aida_chat_widgets.dart';
 import '../../widgets/chat/chat_bubble.dart';
 import '../../widgets/chat/quick_reply_row.dart';
 import '../../widgets/common/skeleton.dart';
+import '../../widgets/motion/motion.dart';
 import '../care/browse_therapists_screen.dart';
 import '../onboarding/feeling_checkin_screen.dart';
 import '../premium/journal_screen.dart';
@@ -57,11 +58,7 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
+        _scrollController.animateTo(_scrollController.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
       }
     });
   }
@@ -101,9 +98,7 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
   void _onAction(ChatAction action, int? itemId) {
     switch (action.type) {
       case ChatActionType.wellness:
-        _open(itemId != null
-            ? WellnessDetailScreen(id: itemId)
-            : WellnessLibraryScreen(initialCategory: WellnessCategory.fromApi(action.category)));
+        _open(itemId != null ? WellnessDetailScreen(id: itemId) : WellnessLibraryScreen(initialCategory: WellnessCategory.fromApi(action.category)));
       case ChatActionType.messagePsychologist:
         // shortcut: patient messaging isn't in the app yet; open it by relationship_id once it is.
         _snack("Messaging your psychologist isn't in the app yet. If you need help now, use SOS.");
@@ -203,23 +198,45 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
                   else if (notice.data == null)
                     const Shimmer(child: SkeletonBox(height: 220, radius: 22))
                   else if (!ready)
-                    ChatNoticeCard(notice: notice.data!, accepting: chat.accepting, onAccept: _accept)
+                    Reveal(
+                      child: ChatNoticeCard(notice: notice.data!, accepting: chat.accepting, onAccept: _accept),
+                    )
                   else ...[
                     if (chat.messages.isEmpty) _AidaIntro(firstName: firstName),
                     for (final m in chat.messages) ..._entry(chat, m),
                     if (chat.typing)
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: 14),
-                          child: Text('Aida is typing…', style: TextStyle(color: AppColors.textMuted, fontStyle: FontStyle.italic)),
+                      const Reveal(
+                        distance: 10,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: 14),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TypingDots(),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Aida is typing…',
+                                  style: TextStyle(color: AppColors.textMuted, fontStyle: FontStyle.italic),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    if (chat.retryDetail != null) _RetryCard(detail: chat.retryDetail!, onRetry: chat.retry),
+                    if (chat.retryDetail != null)
+                      Reveal(
+                        child: _RetryCard(detail: chat.retryDetail!, onRetry: chat.retry),
+                      ),
                     if (chat.error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(chat.error!, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13, color: AppColors.sos)),
+                        child: Text(
+                          chat.error!,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.body(size: 13, color: AppColors.sos),
+                        ),
                       ),
                   ],
                 ],
@@ -233,163 +250,190 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
   }
 
   List<Widget> _entry(AidaChatProvider chat, ChatEntry m) => [
-        ChatBubble(text: m.text, isUser: m.fromUser),
-        if (!m.fromUser && m.safety == ChatSafety.concern) ChatConcernCard(onSos: () => _open(const SosScreen())),
-        if (!m.fromUser && m.safety == ChatSafety.crisis && m.emergency != null)
-          ChatEmergencyCard(
-            resources: m.emergency!,
-            sending: chat.sosSending.contains(m),
-            result: chat.sosResults[m],
-            onPressSos: () => _pressSos(m),
-          ),
-        if (!m.fromUser && m.actions.isNotEmpty) ChatActionButtons(actions: m.actions, onAction: _onAction),
-      ];
+    ChatBubble(key: ObjectKey(m), text: m.text, isUser: m.fromUser),
+    if (!m.fromUser && m.safety == ChatSafety.concern) Reveal(index: 2, child: ChatConcernCard(onSos: () => _open(const SosScreen()))),
+    if (!m.fromUser && m.safety == ChatSafety.crisis && m.emergency != null)
+      Reveal(
+        index: 2,
+        child: ChatEmergencyCard(resources: m.emergency!, sending: chat.sosSending.contains(m), result: chat.sosResults[m], onPressSos: () => _pressSos(m)),
+      ),
+    if (!m.fromUser && m.actions.isNotEmpty)
+      Reveal(
+        index: 3,
+        child: ChatActionButtons(actions: m.actions, onAction: _onAction),
+      ),
+  ];
+
+  Widget _avatar() => Container(
+    width: 40,
+    height: 40,
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFA9B6F2), Color(0xFF7A8BE0)]),
+    ),
+    child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+  );
 
   Widget _header(AidaChatProvider chat) => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-        child: Row(
-          children: [
-            IconButton(
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
-            ),
-            Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(color: Color(0xFF8C9EEB), shape: BoxShape.circle),
-              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Aida', style: AppTextStyles.heading(size: 18)),
-                  Text('AI assistant', style: AppTextStyles.body(size: 11)),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: 'Past chats',
-              onPressed: () => _open(const AidaHistoryScreen()),
-              icon: const Icon(Icons.history, color: AppColors.textDark),
-            ),
-            TextButton(
-              onPressed: () => _open(const SosScreen()),
-              style: TextButton.styleFrom(
-                backgroundColor: AppColors.sos,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                minimumSize: const Size(0, 36),
-              ),
-              child: const Text('SOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-            ),
-            if (chat.conversation != null) ...[
-              const SizedBox(width: 6),
-              OutlinedButton(
-                onPressed: chat.ending || chat.typing ? null : _endChat,
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  side: const BorderSide(color: AppColors.border),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  minimumSize: const Size(0, 36),
-                ),
-                child: const Text('End chat', style: TextStyle(color: AppColors.textDark, fontSize: 12)),
-              ),
-            ],
-          ],
+    padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+    child: Row(
+      children: [
+        IconButton(
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
         ),
-      );
-
-  List<Widget> _composer(AidaChatProvider chat) => [
-        if (_isListening)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.sos, shape: BoxShape.circle)),
-                const SizedBox(width: 8),
-                Text('Listening… tap the mic to stop', style: AppTextStyles.body(size: 12)),
-              ],
-            ),
-          ),
-        if (chat.messages.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: QuickReplyRow(suggestions: AidaChatProvider.quickReplies, onTap: _send),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-          child: Text(
-            'Aida is an AI, not a psychologist. In an emergency, use SOS.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.body(size: 11),
+        // Aida's avatar breathes; while she is writing, rings ripple out of it.
+        SizedBox(
+          width: 40,
+          height: 40,
+          child: OverflowBox(
+            maxWidth: 84,
+            maxHeight: 84,
+            child: chat.typing
+                ? RippleRings(size: 84, color: const Color(0xFF8C9EEB), period: const Duration(milliseconds: 1800), child: _avatar())
+                : SizedBox(
+                    width: 84,
+                    height: 84,
+                    child: Center(
+                      child: BreathingGlow(color: const Color(0xFF8C9EEB), child: _avatar()),
+                    ),
+                  ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        const SizedBox(width: 10),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.only(left: 18, right: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  border: _isListening
-                      ? Border.all(color: AppColors.sos, width: 1.4)
-                      : _inputError != null
-                          ? Border.all(color: AppColors.sos)
-                          : null,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        enabled: !chat.busy,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onChanged: _onChanged,
-                        onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          filled: false,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                          hintText: _isListening ? 'Listening…' : "Tell me what's on your mind...",
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Speak',
-                      onPressed: chat.busy ? null : _toggleListening,
-                      icon: Icon(
-                        _isListening ? Icons.mic : Icons.mic_none_outlined,
-                        color: _isListening ? AppColors.sos : (_micUnavailable ? AppColors.border : AppColors.textMuted),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Send',
-                      onPressed: chat.busy ? null : _send,
-                      icon: const Icon(Icons.arrow_upward, color: AppColors.primaryDark),
-                    ),
-                  ],
-                ),
-              ),
-              if (_inputError != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
-                  child: Text(_inputError!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),
-                ),
+              Text('Aida', style: AppTextStyles.heading(size: 18)),
+              Text('AI assistant', style: AppTextStyles.body(size: 11)),
             ],
           ),
         ),
-      ];
+        IconButton(
+          tooltip: 'Past chats',
+          onPressed: () => _open(const AidaHistoryScreen()),
+          icon: const Icon(Icons.history, color: AppColors.textDark),
+        ),
+        TextButton(
+          onPressed: () => _open(const SosScreen()),
+          style: TextButton.styleFrom(
+            backgroundColor: AppColors.sos,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            minimumSize: const Size(0, 36),
+          ),
+          child: const Text(
+            'SOS',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+        ),
+        if (chat.conversation != null) ...[
+          const SizedBox(width: 6),
+          OutlinedButton(
+            onPressed: chat.ending || chat.typing ? null : _endChat,
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              side: const BorderSide(color: AppColors.border),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(0, 36),
+            ),
+            child: const Text('End chat', style: TextStyle(color: AppColors.textDark, fontSize: 12)),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  List<Widget> _composer(AidaChatProvider chat) => [
+    if (_isListening)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(color: AppColors.sos, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Text('Listening… tap the mic to stop', style: AppTextStyles.body(size: 12)),
+          ],
+        ),
+      ),
+    if (chat.messages.isEmpty)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: QuickReplyRow(suggestions: AidaChatProvider.quickReplies, onTap: _send),
+      ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+      child: Text('Aida is an AI, not a psychologist. In an emergency, use SOS.', textAlign: TextAlign.center, style: AppTextStyles.body(size: 11)),
+    ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.only(left: 18, right: 4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(30),
+              border: _isListening
+                  ? Border.all(color: AppColors.sos, width: 1.4)
+                  : _inputError != null
+                  ? Border.all(color: AppColors.sos)
+                  : null,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    enabled: !chat.busy,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    onChanged: _onChanged,
+                    onSubmitted: (_) => _send(),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      filled: false,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                      hintText: _isListening ? 'Listening…' : "Tell me what's on your mind...",
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Speak',
+                  onPressed: chat.busy ? null : _toggleListening,
+                  icon: Icon(
+                    _isListening ? Icons.mic : Icons.mic_none_outlined,
+                    color: _isListening ? AppColors.sos : (_micUnavailable ? AppColors.border : AppColors.textMuted),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Send',
+                  onPressed: chat.busy ? null : _send,
+                  icon: const Icon(Icons.arrow_upward, color: AppColors.primaryDark),
+                ),
+              ],
+            ),
+          ),
+          if (_inputError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+              child: Text(_inputError!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),
+            ),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// Shown before the first message.
@@ -403,19 +447,47 @@ class _AidaIntro extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 24, 8, 16),
       child: Column(
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(color: AppColors.infoBoxBackground, shape: BoxShape.circle),
-            child: const Icon(Icons.auto_awesome, color: AppColors.infoBoxText, size: 28),
+          // Aida's orb: floating, rippling, with small lights circling it.
+          FloatBob(
+            distance: 5,
+            child: SizedBox(
+              width: 150,
+              height: 150,
+              child: OrbitDots(
+                radius: 62,
+                colors: const [Color(0xFF8C9EEB), AppColors.dailyBright, AppColors.progressActive],
+                child: RippleRings(
+                  size: 150,
+                  color: const Color(0xFF8C9EEB).withValues(alpha: 0.45),
+                  child: BreathingGlow(
+                    color: const Color(0xFF8C9EEB),
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFA9B6F2), Color(0xFF6F80DA)]),
+                      ),
+                      child: const Icon(Icons.auto_awesome, color: Colors.white, size: 28),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 16),
-          Text('Hi $firstName, I\'m Aida.', textAlign: TextAlign.center, style: AppTextStyles.heading(size: 22)),
+          const SizedBox(height: 10),
+          Reveal(
+            index: 1,
+            child: Text('Hi $firstName, I\'m Aida.', textAlign: TextAlign.center, style: AppTextStyles.heading(size: 22)),
+          ),
           const SizedBox(height: 8),
-          Text(
-            "Tell me what's on your mind. I'll listen, and help you find a small next step.",
-            textAlign: TextAlign.center,
-            style: AppTextStyles.body(size: 14),
+          Reveal(
+            index: 2,
+            child: Text(
+              "Tell me what's on your mind. I'll listen, and help you find a small next step.",
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body(size: 14),
+            ),
           ),
         ],
       ),
