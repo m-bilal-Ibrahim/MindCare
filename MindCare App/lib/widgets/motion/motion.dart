@@ -447,3 +447,131 @@ class CountUp extends StatelessWidget {
     );
   }
 }
+
+/// Wraps each child in a [Reveal] so a form or list cascades in; spacers
+/// pass through untouched.
+List<Widget> cascade(List<Widget> children, {int start = 0, int step = 55}) {
+  var i = start;
+  return [
+    for (final c in children)
+      if (c is SizedBox && c.child == null) c else Reveal(index: i++, step: step, distance: 18, child: c),
+  ];
+}
+
+/// A screen route for step-by-step flows: the next step slides in from the
+/// side with a slight turn, like the web sign-up; going back reverses it.
+class StepRoute<T> extends PageRouteBuilder<T> {
+  StepRoute({required WidgetBuilder builder})
+      : super(
+          transitionDuration: const Duration(milliseconds: 520),
+          reverseTransitionDuration: const Duration(milliseconds: 380),
+          pageBuilder: (context, _, __) => builder(context),
+          transitionsBuilder: (context, animation, secondary, child) {
+            if (Motion.reduced(context)) return child;
+            final inT = CurvedAnimation(parent: animation, curve: Motion.easeOut, reverseCurve: Curves.easeIn);
+            final outT = CurvedAnimation(parent: secondary, curve: Curves.easeIn);
+            return AnimatedBuilder(
+              animation: Listenable.merge([inT, outT]),
+              builder: (context, child) {
+                final a = 1 - inT.value; // 1 → 0 while arriving
+                final b = outT.value; // 0 → 1 while the next step covers it
+                final dx = 60 * a - 60 * b;
+                final turn = 0.14 * a - 0.14 * b;
+                return Opacity(
+                  opacity: (1 - a) * (1 - 0.6 * b),
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012)
+                      ..translateByDouble(dx, 0, 0, 1)
+                      ..rotateY(turn),
+                    child: child,
+                  ),
+                );
+              },
+              child: child,
+            );
+          },
+        );
+}
+
+/// Three dots bouncing one after another, for "typing…".
+class TypingDots extends StatelessWidget {
+  const TypingDots({super.key, this.color = const Color(0xFF8C9EEB), this.size = 7});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final looping = Motion.looping(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) SizedBox(width: size * 0.6),
+          looping
+              ? Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle))
+                  .animate(onPlay: (c) => c.repeat(), delay: (i * 160).ms)
+                  .moveY(begin: 0, end: -size * 0.8, duration: 300.ms, curve: Curves.easeOut)
+                  .then()
+                  .moveY(begin: 0, end: size * 0.8, duration: 300.ms, curve: Curves.easeIn)
+                  .then(delay: 360.ms)
+              : Container(width: size, height: size, decoration: BoxDecoration(color: color.withValues(alpha: 0.6 + 0.2 * i), shape: BoxShape.circle)),
+        ],
+      ],
+    );
+  }
+}
+
+/// A glossy mood orb that floats gently; when selected it springs larger,
+/// glows and sends out rings. [phase] staggers the floating of a row.
+class MoodOrb extends StatelessWidget {
+  const MoodOrb({super.key, required this.color, required this.selected, this.size = 46, this.phase = 0});
+
+  final Color color;
+  final bool selected;
+  final double size;
+  final int phase;
+
+  @override
+  Widget build(BuildContext context) {
+    final highlight = Color.lerp(color, Colors.white, 0.55)!;
+    Widget orb = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(center: const Alignment(-0.35, -0.4), radius: 0.95, colors: [highlight, color, Color.lerp(color, Colors.black, 0.18)!], stops: const [0, 0.55, 1]),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: selected ? 0.55 : 0.28), blurRadius: selected ? 18 : 10, offset: const Offset(0, 4))],
+      ),
+      // A small shine, like light on glass.
+      child: Align(
+        alignment: const Alignment(-0.45, -0.5),
+        child: Container(
+          width: size * 0.26,
+          height: size * 0.16,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(size)),
+        ),
+      ),
+    );
+    orb = AnimatedScale(
+      scale: selected ? 1.14 : 1,
+      duration: const Duration(milliseconds: 520),
+      curve: Curves.elasticOut,
+      child: orb,
+    );
+    if (selected) {
+      orb = SizedBox(
+        width: size,
+        height: size,
+        child: OverflowBox(
+          maxWidth: size * 1.9,
+          maxHeight: size * 1.9,
+          child: RippleRings(size: size * 1.9, rings: 2, color: color.withValues(alpha: 0.5), period: const Duration(milliseconds: 2400), child: orb),
+        ),
+      );
+    }
+    return FloatBob(distance: 3, period: Duration(milliseconds: 2600 + phase * 230), delay: Duration(milliseconds: phase * 180), child: orb);
+  }
+}

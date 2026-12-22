@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mindcare_mobile/widgets/motion/motion.dart';
+import 'package:mindcare_mobile/widgets/onboarding/signup_band.dart';
 
 Widget _app(Widget child, {bool reduce = false}) => MaterialApp(
       home: MediaQuery(
@@ -77,5 +78,44 @@ void main() {
     await mouse.moveTo(const Offset(-50, -50));
     await tester.pumpAndSettle();
     expect(scale(), 1);
+  });
+
+  testWidgets('sign-up band shows the step and its title, then settles', (tester) async {
+    await tester.pumpWidget(_app(const SizedBox(width: 360, child: SignupBand(step: 2, total: 3, lead: 'How have you ', accent: 'been feeling'))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('STEP 2 OF 3'), findsOneWidget);
+    expect(find.text('been feeling'), findsOneWidget);
+    Motion.enabled = false; // stop the looping band so the test can end
+    await tester.pumpWidget(_app(const SizedBox()));
+  });
+
+  testWidgets('a step route slides the next step in, and back', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(StepRoute(builder: (_) => const Scaffold(body: Text('Step two')))),
+          child: const Text('Next'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Next'));
+    await tester.pump(); // the new page's first frame is built off screen
+    await tester.pump(const Duration(milliseconds: 120));
+    final mid = tester.widget<Opacity>(find.ancestor(of: find.text('Step two'), matching: find.byType(Opacity)).first).opacity;
+    expect(mid, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Step two'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('a selected mood orb springs larger', (tester) async {
+    Motion.enabled = false; // still orbs: just the size change
+    await tester.pumpWidget(_app(const MoodOrb(color: Colors.green, selected: false)));
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+    await tester.pumpWidget(_app(const MoodOrb(color: Colors.green, selected: true)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, greaterThan(1));
   });
 }
