@@ -40,7 +40,7 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl = '/therapy-sessio
             id="watch-heading"
             className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight text-center mb-12"
           ><RiseText>
-            90 seconds,{' '}
+            14 seconds,{' '}
             <em style={{ fontFamily: "'Playfair Display', serif" }}>one honest look.</em>
           </RiseText></h2>
         </Reveal>
