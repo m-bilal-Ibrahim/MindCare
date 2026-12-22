@@ -9,8 +9,9 @@
 // works in a full-width page or a half-width column.
 // ============================================================
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ArrowRight, ArrowLeft, Eye, EyeOff, CheckCircle2, Pencil } from 'lucide-react';
 import Button from '../common/Button';
 import PasswordStrengthMeter from '../common/PasswordStrengthMeter';
@@ -181,6 +182,12 @@ const TherapistRegisterWizard: React.FC = () => {
     setDocs((prev) => ({ ...prev, [key]: prev[key].filter((_, i) => i !== index) }));
 
   const stepIndex = STEP_ORDER.indexOf(activeStep);
+  // +1 moving forward, -1 going back: the next step slides in from that side.
+  const lastIndex = useRef(stepIndex);
+  const direction = stepIndex >= lastIndex.current ? 1 : -1;
+  useEffect(() => {
+    lastIndex.current = stepIndex;
+  }, [stepIndex]);
 
   // Live reference lists (the API only accepts values from these)
   const { options: SPECIALIZATION_OPTIONS } = useReferenceOptions('specializations', SPECIALIZATION_FALLBACK);
@@ -362,52 +369,63 @@ const TherapistRegisterWizard: React.FC = () => {
       </div>
     ) : (
       <>
-        {/* Step tracker */}
-        <div className="flex items-center gap-2 mb-8">
-          {THERAPIST_ONBOARDING_STEPS.map((step, i) => {
-            const isDone = i < stepIndex;
-            const isActive = i === stepIndex;
-            return (
-              <React.Fragment key={step.id}>
-                <button
-                  type="button"
-                  onClick={() => (isDone ? goToStep(step.id as TherapistRegisterStep) : undefined)}
-                  className={`flex items-center gap-2 shrink-0 ${isDone ? 'cursor-pointer' : 'cursor-default'}`}
-                >
-                  <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                      isDone
-                        ? 'bg-emerald-600 text-white'
-                        : isActive
-                        ? 'bg-gray-900 text-white'
-                        : 'bg-white border border-gray-300 text-gray-400'
-                    }`}
-                  >
-                    {isDone ? <Check size={14} /> : i + 1}
-                  </span>
-                  <span
-                    className={`text-sm font-semibold ${isActive ? '' : 'hidden @lg:inline'} ${
-                      isActive || isDone ? 'text-gray-900' : 'text-gray-400'
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                </button>
-                {i < THERAPIST_ONBOARDING_STEPS.length - 1 && (
-                  <span className={`flex-1 min-w-3 h-0.5 ${isDone ? 'bg-emerald-600' : 'bg-gray-200'}`} />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
+        <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
+          <SignupBand step={stepIndex} />
 
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 sm:p-8">
+          {/* Progress: done steps can be revisited */}
+          <div className="px-6 sm:px-8 pt-5">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3 text-xs font-semibold">
+                {THERAPIST_ONBOARDING_STEPS.map((step, i) => (
+                  <button
+                    key={step.id}
+                    type="button"
+                    disabled={i >= stepIndex}
+                    onClick={() => goToStep(step.id as TherapistRegisterStep)}
+                    className={`items-center gap-1 ${
+                      i === stepIndex
+                        ? 'inline-flex text-gray-900'
+                        : `hidden @md:inline-flex ${i < stepIndex ? 'text-emerald-700 hover:text-gray-900' : 'text-gray-400'}`
+                    }`}
+                  >
+                    {i < stepIndex && <Check size={12} aria-hidden="true" />}
+                    {step.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs font-semibold text-gray-500 shrink-0">Step {stepIndex + 1} of {STEP_ORDER.length}</span>
+            </div>
+            <div className="relative h-1.5 rounded-full bg-gray-100 overflow-hidden">
+              <motion.div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 via-rose-500 to-purple-500 overflow-hidden"
+                animate={{ width: `${((stepIndex + 1) / STEP_ORDER.length) * 100}%` }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <motion.span
+                  className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                  animate={{ left: ['-35%', '110%'] }}
+                  transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 1.2, ease: 'easeInOut' }}
+                />
+              </motion.div>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-8" style={{ perspective: 1200 }}>
           {formError && (
             <p role="alert" className="mb-6 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
               {formError}
             </p>
           )}
 
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
+          <motion.div
+            key={activeStep}
+            custom={direction}
+            variants={stepSlide}
+            initial="enter"
+            animate="center"
+            exit="exit"
+          >
           {activeStep === 'identity' && (
             <>
               <StepHeader title="Identity" n={1} note="Your name, sign-in email and a password for your account." />
@@ -736,6 +754,9 @@ const TherapistRegisterWizard: React.FC = () => {
               />
             </>
           )}
+          </motion.div>
+          </AnimatePresence>
+          </div>
         </div>
       </>
     )}
@@ -747,14 +768,86 @@ const TherapistRegisterWizard: React.FC = () => {
 
 const labelOf = (options: Option[], value: string) => options.find((o) => o.value === value)?.label ?? value;
 
-const StepHeader: React.FC<{ title: string; n: number; note: string }> = ({ title, n, note }) => (
-  <>
-    <div className="flex items-center justify-between gap-3 mb-2">
-      <h2 className="text-2xl font-black text-gray-900">{title}</h2>
-      <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-1 rounded-full shrink-0">Step {n} of 4</span>
+// The step's title and number are shown in the band above; this keeps the short note.
+const StepHeader: React.FC<{ title: string; n: number; note: string }> = ({ n, note }) => (
+  <p className="text-sm text-gray-500 mb-8">
+    <span className="block text-[11px] font-bold tracking-[0.2em] uppercase text-orange-600 mb-1">Step {n}</span>
+    {note}
+  </p>
+);
+
+const stepSlide = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 60, rotateY: dir * 8 }),
+  center: { opacity: 1, x: 0, rotateY: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const } },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -60, rotateY: dir * -8, transition: { duration: 0.25, ease: 'easeIn' as const } }),
+};
+
+const STEP_ACCENT = ['identity.', 'credentials.', 'practice.', 'application.'];
+const STEP_LEAD = ['Your', 'Your', 'Your', 'Review your'];
+
+/** Dark header of the form: slow-shifting warm gradient, floating spheres and a running heartbeat line. */
+const SignupBand: React.FC<{ step: number }> = ({ step }) => (
+  <div className="relative overflow-hidden rounded-t-3xl text-white px-6 sm:px-8 pt-7 pb-10 min-h-[11rem]">
+    <motion.div
+      className="absolute inset-0"
+      style={{ backgroundImage: 'linear-gradient(120deg, #111827 0%, #431407 35%, #881337 65%, #111827 100%)', backgroundSize: '220% 220%' }}
+      animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
+      transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+      aria-hidden="true"
+    />
+    {/* Floating spheres */}
+    {[
+      'w-28 h-28 -right-6 top-4',
+      'w-12 h-12 right-24 top-3',
+      'w-8 h-8 right-32 bottom-8',
+    ].map((pos, i) => (
+      <motion.span
+        key={pos}
+        aria-hidden="true"
+        className={`absolute rounded-full shadow-2xl ${pos}`}
+        style={{ background: 'radial-gradient(circle at 30% 28%, #FFEDD5 0%, #FB923C 32%, #E11D48 72%, #4C0519 100%)' }}
+        animate={{ y: [0, i % 2 ? 8 : -10, 0] }}
+        transition={{ duration: 5 + i * 1.5, repeat: Infinity, ease: 'easeInOut' }}
+      />
+    ))}
+    {/* Heartbeat line running across */}
+    <svg className="absolute left-0 bottom-3 w-full h-10" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 26 H150 l10 -14 l10 26 l9 -20 l7 8 H400" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+      <motion.path
+        d="M0 26 H150 l10 -14 l10 26 l9 -20 l7 8 H400"
+        fill="none"
+        stroke="#FDBA74"
+        strokeWidth="2"
+        strokeLinecap="round"
+        pathLength={1}
+        strokeDasharray="0.18 1"
+        animate={{ strokeDashoffset: [0.18, -1] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'linear' }}
+        style={{ filter: 'drop-shadow(0 0 4px rgba(251,146,60,0.9))' }}
+      />
+    </svg>
+
+    <div className="relative">
+      <span className="inline-block text-[10px] font-bold tracking-[0.2em] uppercase bg-white/10 border border-white/20 rounded-full px-3 py-1 mb-4">
+        Psychologist application
+      </span>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.h2
+          key={step}
+          className="text-3xl sm:text-4xl font-black leading-tight"
+          initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {STEP_LEAD[step]}{' '}
+          <em className="text-orange-300" style={{ fontFamily: "'Playfair Display', serif" }}>
+            {STEP_ACCENT[step]}
+          </em>
+        </motion.h2>
+      </AnimatePresence>
     </div>
-    <p className="text-sm text-gray-500 mb-8">{note}</p>
-  </>
+  </div>
 );
 
 const StepNav: React.FC<{
@@ -764,7 +857,7 @@ const StepNav: React.FC<{
   continueLabel: string;
   loading?: boolean;
 }> = ({ onBack, backLabel = 'Back', onContinue, continueLabel, loading }) => (
-  <div className="flex flex-col-reverse @md:flex-row items-stretch @md:items-center justify-between gap-4 pt-4 border-t border-gray-100">
+  <div className="sticky bottom-0 z-10 -mx-6 sm:-mx-8 -mb-6 sm:-mb-8 px-6 sm:px-8 py-4 rounded-b-3xl bg-white/90 backdrop-blur flex flex-col-reverse @md:flex-row items-stretch @md:items-center justify-between gap-4 border-t border-gray-100">
     {onBack ? (
       <button type="button" onClick={onBack} className="text-sm font-semibold text-gray-600 hover:text-gray-900 flex items-center justify-center gap-1.5">
         <ArrowLeft size={14} /> {backLabel}
