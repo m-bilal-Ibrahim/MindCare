@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../../core/utils/validators.dart';
 import '../../main.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../providers/user_session_provider.dart';
+import '../../widgets/auth/otp_input.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/common/step_progress_bar.dart';
@@ -43,6 +45,185 @@ class _SignUpScreenState extends State<SignUpScreen> {
   /// doesn't try to register the same email again.
   bool _registered = false;
 
+  // ----- Email code (proves the email is real before the account exists) -----
+  final _codeController = TextEditingController();
+  String? _codeSentTo;
+  String? _verifiedFor;
+
+  /// The backend doesn't offer email codes yet (404): sign up without one.
+  // shortcut: remove once the email-code endpoints are live everywhere.
+  bool _codeUnavailable = false;
+  bool _codeBusy = false;
+  String? _codeError;
+  int _shake = 0;
+  int _resendIn = 0;
+  Timer? _resendTimer;
+
+  String get _email => _emailController.text.trim();
+  bool get _codeOpen => !_codeUnavailable && _codeSentTo == _email && _verifiedFor != _email;
+  bool get _emailVerified => !_codeUnavailable && _verifiedFor == _email;
+
+  /// Emails a code, then shows the six boxes under the email field.
+  Future<void> _sendCode() async {
+    final email = _email;
+    setState(() {
+      _codeBusy = true;
+      _codeError = null;
+    });
+    try {
+      final wait = await AuthApi.instance.sendSignupCode(email);
+      if (!mounted) return;
+      setState(() {
+        _codeBusy = false;
+        if (wait == null) {
+          _codeUnavailable = true;
+          return;
+        }
+        _codeSentTo = email;
+        _codeController.clear();
+        _startResendTimer(wait);
+      });
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _codeBusy = false;
+        _serverErrors = {'email': e.fieldErrors['email'] ?? e.message};
+      });
+    }
+  }
+
+  void _startResendTimer(int seconds) {
+    _resendTimer?.cancel();
+    _resendIn = seconds;
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || _resendIn <= 1) {
+        t.cancel();
+        if (mounted) setState(() => _resendIn = 0);
+        return;
+      }
+      setState(() => _resendIn--);
+    });
+  }
+
+  /// Checks the typed code. Returns true when sign-up may go on.
+  Future<bool> _checkCode() async {
+    final email = _email;
+    final code = _codeController.text;
+    if (code.length != OtpInput.length) {
+      setState(() {
+        _codeError = 'Enter the 6-digit code from the email.';
+        _shake++;
+      });
+      return false;
+    }
+    setState(() {
+      _codeBusy = true;
+      _codeError = null;
+    });
+    try {
+      final verified = await AuthApi.instance.verifySignupCode(email, code);
+      if (!mounted) return false;
+      setState(() {
+        _codeBusy = false;
+        if (verified) {
+          _verifiedFor = email;
+        } else {
+          _codeUnavailable = true;
+        }
+      });
+      return true;
+    } on AuthException catch (e) {
+      if (!mounted) return false;
+      setState(() {
+        _codeBusy = false;
+        _codeError = e.fieldErrors['code'] ?? e.message;
+        _shake++;
+        _codeController.clear();
+      });
+      return false;
+    }
+  }
+
+  /// Six digits typed: check them, and carry on with sign-up if they're right.
+  Future<void> _onCodeCompleted(String _) async {
+    if (_codeBusy || _submitting) return;
+    if (await _checkCode() && mounted) _onContinue();
+  }
+
+  void _useDifferentEmail() {
+    _resendTimer?.cancel();
+    setState(() {
+      _codeSentTo = null;
+      _codeError = null;
+      _codeController.clear();
+    });
+  }
+
+  Widget _codeSection() {
+    return Reveal(
+      distance: 12,
+      child: Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.mark_email_unread_outlined, size: 18, color: AppColors.textDark),
+                const SizedBox(width: 8),
+                Text('Check your email', style: AppTextStyles.body(size: 14, color: AppColors.textDark, weight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text.rich(
+              TextSpan(
+                style: AppTextStyles.body(size: 13),
+                children: [
+                  const TextSpan(text: 'We sent a 6-digit code to '),
+                  TextSpan(text: _codeSentTo, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                  const TextSpan(text: '. Check your spam folder too.'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            OtpInput(controller: _codeController, errorText: _codeError, shakeKey: _shake, enabled: !_codeBusy && !_submitting, onCompleted: _onCodeCompleted),
+            if (_codeError != null) ...[
+              const SizedBox(height: 8),
+              Text(_codeError!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),
+            ],
+            const SizedBox(height: 6),
+            // Wraps onto two lines on narrow phones instead of overflowing.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              children: [
+                if (_resendIn > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Resend code in 0:${_resendIn.toString().padLeft(2, '0')}', style: AppTextStyles.body(size: 13)),
+                  )
+                else
+                  TextButton(
+                    onPressed: _codeBusy ? null : _sendCode,
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    child: const Text('Resend code', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                  ),
+                TextButton(
+                  onPressed: _useDifferentEmail,
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: const Text('Use a different email', style: TextStyle(color: AppColors.textMuted)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Field errors from the backend (keys are its field names), shown under
   /// the matching input until that input is edited.
   Map<String, String> _serverErrors = const {};
@@ -51,6 +232,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _codeController.dispose();
+    _resendTimer?.cancel();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -106,21 +289,46 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
+    // Prove the email first, when the backend offers codes.
+    if (!_registered && !_codeUnavailable && _verifiedFor != email) {
+      if (_codeSentTo != email) {
+        await _sendCode();
+        if (!_codeUnavailable) return; // wait for the code (or the error under email)
+      } else if (!await _checkCode()) {
+        return;
+      }
+      if (!mounted) return;
+    }
+
     setState(() => _submitting = true);
     try {
       if (!_registered) {
-        await AuthApi.instance.registerPatient(email: email, password: password, fullName: name, isAdultConfirmed: _isAdultConfirmed);
+        await AuthApi.instance.registerPatient(
+          email: email,
+          password: password,
+          fullName: name,
+          isAdultConfirmed: _isAdultConfirmed,
+          emailCode: _verifiedFor == email ? _codeController.text : null,
+        );
         _registered = true;
       }
       await AuthApi.instance.login(email: email, password: password);
     } on AuthException catch (e) {
       if (!mounted) return;
+      final codeRejected = e.fieldErrors['email_code'];
       setState(() {
         _submitting = false;
         _serverErrors = e.fieldErrors;
+        if (codeRejected != null) {
+          // The code expired or was used: get a fresh one.
+          _verifiedFor = null;
+          _codeSentTo = null;
+          _codeController.clear();
+          _serverErrors = {...e.fieldErrors, 'email': codeRejected};
+        }
       });
       // Errors without a visible field (e.g. profile.timezone) go in a toast.
-      const shown = {'full_name', 'email', 'password', 'is_adult_confirmed'};
+      const shown = {'full_name', 'email', 'email_code', 'password', 'is_adult_confirmed'};
       final hidden = e.fieldErrors.entries.where((f) => !shown.contains(f.key));
       final text = hidden.isNotEmpty ? hidden.first.value : (e.fieldErrors.isEmpty ? e.message : null);
       if (text != null) {
@@ -285,10 +493,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       forceErrorText: _serverErrors['email'],
                       onChanged: (_) {
                         _clearServerError('email');
-                        // A different email means a different account to create.
-                        _registered = false;
+                        // A different email means a different account to create
+                        // (and a new code, which _codeOpen works out).
+                        setState(() => _registered = false);
                       },
-                      decoration: const InputDecoration(hintText: 'you@example.com'),
+                      decoration: InputDecoration(
+                        hintText: 'you@example.com',
+                        suffixIcon: _emailVerified ? const Icon(Icons.verified_rounded, color: AppColors.progressActive) : null,
+                      ),
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 380),
+                      curve: Motion.easeOut,
+                      alignment: Alignment.topCenter,
+                      child: _codeOpen
+                          ? _codeSection()
+                          : _emailVerified
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 8, left: 4),
+                                  child: Text('Email verified', style: AppTextStyles.body(size: 12, color: AppColors.progressActive, weight: FontWeight.w600)),
+                                )
+                              : const SizedBox(width: double.infinity),
                     ),
                     const SizedBox(height: 22),
                     Text('PASSWORD', style: AppTextStyles.label()),
@@ -368,7 +593,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ]),
                 ),
               ),
-              _sticky(PrimaryButton(label: 'Continue', loading: _submitting, onPressed: _onContinue)),
+              _sticky(PrimaryButton(label: 'Continue', loading: _submitting || _codeBusy, onPressed: _onContinue)),
             ],
           ),
         ),
