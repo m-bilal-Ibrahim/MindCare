@@ -203,6 +203,27 @@ export interface CredentialFiles {
   others?: File[];
 }
 
+/**
+ * POST /accounts/register/email-code/ — emails a 6-digit sign-up code
+ * (docs/signup-email-code-api-contract.md). 404 means the backend doesn't offer it yet.
+ */
+export function sendSignupEmailCode(email: string, role: 'psychologist' | 'ngo' | 'patient') {
+  return apiFetch<{ detail?: string; resend_in?: number }>('/accounts/register/email-code/', {
+    method: 'POST',
+    body: JSON.stringify({ email, role }),
+    skipAuth: true,
+  });
+}
+
+/** POST /accounts/register/email-code/verify/ — checks the code without using it up. */
+export function verifySignupEmailCode(email: string, code: string) {
+  return apiFetch<{ verified: boolean }>('/accounts/register/email-code/verify/', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+    skipAuth: true,
+  });
+}
+
 export function register(payload: RegisterPayload, files?: CredentialFiles) {
   const hasFiles = !!(files && (files.license || files.degree || files.others?.length));
   if (!hasFiles) {
