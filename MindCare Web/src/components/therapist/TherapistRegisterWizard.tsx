@@ -23,7 +23,7 @@ import {
   ROUTES,
   THERAPIST_ONBOARDING_STEPS,
 } from '../../constants';
-import { register, flattenFieldErrors } from '../../services/api.service';
+import { register, flattenFieldErrors, sendSignupEmailCode, verifySignupEmailCode } from '../../services/api.service';
 import {
   validateRequiredText,
   validatePersonName,
@@ -128,6 +128,7 @@ const MAX_OTHER_DOCUMENTS = 3;
 const STEP_OF: Record<string, TherapistRegisterStep> = {
   full_name: 'identity',
   email: 'identity',
+  email_code: 'identity',
   password: 'identity',
   confirm: 'identity',
   is_adult_confirmed: 'identity',
@@ -225,6 +226,77 @@ const TherapistRegisterWizard: React.FC = () => {
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // ——— Email code (proves the email is real before the account exists) ———
+  const email = form.email.trim().toLowerCase();
+  const [code, setCode] = useState('');
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [verifiedFor, setVerifiedFor] = useState<string | null>(null);
+  // shortcut: until the backend offers the code endpoints (404), sign-up works without a code; remove once they're live.
+  const [codeUnavailable, setCodeUnavailable] = useState(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const codeOpen = !codeUnavailable && codeSentTo === email && verifiedFor !== email;
+  const emailVerified = !codeUnavailable && verifiedFor === email;
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const sendCode = async () => {
+    setCodeBusy(true);
+    const res = await sendSignupEmailCode(email, 'psychologist');
+    setCodeBusy(false);
+    if (res.status === 404) {
+      setCodeUnavailable(true);
+      goToStep('credentials');
+      return;
+    }
+    if (!res.data && res.status !== 200) {
+      const fe = flattenFieldErrors(res.errorBody);
+      setErrors((prev) => ({ ...prev, email: fe.email ?? (fe._ || res.error || 'Couldn’t send the code. Please try again.') }));
+      return;
+    }
+    setCode('');
+    setCodeSentTo(email);
+    setResendIn(res.data?.resend_in ?? 60);
+    setErrors((prev) => ({ ...prev, email_code: undefined }));
+  };
+
+  const checkCode = async (value = code) => {
+    if (!/^\d{6}$/.test(value)) {
+      setErrors((prev) => ({ ...prev, email_code: 'Enter the 6-digit code from the email.' }));
+      return;
+    }
+    setCodeBusy(true);
+    const res = await verifySignupEmailCode(email, value);
+    setCodeBusy(false);
+    if (res.status === 404) {
+      setCodeUnavailable(true);
+      goToStep('credentials');
+      return;
+    }
+    if (res.data?.verified) {
+      setVerifiedFor(email);
+      setErrors((prev) => ({ ...prev, email_code: undefined }));
+      goToStep('credentials');
+      return;
+    }
+    const fe = flattenFieldErrors(res.errorBody);
+    setErrors((prev) => ({ ...prev, email_code: fe.code ?? fe.email_code ?? fe._ ?? res.error ?? 'That code didn’t work. Check it and try again.' }));
+  };
+
+  // Identity → Credentials: check the fields, then the email code.
+  const continueIdentity = () => {
+    const found = Object.fromEntries(Object.entries(checkIdentity()).filter(([, v]) => v)) as Errors;
+    setErrors((prev) => ({ ...prev, ...checkIdentity(), ...found }));
+    if (Object.keys(found).length) return;
+    if (codeUnavailable || emailVerified) goToStep('credentials');
+    else if (codeOpen) checkCode();
+    else sendCode();
+  };
+
   // ——— Client-side checks per step (the backend re-validates everything) ———
   const checkIdentity = (): Errors => ({
     full_name: validatePersonName(form.full_name, 'Full name') ?? undefined,
@@ -293,6 +365,7 @@ const TherapistRegisterWizard: React.FC = () => {
       full_name: normalizeSingleLine(form.full_name),
       role: 'psychologist',
       is_adult_confirmed: true,
+      ...(emailVerified ? { email_code: code } : {}),
       profile,
     };
   };
@@ -303,6 +376,10 @@ const TherapistRegisterWizard: React.FC = () => {
     if (firstBad) {
       setErrors(all);
       goToStep(firstBad);
+      return;
+    }
+    if (!codeUnavailable && !emailVerified) {
+      goToStep('identity');
       return;
     }
 
@@ -333,6 +410,7 @@ const TherapistRegisterWizard: React.FC = () => {
       // "qualifications" is built from degree/university/year
       if (fieldErrors['profile.qualifications']) fieldErrors.degree = fieldErrors['profile.qualifications'];
       setErrors(fieldErrors);
+      if (fieldErrors.email_code) setVerifiedFor(null); // expired or used: verify again
       const unplaced = Object.entries(fieldErrors).filter(([k]) => !STEP_OF[k]);
       setFormError(
         unplaced.length
@@ -456,7 +534,7 @@ const TherapistRegisterWizard: React.FC = () => {
                   autoComplete="email"
                   maxLength={MAX_LENGTHS.email}
                   placeholder="saima.hashmi@example.com"
-                  hint="You'll sign in with this email once approved."
+                                    hint={emailVerified ? '✓ Email verified' : "You'll sign in with this email once approved. We'll email you a code to check it."}
                 />
                 <div>
                   <TextField
@@ -492,7 +570,68 @@ const TherapistRegisterWizard: React.FC = () => {
               <div className="mb-8">
                 <AdultConfirm checked={form.adult} onChange={(v) => set('adult', v, 'is_adult_confirmed')} error={e('is_adult_confirmed')} />
               </div>
-              <StepNav onContinue={() => proceed(checkIdentity, 'credentials')} continueLabel="Continue · Credentials" />
+              <AnimatePresence initial={false}>
+                {codeOpen && (
+                  <motion.div
+                    key="code"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mb-8 rounded-2xl border border-orange-100 bg-orange-50/60 p-5">
+                      <p className="text-sm font-bold text-gray-900 mb-1">Check your email</p>
+                      <p className="text-sm text-gray-600 mb-4">
+                        We sent a 6-digit code to <strong>{email}</strong>. It expires in 15 minutes.
+                      </p>
+                      <label htmlFor="email-code" className="block text-xs font-bold tracking-wide uppercase text-gray-700 mb-2">
+                        Verification code
+                      </label>
+                      <input
+                        id="email-code"
+                        value={code}
+                        onChange={(ev) => {
+                          const v = ev.target.value.replace(/\D/g, '').slice(0, 6);
+                          setCode(v);
+                          if (errors.email_code) setErrors((prev) => ({ ...prev, email_code: undefined }));
+                          if (v.length === 6) checkCode(v);
+                        }}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        aria-invalid={!!e('email_code')}
+                        aria-describedby={e('email_code') ? 'email-code-error' : undefined}
+                        placeholder="••••••"
+                        className="w-full max-w-[15rem] rounded-xl border border-gray-200 bg-white px-4 py-3 text-center text-2xl font-black tracking-[0.5em] text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                      />
+                      {e('email_code') && (
+                        <p id="email-code-error" role="alert" className="mt-2 text-xs font-semibold text-red-600">
+                          {e('email_code')}
+                        </p>
+                      )}
+                      <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-semibold">
+                        <button
+                          type="button"
+                          onClick={sendCode}
+                          disabled={resendIn > 0 || codeBusy}
+                          className="text-gray-700 underline underline-offset-2 disabled:text-gray-400 disabled:no-underline"
+                        >
+                          {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                        </button>
+                        <button type="button" onClick={() => setCodeSentTo(null)} className="text-gray-500 hover:text-gray-900">
+                          Use a different email
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <StepNav
+                onContinue={continueIdentity}
+                loading={codeBusy}
+                continueLabel={codeOpen ? 'Verify email' : emailVerified || codeUnavailable ? 'Continue · Credentials' : 'Send code · Continue'}
+              />
             </>
           )}
 
