@@ -566,9 +566,9 @@ class MoodOrb extends StatelessWidget {
         width: size,
         height: size,
         child: OverflowBox(
-          maxWidth: size * 1.9,
-          maxHeight: size * 1.9,
-          child: RippleRings(size: size * 1.9, rings: 2, color: color.withValues(alpha: 0.5), period: const Duration(milliseconds: 2400), child: orb),
+          maxWidth: size * 1.55,
+          maxHeight: size * 1.55,
+          child: RippleRings(size: size * 1.55, rings: 2, color: color.withValues(alpha: 0.5), period: const Duration(milliseconds: 2400), child: orb),
         ),
       );
     }
