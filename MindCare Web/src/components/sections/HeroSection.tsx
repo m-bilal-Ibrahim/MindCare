@@ -10,6 +10,7 @@ import Button from '../common/Button';
 import { ROUTES } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
 import AnimatedCounter from '../motion/AnimatedCounter';
+import BrainScan from '../motion/BrainScan';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
 
 // ——— Headline word-stagger: each phrase swings and focuses into place ———
@@ -194,6 +195,7 @@ const HeroVisualBackdrop: React.FC = () => {
         className="absolute top-8 left-8 w-32 h-32 rounded-full bg-gradient-to-br from-orange-400/20 to-amber-300/10 blur-xl animate-breathe"
         style={{ animationDelay: '1.5s' }}
       />
+      <BrainScan />
     </div>
   </div>
   );
