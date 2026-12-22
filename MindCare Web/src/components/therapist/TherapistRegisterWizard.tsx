@@ -97,7 +97,7 @@ const initialForm: FormState = {
   adult: false,
   license_number: '',
   license_issuing_country: 'PK',
-  license_issuing_authority: 'Pakistan Medical and Dental Council',
+  license_issuing_authority: 'Allied Health Professionals Council',
   degree: '',
   university: '',
   graduation_year: '',
@@ -307,7 +307,7 @@ const TherapistRegisterWizard: React.FC = () => {
   });
 
   const checkCredentials = (): Errors => ({
-    'profile.license_number': validateRequiredText(form.license_number, 'Licence number', LIMITS.license) ?? undefined,
+    'profile.license_number': validateRequiredText(form.license_number, 'Allied Health licence number', LIMITS.license) ?? undefined,
     'profile.license_issuing_country': form.license_issuing_country ? undefined : 'Choose the issuing country.',
     'profile.license_issuing_authority':
       validateRequiredText(form.license_issuing_authority, 'Issuing authority', LIMITS.authority) ?? undefined,
@@ -640,13 +640,13 @@ const TherapistRegisterWizard: React.FC = () => {
               <StepHeader title="Credentials" n={2} note="Your licence and training. An admin checks these before approving you." />
               <div className="grid grid-cols-1 @lg:grid-cols-2 gap-5 mb-5">
                 <TextField
-                  label="Licence number"
+                  label="Allied Health licence number"
                   required
                   value={form.license_number}
                   onValue={setProfile('license_number')}
                   error={e('profile.license_number')}
                   maxLength={MAX_LENGTHS.shortText}
-                  placeholder="PMDC-12345"
+                  placeholder="Your Allied Health registration number"
                 />
                 <SelectField
                   label="Issuing country"
@@ -873,7 +873,7 @@ const TherapistRegisterWizard: React.FC = () => {
                 ['18 or older', form.adult ? 'Confirmed' : '—'],
               ]} />
               <ReviewSection title="Credentials" onEdit={() => goToStep('credentials')} rows={[
-                ['Licence', `${form.license_number} · ${labelOf(countries, form.license_issuing_country)}`],
+                ['Allied Health licence', `${form.license_number} · ${labelOf(countries, form.license_issuing_country)}`],
                 ['Issued by', form.license_issuing_authority],
                 ['Qualifications', qualificationsOf(form)],
                 ['Works with', form.specializations.map((s) => labelOf(SPECIALIZATION_OPTIONS, s)).join(', ')],

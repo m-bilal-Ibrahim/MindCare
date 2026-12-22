@@ -5,7 +5,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion, type Variants } from 'framer-motion';
-import { Shield, Lock, Stethoscope } from 'lucide-react';
+import { Lock, Stethoscope } from 'lucide-react';
 import Button from '../common/Button';
 import { ROUTES } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
@@ -127,7 +127,6 @@ const AvatarGroup: React.FC = () => {
 const TrustBadges: React.FC = () => (
   <div className="flex flex-wrap gap-6 mt-6">
     {[
-      { icon: <Shield size={14} />, text: 'PMDC-verified therapists' },
       { icon: <Lock size={14} />, text: 'HIPAA-aligned' },
     ].map(({ icon, text }) => (
       <div key={text} className="flex items-center gap-2 text-xs text-gray-500">

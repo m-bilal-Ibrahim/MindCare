@@ -84,7 +84,6 @@ export const INTEGRATION_SERVICES: IntegrationService[] = [
   { id: 'stripe', initial: 'S', color: 'bg-violet-100 text-violet-700', name: 'Stripe', connected: true, description: 'Session payments on Stripe’s own page', meta: 'Test mode' },
   { id: 'openai', initial: 'O', color: 'bg-teal-100 text-teal-700', name: 'OpenAI · GPT', connected: true, description: 'Powers Aida chat + recommendations', meta: 'gpt-4o-mini-aida · 12k req today · org-mc-prod' },
   { id: 'verisys', initial: 'V', color: 'bg-gray-200 text-gray-700', name: 'Verisys', connected: true, description: 'Therapist background checks', meta: 'Bulk API · 184 checks YTD' },
-  { id: 'pmdc', initial: 'P', color: 'bg-emerald-100 text-emerald-700', name: 'PMDC.gov.pk', connected: true, description: 'License auto-verification', meta: 'Daily nightly pull · cached' },
   { id: 'twilio', initial: 'T', color: 'bg-rose-100 text-rose-700', name: 'Twilio', connected: true, description: 'SMS · OTP + reminders', meta: 'PK long-code · 4.1k msgs today' },
   { id: 'slack', initial: 'S', color: 'bg-violet-100 text-violet-700', name: 'Slack', connected: false, description: 'On-call alerts for SOS & infra', meta: 'Bot token expired Mar 2' },
 ];

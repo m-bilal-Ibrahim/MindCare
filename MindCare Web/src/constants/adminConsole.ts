@@ -84,7 +84,7 @@ export const GROWTH_CHART_DATA: GrowthPoint[] = [
 export const RETENTION_WEEK4 = '71%';
 
 export const VERIFICATION_QUEUE_PREVIEW: QueuePreviewItem[] = [
-  { id: 'q-saima', name: 'Dr. Saima Hashmi', initials: 'DS', avatarColor: 'bg-blue-950', meta: 'PMDC verified · awaiting cert review', statusTag: 'Review', statusTone: 'default', timeAgo: '12 min ago' },
+  { id: 'q-saima', name: 'Dr. Saima Hashmi', initials: 'DS', avatarColor: 'bg-blue-950', meta: 'Allied Health licence · awaiting cert review', statusTag: 'Review', statusTone: 'default', timeAgo: '12 min ago' },
   { id: 'q-faisal', name: 'Dr. Faisal Mehmood', initials: 'DF', avatarColor: 'bg-emerald-700', meta: 'Documents uploaded', statusTag: 'New', statusTone: 'new', timeAgo: '1h ago' },
   { id: 'q-nida', name: 'Dr. Nida Tariq', initials: 'DN', avatarColor: 'bg-amber-600', meta: 'License expired — flagged', statusTag: 'Flag', statusTone: 'flag', timeAgo: '3h ago' },
   { id: 'q-hamza', name: 'Dr. Hamza Sheikh', initials: 'DH', avatarColor: 'bg-blue-900', meta: 'Background check pending', statusTag: 'Wait', statusTone: 'wait', timeAgo: '5h ago' },
@@ -141,7 +141,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 4,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '102-CP-44871 · Verified · valid through Aug 2027', status: 'verified' },
+      { id: 'c1', label: 'Allied Health licence', meta: '102-CP-44871 · Verified · valid through Aug 2027', status: 'verified' },
       { id: 'c2', label: 'MS Clinical Psychology', meta: 'FJWU · 2014 · Degree verified via HEC API', status: 'verified' },
       { id: 'c3', label: 'CBT certification', meta: 'Beck Institute · Auto-verified', status: 'verified' },
       { id: 'c4', label: 'EMDR training', meta: 'EMDR Asia · 2019 · Cert image uploaded · needs eye', status: 'needs-review' },
@@ -149,7 +149,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     ],
     timeline: [
       { time: 'May 19, 14:02', label: 'Application submitted' },
-      { time: 'May 19, 14:08', label: 'Auto-checks queued (Verisys + HEC + PMDC)' },
+      { time: 'May 19, 14:08', label: 'Auto-checks queued (Verisys + HEC + Allied Health Council)' },
       { time: 'May 20, 09:15', label: 'Auto-checks complete — 4 of 4 passed' },
       { time: 'May 21, 10:30', label: 'Flagged for human review — 1 cert needs eye check' },
     ],
@@ -178,7 +178,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 2,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '210-PSY-88231 · Verifying with PMDC.gov.pk', status: 'pending' },
+      { id: 'c1', label: 'Allied Health licence', meta: '210-PSY-88231 · Checking with the Allied Health Council', status: 'pending' },
       { id: 'c2', label: 'MD Psychiatry', meta: 'Dow University · 2016 · Degree verified via HEC API', status: 'verified' },
       { id: 'c3', label: 'Addiction medicine certificate', meta: 'Uploaded · awaiting review', status: 'needs-review' },
       { id: 'c4', label: 'Background check', meta: 'Queued with Verisys', status: 'pending' },
@@ -204,7 +204,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     credentialSummary: 'Counselling psychologist · MS Counselling · 6 yrs practice',
     riskScore: 4.1,
     riskLabel: 'Needs review.',
-    riskDescription: 'PMDC license shows as expired against the registry — requires clarification before approval.',
+    riskDescription: 'Allied Health licence shows as expired against the register — requires clarification before approval.',
     identityMatchSources: '4/4 sources',
     sanctionsStatus: 'OFAC/PEP clean',
     publicReviewsNote: 'Avg 4.5 across 1 source',
@@ -212,7 +212,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 2,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '188-CP-33021 · Expired Jan 2026 — flagged', status: 'needs-review' },
+      { id: 'c1', label: 'Allied Health licence', meta: '188-CP-33021 · Expired Jan 2026 — flagged', status: 'needs-review' },
       { id: 'c2', label: 'MS Counselling Psychology', meta: 'Punjab University · 2018 · Verified via HEC API', status: 'verified' },
       { id: 'c3', label: 'Grief counselling certificate', meta: 'Auto-verified', status: 'verified' },
       { id: 'c4', label: 'Background check', meta: 'Cleared by Verisys · No flags', status: 'verified' },
@@ -220,7 +220,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     timeline: [
       { time: 'May 17, 09:40', label: 'Application submitted' },
       { time: 'May 17, 16:00', label: 'Auto-checks complete' },
-      { time: 'May 18, 08:00', label: 'PMDC license flagged as expired' },
+      { time: 'May 18, 08:00', label: 'Allied Health licence flagged as expired' },
     ],
   },
   'q-hamza': {
@@ -247,7 +247,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 3,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '244-CP-51092 · Verified · valid through 2028', status: 'verified' },
+      { id: 'c1', label: 'Allied Health licence', meta: '244-CP-51092 · Verified · valid through 2028', status: 'verified' },
       { id: 'c2', label: 'MS Clinical Psychology', meta: 'Bahauddin Zakariya University · 2019 · Verified', status: 'verified' },
       { id: 'c3', label: 'Sleep medicine module', meta: 'Auto-verified', status: 'verified' },
       { id: 'c4', label: 'Background check', meta: 'Submitted to Verisys · pending', status: 'pending' },

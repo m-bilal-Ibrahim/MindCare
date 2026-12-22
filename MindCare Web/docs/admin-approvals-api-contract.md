@@ -34,7 +34,7 @@ existing accounts app, so `apps/accounts/api/urls.py`.
     "approval_status": "pending",
     "created_at": "2026-10-07T10:15:00Z",
     "psychologist_profile": {
-      "license_number": "PMDC-12345",
+      "license_number": "AHPC-12345",
       "license_issuing_country": { "code": "PK", "name": "Pakistan" },
       "license_issuing_authority": "Pakistan Medical & Dental Council",
       "qualifications": "MPhil Clinical Psychology",

@@ -65,7 +65,7 @@ export const HOW_IT_WORKS: HowItWorksStep[] = [
   {
     number: '02',
     title: 'Match with a therapist',
-    description: 'Verified, PMDC-listed clinicians. Aida proposes 3 — you pick. Switch any time.',
+    description: 'Verified, licensed psychologists. Aida proposes 3 — you pick. Switch any time.',
   },
   {
     number: '03',
@@ -289,7 +289,7 @@ export const THERAPIST_ONBOARDING_STEPS: { id: string; label: string }[] = [
 
 export const THERAPIST_WHAT_HAPPENS_NEXT = [
   { id: 'n1', title: 'You finish all 4 steps', meta: '~10 minutes' },
-  { id: 'n2', title: 'Auto-checks run', meta: 'PMDC, HEC, Verisys — usually overnight' },
+  { id: 'n2', title: 'An admin checks your documents', meta: 'Allied Health licence and degree' },
   { id: 'n3', title: 'A senior reviews flagged items', meta: '~24 hours' },
   { id: 'n4', title: 'You get a welcome email', meta: 'Onboarding call · then patients' },
 ];
@@ -409,14 +409,14 @@ export const HELP_GUIDES: HelpGuide[] = [
         id: 't1',
         title: 'Apply to practice',
         where: 'Website',
-        body: 'Go to For therapists and tap Apply. The form has 4 steps: Identity (name, email, phone, password), Credentials (PMDC licence number, specialty, focus areas, degree and supporting documents), Practice (session pricing, weekly availability and languages), then Review and submit. It takes about 10 minutes.',
+        body: 'Go to For therapists and tap Apply. The form has 4 steps: Identity (name, email, phone, password), Credentials (Allied Health licence number, specialty, focus areas, degree and supporting documents), Practice (session pricing, weekly availability and languages), then Review and submit. It takes about 10 minutes.',
         link: { label: 'Start your application', to: '/therapist/apply' },
       },
       {
         id: 't2',
         title: 'Get verified',
         where: 'Email',
-        body: 'We check your PMDC, HEC and Verisys records, usually overnight, and a senior reviewer looks at anything flagged within about 24 hours. Once approved, you’ll get a welcome email and an onboarding call.',
+        body: 'An admin checks your Allied Health licence and degree before approving your account. Once approved, you’ll get a welcome email and an onboarding call.',
       },
       {
         id: 't3',
