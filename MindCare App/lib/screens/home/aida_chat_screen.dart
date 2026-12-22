@@ -287,10 +287,10 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
           width: 40,
           height: 40,
           child: OverflowBox(
-            maxWidth: 84,
-            maxHeight: 84,
+            maxWidth: 60,
+            maxHeight: 60,
             child: chat.typing
-                ? RippleRings(size: 84, color: const Color(0xFF8C9EEB), period: const Duration(milliseconds: 1800), child: _avatar())
+                ? RippleRings(size: 60, color: const Color(0xFF8C9EEB), period: const Duration(milliseconds: 1800), child: _avatar())
                 : SizedBox(
                     width: 84,
                     height: 84,
