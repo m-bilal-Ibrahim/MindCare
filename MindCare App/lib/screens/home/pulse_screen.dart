@@ -43,13 +43,29 @@ class _PulseScreenState extends State<PulseScreen> {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(16)),
-                child: Row(
+                child: Stack(
                   children: [
-                    Expanded(
-                      child: _ToggleButton(label: 'Pulse', selected: _view == 'pulse', onTap: () => setState(() => _view = 'pulse')),
+                    AnimatedAlign(
+                      alignment: _view == 'pulse' ? Alignment.centerLeft : Alignment.centerRight,
+                      duration: const Duration(milliseconds: 320),
+                      curve: Motion.easeOut,
+                      child: FractionallySizedBox(
+                        widthFactor: 0.5,
+                        child: Container(
+                          height: 42,
+                          decoration: BoxDecoration(color: AppColors.textDark, borderRadius: BorderRadius.circular(13)),
+                        ),
+                      ),
                     ),
-                    Expanded(
-                      child: _ToggleButton(label: 'Wellbeing', selected: _view == 'wellbeing', onTap: () => setState(() => _view = 'wellbeing')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ToggleButton(label: 'Pulse', selected: _view == 'pulse', onTap: () => setState(() => _view = 'pulse')),
+                        ),
+                        Expanded(
+                          child: _ToggleButton(label: 'Wellbeing', selected: _view == 'wellbeing', onTap: () => setState(() => _view = 'wellbeing')),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -57,94 +73,106 @@ class _PulseScreenState extends State<PulseScreen> {
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: _view == 'pulse'
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 110),
-                      children: [
-                        Text('PULSE', style: AppTextStyles.label()),
-                        const SizedBox(height: 8),
-                        Text('Your nervous system today', style: AppTextStyles.heading(size: 26)),
-                        const SizedBox(height: 18),
-                        Reveal(
-                          index: 0,
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 26),
-                            decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(24)),
-                            child: Column(
-                              children: [
-                                Text('STATE RIGHT NOW', style: AppTextStyles.label()),
-                                const SizedBox(height: 18),
-                                NervousSystemDial(
-                                  state: vitals?.stateLabel ?? '—',
-                                  subtitle: vitals == null
-                                      ? 'no reading yet'
-                                      : vitals.state == NervousSystemState.calm
-                                      ? 'parasympathetic'
-                                      : 'sympathetic',
-                                ),
-                                const SizedBox(height: 18),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                                  child: Text(
-                                    vitals == null
-                                        ? 'No readings yet. Your heart rate, breathing and steps will show here once your sensor shares them with MindCare.'
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 380),
+                switchInCurve: Motion.easeOut,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: _view == 'pulse'
+                    ? ListView(
+                        key: const ValueKey('pulse'),
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 110),
+                        children: [
+                          Text('PULSE', style: AppTextStyles.label()),
+                          const SizedBox(height: 8),
+                          Text('Your nervous system today', style: AppTextStyles.heading(size: 26)),
+                          const SizedBox(height: 18),
+                          Reveal(
+                            index: 0,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 26),
+                              decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(24)),
+                              child: Column(
+                                children: [
+                                  Text('STATE RIGHT NOW', style: AppTextStyles.label()),
+                                  const SizedBox(height: 18),
+                                  NervousSystemDial(
+                                    state: vitals?.stateLabel ?? '—',
+                                    subtitle: vitals == null
+                                        ? 'no reading yet'
                                         : vitals.state == NervousSystemState.calm
-                                        ? 'Your body is settled. Stay with it — sip water, soften your shoulders.'
-                                        : 'Your body is a little activated. Try a slow breath — in for 4, out for 6.',
-                                    textAlign: TextAlign.center,
-                                    style: AppTextStyles.body(size: 14),
+                                        ? 'parasympathetic'
+                                        : 'sympathetic',
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                                    child: Text(
+                                      vitals == null
+                                          ? 'No readings yet. Your heart rate, breathing and steps will show here once your sensor shares them with MindCare.'
+                                          : vitals.state == NervousSystemState.calm
+                                          ? 'Your body is settled. Stay with it — sip water, soften your shoulders.'
+                                          : 'Your body is a little activated. Try a slow breath — in for 4, out for 6.',
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.body(size: 14),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Reveal(
+                            index: 1,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: VitalMetricCard(
+                                    label: 'HEART RATE',
+                                    value: vitals == null ? '—' : '${vitals.heartRate}',
+                                    unit: 'bpm',
+                                    trend: vitals?.heartTrend ?? const [],
+                                    color: AppColors.moodStressed,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: VitalMetricCard(
+                                    label: 'BREATHING',
+                                    value: vitals == null ? '—' : '${vitals.breathingRate}',
+                                    unit: '/min',
+                                    trend: vitals?.breathingTrend ?? const [],
+                                    color: AppColors.moodLow,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 18),
-                        Reveal(
-                          index: 1,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: VitalMetricCard(
-                                  label: 'HEART RATE',
-                                  value: vitals == null ? '—' : '${vitals.heartRate}',
-                                  unit: 'bpm',
-                                  trend: vitals?.heartTrend ?? const [],
-                                  color: AppColors.moodStressed,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: VitalMetricCard(
-                                  label: 'BREATHING',
-                                  value: vitals == null ? '—' : '${vitals.breathingRate}',
-                                  unit: '/min',
-                                  trend: vitals?.breathingTrend ?? const [],
-                                  color: AppColors.moodLow,
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: 12),
+                          Reveal(
+                            index: 2,
+                            child: VitalMetricCard(
+                              label: 'STEPS',
+                              value: vitals?.steps == null ? '—' : _formatSteps(vitals!.steps!),
+                              unit: 'today',
+                              trend: vitals?.stepsTrend ?? const [],
+                              color: AppColors.progressActive,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Reveal(
-                          index: 2,
-                          child: VitalMetricCard(
-                            label: 'STEPS',
-                            value: vitals?.steps == null ? '—' : _formatSteps(vitals!.steps!),
-                            unit: 'today',
-                            trend: vitals?.stepsTrend ?? const [],
-                            color: AppColors.progressActive,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        Text('CALM VS. ACTIVATED · RECENT READINGS', style: AppTextStyles.label()),
-                        const SizedBox(height: 12),
-                        Reveal(index: 3, child: CalmActivatedStrip(segments: provider.calmActivated)),
-                      ],
-                    )
-                  : const WellbeingView(),
+                          const SizedBox(height: 22),
+                          Text('CALM VS. ACTIVATED · RECENT READINGS', style: AppTextStyles.label()),
+                          const SizedBox(height: 12),
+                          Reveal(index: 3, child: CalmActivatedStrip(segments: provider.calmActivated)),
+                        ],
+                      )
+                    : const WellbeingView(key: ValueKey('wellbeing')),
+              ),
             ),
           ],
         ),
@@ -161,15 +189,17 @@ class _ToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The dark pill behind slides across; only the label colour changes here.
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(color: selected ? AppColors.textDark : Colors.transparent, borderRadius: BorderRadius.circular(13)),
+        height: 42,
         alignment: Alignment.center,
-        child: Text(
-          label,
+        child: AnimatedDefaultTextStyle(
+          duration: const Duration(milliseconds: 260),
           style: TextStyle(color: selected ? Colors.white : AppColors.textMuted, fontWeight: FontWeight.w600, fontSize: 13),
+          child: Text(label),
         ),
       ),
     );

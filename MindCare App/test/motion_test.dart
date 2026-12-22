@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -57,5 +58,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(taps, 1);
     expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+  });
+
+  testWidgets('hover lifts the card and washes it in the theme colour', (tester) async {
+    await tester.pumpWidget(_app(const PressScale(child: SizedBox(width: 80, height: 40, child: Text('Card')))));
+    double scale() => tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
+    expect(scale(), 1);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Card')));
+    await tester.pumpAndSettle();
+    expect(scale(), greaterThan(1));
+    final washes = tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer)).map((c) => (c.decoration as BoxDecoration?)?.color).whereType<Color>();
+    expect(washes.any((c) => c.a > 0), isTrue);
+
+    await mouse.moveTo(const Offset(-50, -50));
+    await tester.pumpAndSettle();
+    expect(scale(), 1);
   });
 }

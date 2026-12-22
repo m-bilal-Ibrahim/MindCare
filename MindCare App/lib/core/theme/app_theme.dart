@@ -16,6 +16,12 @@ class AppTheme {
         builders: {for (final p in TargetPlatform.values) p: const FadeThroughPageTransitionsBuilder(fillColor: AppColors.background)},
       ),
       scaffoldBackgroundColor: AppColors.background,
+      // Hover, press and ripple on every list row, tile and button use the
+      // theme green instead of grey.
+      hoverColor: AppColors.progressActive.withValues(alpha: 0.07),
+      highlightColor: AppColors.progressActive.withValues(alpha: 0.06),
+      splashColor: AppColors.progressActive.withValues(alpha: 0.12),
+      splashFactory: InkSparkle.splashFactory,
       fontFamily: GoogleFonts.inter().fontFamily,
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primaryDark, surface: AppColors.background),
       inputDecorationTheme: InputDecorationTheme(

@@ -13,6 +13,7 @@ class AidaListeningCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return PressScale(
       onTap: onTap,
+      tint: AppColors.infoBoxText,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
@@ -191,6 +192,8 @@ class _GradientPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return PressScale(
       onTap: onTap,
+      radius: 18,
+      tint: colors.last,
       child: Container(
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 18),

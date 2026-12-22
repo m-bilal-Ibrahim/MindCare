@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/date_labels.dart';
 import '../../models/community_data.dart';
+import '../motion/motion.dart';
 
 /// One post: author (nickname or real name, exactly as sent), circle, text,
 /// heart / hug toggles and the comment count.
@@ -16,89 +18,94 @@ class PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = post.author;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                AuthorAvatar(author: a),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AuthorName(author: a),
-                      Text.rich(
-                        TextSpan(
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-                          children: [
-                            if (showCircle) ...[
-                              const TextSpan(text: 'in '),
-                              TextSpan(text: post.circleName, style: const TextStyle(color: AppColors.progressActive, fontWeight: FontWeight.w600)),
-                              if (post.createdAt != null) const TextSpan(text: ' · '),
-                            ],
-                            if (post.createdAt != null) TextSpan(text: DateLabels.ago(post.createdAt!)),
-                          ],
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                if (onMoreTap != null)
-                  IconButton(
-                    tooltip: 'Post options',
-                    onPressed: onMoreTap,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.more_horiz, color: AppColors.textMuted, size: 18),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(post.body, style: const TextStyle(color: AppColors.textDark, fontSize: 14, height: 1.4)),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                _ReactionButton(
-                  icon: Icons.favorite_border,
-                  activeIcon: Icons.favorite,
-                  label: 'Heart',
-                  count: post.hearts,
-                  active: post.myReactions.contains(Reaction.heart),
-                  onTap: onReact == null ? null : () => onReact!(Reaction.heart),
-                ),
-                const SizedBox(width: 6),
-                _ReactionButton(
-                  icon: Icons.volunteer_activism_outlined,
-                  activeIcon: Icons.volunteer_activism,
-                  label: 'Hug',
-                  count: post.hugs,
-                  active: post.myReactions.contains(Reaction.hug),
-                  onTap: onReact == null ? null : () => onReact!(Reaction.hug),
-                ),
-                const SizedBox(width: 6),
-                Semantics(
-                  label: '${post.commentCount} comments',
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: PressScale(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AuthorAvatar(author: a),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.chat_bubble_outline, size: 16, color: AppColors.textMuted),
-                        const SizedBox(width: 5),
-                        Text('${post.commentCount}', style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                        AuthorName(author: a),
+                        Text.rich(
+                          TextSpan(
+                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            children: [
+                              if (showCircle) ...[
+                                const TextSpan(text: 'in '),
+                                TextSpan(
+                                  text: post.circleName,
+                                  style: const TextStyle(color: AppColors.progressActive, fontWeight: FontWeight.w600),
+                                ),
+                                if (post.createdAt != null) const TextSpan(text: ' · '),
+                              ],
+                              if (post.createdAt != null) TextSpan(text: DateLabels.ago(post.createdAt!)),
+                            ],
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  if (onMoreTap != null)
+                    IconButton(
+                      tooltip: 'Post options',
+                      onPressed: onMoreTap,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.more_horiz, color: AppColors.textMuted, size: 18),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(post.body, style: const TextStyle(color: AppColors.textDark, fontSize: 14, height: 1.4)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _ReactionButton(
+                    icon: Icons.favorite_border,
+                    activeIcon: Icons.favorite,
+                    label: 'Heart',
+                    count: post.hearts,
+                    active: post.myReactions.contains(Reaction.heart),
+                    onTap: onReact == null ? null : () => onReact!(Reaction.heart),
+                  ),
+                  const SizedBox(width: 6),
+                  _ReactionButton(
+                    icon: Icons.volunteer_activism_outlined,
+                    activeIcon: Icons.volunteer_activism,
+                    label: 'Hug',
+                    count: post.hugs,
+                    active: post.myReactions.contains(Reaction.hug),
+                    onTap: onReact == null ? null : () => onReact!(Reaction.hug),
+                  ),
+                  const SizedBox(width: 6),
+                  Semantics(
+                    label: '${post.commentCount} comments',
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.chat_bubble_outline, size: 16, color: AppColors.textMuted),
+                          const SizedBox(width: 5),
+                          Text('${post.commentCount}', style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -118,7 +125,10 @@ class AuthorAvatar extends StatelessWidget {
       backgroundColor: author.isAnonymous ? AppColors.textLabel : AppColors.progressActive,
       child: author.isAnonymous
           ? Icon(Icons.person_outline, color: Colors.white, size: radius)
-          : Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: radius * 0.75)),
+          : Text(
+              name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: radius * 0.75),
+            ),
     );
   }
 }
@@ -157,7 +167,10 @@ class _Badge extends StatelessWidget {
       margin: const EdgeInsets.only(left: 6),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
-      child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color),
+      ),
     );
   }
 }

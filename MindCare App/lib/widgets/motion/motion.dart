@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../core/theme/app_colors.dart';
+
 /// The app's motion kit, in the spirit of the marketing site: content rises
 /// in, rings ripple, dots orbit, strips glide and cards respond to touch.
 ///
@@ -320,12 +322,26 @@ class BreathingGlow extends StatelessWidget {
   }
 }
 
-/// Shrinks a little while pressed, then springs back.
+/// The card effect used across the app. Hovering (mouse or trackpad) lifts
+/// the card a little and washes it with the theme colour, with a soft
+/// coloured shadow and border; pressing shrinks it, then it springs back.
+/// Without [onTap] it only reacts to hover and never takes taps from the
+/// buttons inside it.
 class PressScale extends StatefulWidget {
-  const PressScale({super.key, required this.child, this.onTap});
+  const PressScale({super.key, required this.child, this.onTap, this.radius = 20, this.tint = AppColors.progressActive, this.wash = true});
 
   final Widget child;
   final VoidCallback? onTap;
+
+  /// The child's corner radius, so the wash and shadow follow its shape.
+  final double radius;
+
+  /// Theme colour for the hover wash, border and shadow.
+  final Color tint;
+
+  /// False for cards that aren't one rounded box (e.g. an orb above a label):
+  /// they lift and glow without the wash and border.
+  final bool wash;
 
   @override
   State<PressScale> createState() => _PressScaleState();
@@ -333,25 +349,80 @@ class PressScale extends StatefulWidget {
 
 class _PressScaleState extends State<PressScale> {
   bool _down = false;
+  bool _hover = false;
 
-  void _set(bool v) {
+  void _setDown(bool v) {
     if (_down != v) setState(() => _down = v);
+  }
+
+  void _setHover(bool v) {
+    if (_hover != v) setState(() => _hover = v);
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onTapDown: widget.onTap == null ? null : (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      child: AnimatedScale(
-        scale: _down ? 0.96 : 1,
-        duration: Duration(milliseconds: _down ? 90 : 260),
-        curve: _down ? Curves.easeOut : Curves.elasticOut,
-        child: widget.child,
+    final still = Motion.reduced(context);
+    final tappable = widget.onTap != null;
+    final radius = BorderRadius.circular(widget.radius);
+    const quick = Duration(milliseconds: 220);
+    final washAlpha = _down ? 0.12 : (_hover ? 0.07 : 0.0);
+
+    Widget card = AnimatedContainer(
+      duration: quick,
+      curve: Motion.easeOut,
+      transform: Matrix4.translationValues(0, _hover && !still ? -3 : 0, 0),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: widget.tint.withValues(alpha: _hover ? 0.22 : 0),
+            blurRadius: _hover ? 24 : 0,
+            offset: Offset(0, _hover ? 10 : 0),
+          ),
+        ],
       ),
+      child: Stack(
+        children: [
+          widget.child,
+          if (widget.wash)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  duration: quick,
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    color: widget.tint.withValues(alpha: washAlpha),
+                    border: Border.all(color: widget.tint.withValues(alpha: _hover ? 0.45 : 0), width: 1.4),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    card = AnimatedScale(
+      scale: _down ? 0.96 : (_hover && !still ? 1.015 : 1),
+      duration: Duration(milliseconds: _down ? 90 : 260),
+      curve: _down ? Curves.easeOut : Curves.elasticOut,
+      child: card,
+    );
+
+    if (tappable) {
+      card = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: (_) => _setDown(true),
+        onTapUp: (_) => _setDown(false),
+        onTapCancel: () => _setDown(false),
+        child: card,
+      );
+    }
+    return MouseRegion(
+      cursor: tappable ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: (_) => _setHover(true),
+      onExit: (_) => _setHover(false),
+      child: card,
     );
   }
 }
