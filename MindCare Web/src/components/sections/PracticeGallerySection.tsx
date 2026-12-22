@@ -7,6 +7,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
+import RiseText from '../motion/RiseText';
 
 interface GalleryCard {
   id: string;
@@ -54,9 +55,9 @@ const PracticeGallerySection: React.FC = () => (
           </p>
         </RevealItem>
         <RevealItem>
-          <h2 id="practice-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight">
+          <h2 id="practice-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight"><RiseText>
             In practice, <em style={{ fontFamily: "'Playfair Display', serif" }}>not in theory.</em>
-          </h2>
+          </RiseText></h2>
         </RevealItem>
       </RevealGroup>
 

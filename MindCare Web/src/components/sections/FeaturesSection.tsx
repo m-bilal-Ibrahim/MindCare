@@ -8,6 +8,7 @@ import { Stethoscope, Bot, Watch, NotebookPen, HeartHandshake, LifeBuoy, type Lu
 import { FEATURES } from '../../constants';
 import Reveal, { RevealGroup, RevealItem } from '../motion/Reveal';
 import type { FeatureIcon } from '../../types';
+import RiseText from '../motion/RiseText';
 
 const ICON_MAP: Record<FeatureIcon, LucideIcon> = {
   therapist: Stethoscope,
@@ -37,11 +38,11 @@ const FeaturesSection: React.FC = () => (
             <h2
               id="features-heading"
               className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight"
-            >
+            ><RiseText>
               What you get
               <br />
               with MindCare.
-            </h2>
+            </RiseText></h2>
           </Reveal>
         </div>
         <Reveal delay={0.1}>

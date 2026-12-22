@@ -74,8 +74,8 @@ export const RevealItem: React.FC<{
   <motion.div
     className={className}
     variants={{
-      hidden: { opacity: 0, y },
-      visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
+      hidden: { opacity: 0, y, scale: 0.96 },
+      visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
     }}
   >
     {children}

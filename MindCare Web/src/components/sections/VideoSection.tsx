@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { Play } from 'lucide-react';
 import Reveal from '../motion/Reveal';
+import RiseText from '../motion/RiseText';
 
 interface VideoSectionProps {
   videoUrl?: string;
@@ -29,10 +30,10 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl, posterUrl = DEFAU
           <h2
             id="watch-heading"
             className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight text-center mb-12"
-          >
+          ><RiseText>
             90 seconds,{' '}
             <em style={{ fontFamily: "'Playfair Display', serif" }}>one honest look.</em>
-          </h2>
+          </RiseText></h2>
         </Reveal>
 
         <Reveal delay={0.1}>

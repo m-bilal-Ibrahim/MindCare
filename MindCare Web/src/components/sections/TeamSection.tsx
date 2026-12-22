@@ -9,6 +9,7 @@ import { User } from 'lucide-react';
 import { TEAM_MEMBERS } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
 import type { TeamMember } from '../../types';
+import RiseText from '../motion/RiseText';
 
 const ACCENTS = ['from-orange-400 to-rose-400', 'from-emerald-400 to-teal-400', 'from-purple-400 to-fuchsia-400'];
 
@@ -41,9 +42,9 @@ const TeamSection: React.FC = () => (
       <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-4">
         Built by
       </p>
-      <h2 id="team-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-14">
+      <h2 id="team-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-14"><RiseText>
         The people <em style={{ fontFamily: "'Playfair Display', serif" }}>behind it.</em>
-      </h2>
+      </RiseText></h2>
 
       <RevealGroup className="grid sm:grid-cols-3 gap-8 max-w-3xl mx-auto" stagger={0.12}>
         {TEAM_MEMBERS.map((member, i) => (

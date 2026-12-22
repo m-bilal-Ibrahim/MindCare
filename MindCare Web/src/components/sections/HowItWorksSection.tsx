@@ -5,6 +5,7 @@
 import React from 'react';
 import { HOW_IT_WORKS } from '../../constants';
 import Reveal, { RevealGroup, RevealItem } from '../motion/Reveal';
+import RiseText from '../motion/RiseText';
 
 const STEP_ACCENTS = [
   { chip: 'bg-orange-50 border-orange-100', text: 'text-orange-600' },
@@ -32,7 +33,7 @@ const HowItWorksSection: React.FC = () => (
             <h2
               id="how-it-works-heading"
               className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight"
-            >
+            ><RiseText>
               Not an app.
               <br />
               <em
@@ -41,7 +42,7 @@ const HowItWorksSection: React.FC = () => (
               >
                 A practice.
               </em>
-            </h2>
+            </RiseText></h2>
           </Reveal>
           <Reveal delay={0.16}>
             <p className="mt-6 text-gray-600 text-base leading-relaxed max-w-sm">
