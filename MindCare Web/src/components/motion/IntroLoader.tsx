@@ -63,7 +63,10 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
       scope.current.style.setProperty('--x', `${x}px`);
       scope.current.style.setProperty('--y', `${y}px`);
       onReveal();
-      animate('.mc-word', { opacity: 0, scale: 1.04, filter: 'blur(4px)' }, { duration: 0.5, ease: 'easeOut' });
+      // The name fades; the dot stays and the opening grows out of it, edged by a glowing ring.
+      animate('.mc-letter, .mc-logo', { opacity: 0, filter: 'blur(4px)' }, { duration: 0.45, ease: 'easeOut' });
+      animate('.mc-dot', { opacity: 0 }, { duration: 0.25, delay: 0.15 });
+      animate('.mc-ring', { opacity: [0, 1, 1, 0] }, { duration: 1.2, times: [0, 0.08, 0.7, 1] });
       await animate(scope.current, { '--r': ['0px', `${Math.hypot(window.innerWidth, window.innerHeight)}px`] }, { duration: 1.2, ease: [0.76, 0, 0.24, 1] });
       if (!cancelled) setDone(true);
     })();
@@ -87,8 +90,12 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
     <div
       ref={scope}
       aria-hidden="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900"
-      style={{ '--r': '0px', '--x': '50%', '--y': '50%', maskImage: hole, WebkitMaskImage: hole } as React.CSSProperties}
+      className="fixed inset-0 z-[100] pointer-events-none"
+      style={{ '--r': '0px', '--x': '50%', '--y': '50%' } as React.CSSProperties}
+    >
+    <div
+      className="absolute inset-0 flex items-center justify-center bg-gray-900 pointer-events-auto"
+      style={{ maskImage: hole, WebkitMaskImage: hole }}
     >
       {/* Soft warm glow behind the word, same colours as the hero */}
       <div className="absolute w-[36rem] h-[36rem] rounded-full bg-gradient-to-br from-orange-500/25 via-rose-500/20 to-purple-500/10 blur-3xl animate-breathe" />
@@ -96,7 +103,7 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
         <motion.img
           src="/mindcare-mark.png"
           alt=""
-          className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#F5F0E8] p-1 object-contain self-center"
+          className="mc-logo w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#F5F0E8] p-1 object-contain self-center"
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
@@ -115,6 +122,18 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
           />
         </span>
       </div>
+    </div>
+    {/* Ring on the edge of the opening, centred on the dot */}
+    <div
+      className="mc-ring absolute rounded-full border-[3px] border-orange-400 opacity-0 shadow-[0_0_30px_6px_rgba(251,146,60,0.65),inset_0_0_24px_2px_rgba(251,146,60,0.45)]"
+      style={{
+        left: 'var(--x)',
+        top: 'var(--y)',
+        width: 'calc(var(--r) * 2 + 14px)',
+        height: 'calc(var(--r) * 2 + 14px)',
+        transform: 'translate(-50%, -50%)',
+      }}
+    />
     </div>
   );
 };

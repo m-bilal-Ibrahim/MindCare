@@ -731,7 +731,7 @@ export const THERAPIST_PROFILE: TherapistProfileData = {
   name: 'Dr. Tariq Mahmood',
   title: 'Clinical psychologist',
   verifiedDate: 'May 26',
-  license: 'PMDC #44-CP-3392',
+  license: 'Allied Health licence',
   yearsExperience: 12,
   city: 'Lahore, PK',
   timezone: 'GMT+5',

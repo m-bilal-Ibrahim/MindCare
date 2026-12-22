@@ -1,5 +1,5 @@
 // ============================================================
-// MindCare — Therapist Sign In Page ("Welcome back, doctor.")
+// MindCare — Therapist Sign In Page ("Welcome back, therapist.")
 // ============================================================
 
 import React, { useState } from 'react';
@@ -86,7 +86,7 @@ const TherapistLoginPage: React.FC = () => {
         >
           <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
           <AuthBand as="h1" eyebrow="Therapist · Sign in" titleKey="sign-in">
-            Welcome back, <BandAccent>doctor.</BandAccent>
+            Welcome back, <BandAccent>therapist.</BandAccent>
           </AuthBand>
           <div className="p-6 sm:p-8">
           <p className="text-gray-500 mb-8">3 patients are waiting for session notes.</p>
@@ -174,14 +174,9 @@ const TherapistLoginPage: React.FC = () => {
               <span className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" size="md">
-                Google
-              </Button>
-              <Button type="button" variant="secondary" size="md">
-                PMDC SSO
-              </Button>
-            </div>
+            <Button type="button" variant="secondary" size="md" fullWidth>
+              Google
+            </Button>
 
             <div className="bg-[#EFE9DF] rounded-xl px-4 py-4 text-sm text-gray-600">
               <span className="font-semibold text-gray-900">New to MindCare?</span> If you&apos;re a
