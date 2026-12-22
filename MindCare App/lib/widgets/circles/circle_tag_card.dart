@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/community_data.dart';
 import '../common/skeleton.dart';
+import '../motion/motion.dart';
 
 /// Gradient tile for one of my circles (horizontal strip).
 class CircleTagCard extends StatelessWidget {
@@ -12,8 +14,10 @@ class CircleTagCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
+      wash: false,
+      tint: circle.topic.gradient.last,
       child: SizedBox(
         width: 110,
         child: Column(
@@ -28,10 +32,18 @@ class CircleTagCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 gradient: LinearGradient(colors: circle.topic.gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
               ),
-              child: Text(circle.topic.label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              child: Text(
+                circle.topic.label,
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+              ),
             ),
             const SizedBox(height: 8),
-            Text(circle.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(
+              circle.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
             Text(_members(circle.memberCount), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ],
         ),
@@ -52,39 +64,44 @@ class CircleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
+      child: PressScale(
+        child: Material(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(colors: circle.topic.gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: LinearGradient(colors: circle.topic.gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(circle.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textDark)),
-                      const SizedBox(height: 2),
-                      Text(circle.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.body(size: 12)),
-                      const SizedBox(height: 4),
-                      Text('${circle.topic.label} · ${_members(circle.memberCount)}', style: AppTextStyles.body(size: 11, color: AppColors.textLabel)),
-                    ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          circle.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textDark),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(circle.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.body(size: 12)),
+                        const SizedBox(height: 4),
+                        Text('${circle.topic.label} · ${_members(circle.memberCount)}', style: AppTextStyles.body(size: 11, color: AppColors.textLabel)),
+                      ],
+                    ),
                   ),
-                ),
-                if (circle.isMember) const Icon(Icons.check_circle, size: 18, color: AppColors.chipSelected),
-              ],
+                  if (circle.isMember) const Icon(Icons.check_circle, size: 18, color: AppColors.chipSelected),
+                ],
+              ),
             ),
           ),
         ),
@@ -172,7 +189,9 @@ class BanBanner extends StatelessWidget {
         children: [
           const Icon(Icons.pause_circle_outline, size: 20, color: AppColors.sos),
           const SizedBox(width: 10),
-          Expanded(child: Text(ban.message, style: AppTextStyles.body(size: 13, color: AppColors.textDark))),
+          Expanded(
+            child: Text(ban.message, style: AppTextStyles.body(size: 13, color: AppColors.textDark)),
+          ),
         ],
       ),
     );

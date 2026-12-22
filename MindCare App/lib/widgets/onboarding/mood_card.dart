@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_colors.dart';
+import '../motion/motion.dart';
 
 class MoodOption {
   const MoodOption(this.label, this.color);
@@ -23,8 +25,9 @@ class MoodCard extends StatelessWidget {
       button: true,
       selected: selected,
       label: option.label,
-      child: GestureDetector(
+      child: PressScale(
         onTap: onTap,
+        tint: color,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
@@ -44,14 +47,8 @@ class MoodCard extends StatelessWidget {
                       height: 46,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [highlight, color],
-                        ),
-                        boxShadow: [
-                          BoxShadow(color: color.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 4)),
-                        ],
+                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [highlight, color]),
+                        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 4))],
                       ),
                     ),
                     const SizedBox(height: 12),

@@ -4,22 +4,23 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/wellness_data.dart';
 import '../common/skeleton.dart';
+import '../motion/motion.dart';
 
 Color wellnessColor(WellnessCategory? c) => switch (c) {
-      WellnessCategory.stressReduction || WellnessCategory.relaxation => AppColors.programBreath,
-      WellnessCategory.exercise || WellnessCategory.yoga => AppColors.programBody,
-      WellnessCategory.mindfulness => AppColors.programThinking,
-      WellnessCategory.sleep => AppColors.infoBoxText,
-      WellnessCategory.nutrition => AppColors.amberSegment,
-      null => AppColors.textMuted,
-    };
+  WellnessCategory.stressReduction || WellnessCategory.relaxation => AppColors.programBreath,
+  WellnessCategory.exercise || WellnessCategory.yoga => AppColors.programBody,
+  WellnessCategory.mindfulness => AppColors.programThinking,
+  WellnessCategory.sleep => AppColors.infoBoxText,
+  WellnessCategory.nutrition => AppColors.amberSegment,
+  null => AppColors.textMuted,
+};
 
 IconData wellnessIcon(WellnessKind? k) => switch (k) {
-      WellnessKind.article => Icons.menu_book_outlined,
-      WellnessKind.practice => Icons.air,
-      WellnessKind.routine => Icons.self_improvement,
-      null => Icons.spa_outlined,
-    };
+  WellnessKind.article => Icons.menu_book_outlined,
+  WellnessKind.practice => Icons.air,
+  WellnessKind.routine => Icons.self_improvement,
+  null => Icons.spa_outlined,
+};
 
 /// "Practice · 3 min · Gentle"
 String wellnessMeta(WellnessItem i) =>
@@ -46,7 +47,10 @@ class WellnessPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: selected ? AppColors.chipSelected : AppColors.border),
           ),
-          child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textDark)),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textDark),
+          ),
         ),
       ),
     );
@@ -89,9 +93,7 @@ class WellnessCover extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: item.imageUrl == null
-            ? fallback
-            : Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback),
+        child: item.imageUrl == null ? fallback : Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback),
       ),
     );
   }
@@ -106,46 +108,50 @@ class WellnessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
+    return PressScale(
+      child: Material(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              WellnessCover(item: item),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      (item.category?.label ?? '').toUpperCase(),
-                      style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w700, color: wellnessColor(item.category)),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textDark)),
-                    const SizedBox(height: 3),
-                    Text(item.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.body(size: 12)),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Flexible(child: Text(wellnessMeta(item), style: AppTextStyles.body(size: 11, color: AppColors.textLabel))),
-                        if (item.hasAudio) ...[
-                          const SizedBox(width: 6),
-                          const Icon(Icons.headphones_outlined, size: 13, color: AppColors.textLabel),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                WellnessCover(item: item),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (item.category?.label ?? '').toUpperCase(),
+                        style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w700, color: wellnessColor(item.category)),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        item.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textDark),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(item.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.body(size: 12)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(wellnessMeta(item), style: AppTextStyles.body(size: 11, color: AppColors.textLabel)),
+                          ),
+                          if (item.hasAudio) ...[const SizedBox(width: 6), const Icon(Icons.headphones_outlined, size: 13, color: AppColors.textLabel)],
                         ],
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              FavouriteButton(saved: saved, onTap: onFavourite),
-            ],
+                FavouriteButton(saved: saved, onTap: onFavourite),
+              ],
+            ),
           ),
         ),
       ),
@@ -228,10 +234,7 @@ class WellnessMessage extends StatelessWidget {
           Icon(icon, color: AppColors.textMuted, size: 28),
           const SizedBox(height: 10),
           Text(title, textAlign: TextAlign.center, style: AppTextStyles.heading(size: 20)),
-          if (body != null) ...[
-            const SizedBox(height: 6),
-            Text(body!, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13)),
-          ],
+          if (body != null) ...[const SizedBox(height: 6), Text(body!, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13))],
           if (actionLabel != null) ...[
             const SizedBox(height: 14),
             OutlinedButton(

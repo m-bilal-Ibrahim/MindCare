@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/therapy_data.dart';
+import '../motion/motion.dart';
 
 class AidaListeningCard extends StatelessWidget {
   const AidaListeningCard({super.key, this.onTap});
@@ -9,20 +11,38 @@ class AidaListeningCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
+      tint: AppColors.infoBoxText,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
+        clipBehavior: Clip.antiAlias, // keeps the ripples inside the card
         decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(20)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
+            // Ripples spill past the icon without changing the card's layout.
+            SizedBox(
               width: 34,
               height: 34,
-              decoration: const BoxDecoration(color: AppColors.primaryDark, shape: BoxShape.circle),
-              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 16),
+              child: OverflowBox(
+                maxWidth: 96,
+                maxHeight: 96,
+                child: RippleRings(
+                  size: 96,
+                  color: AppColors.primaryDark.withValues(alpha: 0.35),
+                  child: BreathingGlow(
+                    color: AppColors.primaryDark,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(color: AppColors.primaryDark, shape: BoxShape.circle),
+                      child: const Icon(Icons.auto_awesome, color: Colors.white, size: 16),
+                    ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 36),
             Text.rich(
@@ -30,7 +50,10 @@ class AidaListeningCard extends StatelessWidget {
                 style: AppTextStyles.heading(size: 22),
                 children: [
                   const TextSpan(text: 'Aida is\n'),
-                  TextSpan(text: 'listening', style: AppTextStyles.heading(size: 22, style: FontStyle.italic)),
+                  TextSpan(
+                    text: 'listening',
+                    style: AppTextStyles.heading(size: 22, style: FontStyle.italic),
+                  ),
                 ],
               ),
             ),
@@ -52,9 +75,7 @@ class AppointmentCard extends StatelessWidget {
 
   String _dueLabel(DateTime startsAt) {
     final now = DateTime.now();
-    final days = DateTime(startsAt.year, startsAt.month, startsAt.day)
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
+    final days = DateTime(startsAt.year, startsAt.month, startsAt.day).difference(DateTime(now.year, now.month, now.day)).inDays;
     if (days <= 0) return 'TODAY';
     if (days == 1) return 'TOMORROW';
     return 'IN $days DAYS';
@@ -70,7 +91,7 @@ class AppointmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = session;
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
       child: Container(
         width: double.infinity,
@@ -84,12 +105,18 @@ class AppointmentCard extends StatelessWidget {
             if (s == null) ...[
               Text('NEXT SESSION', style: AppTextStyles.label()),
               const SizedBox(height: 4),
-              const Text('None booked', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+              const Text(
+                'None booked',
+                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
+              ),
               Text('Tap to find a therapist', style: AppTextStyles.body(size: 12)),
             ] else ...[
               Text(_dueLabel(s.startsAt), style: AppTextStyles.label()),
               const SizedBox(height: 4),
-              Text(_timeLabel(s.startsAt), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+              Text(
+                _timeLabel(s.startsAt),
+                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
+              ),
               Text('${s.therapistName} · ${s.mode}', style: AppTextStyles.body(size: 12)),
             ],
           ],
@@ -105,7 +132,7 @@ class QuickBreathCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
       child: Container(
         width: double.infinity,
@@ -118,7 +145,10 @@ class QuickBreathCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text('QUICK', style: AppTextStyles.label()),
             const SizedBox(height: 4),
-            const Text('3-min breath', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+            const Text(
+              '3-min breath',
+              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
+            ),
           ],
         ),
       ),
@@ -137,27 +167,15 @@ class ActionPillRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: _GradientPill(
-            label: 'BREATH',
-            colors: const [AppColors.breathGradientStart, AppColors.breathGradientEnd],
-            onTap: onBreathTap ?? () {},
-          ),
+          child: _GradientPill(label: 'BREATH', colors: const [AppColors.breathGradientStart, AppColors.breathGradientEnd], onTap: onBreathTap ?? () {}),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _GradientPill(
-            label: 'REFLECT',
-            colors: const [AppColors.reflectGradientStart, AppColors.reflectGradientEnd],
-            onTap: onReflectTap ?? () {},
-          ),
+          child: _GradientPill(label: 'REFLECT', colors: const [AppColors.reflectGradientStart, AppColors.reflectGradientEnd], onTap: onReflectTap ?? () {}),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _GradientPill(
-            label: 'WELLNESS',
-            colors: const [AppColors.programThinking, AppColors.audioCardEnd],
-            onTap: onWellnessTap ?? () {},
-          ),
+          child: _GradientPill(label: 'WELLNESS', colors: const [AppColors.programThinking, AppColors.audioCardEnd], onTap: onWellnessTap ?? () {}),
         ),
       ],
     );
@@ -172,8 +190,10 @@ class _GradientPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
+      radius: 18,
+      tint: colors.last,
       child: Container(
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -182,7 +202,10 @@ class _GradientPill extends StatelessWidget {
           gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
           borderRadius: BorderRadius.circular(18),
         ),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+        child: Text(
+          label,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+        ),
       ),
     );
   }
