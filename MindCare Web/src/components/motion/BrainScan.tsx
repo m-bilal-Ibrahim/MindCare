@@ -1,85 +1,74 @@
 // ============================================================
-// MindCare — Hero "brain scan": a light sweeps across the card and a glowing
-// brain draws itself, with neurons pulsing. Decorative only.
-// Brain outline: Lucide "brain" icon paths (ISC licence).
+// MindCare — Hero "head scan": a bright line sweeps across the card and, behind it,
+// reveals a head with its brain showing (x-ray style). Holds, fades, repeats.
+// Picture: Pixabay #2836404 by geralt, Pixabay Content License (background made
+// transparent and cropped). Decorative only.
 // ============================================================
 
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect } from 'react';
+import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
-const BRAIN_PATHS = [
-  'M12 18V5',
-  'M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4',
-  'M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5',
-  'M17.997 5.125a4 4 0 0 1 2.526 5.77',
-  'M18 18a4 4 0 0 0 2-7.464',
-  'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517',
-  'M6 18a4 4 0 0 1-2-7.464',
-  'M6.003 5.125a4 4 0 0 0-2.526 5.77',
-];
+const SWEEP = 2.4; // seconds for the line to cross
+const HOLD = 3.5; // seconds the revealed head stays
+const PAUSE = 2; // seconds of plain video before the next scan
 
-const NEURONS: [number, number][] = [[6.4, 6.5], [17.6, 6.5], [3.5, 11], [20.5, 11], [9, 13], [15, 13], [6, 18], [18, 18], [12, 9]];
+const BrainScan: React.FC<{ delay?: number }> = ({ delay = 0.8 }) => {
+  const progress = useMotionValue(0); // 0..100: how far the line has travelled
+  const shown = useMotionValue(1); // fades the revealed layer out between scans
+  const clip = useTransform(progress, (p) => `inset(0 ${100 - p}% 0 0)`);
+  const left = useTransform(progress, (p) => `${p}%`);
+  const lineOpacity = useTransform(progress, [0, 4, 96, 100], [0, 1, 1, 0]);
 
-const SCAN_SECONDS = 2.2;
-const SCAN_EVERY = 7;
+  useEffect(() => {
+    let stopped = false;
+    const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+    (async () => {
+      await wait(delay);
+      while (!stopped) {
+        shown.set(1);
+        await animate(progress, 100, { duration: SWEEP, ease: [0.45, 0, 0.55, 1] });
+        await wait(HOLD);
+        if (stopped) break;
+        await animate(shown, 0, { duration: 0.8, ease: 'easeInOut' });
+        progress.set(0);
+        await wait(PAUSE);
+      }
+    })();
+    return () => {
+      stopped = true;
+    };
+  }, [delay, progress, shown]);
 
-const BrainScan: React.FC<{ delay?: number }> = ({ delay = 0.6 }) => (
-  <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-    {/* Brain + neurons */}
-    <motion.svg
-      viewBox="0 0 24 24"
-      className="absolute left-[24%] top-[46%] -translate-x-1/2 -translate-y-1/2 w-32 h-32 sm:w-44 sm:h-44"
-      style={{ filter: 'drop-shadow(0 0 6px rgba(251,146,60,0.9)) drop-shadow(0 0 18px rgba(244,63,94,0.55))' }}
-      animate={{ scale: [1, 1.04, 1] }}
-      transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: delay + SCAN_SECONDS }}
-    >
-      <defs>
-        <linearGradient id="mc-brain" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FDBA74" />
-          <stop offset="55%" stopColor="#FB7185" />
-          <stop offset="100%" stopColor="#C084FC" />
-        </linearGradient>
-      </defs>
-      {BRAIN_PATHS.map((d, i) => (
-        <motion.path
-          key={d}
-          d={d}
-          fill="none"
-          stroke="url(#mc-brain)"
-          strokeWidth={0.9}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ duration: 1.4, delay: delay + 0.15 + i * 0.12, ease: [0.65, 0, 0.35, 1] }}
+  return (
+    <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+      {/* Revealed layer: video dimmed to "x-ray" blue, head and brain on top */}
+      <motion.div className="absolute inset-0" style={{ clipPath: clip, opacity: shown }}>
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-indigo-950/70 to-slate-950/85" />
+        <div
+          className="absolute inset-0 opacity-30"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(125,211,252,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(125,211,252,0.18) 1px, transparent 1px)',
+            backgroundSize: '22px 22px',
+          }}
         />
-      ))}
-      {NEURONS.map(([cx, cy], i) => (
-        <motion.circle
-          key={i}
-          cx={cx}
-          cy={cy}
-          r={0.55}
-          fill="#FFF7ED"
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{ opacity: [0, 1, 0.35, 1], scale: [0, 1.6, 1, 1.25] }}
-          transition={{ duration: 2.4, delay: delay + 1.2 + i * 0.11, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
-          style={{ transformOrigin: `${cx}px ${cy}px` }}
+        <motion.img
+          src="/head-brain-scan.png"
+          alt=""
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[82%] w-auto"
+          style={{ filter: 'drop-shadow(0 0 10px rgba(56,189,248,0.6)) drop-shadow(0 0 22px rgba(251,146,60,0.35))' }}
+          animate={{ scale: [1, 1.025, 1] }}
+          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
         />
-      ))}
-    </motion.svg>
+      </motion.div>
 
-    {/* The scanning light: a bright line with a soft trail, sweeping left to right */}
-    <motion.div
-      className="absolute inset-y-0 w-24 -ml-24"
-      initial={{ left: '0%', opacity: 0 }}
-      animate={{ left: ['0%', '100%'], opacity: [0, 1, 1, 0] }}
-      transition={{ duration: SCAN_SECONDS, delay, ease: 'easeInOut', times: [0, 0.1, 0.9, 1], repeat: Infinity, repeatDelay: SCAN_EVERY }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-orange-300/10 to-orange-300/30" />
-      <div className="absolute right-0 inset-y-0 w-[2px] bg-orange-200 shadow-[0_0_18px_4px_rgba(251,146,60,0.8)]" />
-    </motion.div>
-  </div>
-);
+      {/* The scanning line with a soft trail */}
+      <motion.div className="absolute inset-y-0 w-24 -ml-24" style={{ left, opacity: lineOpacity }}>
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-sky-300/10 to-sky-300/30" />
+        <div className="absolute right-0 inset-y-0 w-[2px] bg-sky-100 shadow-[0_0_18px_5px_rgba(56,189,248,0.85)]" />
+      </motion.div>
+    </div>
+  );
+};
 
 export default BrainScan;
