@@ -41,14 +41,19 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
     let cancelled = false;
 
     (async () => {
-      await animate('.mc-letter', { y: ['110%', '0%'], rotate: [8, 0] }, { duration: 0.7, delay: (i: number) => 0.15 + i * 0.06, ease: [0.22, 1, 0.36, 1] });
-      // The dot falls in and bounces, squashing as it lands.
+      // Letters glide up and come into focus, one after another.
+      await animate(
+        '.mc-letter',
+        { y: ['100%', '0%'], opacity: [0, 1], filter: ['blur(6px)', 'blur(0px)'] },
+        { duration: 0.9, delay: (i: number) => 0.2 + i * 0.05, ease: [0.16, 1, 0.3, 1] }
+      );
+      // The dot drops in with one soft bounce.
       await animate(
         '.mc-dot',
-        { y: [-140, 0, -34, 0, -12, 0], scaleX: [0.8, 1.35, 0.9, 1.15, 0.95, 1], scaleY: [1.25, 0.7, 1.1, 0.85, 1.05, 1], opacity: [0, 1, 1, 1, 1, 1] },
-        { duration: 1.05, ease: 'easeOut', times: [0, 0.38, 0.58, 0.74, 0.88, 1] }
+        { y: [-60, 0, -10, 0], scaleX: [0.9, 1.12, 0.97, 1], scaleY: [1.1, 0.88, 1.03, 1], opacity: [0, 1, 1, 1] },
+        { duration: 0.8, ease: 'easeOut', times: [0, 0.5, 0.75, 1] }
       );
-      await animate('.mc-dot', { scale: [1, 1.8] }, { duration: 0.25, ease: 'easeOut' });
+      await animate('.mc-dot', { scale: [1, 1.35] }, { duration: 0.35, delay: 0.25, ease: [0.16, 1, 0.3, 1] });
       if (cancelled) return;
 
       // Open a circle from the dot's centre: a growing transparent hole in the overlay.
@@ -58,8 +63,8 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
       scope.current.style.setProperty('--x', `${x}px`);
       scope.current.style.setProperty('--y', `${y}px`);
       onReveal();
-      animate('.mc-word', { opacity: 0, scale: 0.92 }, { duration: 0.35 });
-      await animate(scope.current, { '--r': ['0px', `${Math.hypot(window.innerWidth, window.innerHeight)}px`] }, { duration: 0.95, ease: [0.65, 0, 0.35, 1] });
+      animate('.mc-word', { opacity: 0, scale: 1.04, filter: 'blur(4px)' }, { duration: 0.5, ease: 'easeOut' });
+      await animate(scope.current, { '--r': ['0px', `${Math.hypot(window.innerWidth, window.innerHeight)}px`] }, { duration: 1.2, ease: [0.76, 0, 0.24, 1] });
       if (!cancelled) setDone(true);
     })();
 
@@ -92,14 +97,14 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
           src="/mindcare-mark.png"
           alt=""
           className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#F5F0E8] p-1 object-contain self-center"
-          initial={{ scale: 0, rotate: -90 }}
-          animate={{ scale: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
         />
         <span className="flex text-5xl sm:text-7xl font-black tracking-tight text-[#F5F0E8] leading-none">
           {WORD.split('').map((ch, i) => (
             <span key={i} className="inline-block overflow-hidden pb-[0.12em] -mb-[0.12em]">
-              <span className="mc-letter inline-block origin-bottom-left" style={{ transform: 'translateY(110%)' }}>
+              <span className="mc-letter inline-block origin-bottom-left" style={{ transform: 'translateY(100%)', opacity: 0 }}>
                 {ch}
               </span>
             </span>
