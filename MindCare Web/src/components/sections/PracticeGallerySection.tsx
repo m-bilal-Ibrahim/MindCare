@@ -8,6 +8,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
 import RiseText from '../motion/RiseText';
+import TiltCard from '../motion/TiltCard';
 
 interface GalleryCard {
   id: string;
@@ -64,12 +65,7 @@ const PracticeGallerySection: React.FC = () => (
       <RevealGroup className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.15}>
         {CARDS.map((card) => (
           <RevealItem key={card.id}>
-            <motion.article
-              whileHover="hover"
-              initial="rest"
-              animate="rest"
-              className="group relative rounded-3xl overflow-hidden shadow-sm border border-gray-100 bg-white h-full"
-            >
+            <TiltCard className="group rounded-3xl overflow-hidden border border-gray-100 bg-white">
               <div className="relative h-64 overflow-hidden">
                 <motion.img
                   src={card.image}
@@ -90,7 +86,7 @@ const PracticeGallerySection: React.FC = () => (
                 <h3 className="text-base font-bold text-gray-900 mb-2">{card.title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{card.description}</p>
               </div>
-            </motion.article>
+            </TiltCard>
           </RevealItem>
         ))}
       </RevealGroup>

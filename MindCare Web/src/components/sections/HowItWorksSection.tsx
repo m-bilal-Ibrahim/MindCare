@@ -3,9 +3,11 @@
 // ============================================================
 
 import React from 'react';
+import { motion } from 'framer-motion';
 import { HOW_IT_WORKS } from '../../constants';
 import Reveal, { RevealGroup, RevealItem } from '../motion/Reveal';
 import RiseText from '../motion/RiseText';
+import TiltCard, { hoverPop } from '../motion/TiltCard';
 
 const STEP_ACCENTS = [
   { chip: 'bg-orange-50 border-orange-100', text: 'text-orange-600' },
@@ -58,13 +60,13 @@ const HowItWorksSection: React.FC = () => (
             const accent = STEP_ACCENTS[i % STEP_ACCENTS.length];
             return (
               <RevealItem key={step.number}>
-                <article className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md hover:-translate-y-0.5 transition-all h-full">
-                  <div className={`w-9 h-9 rounded-xl border flex items-center justify-center mb-4 ${accent.chip}`}>
+                <TiltCard className="bg-white rounded-2xl p-6 border border-gray-100">
+                  <motion.div variants={hoverPop} className={`w-9 h-9 rounded-xl border flex items-center justify-center mb-4 ${accent.chip}`}>
                     <span className={`text-xs font-black ${accent.text}`}>{step.number}</span>
-                  </div>
+                  </motion.div>
                   <h3 className="text-base font-bold text-gray-900 mb-2">{step.title}</h3>
                   <p className="text-sm text-gray-500 leading-relaxed">{step.description}</p>
-                </article>
+                </TiltCard>
               </RevealItem>
             );
           })}
