@@ -8,6 +8,7 @@ import '../../main.dart';
 import '../../widgets/common/aurora_background.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
+import '../../widgets/motion/motion.dart';
 import '../auth/sign_in_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -190,7 +191,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       ),
                     ),
                   ),
-                  const Spacer(flex: 2),
+                  // The strip needs ~60px more than the screen had, so short
+                  // phones skip it rather than squeeze the buttons.
+                  if (MediaQuery.sizeOf(context).height >= 700) ...[
+                    const Spacer(),
+                    _reveal(
+                      _startDelay + _wordCount * _stagger + 0.35,
+                      Marquee(children: [for (final f in _features) _FeatureChip(f)]),
+                    ),
+                    const Spacer(),
+                  ] else
+                    const Spacer(flex: 2),
                   _reveal(
                     _startDelay + _wordCount * _stagger + 0.45,
                     PrimaryButton(
@@ -239,6 +250,43 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the app offers, for the gliding strip.
+const _features = [
+  (Icons.verified_outlined, 'Verified psychologists'),
+  (Icons.visibility_off_outlined, 'Anonymous by default'),
+  (Icons.sos_outlined, 'One-tap SOS'),
+  (Icons.mood_outlined, 'Daily check-ins'),
+  (Icons.auto_awesome_outlined, 'Aida, your AI guide'),
+  (Icons.event_note_outlined, 'Care plans'),
+  (Icons.spa_outlined, 'Wellness library'),
+  (Icons.groups_outlined, 'Support circles'),
+];
+
+class _FeatureChip extends StatelessWidget {
+  const _FeatureChip(this.feature);
+  final (IconData, String) feature;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _outline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(feature.$1, size: 15, color: _ink),
+          const SizedBox(width: 7),
+          Text(feature.$2, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: _ink)),
         ],
       ),
     );
