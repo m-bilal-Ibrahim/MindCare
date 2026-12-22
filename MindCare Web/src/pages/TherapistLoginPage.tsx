@@ -7,6 +7,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import Logo from '../components/common/Logo';
 import Button from '../components/common/Button';
+import { motion } from 'framer-motion';
+import AuthBand, { BandAccent } from '../components/motion/AuthBand';
 import { ROUTES, THERAPIST_LOGIN_TESTIMONIAL, THERAPIST_WAITING_ITEMS } from '../constants';
 import { validateEmail, validatePasswordForSignIn, MAX_LENGTHS } from '../utils/validation';
 import { useAuth, homeForRole } from '../utils/auth';
@@ -69,21 +71,25 @@ const TherapistLoginPage: React.FC = () => {
     <div className="min-h-screen bg-[#F5F0E8] grid grid-cols-1 lg:grid-cols-2">
       {/* Left — form */}
       <div className="flex flex-col px-4 sm:px-10 py-8">
-        <div className="flex items-center justify-between mb-16">
+        <div className="flex items-center justify-between mb-10">
           <Logo />
           <Link to={ROUTES.HOME} className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
             ← Back
           </Link>
         </div>
 
-        <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center">
-          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">
-            Therapist · Sign in
-          </p>
-          <h1 className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-4">
-            Welcome back, <span className="italic font-serif font-normal">doctor.</span>
-          </h1>
-          <p className="text-gray-500 mb-10">3 patients are waiting for session notes.</p>
+        <motion.div
+          className="max-w-lg mx-auto w-full flex-1 flex flex-col justify-center"
+          initial={{ opacity: 0, y: 30, scale: 0.97, filter: 'blur(8px)' }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
+          <AuthBand as="h1" eyebrow="Therapist · Sign in" titleKey="sign-in">
+            Welcome back, <BandAccent>doctor.</BandAccent>
+          </AuthBand>
+          <div className="p-6 sm:p-8">
+          <p className="text-gray-500 mb-8">3 patients are waiting for session notes.</p>
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div>
@@ -195,7 +201,9 @@ const TherapistLoginPage: React.FC = () => {
               </Link>
             </p>
           </form>
-        </div>
+          </div>
+          </div>
+        </motion.div>
       </div>
 
       {/* Right — testimonial panel */}
