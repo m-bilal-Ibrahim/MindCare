@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import Logo from '../common/Logo';
 import { ROUTES } from '../../constants';
 
@@ -81,6 +82,33 @@ const Footer: React.FC = () => (
           </ul>
         </div>
       </div>
+
+      {/* Big wordmark: letters rise in one after another; each lifts on hover */}
+      <motion.p
+        aria-hidden="true"
+        className="flex justify-between select-none font-black tracking-tighter leading-[0.8] text-[#F5F0E8] text-[clamp(3.5rem,18.2vw,14.5rem)] pt-[0.1em] pb-[0.06em] mb-8 overflow-hidden"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.4 }}
+        variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.05 } } }}
+      >
+        {[...'MindCare'].map((ch, i) => (
+          <motion.span
+            key={i}
+            className="inline-block cursor-default"
+            variants={{ hidden: { y: '100%', opacity: 0 }, visible: { y: '0%', opacity: 1, transition: { duration: 0.9, ease: [0.16, 1, 0.3, 1] } } }}
+            whileHover={{ y: '-8%', color: '#FB923C', transition: { type: 'spring', stiffness: 400, damping: 14 } }}
+          >
+            {ch}
+          </motion.span>
+        ))}
+        <motion.span
+          className="inline-block text-orange-500"
+          variants={{ hidden: { scale: 0, opacity: 0 }, visible: { scale: 1, opacity: 1, transition: { type: 'spring', stiffness: 300, damping: 12, delay: 0.5 } } }}
+        >
+          .
+        </motion.span>
+      </motion.p>
 
       {/* Bottom bar */}
       <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-600">
