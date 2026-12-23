@@ -101,16 +101,6 @@ img {
   color: #fff;
 }
 
-/* Slow "breathing" pulse for hero background blobs — calm, not clinical */
-@keyframes breathe {
-  0%, 100% { transform: scale(1); opacity: 0.8; }
-  50% { transform: scale(1.15); opacity: 1; }
-}
-
-.animate-breathe {
-  animation: breathe 6s ease-in-out infinite;
-}
-
 /* Infinite horizontal marquee for the partners strip */
 @keyframes marquee {
   from { transform: translateX(0); }
@@ -144,14 +134,24 @@ img {
   animation: float-text 4.5s ease-in-out infinite;
 }
 
-/* Slow sheen sweeping across gradient headline words */
+/* Slow sheen across gradient headline words. Repaints every frame, so it runs a few times, not forever. */
 @keyframes text-shimmer {
   0% { background-position: 0% center; }
   100% { background-position: -200% center; }
 }
 
 .animate-text-shimmer {
-  animation: text-shimmer 6s linear infinite;
+  animation: text-shimmer 6s linear 3;
+}
+
+/* Sign-in / sign-up header: a wide gradient sliding sideways (moved by the GPU, never repainted) */
+@keyframes band-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-54.5%); }
+}
+
+.animate-band-drift {
+  animation: band-drift 7s ease-in-out infinite alternate;
 }
 
 /* Slow, drifting aurora blobs — two layers at different speeds/directions
@@ -170,11 +170,12 @@ img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-breathe,
   .animate-marquee,
   .floating-card,
   .floating-text,
   .animate-text-shimmer,
+  .animate-band-drift,
+  .animate-spin,
   .mc-page-glow::before,
   .mc-page-glow::after {
     animation: none;
@@ -198,24 +199,25 @@ img {
   inset: -15%;
   z-index: -1;
   pointer-events: none;
-  filter: blur(70px);
+  /* No blur() here: blurring two full-screen moving layers every frame made laptops stutter.
+     The wide gradient stops below give the same soft look for free. */
   will-change: transform;
 }
 
 .mc-page-glow::before {
   opacity: 0.6;
   background:
-    radial-gradient(circle at 22% 28%, #fdba74 0%, transparent 42%),
-    radial-gradient(circle at 78% 18%, #fda4af 0%, transparent 42%),
-    radial-gradient(circle at 55% 82%, #fcd34d 0%, transparent 42%),
-    radial-gradient(circle at 88% 72%, #f0abfc 0%, transparent 38%);
+    radial-gradient(circle at 22% 28%, rgb(253 186 116 / 0.85) 0%, rgb(253 186 116 / 0.6) 18%, rgb(253 186 116 / 0.22) 36%, rgb(253 186 116 / 0) 55%),
+    radial-gradient(circle at 78% 18%, rgb(253 164 175 / 0.85) 0%, rgb(253 164 175 / 0.6) 18%, rgb(253 164 175 / 0.22) 36%, rgb(253 164 175 / 0) 55%),
+    radial-gradient(circle at 55% 82%, rgb(252 211 77 / 0.85) 0%, rgb(252 211 77 / 0.6) 18%, rgb(252 211 77 / 0.22) 36%, rgb(252 211 77 / 0) 55%),
+    radial-gradient(circle at 88% 72%, rgb(240 171 252 / 0.85) 0%, rgb(240 171 252 / 0.6) 16%, rgb(240 171 252 / 0.22) 32%, rgb(240 171 252 / 0) 49%);
   animation: aurora-drift-a 32s ease-in-out infinite alternate;
 }
 
 .mc-page-glow::after {
   opacity: 0.35;
   background:
-    radial-gradient(circle at 68% 55%, #6ee7b7 0%, transparent 38%),
-    radial-gradient(circle at 15% 70%, #fb923c 0%, transparent 40%);
+    radial-gradient(circle at 68% 55%, rgb(110 231 183 / 0.85) 0%, rgb(110 231 183 / 0.6) 16%, rgb(110 231 183 / 0.22) 32%, rgb(110 231 183 / 0) 49%),
+    radial-gradient(circle at 15% 70%, rgb(251 146 60 / 0.85) 0%, rgb(251 146 60 / 0.6) 17%, rgb(251 146 60 / 0.22) 34%, rgb(251 146 60 / 0) 52%);
   animation: aurora-drift-b 44s ease-in-out infinite alternate;
 }

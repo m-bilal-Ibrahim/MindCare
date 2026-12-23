@@ -48,14 +48,14 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl = '/therapy-sessio
         </Reveal>
 
         <motion.div
-          initial={{ opacity: 0, y: 60, scale: 0.92, filter: 'blur(10px)' }}
-          whileInView={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+          initial={{ opacity: 0, y: 60, scale: 0.92, }}
+          whileInView={{ opacity: 1, y: 0, scale: 1, }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
           className="relative"
         >
           {/* Warm halo */}
-          <div className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-orange-300/40 via-rose-300/30 to-purple-300/30 blur-3xl animate-breathe" aria-hidden="true" />
+          <div className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-orange-300/40 via-rose-300/30 to-purple-300/30 blur-3xl" aria-hidden="true" />
 
           <div className="relative aspect-video rounded-3xl overflow-hidden shadow-2xl shadow-gray-900/25 ring-1 ring-black/5 bg-gray-900">
             <video
