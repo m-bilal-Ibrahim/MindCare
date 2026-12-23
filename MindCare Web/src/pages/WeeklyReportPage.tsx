@@ -313,7 +313,7 @@ const WeeklyReportPage: React.FC = () => {
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-2">
         <h1 className="text-5xl font-black text-gray-900">
-          {report ? report.patient.display_name : 'Patient'} <span className="italic font-serif font-normal">report.</span>
+          {report ? report.patient.display_name : 'Patient'} <span className="italic font-serif font-normal">medical report.</span>
         </h1>
         <button
           type="button"

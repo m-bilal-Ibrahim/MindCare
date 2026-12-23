@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Plus, ShieldCheck } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -200,7 +201,7 @@ const NgoPartnersPage: React.FC = () => {
           {waitingError ? (
             <p className="text-sm text-gray-600 mb-5">{waitingError}</p>
           ) : !waiting ? (
-            <p className="text-sm text-gray-500 mb-5">Loading…</p>
+            <SkeletonLines className="mb-5 mt-3" />
           ) : waiting.length === 0 ? (
             <div className="mb-5">
               <h3 className="text-xl font-black text-gray-900 mb-1">No applications waiting</h3>

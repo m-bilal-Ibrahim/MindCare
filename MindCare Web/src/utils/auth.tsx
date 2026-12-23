@@ -11,9 +11,10 @@
 // authorised server-side by the backend from the token itself.
 // ============================================================
 
-import React, { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   PASSWORD_CHANGE_REQUIRED_EVENT,
+  SESSION_ENDED_EVENT,
   login as loginRequest,
   logoutRequest,
   refreshTokens,
@@ -48,6 +49,8 @@ export type SignInResult = { ok: true; session: Session } | { ok: false; error: 
 
 interface AuthContextValue {
   session: Session | null;
+  /** The last session expired or was revoked (not a deliberate sign-out). */
+  sessionEnded: boolean;
   signIn: (email: string, password: string, opts?: { remember?: boolean }) => Promise<SignInResult>;
   signOut: () => void;
   /** After POST /accounts/password/change/: store the new token pair and clear the flag. */
@@ -56,6 +59,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue>({
   session: null,
+  sessionEnded: false,
   signIn: async () => ({ ok: false, error: 'Not ready' }),
   signOut: () => {},
   passwordChanged: () => {},
@@ -94,16 +98,47 @@ export const homeForRole = (role: Role) => (role === 'admin' ? ADMIN_ROUTES.OVER
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(readSession);
 
-  // Drop a session whose refresh token has expired or been revoked.
+  const [sessionEnded, setSessionEnded] = useState(() => {
+    const refresh = getRefreshToken();
+    return !!refresh && isExpired(refresh, 0);
+  });
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+
+  // Notice the end of a session as it happens, also in a tab nobody is using.
   useEffect(() => {
-    if (!session || !isExpired(getAccessToken())) return;
-    refreshTokens().then((ok) => {
-      if (!ok) {
-        clearTokens();
-        setSession(null);
-      }
-    });
-  }, [session]);
+    const onEnded = () => {
+      if (!sessionRef.current) return; // already signed out
+      clearTokens();
+      setSessionEnded(true);
+      setSession(null);
+    };
+    // Refreshing asks the backend; it reports an ended session through the event above.
+    const check = () => {
+      if (sessionRef.current && isExpired(getAccessToken())) refreshTokens();
+    };
+    const onVisible = () => document.visibilityState === 'visible' && check();
+    // Signed in or out in another tab ("Keep me signed in" sessions are shared between tabs).
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== window.localStorage) return;
+      const next = readSession();
+      const now = sessionRef.current;
+      if (next?.userId === now?.userId && next?.mustChangePassword === now?.mustChangePassword) return;
+      if (next) setSessionEnded(false);
+      setSession(next);
+    };
+    check();
+    const timer = window.setInterval(check, 60_000);
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   const signIn = useCallback<AuthContextValue['signIn']>(async (email, password, opts) => {
     const res = await loginRequest(email, password);
@@ -125,6 +160,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setMustChangePassword(res.data.must_change_password === true);
     const next = readSession();
     if (!next) return { ok: false, error: 'Sign-in failed. Please try again.' };
+    setSessionEnded(false);
     setSession(next);
     return { ok: true, session: next };
   }, []);
@@ -144,8 +180,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const signOut = useCallback(() => {
     logoutRequest().finally(clearTokens); // tell the backend, but never block the user
+    setSessionEnded(false);
     setSession(null);
   }, []);
 
-  return <AuthContext.Provider value={{ session, signIn, signOut, passwordChanged }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, sessionEnded, signIn, signOut, passwordChanged }}>{children}</AuthContext.Provider>;
 };

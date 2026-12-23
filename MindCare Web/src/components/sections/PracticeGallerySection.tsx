@@ -5,6 +5,7 @@
 // ============================================================
 
 import React from 'react';
+import { imgSkeleton } from '../common/Skeleton';
 import { motion } from 'framer-motion';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
 import RiseText from '../motion/RiseText';
@@ -66,11 +67,12 @@ const PracticeGallerySection: React.FC = () => (
         {CARDS.map((card) => (
           <RevealItem key={card.id}>
             <TiltCard className="group rounded-3xl overflow-hidden border border-gray-100 bg-white">
-              <div className="relative h-64 overflow-hidden">
+              <div className="mc-skeleton relative h-64 overflow-hidden">
                 <motion.img
                   src={card.image}
                   alt={card.title}
                   loading="lazy"
+                  {...imgSkeleton}
                   variants={{ rest: { scale: 1 }, hover: { scale: 1.08 } }}
                   transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                   className="w-full h-full object-cover"

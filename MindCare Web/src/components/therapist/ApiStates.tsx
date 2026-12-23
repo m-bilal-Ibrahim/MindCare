@@ -6,6 +6,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Clock, RotateCw } from 'lucide-react';
+import { SkeletonCard } from '../common/Skeleton';
 import { NOT_APPROVED_MESSAGE } from '../../services/psychologist.service';
 
 const SLOW_AFTER_MS = 4000;
@@ -32,10 +33,15 @@ export const WakingHint: React.FC<{ active: boolean }> = ({ active }) =>
   ) : null;
 
 export const LoadingPanel: React.FC<{ label?: string }> = ({ label = 'Loading…' }) => (
-  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center" aria-live="polite">
-    <div className="w-8 h-8 border-2 border-gray-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-    <p className="text-gray-900 font-semibold mb-1">{label}</p>
-    <WakingHint active />
+  <div role="status">
+    <span className="sr-only">{label}</span>
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] mb-4">
+      <SkeletonCard />
+      <SkeletonCard />
+    </div>
+    <div className="text-center">
+      <WakingHint active />
+    </div>
   </div>
 );
 

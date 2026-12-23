@@ -42,12 +42,12 @@ const InSessionPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 flex">
+    <div className="mc-console min-h-screen bg-gray-950 flex flex-col lg:flex-row">
       <TherapistSidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Live topbar */}
-        <header className="flex items-center gap-4 px-8 py-4 border-b border-white/10 bg-gray-950 text-white">
+        <header className="flex flex-wrap items-center gap-4 px-4 sm:px-6 xl:px-8 py-4 border-b border-white/10 bg-gray-950 text-white">
           <span className="flex items-center gap-2 text-sm font-semibold shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />
             LIVE · {IN_SESSION_DATA.sessionLabel}
@@ -57,7 +57,7 @@ const InSessionPage: React.FC = () => {
             {IN_SESSION_DATA.elapsedLabel} / {IN_SESSION_DATA.totalLabel}
           </span>
 
-          <div className="ml-auto flex items-center gap-2 shrink-0">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => navigate(buildPatientDetailRoute(IN_SESSION_DATA.patientId))}
@@ -82,10 +82,10 @@ const InSessionPage: React.FC = () => {
         </header>
 
         {/* Body */}
-        <div className="flex-1 flex min-h-0">
+        <div className="flex-1 flex flex-col xl:flex-row min-h-0">
           {/* Video area */}
-          <div className="flex-1 relative flex flex-col items-center justify-center p-8">
-            <div className="absolute top-6 left-6 flex gap-2">
+          <div className="flex-1 min-h-[38rem] relative flex flex-col items-center justify-center p-8">
+            <div className="absolute top-6 left-6 right-6 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 bg-black/40 text-white text-xs font-semibold px-3 py-1.5 rounded-full">
                 <Code size={12} aria-hidden="true" /> Aida is taking notes
               </span>
@@ -109,7 +109,7 @@ const InSessionPage: React.FC = () => {
             </div>
 
             {/* AI prompt suggestion */}
-            <div className="absolute bottom-28 left-8 right-64 bg-black/60 rounded-xl px-5 py-4">
+            <div className="absolute bottom-64 left-4 right-4 sm:bottom-28 sm:left-8 sm:right-64 bg-black/60 rounded-xl px-5 py-4">
               <p className="text-white italic">{IN_SESSION_DATA.aiPromptSuggestion}</p>
             </div>
 
@@ -139,7 +139,7 @@ const InSessionPage: React.FC = () => {
           </div>
 
           {/* Side panel */}
-          <aside className="w-96 shrink-0 bg-[#F5F0E8] flex flex-col border-l border-black/10">
+          <aside className="w-full xl:w-96 shrink-0 bg-[#F5F0E8] flex flex-col border-l border-black/10">
             <div className="flex border-b border-gray-200 px-4">
               {(['Live notes', 'Sensors', 'AI cues', 'History'] as SidePanelTab[]).map((t) => (
                 <button

@@ -12,6 +12,8 @@ import { RequireTherapistAuth } from '../utils/authGuard';
 import { RequireAdminAuth } from '../utils/adminAuthGuard';
 import { AuthProvider } from '../utils/auth';
 import ScrollManager from './ScrollManager';
+import { PageSkeleton } from '../components/common/Skeleton';
+import { SessionTabIcon } from '../components/console/SessionStatus';
 
 const LandingPage = lazy(() => import('../pages/LandingPage'));
 const ClientAppPage = lazy(() => import('../pages/ClientAppPage'));
@@ -56,20 +58,12 @@ const AdminAdminsPage = lazy(() => import('../pages/AdminAdminsPage'));
 const TherapistNotesPage = lazy(() => import('../pages/TherapistNotesPage'));
 const TherapistAiDraftPage = lazy(() => import('../pages/TherapistAiDraftPage'));
 
-const PageLoader: React.FC = () => (
-  <div className="min-h-screen bg-[#F5F0E8] flex items-center justify-center" aria-live="polite" aria-label="Loading page">
-    <div className="flex flex-col items-center gap-4">
-      <div className="w-8 h-8 border-2 border-gray-900 border-t-transparent rounded-full animate-spin" />
-      <p className="text-sm text-gray-500 font-medium">Loading…</p>
-    </div>
-  </div>
-);
-
 const AppRouter: React.FC = () => (
   <BrowserRouter>
     <ScrollManager />
     <AuthProvider>
-        <Suspense fallback={<PageLoader />}>
+        <SessionTabIcon />
+        <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path={ROUTES.HOME} element={<LandingPage />} />
             <Route path={ROUTES.CLIENT_APP} element={<ClientAppPage />} />

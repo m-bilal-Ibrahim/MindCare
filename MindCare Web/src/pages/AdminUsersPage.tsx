@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { useSearchParams } from 'react-router-dom';
 import { Download, SlidersHorizontal, MoreHorizontal, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -556,9 +557,7 @@ const UserDetailSheet: React.FC<{
             {detail.error}
           </p>
         ) : !d ? (
-          <p className="text-sm text-gray-500" aria-live="polite">
-            Loading…
-          </p>
+          <SkeletonLines lines={6} />
         ) : (
           <dl>
             <Row label="Email">{d.email}</Row>

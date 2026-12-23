@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -554,7 +555,7 @@ const CompletionsPanel: React.FC<{ rel: number; days: AdherenceDays; plan: CareP
           {error}
         </p>
       ) : !rows ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <SkeletonLines />
       ) : rows.length === 0 ? (
         <p className="text-sm text-gray-500">Nothing marked done in this period.</p>
       ) : (
@@ -595,7 +596,7 @@ const VersionsPanel: React.FC<{ rel: number; planVersion: number }> = ({ rel, pl
           {error}
         </p>
       ) : !versions ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <SkeletonLines />
       ) : versions.length === 0 ? (
         <p className="text-sm text-gray-500">No versions saved yet.</p>
       ) : (

@@ -38,6 +38,9 @@ function errorMessage(body: unknown, status: number): string {
   return `Request failed (${status}).`;
 }
 
+/** Fired when the backend no longer accepts the refresh token (expired or revoked). */
+export const SESSION_ENDED_EVENT = 'mc:session-ended';
+
 // One refresh at a time, shared by concurrent requests.
 let refreshing: Promise<boolean> | null = null;
 
@@ -45,14 +48,24 @@ let refreshing: Promise<boolean> | null = null;
 export function refreshTokens(): Promise<boolean> {
   refreshing ??= (async () => {
     const refresh = getRefreshToken();
-    if (!refresh || isExpired(refresh, 0)) return false;
+    if (!refresh) return false;
+    if (isExpired(refresh, 0)) {
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      return false;
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/accounts/refresh/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh }),
       });
-      if (!res.ok) return false;
+      if (res.status === 401) {
+        // Another tab may have just swapped this token for a new pair: then ours is simply old.
+        const current = getRefreshToken();
+        if (current && current !== refresh) return true;
+        window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      }
+      if (!res.ok) return false; // server asleep or failing: the session itself is still good
       const data = (await res.json()) as { access?: string; refresh?: string };
       if (!data.access) return false;
       saveTokens(data.access, data.refresh ?? refresh); // refresh tokens rotate

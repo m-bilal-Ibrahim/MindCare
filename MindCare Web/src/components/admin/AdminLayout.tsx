@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import AdminSidebar from './AdminSidebar';
 import AdminBell from './AdminBell';
+import { SignedInChip } from '../console/SessionStatus';
 import { ADMIN_ROUTES } from '../../constants/adminConsole';
 import { MAX_LENGTHS, normalizeSingleLine } from '../../utils/validation';
 
@@ -35,12 +36,12 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ breadcrumb, headerAction, chi
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F0E8] flex">
+    <div className="mc-console min-h-screen bg-[#F5F0E8] flex flex-col lg:flex-row">
       <AdminSidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="flex items-center gap-4 px-8 py-4 border-b border-gray-200 bg-[#F5F0E8]">
-          <nav aria-label="Breadcrumb" className="text-sm text-gray-500 shrink-0">
+        <header className="print:hidden lg:sticky lg:top-0 z-10 flex flex-wrap items-center gap-3 px-4 sm:px-6 xl:px-8 py-3 lg:py-4 border-b border-gray-200 bg-[#F5F0E8]">
+          <nav aria-label="Breadcrumb" className="text-sm text-gray-500 w-full sm:w-auto">
             {breadcrumb.map((crumb, i) => (
               <span key={crumb}>
                 {i > 0 && <span className="mx-1.5">/</span>}
@@ -49,7 +50,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ breadcrumb, headerAction, chi
             ))}
           </nav>
 
-          <form onSubmit={handleSearchSubmit} role="search" className="flex-1 max-w-md ml-4">
+          <form onSubmit={handleSearchSubmit} role="search" className="flex-1 min-w-[11rem] max-w-md xl:ml-4">
             <label htmlFor="admin-search" className="sr-only">
               Search accounts by name, email or patient pseudonym
             </label>
@@ -69,10 +70,13 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ breadcrumb, headerAction, chi
 
           <AdminBell />
 
-          {headerAction}
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <SignedInChip />
+            {headerAction}
+          </div>
         </header>
 
-        <main className="flex-1 p-8 overflow-y-auto">{children}</main>
+        <main className="mc-console-main flex-1 w-full max-w-[120rem] p-4 sm:p-6 xl:p-8">{children}</main>
       </div>
     </div>
   );

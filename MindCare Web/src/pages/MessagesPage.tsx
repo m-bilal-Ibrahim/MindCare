@@ -65,7 +65,7 @@ const MessagesPage: React.FC = () => {
 
   return (
     <TherapistLayout breadcrumb={['Practice', 'Messages']}>
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 h-[calc(100vh-160px)]">
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-10rem)]">
         {/* Thread list */}
         <div className="bg-[#F5F0E8] flex flex-col min-h-0">
           <h1 className="text-4xl font-black text-gray-900 mb-1">Inbox</h1>
