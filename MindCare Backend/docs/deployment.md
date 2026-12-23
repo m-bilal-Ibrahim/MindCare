@@ -3,6 +3,7 @@
 Production backend runs on **Render**, with **Supabase** (Postgres) and
 **Redis Cloud** (Redis). See @decisions.md for why these providers were chosen.
 **No secrets belong in this file.** Values live only in Render's dashboard.
+To set up or check production, follow [production-setup.md](production-setup.md).
 
 ## Render (live)
 
@@ -290,6 +291,9 @@ public, so its Actions logs are public**. Never add a log line with names, email
 ids or text.
 
 ### 1. Create the database role (Supabase SQL editor, once)
+
+**Run the script in [production-setup.md](production-setup.md), step 4**, instead of
+the block below: it is safe to re-run. The block is kept to explain each grant.
 
 Pick a long random password (a password manager's generator) and keep it there.
 The role can read only what the jobs read and change only what they change. It
