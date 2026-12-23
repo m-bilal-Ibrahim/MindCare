@@ -3,7 +3,7 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import { motion, type Variants } from 'framer-motion';
+import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import HeroSection from '../components/sections/HeroSection';
@@ -25,7 +25,8 @@ const fadeUp: Variants = {
 
 const LandingPage: React.FC = () => {
   const [playIntro] = useState(shouldPlayIntro);
-  // While the intro plays, hold the hero back so its entrance starts as the circle opens.
+  // Behind the intro the hero is mounted at once, already settled (the circle is its entrance);
+  // only the portrait scan waits for the page to be uncovered.
   const [revealed, setRevealed] = useState(!playIntro);
   return (
   <>
@@ -33,17 +34,16 @@ const LandingPage: React.FC = () => {
     <Navbar />
     <main id="main-content" className="mc-page-glow">
       {/* Hero is above the fold — fades in once on page load, not on scroll */}
-      {revealed ? (
+      <AnimatePresence initial={!playIntro}>
         <motion.div
+          key="hero"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
         >
-          <HeroSection />
+          <HeroSection play={revealed} scanDelay={playIntro ? 0.15 : undefined} />
         </motion.div>
-      ) : (
-        <div className="min-h-screen" />
-      )}
+      </AnimatePresence>
 
       <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}>
         <PartnersSection />

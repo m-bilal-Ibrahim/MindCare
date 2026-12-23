@@ -133,7 +133,8 @@ const TrustBadges: React.FC = () => (
 );
 
 // ——— Main Hero Section ———
-const HeroSection: React.FC = () => (
+/** `play` false holds the portrait scan until the opening intro has uncovered the page. */
+const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = true, scanDelay }) => (
   <section
     className="relative min-h-screen pt-24 pb-16 overflow-hidden"
     aria-labelledby="hero-heading"
@@ -248,7 +249,7 @@ const HeroSection: React.FC = () => (
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           className="relative h-[440px] sm:h-[520px] lg:h-[580px]"
         >
-          <HeroScanPortrait />
+          <HeroScanPortrait play={play} delay={scanDelay} />
           <AppointmentCard />
           <MoodCard />
         </motion.div>
