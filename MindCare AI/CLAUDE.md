@@ -16,6 +16,12 @@ Low/Medium/High Anxiety Level bucket** (see "Target change" section below); the 
 AI prediction → psychologist reviews → psychologist approves/modifies → patient sees it.
 Do not build or suggest anything that bypasses psychologist review.
 
+**The chat assistant is separate from this rule (2026-12-11).** `POST /chat` (`src/chat/assistant.py`,
+backend module 6.7) is "Aida", a supportive assistant that patients talk to directly. It never sees
+or mentions the anxiety model, its predictions or the recommendation bundle, so the rule above is
+unchanged. Keep it that way. Aida is not a psychologist and never diagnoses or advises on medication.
+Never log, store or echo message text. Contract: `MindCare Backend/docs/handoff/ai-chat.md`.
+
 ## Reference Documents
 - `docs/master_project_instructions.md` — the full phase-by-phase methodology this project
   follows (Phases 0-35). From now on, if a phase number is referenced that you can't find
@@ -33,6 +39,8 @@ Do not build or suggest anything that bypasses psychologist review.
   - Changing the served model means: rebuild, run `python scripts/deploy_artifacts.py write`, and
     commit the three files and the manifest together (`docs/deployment.md`).
 - `reports/recommendation_mapping_investigation.md` — evidence base for `POST /patient-summary` (2026-09-30), which returns the prediction plus an **estimated** Severity tier (3-class prediction + PSS Stress Level → most common tier; 88.0% ceiling with the true label per this report, 78.3% measured with the current model's own predictions) and the matching dataset recommendation bundle, always under a fixed clinician-review caveat; `/predict` returns none of this.
+- `docs/api_usage.md`, "`POST /chat`": the chat endpoint, its provider (Groq, `openai/gpt-oss-120b`) and
+  its limits.
 
 ## Dataset
 data/raw/mindcare_dataset_final.csv — ~11,000 rows, 23 columns.

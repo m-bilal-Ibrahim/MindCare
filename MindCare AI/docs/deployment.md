@@ -99,12 +99,19 @@ model change):
 | `PYTHON_VERSION` | `render.yaml` | `3.13.13` | Yes, already committed. It matches the project's interpreter and the pinned `scikit-learn==1.9.1` / `xgboost==3.4.1` |
 | `PORT` | Set by Render | — | No. Never set it yourself |
 | `RENDER_SERVICE_URL` | **GitHub** repository variable (not Render) | Your service URL, e.g. `https://mindcare-api-fysd.onrender.com` | No. Set it by hand after the first deploy (see "Keep-alive") |
+| `AI_SERVICE_TOKEN` | Render dashboard | A long random secret, the same value as on the backend service | **Never** |
+| `GROQ_API_KEY` | Render dashboard | The Groq API key | **Never** |
 
-**Nothing needs to be set in the Render dashboard.** The app reads no environment variables. The
+**Only `/chat` needs values set in the Render dashboard.** Without them `/chat` answers 503 and every
+other endpoint works as before. The
 model file paths and the review threshold (`HIGH_PROBA_THRESHOLD = 0.025`) are deliberately constants
 in `src/api/main.py`, pinned by `tests/test_api.py`. They are not exposed as environment variables,
 because a typo in a dashboard field would silently change which patients get flagged for review.
 Changing them is a code change, with tests and a decision-log entry in `CLAUDE.md`.
+
+**Before turning chat on:** (1) re-read Groq's current terms, including its rules on health data,
+consumer use and users under 18; (2) turn on zero data retention in Groq's Data Controls; (3) set both
+variables, with the same token on the backend.
 
 ## One-time setup on Render
 
@@ -124,8 +131,8 @@ Changing them is a code change, with tests and a decision-log entry in `CLAUDE.m
    - `https://<your-service>.onrender.com/form` — the manual test form
 5. **Copy the service URL** (shown at the top of the service page) for the keep-alive setup below.
 
-**The deployed API is public.** Anyone with the URL can call `/predict` and open `/form`. There is no
-authentication. That's fine for a demo on very likely synthetic data, but don't send real patient
+**The deployed API is public.** Anyone with the URL can call `/predict` and open `/form`. Only `/chat`
+needs a token. That's fine for a demo on very likely synthetic data, but don't send real patient
 data to it.
 
 ## Redeploying
