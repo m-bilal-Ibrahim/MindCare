@@ -11,6 +11,7 @@ import { motion } from 'framer-motion';
 import AuthBand, { BandAccent } from '../components/motion/AuthBand';
 import { ROUTES, THERAPIST_LOGIN_TESTIMONIAL, THERAPIST_WAITING_ITEMS } from '../constants';
 import { validateEmail, validatePasswordForSignIn, MAX_LENGTHS } from '../utils/validation';
+import { SessionEndedNotice } from '../components/console/SessionStatus';
 import { useAuth, homeForRole } from '../utils/auth';
 import type { TherapistLoginPayload } from '../types';
 
@@ -91,6 +92,7 @@ const TherapistLoginPage: React.FC = () => {
           <div className="p-6 sm:p-8">
           <p className="text-gray-500 mb-8">3 patients are waiting for session notes.</p>
 
+          <SessionEndedNotice />
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div>
               <label htmlFor="identifier" className="block text-xs font-semibold text-gray-700 mb-1.5">

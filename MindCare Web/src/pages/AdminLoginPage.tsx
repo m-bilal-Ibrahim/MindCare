@@ -9,6 +9,7 @@ import Logo from '../components/common/Logo';
 import Button from '../components/common/Button';
 import { ROUTES } from '../constants';
 import { validateEmail, validatePasswordForSignIn, MAX_LENGTHS } from '../utils/validation';
+import { SessionEndedNotice } from '../components/console/SessionStatus';
 import { useAuth, homeForRole } from '../utils/auth';
 
 const AdminLoginPage: React.FC = () => {
@@ -78,6 +79,7 @@ const AdminLoginPage: React.FC = () => {
             This console holds sensitive platform data. Access is limited to authorized staff.
           </p>
 
+          <SessionEndedNotice />
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div>
               <label htmlFor="email" className="block text-xs font-semibold text-gray-700 mb-1.5">

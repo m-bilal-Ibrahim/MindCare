@@ -4,6 +4,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SkeletonLines } from '../common/Skeleton';
 import { Link } from 'react-router-dom';
 import { Bell, ChevronRight } from 'lucide-react';
 import { ADMIN_ROUTES } from '../../constants/adminConsole';
@@ -93,7 +94,7 @@ const AdminBell: React.FC = () => {
           {error ? (
             <p className="px-4 py-4 text-sm text-gray-600">{error}</p>
           ) : !overview ? (
-            <p className="px-4 py-4 text-sm text-gray-500">{loading ? 'Loading…' : '—'}</p>
+            <div className="px-4 py-4 text-sm text-gray-500">{loading ? <SkeletonLines /> : '—'}</div>
           ) : (
             <ul>
               {items.map((item) => (

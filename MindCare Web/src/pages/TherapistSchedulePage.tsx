@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
@@ -269,7 +270,7 @@ const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => vo
         </h2>
         <p className="text-sm text-gray-600 mb-5">Your free times from 12 hours to 30 days ahead. The patient must accept the new time.</p>
         {!slots ? (
-          <p className="text-sm text-gray-500">{error ? '' : 'Loading your free times…'}</p>
+          error ? null : <SkeletonLines label="Loading your free times…" />
         ) : slots.length === 0 ? (
           <p className="text-sm text-gray-500">No free times. Add weekly hours in Booking settings.</p>
         ) : (
