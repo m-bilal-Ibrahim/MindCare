@@ -47,6 +47,7 @@ export interface TeamMember {
   name: string;
   role: string;
   photoUrl?: string;
+  linkedin?: string;
 }
 
 export interface Therapist {

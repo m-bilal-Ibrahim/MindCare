@@ -11,6 +11,7 @@ import { User } from 'lucide-react';
 import { TEAM_MEMBERS } from '../../constants';
 import type { TeamMember } from '../../types';
 import RiseText from '../motion/RiseText';
+import LinkedInLink from '../common/LinkedInLink';
 
 const RINGS = [
   'conic-gradient(from 0deg, #FB923C, #F43F5E, #A855F7, #FB923C)',
@@ -80,6 +81,7 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
           )}
         </div>
       </motion.div>
+      {member.linkedin && <LinkedInLink href={member.linkedin} name={member.name} />}
     </div>
 
     <p className="mt-6 text-lg font-bold text-gray-900">{member.name}</p>

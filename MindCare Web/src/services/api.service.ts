@@ -383,15 +383,13 @@ export async function requestAppLink(email: string): Promise<ApiResponse<{ sent:
 
 // ——— Contact ———
 
-export async function sendContactMessage(
-  payload: ContactMessage
-): Promise<ApiResponse<{ received: true }>> {
-  // TODO: return apiFetch('/contact', { method: 'POST', body: JSON.stringify(payload) });
-  console.info('[MindCare] sendContactMessage called with', { ...payload, message: '[redacted]' });
-
-  return new Promise((resolve) =>
-    setTimeout(() => resolve({ data: { received: true }, error: null, loading: false }), 700)
-  );
+/** POST /contact/ — public. Spec for the backend: docs/contact-api-contract.md (404 until it exists). */
+export function sendContactMessage(payload: ContactMessage) {
+  return apiFetch<{ detail: string }>('/contact/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
 }
 
 export { apiFetch };
