@@ -13,84 +13,79 @@ import AnimatedCounter from '../motion/AnimatedCounter';
 import HeroScanPortrait from '../motion/HeroScanPortrait';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
 
-// ——— Headline word-stagger: each phrase swings and focuses into place ———
+// ——— Headline word-stagger: each phrase swings into place ———
 const headlineContainer: Variants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.13, delayChildren: 0.15 } },
 };
 
 const headlineWord: Variants = {
-  hidden: { opacity: 0, y: 34, scale: 0.88, rotate: -3, filter: 'blur(12px)' },
+  hidden: { opacity: 0, y: 34, scale: 0.88, rotate: -3 },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
     rotate: 0,
-    filter: 'blur(0px)',
     transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
 // ——— Floating appointment card ———
 const AppointmentCard: React.FC = () => (
-  <motion.div
-    initial={{ opacity: 0, y: 16, scale: 0.95 }}
-    animate={{ opacity: 1, y: [0, -8, 0], scale: 1 }}
-    transition={{
-      opacity: { duration: 0.6, delay: 0.5 },
-      scale: { duration: 0.6, delay: 0.5 },
-      y: { duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1.1 },
-    }}
-    whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
-    className="absolute top-3 right-3 sm:top-8 sm:right-0 bg-gray-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-2xl sm:min-w-[220px] z-10"
-  >
-    <p className="text-[10px] font-semibold tracking-widest text-gray-400 uppercase mb-2 sm:mb-3">
-      Next · Today 5 PM
-    </p>
-    <div className="flex items-center gap-3">
-      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center shrink-0">
-        <Stethoscope size={16} className="text-white" aria-hidden="true" />
+  <div className="floating-card absolute top-3 right-3 sm:top-8 sm:right-0 z-10" style={{ animationDuration: '5s' }}>
+    <motion.div
+      initial={{ opacity: 0, y: 16, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.6, delay: 0.5 }}
+      whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
+      className="bg-gray-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-2xl sm:min-w-[220px]"
+    >
+      <p className="text-[10px] font-semibold tracking-widest text-gray-400 uppercase mb-2 sm:mb-3">
+        Next · Today 5 PM
+      </p>
+      <div className="flex items-center gap-3">
+        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center shrink-0">
+          <Stethoscope size={16} className="text-white" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="font-semibold text-sm">Your Therapist</p>
+          <p className="text-gray-400 text-xs">Anxiety · 50 min</p>
+        </div>
       </div>
-      <div>
-        <p className="font-semibold text-sm">Your Therapist</p>
-        <p className="text-gray-400 text-xs">Anxiety · 50 min</p>
-      </div>
-    </div>
-  </motion.div>
+    </motion.div>
+  </div>
 );
 
 // ——— Mood mini-card ———
 const MoodCard: React.FC = () => (
-  <motion.div
-    initial={{ opacity: 0, y: -16, scale: 0.95 }}
-    animate={{ opacity: 1, y: [0, 8, 0], scale: 1 }}
-    transition={{
-      opacity: { duration: 0.6, delay: 0.7 },
-      scale: { duration: 0.6, delay: 0.7 },
-      y: { duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 1.3 },
-    }}
-    whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
-    className="absolute bottom-3 left-3 sm:left-auto sm:bottom-0 sm:right-8 bg-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-xl border border-gray-100 w-[170px] sm:w-auto sm:min-w-[200px] z-10"
-  >
-    <p className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mb-2">
-      Mood · 14 Days
-    </p>
-    {/* Tiny SVG sparkline */}
-    <svg viewBox="0 0 120 30" className="w-full h-6 sm:h-8" aria-hidden="true">
-      <polyline
-        points="0,20 20,18 40,22 60,14 80,16 100,10 120,12"
-        fill="none"
-        stroke="#10B981"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-    <div className="flex items-center justify-between mt-2">
-      <span className="text-[10px] text-gray-400">2 weeks ago</span>
-      <span className="text-[10px] font-semibold text-emerald-600">↑ steady</span>
-    </div>
-  </motion.div>
+  <div className="floating-card absolute bottom-3 left-3 sm:left-auto sm:bottom-0 sm:right-8 z-10" style={{ animationDuration: '6s' }}>
+    <motion.div
+      initial={{ opacity: 0, y: -16, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.6, delay: 0.7 }}
+      whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
+      className="bg-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-xl border border-gray-100 w-[170px] sm:w-auto sm:min-w-[200px]"
+    >
+      <p className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mb-2">
+        Mood · 14 Days
+      </p>
+      {/* Tiny SVG sparkline */}
+      <svg viewBox="0 0 120 30" className="w-full h-6 sm:h-8" aria-hidden="true">
+        <polyline
+          points="0,20 20,18 40,22 60,14 80,16 100,10 120,12"
+          fill="none"
+          stroke="#10B981"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <div className="flex items-center justify-between mt-2">
+        <span className="text-[10px] text-gray-400">2 weeks ago</span>
+        <span className="text-[10px] font-semibold text-emerald-600">↑ steady</span>
+      </div>
+    </motion.div>
+  </div>
 );
 
 // ——— Hero avatar group (dummy users) ———

@@ -115,8 +115,8 @@ const ForgotPasswordPage: React.FC = () => {
 
       <motion.div
         className="max-w-lg mx-auto w-full flex-1 flex flex-col justify-center"
-        initial={{ opacity: 0, y: 30, scale: 0.97, filter: 'blur(8px)' }}
-        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+        initial={{ opacity: 0, y: 30, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
       >
         <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">

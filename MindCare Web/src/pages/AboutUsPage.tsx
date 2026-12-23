@@ -2,19 +2,17 @@
 // MindCare — About Us Page ("Built by people who had to look for care.")
 // ============================================================
 
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { User } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import Reveal, { RevealGroup, RevealItem } from '../components/motion/Reveal';
-import ContactModal from '../components/contact/ContactModal';
+import ContactForm from '../components/contact/ContactForm';
+import LinkedInLink from '../components/common/LinkedInLink';
 import { ABOUT_INTRO, ABOUT_VALUES, ABOUT_TIMELINE, TEAM_MEMBERS } from '../constants';
 
 const AboutUsPage: React.FC = () => {
-  const [contactOpen, setContactOpen] = useState(false);
-  const closeContact = useCallback(() => setContactOpen(false), []);
-
   return (
     <div className="min-h-screen mc-page-glow">
       <Navbar />
@@ -89,17 +87,20 @@ const AboutUsPage: React.FC = () => {
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">The team</p>
           </Reveal>
-          <RevealGroup className="space-y-3 mb-auto" stagger={0.08}>
+          <RevealGroup className="space-y-5 mb-14" stagger={0.08}>
             {TEAM_MEMBERS.map((member) => (
               <RevealItem key={member.id}>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
+                  <div className="relative w-16 h-16 shrink-0">
                   {member.photoUrl ? (
-                    <img src={member.photoUrl} alt={member.name} className="w-10 h-10 rounded-full object-cover" />
+                    <img src={member.photoUrl} alt={member.name} className="w-16 h-16 rounded-full object-cover" />
                   ) : (
-                    <span className="w-10 h-10 rounded-full bg-gray-900 flex items-center justify-center shrink-0" aria-hidden="true">
+                    <span className="w-16 h-16 rounded-full bg-gray-900 flex items-center justify-center shrink-0" aria-hidden="true">
                       <User size={16} className="text-white/80" strokeWidth={1.75} />
                     </span>
                   )}
+                  {member.linkedin && <LinkedInLink href={member.linkedin} name={member.name} small />}
+                  </div>
                   <div>
                     <p className="text-sm font-bold text-gray-900">{member.name}</p>
                     <p className="text-xs text-gray-500">{member.role}</p>
@@ -110,22 +111,14 @@ const AboutUsPage: React.FC = () => {
           </RevealGroup>
 
           <Reveal>
-          <div className="flex flex-wrap gap-3 mt-10">
-            <button
-              type="button"
-              onClick={() => setContactOpen(true)}
-              className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-full hover:bg-gray-800 transition-colors"
-            >
-              Contact
-            </button>
-          </div>
+            <section id="contact" aria-labelledby="contact-title" className="scroll-mt-24 bg-[#FBF8F3] rounded-3xl shadow-sm border border-gray-100">
+              <ContactForm />
+            </section>
           </Reveal>
         </div>
       </main>
 
       <Footer />
-
-      <ContactModal open={contactOpen} onClose={closeContact} />
     </div>
   );
 };

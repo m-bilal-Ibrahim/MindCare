@@ -1,7 +1,7 @@
 // ============================================================
 // MindCare — "Built by" Team Section
 // Round photos with a slowly turning gradient ring. On scroll each photo opens
-// out of a circle and comes into focus; on hover it lifts and zooms.
+// out of a circle; on hover it lifts and zooms.
 // Falls back to an icon avatar when a member has no photo.
 // ============================================================
 
@@ -11,6 +11,7 @@ import { User } from 'lucide-react';
 import { TEAM_MEMBERS } from '../../constants';
 import type { TeamMember } from '../../types';
 import RiseText from '../motion/RiseText';
+import LinkedInLink from '../common/LinkedInLink';
 
 const RINGS = [
   'conic-gradient(from 0deg, #FB923C, #F43F5E, #A855F7, #FB923C)',
@@ -40,14 +41,12 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
         variants={{ hidden: { opacity: 0 }, visible: { opacity: 0.35 }, hover: { opacity: 0.7, scale: 1.08 } }}
       />
       {/* Turning gradient ring */}
-      <motion.div
+      <div
         aria-hidden="true"
-        className="absolute -inset-1.5 rounded-full"
-        style={{ background: RINGS[index % RINGS.length] }}
-        animate={{ rotate: 360 }}
-        transition={{ duration: 8 + index * 2, repeat: Infinity, ease: 'linear' }}
+        className="absolute -inset-1.5 rounded-full animate-spin"
+        style={{ background: RINGS[index % RINGS.length], animationDuration: `${8 + index * 2}s` }}
       />
-      {/* Photo: opens out of a circle and comes into focus */}
+      {/* Photo: opens out of a circle */}
       <motion.div
         className="relative w-full h-full rounded-full overflow-hidden bg-[#F5F0E8] p-1"
         variants={{
@@ -68,8 +67,8 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
               loading="lazy"
               className="w-full h-full object-cover"
               variants={{
-                hidden: { scale: 1.3, filter: 'blur(10px)' },
-                visible: { scale: 1, filter: 'blur(0px)', transition: { duration: 1.2, delay: index * 0.18 + 0.2 } },
+                hidden: { scale: 1.3 },
+                visible: { scale: 1, transition: { duration: 1.2, delay: index * 0.18 + 0.2 } },
                 hover: { scale: 1.12, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } },
               }}
             />
@@ -80,6 +79,7 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
           )}
         </div>
       </motion.div>
+      {member.linkedin && <LinkedInLink href={member.linkedin} name={member.name} />}
     </div>
 
     <p className="mt-6 text-lg font-bold text-gray-900">{member.name}</p>

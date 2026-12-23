@@ -9,7 +9,7 @@ import { Menu, X } from 'lucide-react';
 import Logo from '../common/Logo';
 import Button from '../common/Button';
 import { NAV_ITEMS, ROUTES } from '../../constants';
-import { useScrollPosition } from '../../hooks/useScrollPosition';
+import { useScrolledPast } from '../../hooks/useScrolledPast';
 import { cn } from '../../utils/cn';
 
 interface NavLink {
@@ -27,19 +27,18 @@ interface NavbarProps {
 const DEFAULT_CTA: NavLink = { label: 'Get started →', to: ROUTES.CLIENT_APP };
 
 const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
-  const scrollY = useScrollPosition();
+  const scrolled = useScrolledPast(20);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const { pathname } = useLocation();
-  const scrolled = scrollY > 20;
 
   return (
     <header
       role="banner"
       className={cn(
-        'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+        'fixed top-0 left-0 right-0 z-50 transition-colors duration-300',
         scrolled
-          ? 'bg-[#F5F0E8]/95 backdrop-blur-md shadow-sm border-b border-gray-200/60'
+          ? 'bg-[#F5F0E8]/97 shadow-sm border-b border-gray-200/60'
           : 'bg-transparent'
       )}
     >

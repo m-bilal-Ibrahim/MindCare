@@ -1,8 +1,9 @@
 // ============================================================
 // MindCare — "See it in action" Video Section
 // A silent loop of a therapy session plays as a preview. Play starts it from the
-// beginning with controls, the cover fading away.
+// beginning with controls and music, the cover fading away.
 // Clip: Mixkit #32066 "Woman talking with her psychologist" (free 720p download).
+// Music: original piece composed for this clip (no third-party audio).
 // ============================================================
 
 import React, { useRef, useState } from 'react';
@@ -24,6 +25,7 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl = '/therapy-sessio
     if (!v) return;
     v.currentTime = 0;
     v.loop = false;
+    v.muted = false; // only the preview loop is silent
     v.controls = true;
     v.play().catch(() => {});
     setPlaying(true);
@@ -46,14 +48,14 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl = '/therapy-sessio
         </Reveal>
 
         <motion.div
-          initial={{ opacity: 0, y: 60, scale: 0.92, filter: 'blur(10px)' }}
-          whileInView={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+          initial={{ opacity: 0, y: 60, scale: 0.92, }}
+          whileInView={{ opacity: 1, y: 0, scale: 1, }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
           className="relative"
         >
           {/* Warm halo */}
-          <div className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-orange-300/40 via-rose-300/30 to-purple-300/30 blur-3xl animate-breathe" aria-hidden="true" />
+          <div className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-orange-300/40 via-rose-300/30 to-purple-300/30 blur-3xl" aria-hidden="true" />
 
           <div className="relative aspect-video rounded-3xl overflow-hidden shadow-2xl shadow-gray-900/25 ring-1 ring-black/5 bg-gray-900">
             <video

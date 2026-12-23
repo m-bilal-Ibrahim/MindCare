@@ -98,7 +98,7 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
       style={{ maskImage: hole, WebkitMaskImage: hole }}
     >
       {/* Soft warm glow behind the word, same colours as the hero */}
-      <div className="absolute w-[36rem] h-[36rem] rounded-full bg-gradient-to-br from-orange-500/25 via-rose-500/20 to-purple-500/10 blur-3xl animate-breathe" />
+      <div className="absolute w-[36rem] h-[36rem] rounded-full bg-gradient-to-br from-orange-500/25 via-rose-500/20 to-purple-500/10 blur-3xl" />
       <div className="mc-word relative flex items-end gap-3 sm:gap-4">
         <motion.img
           src="/mindcare-mark.png"

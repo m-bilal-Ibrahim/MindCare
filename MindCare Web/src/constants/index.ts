@@ -50,9 +50,9 @@ export const PARTNERS: Partner[] = [];
 
 // ——— Team behind MindCare — photoUrl is populated from the backend ———
 export const TEAM_MEMBERS: TeamMember[] = [
-  { id: 'team-1', name: 'Muhammad Bilal Ibrahim', role: 'Full-Stack Developer', photoUrl: '/team/bilal.jpg' },
-  { id: 'team-2', name: 'Raja Rehan Mustafa', role: 'Backend Developer', photoUrl: '/team/rehan.jpg' },
-  { id: 'team-3', name: 'Malaika Irfan', role: 'Frontend Developer', photoUrl: '/team/malaika.jpg' },
+  { id: 'team-1', name: 'Muhammad Bilal Ibrahim', role: 'Full-Stack Developer', photoUrl: '/team/bilal.jpg', linkedin: 'https://www.linkedin.com/in/m-bilal-ibrahim' },
+  { id: 'team-2', name: 'Raja Rehan Mustafa', role: 'Backend Developer', photoUrl: '/team/rehan.jpg', linkedin: 'https://www.linkedin.com/in/rajarehan' },
+  { id: 'team-3', name: 'Malaika Irfan', role: 'Frontend Developer', photoUrl: '/team/malaika.jpg', linkedin: 'https://www.linkedin.com/in/malaika-irfan-7118b132a' },
 ];
 
 // ——— How It Works steps ———
@@ -484,9 +484,7 @@ export const HELP_CRISIS_PHONE = '1122'; // Rescue / ambulance
 export const HELP_CRISIS_PHONE_TEL = 'tel:1122';
 export const HELP_POLICE_PHONE = '15';
 export const HELP_POLICE_PHONE_TEL = 'tel:15';
-// Official inbox for the About page "Contact" and Help page "Email us" form. Leave empty until the
-// team's address is live — the form still works; once this is set, sending
-// also opens the visitor's mail app with the message pre-filled to it.
+// Team inbox. When set, a contact message the backend can't take opens in the visitor's mail app instead.
 export const CONTACT_EMAIL = '';
 
 // ——— Pricing page ———

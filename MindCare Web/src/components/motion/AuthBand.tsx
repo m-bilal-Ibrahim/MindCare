@@ -23,21 +23,20 @@ const AuthBand: React.FC<AuthBandProps> = ({ eyebrow, titleKey, as = 'h2', child
   const Title = as === 'h1' ? motion.h1 : motion.h2;
   return (
     <div className="relative overflow-hidden rounded-t-3xl text-white px-6 sm:px-8 pt-7 pb-10 min-h-[11rem]">
-      <motion.div
-        className="absolute inset-0"
-        style={{ backgroundImage: 'linear-gradient(120deg, #111827 0%, #431407 35%, #881337 65%, #111827 100%)', backgroundSize: '220% 220%' }}
-        animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
-        transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+      <div
+        className="absolute inset-y-0 left-0 w-[220%] animate-band-drift"
+        style={{ backgroundImage: 'linear-gradient(120deg, #111827 0%, #431407 35%, #881337 65%, #111827 100%)' }}
         aria-hidden="true"
       />
       {SPHERES.map((pos, i) => (
-        <motion.span
+        <span
           key={pos}
           aria-hidden="true"
-          className={`absolute rounded-full shadow-2xl ${pos}`}
-          style={{ background: 'radial-gradient(circle at 30% 28%, #FFEDD5 0%, #FB923C 32%, #E11D48 72%, #4C0519 100%)' }}
-          animate={{ y: [0, i % 2 ? 8 : -10, 0] }}
-          transition={{ duration: 5 + i * 1.5, repeat: Infinity, ease: 'easeInOut' }}
+          className={`floating-card absolute rounded-full shadow-2xl ${pos}`}
+          style={{
+            background: 'radial-gradient(circle at 30% 28%, #FFEDD5 0%, #FB923C 32%, #E11D48 72%, #4C0519 100%)',
+            animationDuration: `${5 + i * 1.5}s`,
+          }}
         />
       ))}
       <svg className="absolute left-0 bottom-3 w-full h-10" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
