@@ -116,9 +116,13 @@ const TherapistLoginPage: React.FC = () => {
                 <label htmlFor="password" className="text-xs font-semibold text-gray-700">
                   Password
                 </label>
-                <button type="button" className="text-xs text-gray-500 hover:text-gray-900 underline underline-offset-2">
-                  Forgot?
-                </button>
+                <Link
+                  to={ROUTES.FORGOT_PASSWORD}
+                  state={{ email: form.identifier.trim() }}
+                  className="text-xs text-gray-500 hover:text-gray-900 underline underline-offset-2"
+                >
+                  Forgot password?
+                </Link>
               </div>
               <div className="relative">
                 <input
