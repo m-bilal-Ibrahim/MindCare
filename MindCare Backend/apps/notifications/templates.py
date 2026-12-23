@@ -160,6 +160,11 @@ TEMPLATES = {
         "A patient uploaded a payment screenshot for confirmation.",
         TargetType.PAYMENT,
     ),
+    T.PAYMENT_NEEDS_ATTENTION: (
+        "Payment needs attention",
+        "A card payment arrived with the wrong amount and is being refunded.",
+        TargetType.PAYMENT,
+    ),
     T.PAYMENT_REJECTED: (
         "Payment not confirmed",
         "Your payment couldn't be confirmed. Open it to see why and upload again.",

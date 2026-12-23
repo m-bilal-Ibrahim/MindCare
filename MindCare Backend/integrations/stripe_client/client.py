@@ -88,7 +88,8 @@ def create_checkout_session(
             "line_items[0][price_data][unit_amount]": str(minor_units(amount_pkr)),
             "line_items[0][price_data][product_data][name]": PRODUCT_NAME,
         },
-        idempotency_key=str(uuid.uuid4()),
+        # One page per payment: a retried request returns the same page.
+        idempotency_key=f"checkout-payment-{payment_id}",
     )
 
 

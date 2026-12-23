@@ -18,6 +18,9 @@ SECURE_HSTS_SECONDS = 86400
 # fails the deploy, so files can never land on Render's temporary disk.
 REQUIRE_OBJECT_STORAGE = True
 
+# The AI service gets chat text and a shared secret: https only (mindcare.E005).
+REQUIRE_HTTPS_AI_SERVICE = True
+
 # No email goes out until a provider is configured on Render. Never "console" in
 # production: it would print one-time codes into the logs (mindcare.E003).
 EMAIL_PROVIDER = env("EMAIL_PROVIDER", default="disabled")  # noqa: F405

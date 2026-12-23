@@ -174,6 +174,8 @@ if env("SUPABASE_S3_BUCKET", default=""):
 # prod.py sets this: a deploy fails its system check if uploads would land on
 # Render's temporary disk.
 REQUIRE_OBJECT_STORAGE = False
+# prod.py sets this: AI_SERVICE_URL must be https (check mindcare.E005).
+REQUIRE_HTTPS_AI_SERVICE = False
 
 # Field-level encryption for health data at rest (core/encryption.py). A Fernet
 # key; never committed. Previous keys (comma-separated) still decrypt during a
@@ -231,11 +233,13 @@ REST_FRAMEWORK = {
         "activity_signups": "60/hour",
         "content_reports": "20/day",
         "payments": "60/hour",  # 6.11
+        "payments_read": "240/min",
         # AI chat (6.7). "N/<k><unit>": apps.chat.api.views reads the k.
         "chat": "120/min",
         "chat_messages": "20/10m",
         "chat_daily": "100/day",
         "rewards": "60/hour",  # 6.13
+        "rewards_read": "240/min",
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }

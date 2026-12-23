@@ -14,7 +14,11 @@ from apps.payments.models import (
 )
 from apps.payments.selectors import SessionPaymentStatus
 from core.files import PHOTO_KINDS, check_upload
-from core.serializers import RejectUnknownFieldsMixin, whole_number_field
+from core.serializers import (
+    RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
+    whole_number_field,
+)
 from integrations.storage_client import client as storage
 
 _SESSION_SCHEMA = {
@@ -199,7 +203,7 @@ class AdminTotalsSerializer(serializers.Serializer):
     awaiting_confirmation = serializers.IntegerField()
 
 
-class AdminPaymentQuerySerializer(serializers.Serializer):
+class AdminPaymentQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
     status = serializers.ChoiceField(choices=ADMIN_LIST_CHOICES, required=False)
 
 

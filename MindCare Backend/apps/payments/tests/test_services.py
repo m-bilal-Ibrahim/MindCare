@@ -265,7 +265,12 @@ class SettlementTests(PaymentTestCase):
         with self.assertLogs("apps.payments.services", "ERROR"):
             self.webhook(paid_event(checkout))
         payment.refresh_from_db()
-        self.assertEqual(payment.status, PaymentStatus.PENDING)
+        # The money is sent back, not kept, and the admins are told.
+        self.assertIn(
+            payment.status, (PaymentStatus.REFUND_PENDING, PaymentStatus.REFUNDED)
+        )
+        self.assertEqual(payment.refund_reason, "payment_error")
+        self.assertEqual(self.fake.refunded, [payment.payment_intent_id])
 
     def test_refresh_asks_stripe(self):
         session = self.confirmed()

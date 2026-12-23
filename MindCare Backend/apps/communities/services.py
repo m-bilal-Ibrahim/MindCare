@@ -695,6 +695,14 @@ def remove_author(*, patient_profile, post_id=None, comment_id=None):
             status=MembershipStatus.REMOVED
         )
         _drop_upcoming_signups(membership=membership)
+        # Ids only; the creator never sees the member's id (the API stays silent).
+        # The actor is the creator, logged like any moderation decision.
+        _log(
+            "community_member_removed",
+            admin=patient_profile.user,
+            target_user_id=membership.patient.user_id,
+            ref_id=membership.community_id,
+        )
 
 
 # --- activities: cancelling -----------------------------------------------------

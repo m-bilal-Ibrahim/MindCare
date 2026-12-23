@@ -40,7 +40,7 @@ Production backend runs on **Render**, with **Supabase** (Postgres) and
 | `SUPABASE_S3_ACCESS_KEY_ID` / `SUPABASE_S3_SECRET_ACCESS_KEY` | an S3 access key created on that page (storage-only; **not** the `service_role` key). Any of the five missing → uploads would use local disk, so the deploy's system check fails (`mindcare.E002`) |
 | `REQUIRE_CREDENTIAL_DOCS` | optional; `true` makes the license and degree files required at psychologist registration. Default `false`, so the current JSON therapist signup keeps working. Turn on only when the Web sends the files |
 | `NUM_PROXIES` | `3`: measured 2026-10-11, `X-Forwarded-For` = `client, cloudflare, render-internal` (see @decisions.md). Re-measure if the proxy chain changes |
-| `AI_SERVICE_URL` | the MindCare AI service's base URL, no trailing `/predict` (e.g. `https://mindcare-api-fysd.onrender.com`). Unset → `POST /api/v1/ai/anxiety-prediction/` answers 503 |
+| `AI_SERVICE_URL` | the MindCare AI service's base URL, no trailing `/predict` (e.g. `https://mindcare-api-fysd.onrender.com`). Must start with `https://` (the deploy's system check fails with `mindcare.E005` otherwise). Unset → `POST /api/v1/ai/anxiety-prediction/` answers 503 |
 | `AI_SERVICE_TOKEN` | 6.7 chat: a long random secret, **the same value** as `AI_SERVICE_TOKEN` on the MindCare AI service (its `/chat` refuses calls without it). Unset → the chat answers 503 "Aida is waking up" |
 | `PAYMENTS_ENABLED` | optional; `true` switches on session payments (6.11). Default `false`. Sessions confirmed while off are never charged |
 | `STRIPE_SECRET_KEY` | the Stripe **test** secret key (starts `sk_test_`). Anything else is refused and payments stay off. Never put it in the repo |
@@ -95,6 +95,13 @@ Status 2026-10-11: all done (`NUM_PROXIES=3` set on Render).
       `pip install -r requirements/prod.txt && python manage.py collectstatic --noinput && python manage.py migrate`.
       The Phase 2 migrations (reference 0001–0003, accounts 0002, patients/
       psychologists/ngo 0001) apply automatically on the deploy after the merge.
+- [x] **Start command** (Render → Settings → Start Command; the repo has no
+      `render.yaml`, so this lives only in the dashboard):
+      `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --threads 4 --timeout 90`.
+      One worker with four threads: a chat message waits up to 60 s for the AI
+      service, and a single-threaded worker would block every other request meanwhile.
+      The 90 s timeout is above the AI client's 60 s. Check the log after a deploy:
+      gunicorn should say it is using the `gthread` worker.
 - [x] **Existing production users** (checked 2026-09-30): only the admin account
       remains. The one test account was deleted directly in Supabase. No
       patient/psychologist/NGO user exists without a profile.

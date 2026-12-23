@@ -2076,3 +2076,11 @@ only in the App (no history across devices, no server-side limits).
 **Alternatives considered:** dropping status lines silently (the psychologist loses the context they
 carry); scrubbing the patient's name from typed text (misses names of anyone else); keeping title
 matching only (renames stay invisible to learning).
+
+## 2026-12-21 - Audit follow-ups: https-only AI URL, threaded gunicorn, mismatched Stripe payments refunded
+**Decision:** After the audit of PRs #101-#125:
+- `AI_SERVICE_URL` must be `https://` in production (`mindcare.E005`), because chat text and `X-Service-Token` travel there.
+- Render's start command is `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --threads 4 --timeout 90` (dashboard only), so a slow AI answer doesn't block the worker.
+- A paid Stripe event whose amount or currency differs from the payment is refunded in full (`refund_pending`, reason `payment_error`) and admins get `payment_needs_attention`, instead of being dropped.
+- Smaller: the AI training export writes an `ai_draft` download audit row first and `*.jsonl` is git-ignored; parallel chat retries store one reply; the new list endpoints reject unknown query keys and throttle reads (`payments_read`, `rewards_read` 240/min); a creator removing a member leaves a content-free `community_member_removed` log line; the Stripe checkout idempotency key is per payment.
+**Alternatives considered:** Only logging a mismatched payment (the money would stay with Stripe unnoticed); a `render.yaml` (the service is configured in the dashboard today).

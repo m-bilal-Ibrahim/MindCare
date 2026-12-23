@@ -15,7 +15,11 @@ from apps.moderation.models import (
     ReportReason,
     ReportStatus,
 )
-from core.serializers import RejectUnknownFieldsMixin, free_text_field
+from core.serializers import (
+    RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
+    free_text_field,
+)
 
 
 class ReportCreateSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -109,7 +113,7 @@ class AdminReportsQuerySerializer(serializers.Serializer):
 # --- community content cases and bans (6.8) ---------------------------------------
 
 
-class ContentCaseQuerySerializer(serializers.Serializer):
+class ContentCaseQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
     status = serializers.ChoiceField(choices=CaseStatus.choices, required=False)
 
 
