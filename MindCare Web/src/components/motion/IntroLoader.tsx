@@ -1,7 +1,10 @@
 // ============================================================
 // MindCare — Opening intro (homepage, once per browser tab)
 // "MindCare" rises letter by letter, the orange dot drops in and bounces,
-// then a circle opens from the dot and reveals the page underneath.
+// then the dot itself grows into a circle that opens onto the page underneath.
+// The page is already mounted and settled behind the dark screen. The opening is a
+// square picture of a hole that is scaled up, with four dark panels sliding away
+// around it: transforms only, so the GPU runs it and nothing is redrawn per frame.
 // ============================================================
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -20,13 +23,45 @@ export function shouldPlayIntro(): boolean {
   }
 }
 
+const OPEN_MS = 1100;
+const DARK = '#111827';
+const TEXTURE = 1024;
+/** Hole radius as a share of half the square; the rest is a dark margin the panels overlap. */
+const HOLE = 0.94;
+
+/** Draw the square once: dark corners, a see-through circle and a glowing ring on its edge. */
+function drawHole(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const c = TEXTURE / 2;
+  const circle = () => {
+    ctx.beginPath();
+    ctx.arc(c, c, c * HOLE, 0, Math.PI * 2);
+  };
+  ctx.fillStyle = DARK;
+  ctx.fillRect(0, 0, TEXTURE, TEXTURE);
+  ctx.globalCompositeOperation = 'destination-out';
+  circle();
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  for (const [width, alpha] of [[26, 0.12], [14, 0.25], [5, 0.95]]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = `rgba(251, 146, 60, ${alpha})`;
+    circle();
+    ctx.stroke();
+  }
+}
+
 interface IntroLoaderProps {
-  /** Called when the circle starts opening: mount the hero now so its own entrance plays. */
+  /** Called once the page is fully uncovered. */
   onReveal: () => void;
 }
 
 const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
   const [scope, animate] = useAnimate();
+  const coverRef = useRef<HTMLDivElement>(null);
+  const openingRef = useRef<HTMLDivElement>(null);
+  const holeRef = useRef<HTMLCanvasElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
   const [done, setDone] = useState(false);
 
@@ -39,6 +74,7 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     let cancelled = false;
+    drawHole(holeRef.current!);
 
     (async () => {
       // Letters glide up and come into focus, one after another.
@@ -53,22 +89,44 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
         { y: [-60, 0, -10, 0], scaleX: [0.9, 1.12, 0.97, 1], scaleY: [1.1, 0.88, 1.03, 1], opacity: [0, 1, 1, 1] },
         { duration: 0.8, ease: 'easeOut', times: [0, 0.5, 0.75, 1] }
       );
-      await animate('.mc-dot', { scale: [1, 1.35] }, { duration: 0.35, delay: 0.25, ease: [0.16, 1, 0.3, 1] });
       if (cancelled) return;
 
-      // Open a circle from the dot's centre: a growing transparent hole in the overlay.
-      const r = dotRef.current?.getBoundingClientRect();
-      const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
-      const y = r ? r.top + r.height / 2 : window.innerHeight / 2;
-      scope.current.style.setProperty('--x', `${x}px`);
-      scope.current.style.setProperty('--y', `${y}px`);
+      // Give the scrollbar back now, so the page doesn't shift once the circle has opened.
+      document.body.style.overflow = prevOverflow;
+      const dot = dotRef.current!.getBoundingClientRect();
+      const x = dot.left + dot.width / 2;
+      const y = dot.top + dot.height / 2;
+      // The panels' own size: window.innerWidth would include the scrollbar and leave a gap.
+      const { clientWidth: w, clientHeight: h } = openingRef.current!;
+      // Half the square's side when the hole is the dot, and when it has left the screen.
+      const from = dot.width / 2 / HOLE;
+      const to = (Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) + 30) / HOLE;
+
+      // Speeds up gently and never slows down before it has left the screen.
+      const timing: KeyframeAnimationOptions = { duration: OPEN_MS, easing: 'cubic-bezier(0.12, 0, 0.39, 0)', fill: 'both' };
+      const [square, fill, top, bottom, left, right] = Array.from(openingRef.current!.querySelectorAll<HTMLElement>('[data-piece]'));
+      const scaled = (half: number) => `translate(${x - TEXTURE / 2}px, ${y - TEXTURE / 2}px) scale(${(half * 2) / TEXTURE})`;
+      const slide = (el: HTMLElement, at: (half: number) => string) =>
+        el.animate([{ transform: at(from) }, { transform: at(to) }], timing);
+      const opening = slide(square, scaled);
+      // Panels overlap the square's dark margin a little, so no hairline shows between them.
+      const lap = (half: number) => half * 0.98;
+      slide(top, (r) => `translate(0px, ${y - h - lap(r)}px)`);
+      slide(bottom, (r) => `translate(0px, ${y + lap(r)}px)`);
+      slide(left, (r) => `translate(${x - w - lap(r)}px, 0px)`);
+      slide(right, (r) => `translate(${x + lap(r)}px, 0px)`);
+      // The orange dot thins out into the page as it grows.
+      fill.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OPEN_MS * 0.5, easing: 'ease-in', fill: 'both' });
+
+      openingRef.current!.style.visibility = 'visible';
+      coverRef.current!.style.visibility = 'hidden';
+      dotRef.current!.style.visibility = 'hidden';
+      animate('.mc-letter, .mc-logo', { opacity: 0 }, { duration: 0.35, ease: 'easeOut' });
+
+      await opening.finished.catch(() => {});
+      if (cancelled) return;
+      setDone(true);
       onReveal();
-      // The name fades; the dot stays and the opening grows out of it, edged by a glowing ring.
-      animate('.mc-letter, .mc-logo', { opacity: 0, filter: 'blur(4px)' }, { duration: 0.45, ease: 'easeOut' });
-      animate('.mc-dot', { opacity: 0 }, { duration: 0.25, delay: 0.15 });
-      animate('.mc-ring', { opacity: [0, 1, 1, 0] }, { duration: 1.2, times: [0, 0.08, 0.7, 1] });
-      await animate(scope.current, { '--r': ['0px', `${Math.hypot(window.innerWidth, window.innerHeight)}px`] }, { duration: 1.2, ease: [0.76, 0, 0.24, 1] });
-      if (!cancelled) setDone(true);
     })();
 
     return () => {
@@ -79,26 +137,26 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (done) document.body.style.overflow = '';
-  }, [done]);
-
   if (done) return null;
 
-  const hole = 'radial-gradient(circle at var(--x) var(--y), transparent var(--r), #000 calc(var(--r) + 1px))';
   return (
-    <div
-      ref={scope}
-      aria-hidden="true"
-      className="fixed inset-0 z-[100] pointer-events-none"
-      style={{ '--r': '0px', '--x': '50%', '--y': '50%' } as React.CSSProperties}
-    >
-    <div
-      className="absolute inset-0 flex items-center justify-center bg-gray-900 pointer-events-auto"
-      style={{ maskImage: hole, WebkitMaskImage: hole }}
-    >
-      {/* Soft warm glow behind the word, same colours as the hero */}
-      <div className="absolute w-[36rem] h-[36rem] rounded-full bg-gradient-to-br from-orange-500/25 via-rose-500/20 to-purple-500/10 blur-3xl" />
+    <div ref={scope} aria-hidden="true" className="fixed inset-0 z-[100] flex items-center justify-center">
+      <div ref={coverRef} className="absolute inset-0" style={{ backgroundColor: DARK }}>
+        {/* Soft warm glow behind the word, same colours as the hero */}
+        <div
+          className="absolute inset-0"
+          style={{ background: 'radial-gradient(circle 420px at center, rgb(190 50 70 / 0.3), rgb(150 45 90 / 0.16) 50%, transparent)' }}
+        />
+      </div>
+      <div ref={openingRef} className="absolute inset-0 overflow-hidden invisible">
+        <div data-piece className="absolute top-0 left-0 will-change-transform" style={{ width: TEXTURE, height: TEXTURE }}>
+          <canvas ref={holeRef} width={TEXTURE} height={TEXTURE} className="absolute inset-0" />
+          <span data-piece className="absolute rounded-full bg-orange-500 will-change-[opacity]" style={{ inset: `${(1 - HOLE) * 50}%` }} />
+        </div>
+        {['top', 'bottom', 'left', 'right'].map((side) => (
+          <div key={side} data-piece className="absolute inset-0 will-change-transform" style={{ backgroundColor: DARK }} />
+        ))}
+      </div>
       <div className="mc-word relative flex items-end gap-3 sm:gap-4">
         <motion.img
           src="/mindcare-mark.png"
@@ -122,18 +180,6 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
           />
         </span>
       </div>
-    </div>
-    {/* Ring on the edge of the opening, centred on the dot */}
-    <div
-      className="mc-ring absolute rounded-full border-[3px] border-orange-400 opacity-0 shadow-[0_0_30px_6px_rgba(251,146,60,0.65),inset_0_0_24px_2px_rgba(251,146,60,0.45)]"
-      style={{
-        left: 'var(--x)',
-        top: 'var(--y)',
-        width: 'calc(var(--r) * 2 + 14px)',
-        height: 'calc(var(--r) * 2 + 14px)',
-        transform: 'translate(-50%, -50%)',
-      }}
-    />
     </div>
   );
 };

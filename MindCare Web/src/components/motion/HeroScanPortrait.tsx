@@ -12,7 +12,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransf
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-const HeroScanPortrait: React.FC<{ delay?: number }> = ({ delay = 1.1 }) => {
+const HeroScanPortrait: React.FC<{ play?: boolean; delay?: number }> = ({ play = true, delay = 1.1 }) => {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false); // sweep finished: pointer now drives the line
@@ -37,6 +37,7 @@ const HeroScanPortrait: React.FC<{ delay?: number }> = ({ delay = 1.1 }) => {
   const glareY = useTransform(my, [0, 1], ['-50%', '0%']);
 
   useEffect(() => {
+    if (!play) return;
     if (reduce) {
       target.jump(50);
       scan.jump(50);
@@ -46,7 +47,7 @@ const HeroScanPortrait: React.FC<{ delay?: number }> = ({ delay = 1.1 }) => {
     const controls = animate(target, 50, { duration: 2.2, delay, ease: [0.65, 0, 0.35, 1] });
     controls.then(() => setReady(true));
     return () => controls.stop();
-  }, [delay, reduce, scan, target]);
+  }, [play, delay, reduce, scan, target]);
 
   const onMove = (e: React.PointerEvent) => {
     if (reduce || e.pointerType !== 'mouse') return;
@@ -75,8 +76,8 @@ const HeroScanPortrait: React.FC<{ delay?: number }> = ({ delay = 1.1 }) => {
       aria-hidden="true"
       className="relative mx-auto h-full aspect-[4/5] max-w-full"
       style={{ perspective: 1100 }}
-      initial={{ opacity: 0, y: 50, scale: 0.9, }}
-      animate={{ opacity: 1, y: 0, scale: 1, }}
+      initial={{ opacity: 0, y: 50, scale: 0.9 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 1.3, ease: EASE }}
     >
       {/* Warm halo behind the card */}
