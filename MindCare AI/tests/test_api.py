@@ -125,9 +125,50 @@ def test_severe_sleep_deprivation_forces_review_flag(client: TestClient) -> None
     assert any("severe sleep deprivation" in w for w in body["warnings"])
 
 
+@pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
+@pytest.mark.parametrize("name", ["clearly_low_risk", "ambiguous_moderate", "clearly_high_risk"])
+@pytest.mark.parametrize("sleep", [0, 2.9, 3, 4.9])
+def test_sleep_rule_sets_minimum_class(client: TestClient, path: str, name: str, sleep: float) -> None:
+    """Under 3h is High, 3h up to 5h is at least Medium (borderline with High), and a High prediction
+    is untouched. The probabilities stay the model's own."""
+    body = client.post(path, json={**API_PATIENTS[name], "Sleep Hours": sleep}).json()
+    probabilities = body["probabilities"]
+    model_class = max(probabilities, key=probabilities.get)
+    assert model_class == {"clearly_low_risk": "Low", "ambiguous_moderate": "Medium", "clearly_high_risk": "High"}[name]
+    assert body["uncertainty_flag"] is True
+    assert "severe_sleep" in body["review_reasons"]
+    assert body["confidence"] == probabilities[body["predicted_class"]]
+    if model_class == "High":
+        assert body["predicted_class"] == "High"
+        assert body["confidence_label"] == "confident"
+        assert body["borderline_between"] is None
+        return
+    assert body["predicted_class"] == ("High" if sleep < 3 else "Medium")
+    assert body["confidence_label"] == "borderline"
+    assert body["borderline_between"] == (["High", model_class] if sleep < 3 else ["Medium", "High"])
+    assert any("severe sleep safety rule" in reason for reason in body["borderline_reasons"])
+    raised = body["predicted_class"] != model_class
+    assert any(f"The model itself predicted {model_class}" in w for w in body["warnings"]) is raised
+
+
+@pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
+def test_negative_sleep_is_rejected(client: TestClient, path: str) -> None:
+    response = client.post(path, json={**API_PATIENTS["clearly_low_risk"], "Sleep Hours": -0.5})
+    assert response.status_code == 422
+    assert "Sleep Hours=-0.5" in response.json()["detail"]
+
+
+def test_summary_tier_uses_the_raised_class(client: TestClient) -> None:
+    for sleep, shown_class in ((2.9, "High"), (3, "Medium"), (5, "Low")):
+        body = client.post("/patient-summary", json={**API_PATIENTS["clearly_low_risk"], "Sleep Hours": sleep}).json()
+        assert body["estimated_severity_tier"] == estimate_tier(shown_class, body["estimated_stress_level"])["tier"]
+
+
 def test_sleep_at_cutoff_does_not_force_flag(client: TestClient) -> None:
-    patient = {**API_PATIENTS["clearly_low_risk"], "Sleep Hours": 4.0}
+    patient = {**API_PATIENTS["clearly_low_risk"], "Sleep Hours": 5.0}
     body = client.post("/predict", json=patient).json()
+    assert body["predicted_class"] == "Low"
+    assert body["confidence_label"] == "confident"
     assert body["uncertainty_flag"] is False
     assert body["review_reasons"] == []
     assert not any("severe sleep deprivation" in w for w in body["warnings"])

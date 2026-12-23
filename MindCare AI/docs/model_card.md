@@ -767,6 +767,11 @@ coin-flip, so the reviewing psychologist knows where their own judgement matters
 > pending psychologist/supervisor sign-off. All flag-coverage figures in this section are for the
 > P(High) rule alone. See limitation 15.
 >
+> **Changed 2026-12-23: the cutoff is now 5 hours, and the rule also sets the class.** Sleep Hours
+> below 3 gives High. From 3 up to (not including) 5, the result is at least Medium, borderline with
+> High. A High prediction is untouched, and the model's probabilities are never changed. Both cutoffs
+> (3 and 5) are provisional, pending psychologist/supervisor sign-off.
+>
 > **Added 2026-11-10: a heart rate below 40 or above 130 bpm, or a breathing rate below 8 or above
 > 30 per minute, also forces the review flag** (`"abnormal_vital_signs"`), with a warning
 > suggesting medical follow-up. Provisional cutoffs; see limitation 16.
@@ -998,9 +1003,12 @@ Not yet done for the 5-class Severity target beyond what's already in `reports/f
       lower values are treated like 2.3 hours.
     - In this dataset (very likely synthetic), High is driven by other features.
 
-    Since 2026-11-09 the API forces the review flag for Sleep Hours < 4
-    (`review_reasons: ["severe_sleep"]`) and adds a warning; the prediction itself is unchanged.
-    **The 4-hour cutoff is provisional** and needs psychologist/supervisor sign-off. The other
+    From 2026-11-09 the API forced the review flag for Sleep Hours < 4
+    (`review_reasons: ["severe_sleep"]`) and added a warning, leaving the prediction unchanged. Since
+    2026-12-23 it does this below 5 hours and also sets the class: High below 3 hours, at least Medium
+    from 3 up to 5. This is a safety rule, not a model improvement: the probabilities are unchanged,
+    and reported model metrics do not include it.
+    **The 3-hour and 5-hour cutoffs are provisional** and need psychologist/supervisor sign-off. The other
     numeric inputs were checked on 2026-11-10 and show the same blind spot; see limitation 16.
 16. **Heart rate and breathing rate barely affect the model, even at dangerous values, and inputs
     stop having any effect outside their training range** (`reports/extremes_sweep_11feature_v2.md`).

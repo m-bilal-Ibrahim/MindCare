@@ -67,7 +67,7 @@ Stress Level is collected as the four PSS-4 questionnaire answers instead of a r
 | JSON key | Type | Valid values |
 |---|---|---|
 | `Age` | integer | **18–49 supported** (0–120 accepted by the schema; anything outside 18–49 is rejected — see "Supported age range" below) |
-| `Sleep Hours` | number | — |
+| `Sleep Hours` | number | 0–24 (a negative value is rejected; below 5 triggers the severe-sleep rule, see `predicted_class`) |
 | `Physical Activity (hrs/week)` | number | — |
 | `cups_of_coffee` | integer | 0–20 |
 | `cups_of_tea` | integer | 0–20 |
@@ -236,10 +236,15 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
 ```
 
 - `predicted_class`: one of `"Low"`, `"Medium"`, `"High"` — the model's top prediction.
+  **Exception, the severe-sleep safety rule (2026-12-23):** Sleep Hours below 3 always gives
+  `"High"`, and from 3 up to (not including) 5 a Low is raised to `"Medium"`. The rule never lowers a
+  class. `probabilities` stay the model's own, so they can disagree with `predicted_class`; `warnings`
+  then says what the model itself predicted. Both cutoffs are provisional, pending
+  psychologist/supervisor sign-off.
 - `probabilities`: full 3-class probability distribution, keys always `Low`/`Medium`/`High`,
   values sum to 1.0.
 - `uncertainty_flag`: `true` if `probabilities.High >= 0.025` **or** a safety rule outside the
-  model fires: Sleep Hours below 4, heart rate below 40 or above 130 bpm, or breathing rate below 8
+  model fires: Sleep Hours below 5, heart rate below 40 or above 130 bpm, or breathing rate below 8
   or above 30 per minute (see `review_reasons`) — the priority-review rule
   (`HIGH_PROBA_THRESHOLD` in `src/api/main.py`). It was 0.10 for the earlier Random Forest.
   XGBoost's probabilities are better calibrated, so it uses 0.025: the level at which it catches
@@ -247,7 +252,7 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
   **"recommend priority review"**, not "reject this prediction" — every prediction should go through
   psychologist review regardless of this flag; it only reprioritizes attention.
 - `review_reasons`: why the flag is set: `"model_p_high"` (P(High) ≥ 0.025) and/or
-  `"severe_sleep"` (Sleep Hours < 4) and/or `"abnormal_vital_signs"` (heart rate < 40 or > 130 bpm,
+  `"severe_sleep"` (Sleep Hours < 5) and/or `"abnormal_vital_signs"` (heart rate < 40 or > 130 bpm,
   or breathing < 8 or > 30 per minute; its warning also suggests medical follow-up). Empty when
   not flagged. Show the reason from this field, not from warning text.
 - `warnings`: list of human-readable strings. Each is either a field that was valid but outside
@@ -261,24 +266,28 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
   from the 4 PSS answers (see "Stress Level: PSS-4 answers" above). Remember that the PSS-to-1–10
   mapping is this project's own unvalidated convention; display it as "the value the model
   used", not as a clinical stress score.
-- `confidence`: the largest of the three probabilities.
+- `confidence`: the model's probability for `predicted_class`. This is the largest of the three unless
+  the severe-sleep rule set the class; then it can be very low, because the model did not choose it.
 - `confidence_label`: `"confident"` or `"borderline"` (added 2026-10-02). **It changes no prediction
   and does not make the model more accurate**; it tells the reviewing psychologist which predictions
   the model itself is unsure about. A prediction is `"confident"` only if `confidence` is at least
   0.70 **and** it is not a flagged non-High prediction (P(High) ≥ 0.025, i.e. `"model_p_high"` in
-  `review_reasons`, while `predicted_class` is Low or Medium). The safety rules (severe sleep,
-  abnormal vital signs) do **not** affect this label: a flag from them says nothing about whether
-  the model is unsure. Evidence
+  `review_reasons`, while `predicted_class` is Low or Medium). The severe-sleep rule
+  makes every result the model itself put at Low or Medium `"borderline"`. The abnormal-vital-signs
+  rule does **not** affect this label: its flag says nothing about whether the model is unsure. Evidence
   ([`reports/confidence_label_11feature_v2.md`](../reports/confidence_label_11feature_v2.md),
   out-of-fold over the 9,350 train + validation rows): 56.2% of predictions are confident and 85.8%
   of those are correct; borderline predictions are 70.2% correct. **"Confident" means the model is
   sure of its top class, not that the patient is safe**: 33 of 968 High patients were still shown as
   a confident Low or Medium. Every prediction needs psychologist review regardless.
-- `borderline_reasons`: empty when confident. Otherwise one or both of `"top probability below 0.70"`
-  and `"flagged as possibly High while predicting a lower class"`.
+- `borderline_reasons`: empty when confident. Otherwise one or more of `"top probability below 0.70"`,
+  `"flagged as possibly High while predicting a lower class"`, and, from the severe-sleep rule,
+  `"severe sleep safety rule: treated as at least Medium"` or `"severe sleep safety rule: treated as High"`.
 - `borderline_between`: `null` when confident. Otherwise the classes the prediction is unsure
   between: its two most likely classes when the top probability is low, plus `"High"` when it is
   flagged as possibly High. Example: `["Medium", "Low"]`, `["Medium", "High"]`.
+  When the severe-sleep rule set the class: `["Medium", "High"]` from 3 up to 5 hours, and `"High"`
+  plus the model's own class below 3 hours (e.g. `["High", "Low"]`).
 - `model_version`: which model files answered, e.g. `"11feature_v2_xgb-18087e13"`. The suffix
   comes from the files themselves, so it changes whenever they do. Store it with any saved
   prediction. It does not cover the review threshold or the safety rules.
@@ -395,7 +404,7 @@ access logs as query parameters.
 | Field | Meaning |
 |---|---|
 | `caveat` | The fixed caveat above. Always present. |
-| `predicted_class`, `probabilities`, `uncertainty_flag`, `review_reasons`, `warnings`, `estimated_caffeine_mg`, `estimated_stress_level`, `confidence`, `confidence_label`, `borderline_reasons`, `borderline_between`, `model_version` | Identical to `/predict` for identical input. `predicted_class` is the **model's actual prediction**. |
+| `predicted_class`, `probabilities`, `uncertainty_flag`, `review_reasons`, `warnings`, `estimated_caffeine_mg`, `estimated_stress_level`, `confidence`, `confidence_label`, `borderline_reasons`, `borderline_between`, `model_version` | Identical to `/predict` for identical input. `predicted_class` is the **model's actual prediction**, unless the severe-sleep rule raised it; the tier and bundle then follow the raised class. |
 | `estimated_severity_tier` | One of `Minimal (1-2)`, `Mild (3-4)`, `Moderate (5-6)`, `High (7-8)`, `Severe (9-10)`. **An estimate, not a model prediction** (see below). |
 | `severity_tier_basis` | How the tier was chosen: `method`, `share_of_matching_patients` (how often this tier was right for dataset patients with the same predicted level and stress level; `null` if there were none) and `matching_patients`. |
 | `recommendation_bundle` | `exercises`, `sleep_schedule`, `nutrition`: the dataset's fixed template text for the estimated tier, with the patient's Sleep Hours, caffeine (over/under 200 mg), alcohol (0 or not) and protein (by Gender) filled in. |

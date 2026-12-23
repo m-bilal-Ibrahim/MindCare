@@ -24,6 +24,8 @@ CONFIDENCE_THRESHOLD = 0.70
 
 REASON_LOW_CONFIDENCE = f"top probability below {CONFIDENCE_THRESHOLD:.2f}"
 REASON_POSSIBLE_HIGH = "flagged as possibly High while predicting a lower class"
+REASON_SLEEP_AT_LEAST_MEDIUM = "severe sleep safety rule: treated as at least Medium"
+REASON_SLEEP_HIGH = "severe sleep safety rule: treated as High"
 
 
 def confidence_label(probabilities: dict[str, float], predicted_class: str, review_flag: bool) -> dict:
@@ -48,4 +50,19 @@ def confidence_label(probabilities: dict[str, float], predicted_class: str, revi
         "borderline_reasons": reasons,
         # The classes the prediction is unsure between; None when confident.
         "borderline_between": between if reasons else None,
+    }
+
+
+def apply_sleep_rule(fields: dict, probabilities: dict[str, float], model_class: str, shown_class: str) -> dict:
+    """Adjust confidence_label()'s fields when the severe-sleep safety rule (src/api/main.py) sets the
+    class of a Low or Medium prediction: always borderline, and `confidence` is the model's own
+    probability for the class shown, never a made-up number."""
+    raised_to_high = shown_class == "High"
+    return {
+        "confidence": float(probabilities[shown_class]),
+        "confidence_label": "borderline",
+        "borderline_reasons": fields["borderline_reasons"]
+        + [REASON_SLEEP_HIGH if raised_to_high else REASON_SLEEP_AT_LEAST_MEDIUM],
+        # Raised to High: the rule's High against what the model said. Otherwise Medium, bordering High.
+        "borderline_between": ["High", model_class] if raised_to_high else ["Medium", "High"],
     }

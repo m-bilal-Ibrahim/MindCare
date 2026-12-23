@@ -234,7 +234,7 @@ document.getElementById('predict-form').addEventListener('submit', async (event)
     // Plain-words label for each review_reasons code; an unknown future code is shown as-is.
     const REASON_LABELS = {
       model_p_high: 'the model sees a meaningful chance of High (P(High) ≥ 0.025)',
-      severe_sleep: 'sleep under 4 hours (safety rule)',
+      severe_sleep: 'sleep under 5 hours (safety rule)',
       abnormal_vital_signs: 'abnormal heart or breathing rate (safety rule) — consider medical follow-up',
     };
     const reasons = (data.review_reasons || []).map(code => esc(REASON_LABELS[code] || code));
