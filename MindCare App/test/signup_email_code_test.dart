@@ -7,8 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
+import 'package:mindcare_mobile/core/services/api_client.dart';
 import 'package:mindcare_mobile/core/services/auth_api.dart';
+import 'package:mindcare_mobile/core/services/profile_api.dart';
 import 'package:mindcare_mobile/providers/onboarding_provider.dart';
+import 'package:mindcare_mobile/providers/profile_provider.dart';
 import 'package:mindcare_mobile/providers/user_session_provider.dart';
 import 'package:mindcare_mobile/screens/onboarding/feeling_checkin_screen.dart';
 import 'package:mindcare_mobile/screens/onboarding/sign_up_screen.dart';
@@ -19,6 +22,17 @@ http.Response _json(Object body, [int status = 200]) =>
 String _jwt() {
   String part(Map<String, dynamic> m) => base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
   return '${part({'alg': 'HS256'})}.${part({'role': 'patient'})}.sig';
+}
+
+class _Tokens implements TokenStore {
+  @override
+  Future<String?> access() async => 'access';
+  @override
+  Future<String?> refresh() async => 'refresh';
+  @override
+  Future<void> save({required String access, String? refresh}) async {}
+  @override
+  Future<void> clear() async {}
 }
 
 /// Fake backend for the email-code contract (MindCare Web/docs/signup-email-code-api-contract.md).
@@ -76,6 +90,7 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => OnboardingProvider()),
         ChangeNotifierProvider(create: (_) => UserSessionProvider()),
+        ChangeNotifierProvider(create: (_) => ProfileProvider(ProfileApi(ApiClient(client: backend.client, tokens: _Tokens())))),
       ],
       child: const MaterialApp(home: SignUpScreen()),
     ));
@@ -107,7 +122,9 @@ void main() {
 
     expect(backend.bodies['/accounts/register/email-code/verify/'], {'email': 'ayesha@example.com', 'code': '123456'});
     expect(backend.bodies['/accounts/register/']!['email_code'], '123456');
-    expect(backend.calls.last, '/accounts/login/');
+    // Signed in, then the gender picked here goes to the profile.
+    expect(backend.calls.sublist(backend.calls.length - 2), ['/accounts/login/', '/patients/me/']);
+    expect(backend.bodies['/patients/me/'], {'gender': 'female'});
     expect(find.byType(FeelingCheckinScreen), findsOneWidget);
   });
 

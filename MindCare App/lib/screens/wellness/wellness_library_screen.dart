@@ -9,6 +9,7 @@ import '../../main.dart';
 import '../../models/wellness_data.dart';
 import '../../providers/motivation_provider.dart' show Loadable;
 import '../../providers/wellness_provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
 import 'wellness_detail_screen.dart';
 
@@ -202,11 +203,12 @@ class _WellnessLibraryScreenState extends State<WellnessLibraryScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(widget.savedOnly ? 'What you kept.' : 'Small things that help.', style: AppTextStyles.heading(size: 28)),
-              const SizedBox(height: 6),
-              Text(
-                widget.savedOnly ? 'Only you can see what you save.' : 'Reading, breathing and gentle routines.',
-                style: AppTextStyles.body(),
+              Reveal(
+                child: WellnessBand(
+                  title: widget.savedOnly ? 'What you kept.' : 'Small things that help.',
+                  subtitle: widget.savedOnly ? 'Only you can see what you save.' : 'Reading, breathing and gentle routines.',
+                  saved: widget.savedOnly,
+                ),
               ),
               if (!widget.savedOnly) ...[
                 const SizedBox(height: 18),
@@ -265,12 +267,19 @@ class _WellnessLibraryScreenState extends State<WellnessLibraryScreen> {
                 const SizedBox(height: 14),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none, // room for the pills' hover lift
                   child: Row(
                     children: [
                       WellnessPill(label: 'All', selected: f.category == null, onTap: () => _apply(_with(category: null))),
                       for (final c in WellnessCategory.values) ...[
                         const SizedBox(width: 8),
-                        WellnessPill(label: c.label, selected: f.category == c, onTap: () => _apply(_with(category: c))),
+                        WellnessPill(
+                          label: c.label,
+                          icon: wellnessCategoryIcon(c),
+                          color: wellnessColor(c),
+                          selected: f.category == c,
+                          onTap: () => _apply(_with(category: c)),
+                        ),
                       ],
                     ],
                   ),
@@ -323,10 +332,14 @@ class _WellnessLibraryScreenState extends State<WellnessLibraryScreen> {
       ];
     }
     return [
-      for (final item in items)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: WellnessCard(item: item, saved: p.isFavourite(item), onTap: () => _open(item), onFavourite: () => _toggle(item)),
+      for (final (i, item) in items.indexed)
+        Reveal(
+          key: ValueKey(item.id), // a new filter result cascades in again
+          index: i < 6 ? i : 0,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: WellnessCard(item: item, saved: p.isFavourite(item), onTap: () => _open(item), onFavourite: () => _toggle(item)),
+          ),
         ),
       if (!widget.savedOnly && p.loadingMore) const WellnessListSkeleton(count: 1),
       if (!widget.savedOnly && p.disclaimer != null)

@@ -6,7 +6,6 @@ import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/common/sos_button.dart';
 import '../../widgets/common/step_progress_bar.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/onboarding/mood_card.dart';
@@ -40,13 +39,7 @@ class FeelingCheckinScreen extends StatelessWidget {
         stops: const [0, 0.35, 1],
       ),
     ),
-    child: Row(
-      children: [
-        Expanded(child: button),
-        const SizedBox(width: 12),
-        const SosButton(),
-      ],
-    ),
+    child: button,
   );
 
   @override

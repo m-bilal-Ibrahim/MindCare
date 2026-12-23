@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../models/breathing_data.dart';
 import '../../widgets/care/breathing_circle_animation.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/motion/motion.dart';
 
 class BreathingPlayerScreen extends StatefulWidget {
   const BreathingPlayerScreen({super.key, required this.pattern});
@@ -17,7 +23,7 @@ class _BreathingPlayerScreenState extends State<BreathingPlayerScreen> {
   Timer? _timer;
   bool _isPaused = false;
   bool _isComplete = false;
-  String _phaseLabel = 'Breathe in';
+  BreathPhase _phase = BreathPhase.inhale;
 
   @override
   void initState() {
@@ -55,84 +61,154 @@ class _BreathingPlayerScreenState extends State<BreathingPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final color = _isComplete ? AppColors.moodHopeful : _phase.color;
     return Scaffold(
-      backgroundColor: const Color(0xFF16241F),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: _isComplete ? _buildComplete(context) : _buildActive(),
+      // The app's cream, washed with the colour of the current breath.
+      body: AnimatedContainer(
+        duration: const Duration(milliseconds: 1400),
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.background, Color.lerp(AppColors.background, color, 0.2)!, Color.lerp(AppColors.background, color, 0.42)!],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 600),
+              switchInCurve: Motion.easeOut,
+              child: _isComplete ? _buildComplete(context) : _buildActive(),
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildActive() {
-    return Column(
-      children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.close, color: Colors.white70),
-            ),
-            Expanded(
-              child: Text(
-                widget.pattern.title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, letterSpacing: 1, fontSize: 12, fontWeight: FontWeight.w600),
+    final total = widget.pattern.totalSeconds;
+    final label = _isPaused ? 'Paused' : _phase.label;
+    return LayoutBuilder(
+      key: const ValueKey('active'),
+      builder: (context, box) => Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close, color: AppColors.textDark),
+              ),
+              Expanded(
+                child: Text(widget.pattern.title.toUpperCase(), textAlign: TextAlign.center, style: AppTextStyles.label()),
+              ),
+              const SizedBox(width: 48),
+            ],
+          ),
+          const Spacer(),
+          Reveal(
+            child: AnimatedOpacity(
+              opacity: _isPaused ? 0.6 : 1,
+              duration: const Duration(milliseconds: 300),
+              child: BreathingCircleAnimation(
+                pattern: widget.pattern,
+                isPaused: _isPaused,
+                size: math.min(310, math.min(box.maxWidth, box.maxHeight * 0.46)),
+                onPhaseChanged: (phase) => setState(() => _phase = phase),
               ),
             ),
-            const SizedBox(width: 48),
-          ],
-        ),
-        const Spacer(),
-        BreathingCircleAnimation(
-          pattern: widget.pattern,
-          isPaused: _isPaused,
-          onPhaseChanged: (phase) => setState(() => _phaseLabel = phase),
-        ),
-        const SizedBox(height: 40),
-        Text(_phaseLabel, style: const TextStyle(color: Colors.white, fontSize: 24, fontFamily: 'serif')),
-        const SizedBox(height: 12),
-        Text(widget.pattern.subtitle, style: const TextStyle(color: Colors.white54, fontSize: 13)),
-        const Spacer(),
-        Text(_formattedTime, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 24),
-        GestureDetector(
-          onTap: () => setState(() => _isPaused = !_isPaused),
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: Colors.white.withOpacity(0.12), shape: BoxShape.circle),
-            child: Icon(_isPaused ? Icons.play_arrow : Icons.pause, color: Colors.white, size: 28),
           ),
-        ),
-        const SizedBox(height: 40),
-      ],
+          const SizedBox(height: 28),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 500),
+            reverseDuration: Duration.zero, // the old word must not show through the new one
+            switchInCurve: Motion.easeOut,
+            transitionBuilder: (child, a) => FadeTransition(
+              opacity: a,
+              child: SlideTransition(position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a), child: child),
+            ),
+            child: Text(label, key: ValueKey('$label-${_phase.name}'), style: AppTextStyles.heading(size: 30)),
+          ),
+          const SizedBox(height: 8),
+          Text(widget.pattern.subtitle, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13, color: AppColors.textDark)),
+          const Spacer(),
+          Text(_formattedTime, style: AppTextStyles.body(size: 18, color: AppColors.textDark, weight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          Semantics(
+            button: true,
+            label: _isPaused ? 'Resume' : 'Pause',
+            child: PressScale(
+              radius: 40,
+              tint: _phase.color,
+              onTap: () => setState(() => _isPaused = !_isPaused),
+              child: SizedBox.square(
+                dimension: 76,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // How much of the session is done.
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(end: total == 0 ? 0 : 1 - _remainingSeconds / total),
+                      duration: const Duration(seconds: 1),
+                      builder: (_, v, __) => SizedBox.square(
+                        dimension: 72,
+                        child: CircularProgressIndicator(value: v, strokeWidth: 4, color: AppColors.primaryDark, backgroundColor: Colors.white.withValues(alpha: 0.7)),
+                      ),
+                    ),
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: const BoxDecoration(color: AppColors.primaryDark, shape: BoxShape.circle),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                        child: Icon(_isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, key: ValueKey(_isPaused), color: Colors.white, size: 30),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+        ],
+      ),
     );
   }
 
   Widget _buildComplete(BuildContext context) {
+    final minutes = widget.pattern.totalSeconds ~/ 60;
     return Column(
+      key: const ValueKey('complete'),
       mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 90,
-          height: 90,
-          decoration: const BoxDecoration(color: Color(0xFF5C8B78), shape: BoxShape.circle),
-          child: const Icon(Icons.check, color: Colors.white, size: 40),
+      children: cascade([
+        RippleRings(
+          color: AppColors.moodHopeful,
+          size: 190,
+          child: Container(
+            width: 104,
+            height: 104,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.moodHopeful, AppColors.progressActive]),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.check_rounded, color: Colors.white, size: 52),
+          ),
         ),
         const SizedBox(height: 28),
-        const Text('Well done.', style: TextStyle(color: Colors.white, fontSize: 28, fontFamily: 'serif')),
+        Text('Well done.', style: AppTextStyles.heading(size: 32)),
         const SizedBox(height: 10),
         Text(
-          'You just spent ${widget.pattern.totalSeconds ~/ 60} minutes settling your body.',
+          minutes < 1 ? 'You just took a moment to settle your body.' : 'You just spent $minutes ${minutes == 1 ? 'minute' : 'minutes'} settling your body.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white60, fontSize: 14),
+          style: AppTextStyles.body(color: AppColors.textDark),
         ),
         const SizedBox(height: 40),
         PrimaryButton(label: 'Done', icon: null, onPressed: () => Navigator.of(context).maybePop()),
-      ],
+      ], step: 120),
     );
   }
 }

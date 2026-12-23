@@ -5,7 +5,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/common/sos_button.dart';
 import '../../widgets/common/step_progress_bar.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/onboarding/selectable_chip.dart';
@@ -59,13 +58,7 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
         stops: const [0, 0.35, 1],
       ),
     ),
-    child: Row(
-      children: [
-        Expanded(child: button),
-        const SizedBox(width: 12),
-        const SosButton(),
-      ],
-    ),
+    child: button,
   );
 
   @override

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_colors.dart';
 
 class _NavItem {
-  const _NavItem(this.icon, this.label);
+  const _NavItem(this.icon, this.selectedIcon, this.label);
   final IconData icon;
+  final IconData selectedIcon;
   final String label;
 }
 
@@ -14,53 +16,88 @@ class BottomNavBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   static const _items = [
-    _NavItem(Icons.home_outlined, 'Home'),
-    _NavItem(Icons.terrain_outlined, 'Care'),
-    _NavItem(Icons.monitor_heart_outlined, 'Pulse'),
-    _NavItem(Icons.groups_outlined, 'Circles'),
-    _NavItem(Icons.person_outline, 'Me'),
+    _NavItem(Icons.home_outlined, Icons.home, 'Home'),
+    _NavItem(Icons.terrain_outlined, Icons.terrain, 'Care'),
+    _NavItem(Icons.monitor_heart_outlined, Icons.monitor_heart, 'Pulse'),
+    _NavItem(Icons.groups_outlined, Icons.groups, 'Circles'),
+    _NavItem(Icons.person_outline, Icons.person, 'Me'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.only(top: 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 54,
-          child: Row(
-            children: List.generate(_items.length, (index) {
-              final item = _items[index];
-              final selected = index == currentIndex;
-              final color = selected ? AppColors.textDark : AppColors.textMuted;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onTap(index),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(item.icon, color: color, size: 23),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.label,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 11,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
+    return Material(
+      color: Colors.white,
+      child: Container(
+        padding: const EdgeInsets.only(top: 8),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border, width: 1))),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                for (final (i, item) in _items.indexed) Expanded(child: _Tab(item: item, selected: i == currentIndex, onTap: () => onTap(i))),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The selected tab's icon pops into a green pill; hovering previews it.
+class _Tab extends StatefulWidget {
+  const _Tab({required this.item, required this.selected, required this.onTap});
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    const quick = Duration(milliseconds: 280);
+    return InkWell(
+      onTap: widget.onTap,
+      onHover: (v) => setState(() => _hover = v),
+      hoverColor: Colors.transparent,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            duration: quick,
+            curve: Curves.easeOutCubic,
+            width: selected ? 50 : 36,
+            height: 30,
+            decoration: BoxDecoration(
+              color: selected ? AppColors.progressActive : AppColors.progressActive.withValues(alpha: _hover ? 0.12 : 0),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: AnimatedScale(
+              scale: selected || _hover ? 1.08 : 1,
+              duration: quick,
+              curve: Curves.easeOutBack,
+              child: Icon(selected ? widget.item.selectedIcon : widget.item.icon, color: selected ? Colors.white : AppColors.textMuted, size: 21),
+            ),
+          ),
+          const SizedBox(height: 3),
+          AnimatedDefaultTextStyle(
+            duration: quick,
+            style: DefaultTextStyle.of(context).style.copyWith(
+              color: selected ? AppColors.textDark : AppColors.textMuted,
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+            child: Text(widget.item.label),
+          ),
+        ],
       ),
     );
   }

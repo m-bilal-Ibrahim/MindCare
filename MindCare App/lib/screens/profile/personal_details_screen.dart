@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/country_rules.dart';
 import '../../core/utils/validators.dart';
 import '../../models/profile_data.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/profile_widgets.dart';
 
 /// View and edit patients/me: photo, date of birth, gender, phone, country,
@@ -31,6 +33,9 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
   Gender? _gender;
   RefItem? _country;
   RefItem? _language;
+
+  /// [_language] was filled in from the country, not picked by the patient.
+  bool _languageSuggested = false;
 
   List<RefItem> _countries = const [];
   List<RefItem> _languages = const [];
@@ -82,12 +87,35 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
     super.dispose();
   }
 
-  String? _phoneError() => _serverErrors['phone_number'] ?? (_touched.contains('phone') ? Validators.phoneNumber(_phone.text) : null);
+  /// Fits the phone rule and the chosen country (Pakistan → a +92 number).
+  String? _phoneProblem() => CountryRules.phoneError(_phone.text, country: _country?.code, countryName: _country?.name);
+
+  String? _phoneError() => _serverErrors['phone_number'] ?? (_touched.contains('phone') ? _phoneProblem() : null);
   String? _cityError() => _serverErrors['city'] ?? (_touched.contains('city') ? Validators.personName(_city.text, label: 'City') : null);
   String? _dobError() => _serverErrors['date_of_birth'] ?? Validators.dateOfBirth(_dob);
 
   bool get _valid =>
-      Validators.phoneNumber(_phone.text) == null && Validators.personName(_city.text, label: 'City') == null && Validators.dateOfBirth(_dob) == null;
+      _phoneProblem() == null && Validators.personName(_city.text, label: 'City') == null && Validators.dateOfBirth(_dob) == null;
+
+  /// A new country clears the city, re-checks the phone number, and suggests
+  /// its language unless the patient already chose one themselves.
+  void _onCountry(RefItem? c) {
+    if (c == null || c.code == _country?.code) return;
+    setState(() {
+      _city.clear();
+      _country = c;
+      if (_phone.text.trim().isNotEmpty) _touched.add('phone');
+      if (_language == null || _languageSuggested) {
+        final code = CountryRules.language(c.code);
+        final match = _languages.where((l) => l.code == code);
+        _language = match.isEmpty ? null : match.first;
+        _languageSuggested = _language != null;
+      }
+      _serverErrors = Map.of(_serverErrors)
+        ..remove('country')
+        ..remove('phone_number');
+    });
+  }
 
   Map<String, dynamic> _changes(PatientProfile p) {
     String ymd(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -111,8 +139,8 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
     final error = await context.read<ProfileProvider>().update(changes);
     if (!mounted) return;
     if (error == null) {
-      setState(() => _serverErrors = const {});
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your details are saved.')));
+      Navigator.of(context).maybePop();
     } else {
       setState(() => _serverErrors = error.fieldErrors);
       if (error.fieldErrors.isEmpty || error.isSessionExpired) {
@@ -218,7 +246,7 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
             else if (p == null)
               const ProfileFormSkeleton()
             else
-              ..._form(context, provider, p),
+              ...cascade(_form(context, provider, p), step: 35),
           ],
         ),
       ),
@@ -232,13 +260,28 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
     return [
       Center(
         child: ProfilePhoto(
-          name: p.fullName,
           photoUrl: p.photoUrl,
-          size: 96,
+          gender: _gender,
+          size: 112,
           busy: provider.saving,
           onTap: () => _changePhoto(p.photoUrl != null),
         ),
       ),
+      const SizedBox(height: 6),
+      Center(
+        child: TextButton.icon(
+          onPressed: provider.saving ? null : () => _changePhoto(p.photoUrl != null),
+          icon: const Icon(Icons.add_a_photo_outlined, size: 17, color: AppColors.progressActive),
+          label: Text(
+            p.photoUrl == null ? 'Add profile photo' : 'Change photo',
+            style: const TextStyle(color: AppColors.progressActive, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+      if (p.photoUrl == null)
+        Center(
+          child: Text('Until then, this character stands in for you.', textAlign: TextAlign.center, style: AppTextStyles.body(size: 12)),
+        ),
       const SizedBox(height: 10),
       Center(child: Text(p.fullName, style: AppTextStyles.heading(size: 22))),
       const SizedBox(height: 2),
@@ -272,18 +315,6 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
       ),
       if (_serverErrors['gender'] != null) FieldError(_serverErrors['gender']!),
       const SizedBox(height: 18),
-      const FieldLabel('PHONE NUMBER'),
-      TextField(
-        controller: _phone,
-        keyboardType: TextInputType.phone,
-        autofillHints: const [AutofillHints.telephoneNumber],
-        onChanged: (_) => setState(() {
-          _touched.add('phone');
-          _serverErrors = Map.of(_serverErrors)..remove('phone_number');
-        }),
-        decoration: profileInputDecoration('03001234567 or +923001234567', error: _phoneError()),
-      ),
-      const SizedBox(height: 18),
       const FieldLabel('COUNTRY'),
       DropdownField<RefItem>(
         value: _country,
@@ -291,11 +322,7 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
         labelOf: (c) => c.name,
         hint: _countries.isEmpty ? (_listsError ?? 'Loading countries…') : 'Choose your country',
         error: _serverErrors['country'],
-        onChanged: (c) => setState(() {
-          if (c?.code != _country?.code) _city.clear();
-          _country = c;
-          _serverErrors = Map.of(_serverErrors)..remove('country');
-        }),
+        onChanged: _onCountry,
       ),
       const SizedBox(height: 18),
       const FieldLabel('CITY'),
@@ -310,6 +337,18 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
         search: (country, q) => provider.cities(country, q),
       ),
       const SizedBox(height: 18),
+      const FieldLabel('PHONE NUMBER'),
+      TextField(
+        controller: _phone,
+        keyboardType: TextInputType.phone,
+        autofillHints: const [AutofillHints.telephoneNumber],
+        onChanged: (_) => setState(() {
+          _touched.add('phone');
+          _serverErrors = Map.of(_serverErrors)..remove('phone_number');
+        }),
+        decoration: profileInputDecoration(CountryRules.phoneHint(_country?.code), error: _phoneError()),
+      ),
+      const SizedBox(height: 18),
       const FieldLabel('PREFERRED LANGUAGE'),
       DropdownField<RefItem>(
         value: _language,
@@ -319,9 +358,11 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
         error: _serverErrors['preferred_language'],
         onChanged: (l) => setState(() {
           _language = l;
+          _languageSuggested = false;
           _serverErrors = Map.of(_serverErrors)..remove('preferred_language');
         }),
       ),
+      if (_languageSuggested && _country != null) FieldHint('Suggested for ${_country!.name}. You can choose any language you speak.'),
       if (_listsError != null) ...[
         const SizedBox(height: 6),
         TextButton(onPressed: _loadLists, child: const Text('Reload lists')),
