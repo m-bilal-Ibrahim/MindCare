@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../models/profile_data.dart';
 import '../common/skeleton.dart';
+import '../motion/motion.dart';
+import 'character_avatar.dart';
 
 /// Back button and a small centred caption.
 class ProfileTopBar extends StatelessWidget {
@@ -128,10 +131,11 @@ class ChoicePill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(
+      child: PressScale(
         onTap: onTap,
+        radius: 22,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 220),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: selected ? AppColors.chipSelected : Colors.white,
@@ -174,30 +178,19 @@ class DropdownField<T> extends StatelessWidget {
   }
 }
 
-/// Round profile photo with initials when there's none. [busy] shimmers it
-/// while an upload is in progress.
+/// Round profile photo, or an animated character matching [gender] when
+/// there's none. [busy] shimmers it while an upload is in progress.
 class ProfilePhoto extends StatelessWidget {
-  const ProfilePhoto({super.key, required this.name, required this.photoUrl, this.size = 68, this.onTap, this.busy = false});
-  final String name;
+  const ProfilePhoto({super.key, required this.photoUrl, required this.gender, this.size = 68, this.onTap, this.busy = false});
   final String? photoUrl;
+  final Gender? gender;
   final double size;
   final VoidCallback? onTap;
   final bool busy;
 
-  String get _initials {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first[0].toUpperCase();
-    return (parts.first[0] + parts.last[0]).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final fallback = Container(
-      color: const Color(0xFFE5382B),
-      alignment: Alignment.center,
-      child: Text(_initials, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.3)),
-    );
+    final fallback = CharacterAvatar(gender: gender, size: size);
     Widget photo = ClipOval(
       child: SizedBox(
         width: size,

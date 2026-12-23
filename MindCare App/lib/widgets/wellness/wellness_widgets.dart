@@ -4,16 +4,90 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/wellness_data.dart';
 import '../common/skeleton.dart';
+import '../motion/drift_band.dart';
 import '../motion/motion.dart';
 
 Color wellnessColor(WellnessCategory? c) => switch (c) {
-  WellnessCategory.stressReduction || WellnessCategory.relaxation => AppColors.programBreath,
-  WellnessCategory.exercise || WellnessCategory.yoga => AppColors.programBody,
-  WellnessCategory.mindfulness => AppColors.programThinking,
-  WellnessCategory.sleep => AppColors.infoBoxText,
-  WellnessCategory.nutrition => AppColors.amberSegment,
-  null => AppColors.textMuted,
+  WellnessCategory.stressReduction => const Color(0xFF148A66),
+  WellnessCategory.relaxation => const Color(0xFF1C82A0),
+  WellnessCategory.exercise => const Color(0xFFC2571B),
+  WellnessCategory.yoga => const Color(0xFFC2407A),
+  WellnessCategory.mindfulness => const Color(0xFF6F5BD8),
+  WellnessCategory.sleep => const Color(0xFF3559C7),
+  WellnessCategory.nutrition => const Color(0xFFA66A0A),
+  null => AppColors.progressActive,
 };
+
+IconData wellnessCategoryIcon(WellnessCategory c) => switch (c) {
+  WellnessCategory.stressReduction => Icons.spa_outlined,
+  WellnessCategory.relaxation => Icons.waves,
+  WellnessCategory.exercise => Icons.directions_run,
+  WellnessCategory.yoga => Icons.self_improvement,
+  WellnessCategory.mindfulness => Icons.psychology_outlined,
+  WellnessCategory.sleep => Icons.nightlight_outlined,
+  WellnessCategory.nutrition => Icons.restaurant_outlined,
+};
+
+/// The coloured header of the wellness pages, with the kinds of content
+/// floating beside the title.
+class WellnessBand extends StatelessWidget {
+  const WellnessBand({super.key, required this.title, required this.subtitle, this.saved = false});
+  final String title;
+  final String subtitle;
+  final bool saved;
+
+  @override
+  Widget build(BuildContext context) {
+    final icons = saved ? const [Icons.favorite, Icons.bookmark] : const [Icons.spa, Icons.air, Icons.self_improvement];
+    return DriftBand(
+      colors: saved ? const [Color(0xFF8E3B5E), Color(0xFFC2556B), Color(0xFFE08A5B)] : const [Color(0xFF14604F), Color(0xFF1C82A0), Color(0xFF6F5BD8)],
+      orbs: const [AppColors.moodContent, AppColors.moodHopeful, Color(0xFFF58FB0)],
+      padding: const EdgeInsets.fromLTRB(20, 22, 16, 22),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTextStyles.heading(size: 28).copyWith(color: Colors.white)),
+                const SizedBox(height: 6),
+                Text(subtitle, style: AppTextStyles.body(color: Colors.white.withValues(alpha: 0.88))),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 84,
+            height: 104,
+            child: Stack(
+              children: [
+                for (final (i, icon) in icons.indexed)
+                  Positioned(
+                    left: i.isEven ? 0 : 38,
+                    top: i * 30.0,
+                    child: FloatBob(
+                      distance: 6 + i * 2,
+                      delay: Duration(milliseconds: 350 * i),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+                        ),
+                        child: Icon(icon, color: Colors.white, size: 21),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 IconData wellnessIcon(WellnessKind? k) => switch (k) {
   WellnessKind.article => Icons.menu_book_outlined,
@@ -27,29 +101,40 @@ String wellnessMeta(WellnessItem i) =>
     [i.kind?.label, if (i.durationMinutes > 0) '${i.durationMinutes} min', i.difficulty?.label].whereType<String>().join(' · ');
 
 class WellnessPill extends StatelessWidget {
-  const WellnessPill({super.key, required this.label, required this.selected, required this.onTap});
+  const WellnessPill({super.key, required this.label, required this.selected, required this.onTap, this.color = AppColors.chipSelected, this.icon});
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Color color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(
+      child: PressScale(
         onTap: onTap,
+        radius: 22,
+        tint: color,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 260),
+          curve: Motion.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? AppColors.chipSelected : Colors.white,
+            color: selected ? color : Colors.white,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: selected ? AppColors.chipSelected : AppColors.border),
+            border: Border.all(color: selected ? color : AppColors.border),
           ),
-          child: Text(
-            label,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textDark),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 16, color: selected ? Colors.white : color), const SizedBox(width: 7)],
+              Text(
+                label,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textDark),
+              ),
+            ],
           ),
         ),
       ),
@@ -68,7 +153,18 @@ class FavouriteButton extends StatelessWidget {
     return IconButton(
       tooltip: saved ? 'Remove from saved' : 'Save',
       onPressed: onTap,
-      icon: Icon(saved ? Icons.favorite : Icons.favorite_border, size: size, color: saved ? AppColors.sos : AppColors.textMuted),
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 420),
+        reverseDuration: Duration.zero,
+        switchInCurve: Curves.elasticOut,
+        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+        child: Icon(
+          saved ? Icons.favorite : Icons.favorite_border,
+          key: ValueKey(saved),
+          size: size,
+          color: saved ? AppColors.sos : AppColors.textMuted,
+        ),
+      ),
     );
   }
 }
@@ -84,9 +180,11 @@ class WellnessCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = wellnessColor(item.category);
     final fallback = Container(
-      color: color.withValues(alpha: 0.16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.white, 0.35)!, color]),
+      ),
       alignment: Alignment.center,
-      child: Icon(wellnessIcon(item.kind), color: color, size: size * 0.4),
+      child: FloatBob(distance: size * 0.06, child: Icon(wellnessIcon(item.kind), color: Colors.white, size: size * 0.42)),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
@@ -108,9 +206,11 @@ class WellnessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = wellnessColor(item.category);
     return PressScale(
+      tint: color,
       child: Material(
-        color: Colors.white,
+        color: Color.lerp(Colors.white, color, 0.07),
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
@@ -128,7 +228,7 @@ class WellnessCard extends StatelessWidget {
                     children: [
                       Text(
                         (item.category?.label ?? '').toUpperCase(),
-                        style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w700, color: wellnessColor(item.category)),
+                        style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w700, color: color),
                       ),
                       const SizedBox(height: 3),
                       Text(

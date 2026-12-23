@@ -8,6 +8,7 @@ import '../../core/utils/validators.dart';
 import '../../models/profile_data.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/profile_widgets.dart';
 
 /// Optional mental health history (patients/me/history/). Saving replaces
@@ -80,8 +81,8 @@ class _MentalHealthHistoryScreenState extends State<MentalHealthHistoryScreen> {
     final error = await context.read<ProfileProvider>().saveHistory(h);
     if (!mounted) return;
     if (error == null) {
-      setState(() => _serverErrors = const {});
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your history is saved.')));
+      Navigator.of(context).maybePop();
     } else {
       setState(() => _serverErrors = error.fieldErrors);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -154,7 +155,7 @@ class _MentalHealthHistoryScreenState extends State<MentalHealthHistoryScreen> {
             else if (h == null || _options == null && _optionsError == null)
               const ProfileFormSkeleton(fields: 4, withPhoto: false)
             else
-              ..._form(provider, h),
+              ...cascade(_form(provider, h), step: 45),
           ],
         ),
       ),

@@ -17,6 +17,7 @@ import '../../providers/user_session_provider.dart';
 import '../../providers/care_plan_provider.dart';
 import '../../providers/wellness_provider.dart';
 import '../../widgets/common/sos_button.dart';
+import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/complete_profile_card.dart';
 import '../../widgets/profile/profile_header.dart';
 import '../../widgets/profile/profile_list_section.dart';
@@ -146,7 +147,7 @@ class ProfileScreen extends StatelessWidget {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
-              children: [
+              children: cascade([
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -168,8 +169,11 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   child: ProfileHeader(
                     name: displayName,
-                    initials: session.fullName != null ? session.initials : null,
+                    gender: me?.gender,
                     photoUrl: me?.photoUrl,
+                    onPhotoTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MobileFrame(child: PersonalDetailsScreen())),
+                    ),
                     joinedInfo: provider.joinedInfo,
                     levelBadge: 'Level ${provider.levelNumber}',
                     streak: provider.checkinStreak,
@@ -266,7 +270,8 @@ class ProfileScreen extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: 22),
-                GestureDetector(
+                PressScale(
+                  tint: AppColors.sos,
                   onTap: () => _confirmSignOut(context),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -281,7 +286,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
+              ]),
             ),
             const Positioned(right: 16, bottom: 24, child: SosButton()),
           ],

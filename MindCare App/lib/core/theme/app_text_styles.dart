@@ -12,6 +12,8 @@ class AppTextStyles {
       color: AppColors.textDark,
       height: 1.15,
       fontWeight: FontWeight.w500,
+      // Playfair's default digits are old-style: its 0 looks like a letter o.
+      fontFeatures: const [FontFeature.liningFigures()],
     );
   }
 

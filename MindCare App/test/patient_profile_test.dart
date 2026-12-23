@@ -138,6 +138,21 @@ Widget _wrap(Widget child, ProfileProvider provider) => ChangeNotifierProvider.v
       child: MaterialApp(home: Scaffold(body: child)),
     );
 
+/// Opens [child] on top of a page, so saving can go back to it.
+Future<void> _open(WidgetTester tester, Widget child, ProfileProvider provider) async {
+  await tester.pumpWidget(_wrap(
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => child)),
+        child: const Text('Previous page'),
+      ),
+    ),
+    provider,
+  ));
+  await tester.tap(find.text('Previous page'));
+  await tester.pumpAndSettle();
+}
+
 void _bigScreen(WidgetTester tester) {
   tester.view.physicalSize = const Size(1500, 4200);
   tester.view.devicePixelRatio = 3;
@@ -271,8 +286,8 @@ void main() {
       _bigScreen(tester);
       final backend = _FakeBackend();
       final provider = _provider(backend);
-      await tester.pumpWidget(_wrap(const PersonalDetailsScreen(), provider));
-      await tester.pumpAndSettle();
+      await _open(tester, const PersonalDetailsScreen(), provider);
+      expect(find.text('Add profile photo'), findsOneWidget);
 
       expect(find.text('Ayesha Khan'), findsOneWidget);
       expect(find.text('Shown to others as Quiet River 42'), findsOneWidget);
@@ -283,6 +298,13 @@ void main() {
       await tester.pump();
       expect(find.text(Validators.phoneMessage), findsOneWidget);
 
+      // The country is Pakistan, so a British number is refused.
+      await tester.enterText(phone, '+447911123456');
+      await tester.pump();
+      expect(find.textContaining('You chose Pakistan'), findsOneWidget);
+      // Urdu was the patient's own choice, so it isn't marked as suggested.
+      expect(find.textContaining('Suggested for'), findsNothing);
+
       await tester.enterText(phone, '0300 1234567');
       await tester.tap(find.text('Female'));
       await tester.pump();
@@ -291,14 +313,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(backend.bodies['PATCH /patients/me/'], {'gender': 'female', 'phone_number': '0300 1234567'});
+      expect(find.byType(PersonalDetailsScreen), findsNothing);
+      expect(find.text('Previous page'), findsOneWidget);
     });
 
     testWidgets('history: pick concerns and answers, then save', (tester) async {
       _bigScreen(tester);
       final backend = _FakeBackend();
       final provider = _provider(backend);
-      await tester.pumpWidget(_wrap(const MentalHealthHistoryScreen(), provider));
-      await tester.pumpAndSettle();
+      await _open(tester, const MentalHealthHistoryScreen(), provider);
 
       expect(find.textContaining('only you and your current psychologist'), findsOneWidget);
       expect(find.text('Delete my history'), findsNothing);
@@ -323,6 +346,12 @@ void main() {
         'previous_therapy': null,
         'notes': 'I sleep badly before exams.',
       });
+      expect(find.byType(MentalHealthHistoryScreen), findsNothing);
+      expect(find.text('Previous page'), findsOneWidget);
+
+      // Coming back, the saved history can be deleted.
+      await tester.tap(find.text('Previous page'));
+      await tester.pumpAndSettle();
       expect(find.text('Delete my history'), findsOneWidget);
     });
 

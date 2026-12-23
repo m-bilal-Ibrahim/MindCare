@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../main.dart';
 import '../../widgets/common/aurora_background.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/common/sos_button.dart';
 import '../../widgets/motion/motion.dart';
 import '../auth/sign_in_screen.dart';
 import 'sign_up_screen.dart';
@@ -240,8 +239,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        const SosButton(),
                       ],
                     ),
                   ),

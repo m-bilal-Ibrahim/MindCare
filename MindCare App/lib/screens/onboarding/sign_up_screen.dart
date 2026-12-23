@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,14 +10,16 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../main.dart';
+import '../../models/profile_data.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
 import '../../widgets/auth/otp_input.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/common/sos_button.dart';
 import '../../widgets/common/step_progress_bar.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/onboarding/signup_band.dart';
+import '../../widgets/profile/character_avatar.dart';
 import 'feeling_checkin_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -35,7 +37,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _confirmPasswordController = TextEditingController();
 
   String _gender = 'Woman';
-  File? _photo;
+
+  static const _genders = {
+    'Woman': Gender.female,
+    'Man': Gender.male,
+    'Non-binary': Gender.other,
+    'Prefer not to say': Gender.preferNotToSay,
+  };
+
+  // Bytes, not a File: dart:io files don't work in the browser.
+  Uint8List? _photo;
+  String _photoName = 'photo.jpg';
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isAdultConfirmed = false;
@@ -239,26 +251,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  /// Computes 1–2 initials directly from whatever is currently typed
-  /// in the Full Name field — deliberately NOT read from
-  /// UserSessionProvider here, since that only updates once the
-  /// person taps Continue. Using it before then would show stale
-  /// (empty) initials even after the person has typed their name.
-  String _initialsFromTypedName() {
-    final trimmed = _nameController.text.trim();
-    if (trimmed.isEmpty) return '';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
-  }
-
   Future<void> _pickPhoto() async {
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
       if (picked != null) {
-        setState(() => _photo = File(picked.path));
-        if (mounted) context.read<OnboardingProvider>().setPhoto(picked.path);
+        final bytes = await picked.readAsBytes();
+        if (!mounted) return;
+        // Same limit as the backend.
+        if (bytes.length > 5 * 1024 * 1024) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo must be 5 MB or smaller.')));
+          return;
+        }
+        setState(() {
+          _photo = bytes;
+          _photoName = picked.name.isEmpty ? 'photo.jpg' : picked.name;
+        });
+        context.read<OnboardingProvider>().setPhoto(picked.path);
       }
     } catch (_) {
       if (mounted) {
@@ -343,6 +352,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     provider.setGender(_gender);
     provider.setEmail(email);
     context.read<UserSessionProvider>().setName(name);
+    unawaited(_saveToProfile(context.read<ProfileProvider>(), ScaffoldMessenger.of(context)));
 
     // The password has done its job; don't keep it around in the form.
     _passwordController.clear();
@@ -350,6 +360,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _submitting = false);
 
     Navigator.of(context).push(StepRoute(builder: (_) => const MobileFrame(child: FeelingCheckinScreen())));
+  }
+
+  /// Registration takes neither gender nor photo, so save them to the profile
+  /// once signed in. Runs behind step 2; both can be redone in the Me tab.
+  Future<void> _saveToProfile(ProfileProvider profile, ScaffoldMessengerState messenger) async {
+    final photo = _photo;
+    final photoName = _photoName;
+    await profile.update({'gender': _genders[_gender]!.api});
+    if (photo == null) return;
+    final error = await profile.uploadPhoto(photo, photoName);
+    if (error != null) {
+      messenger.showSnackBar(const SnackBar(content: Text("Your photo couldn't be saved. You can add it again in Me → Personal details.")));
+    }
   }
 
   /// Continue stays pinned at the bottom (like the web sign-up), over a
@@ -364,20 +387,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
         stops: const [0, 0.35, 1],
       ),
     ),
-    child: Row(
-      children: [
-        Expanded(child: button),
-        const SizedBox(width: 12),
-        const SosButton(),
-      ],
-    ),
+    child: button,
   );
 
   @override
   Widget build(BuildContext context) {
-    final hasName = _nameController.text.trim().isNotEmpty;
-    final typedInitials = _initialsFromTypedName();
-
     return Scaffold(
       body: SafeArea(
         child: Form(
@@ -411,19 +425,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             children: [
                               BreathingGlow(
                                 color: const Color(0xFFDA9A8A),
-                                child: CircleAvatar(
-                                  radius: 34,
-                                  backgroundColor: const Color(0xFFDA9A8A),
-                                  backgroundImage: _photo != null ? FileImage(_photo!) : null,
-                                  child: _photo != null
-                                      ? null
-                                      : hasName
-                                      ? Text(
-                                          typedInitials,
-                                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600),
-                                        )
-                                      : const Icon(Icons.person, color: Colors.white, size: 34),
-                                ),
+                                child: _photo != null
+                                    ? CircleAvatar(radius: 38, backgroundImage: MemoryImage(_photo!))
+                                    : CharacterAvatar(gender: _genders[_gender], size: 76),
                               ),
                               Positioned(
                                 bottom: 0,
@@ -447,7 +451,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark),
                               ),
                               const SizedBox(height: 2),
-                              Text('Optional. Only your therapist will see this.', style: AppTextStyles.body(size: 13)),
+                              Text('Optional. Without one, this character stands in for you.', style: AppTextStyles.body(size: 13)),
                             ],
                           ),
                         ),

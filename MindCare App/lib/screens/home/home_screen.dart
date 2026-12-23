@@ -7,12 +7,14 @@ import '../../main.dart';
 import '../../models/breathing_data.dart';
 import '../../providers/checkin_provider.dart';
 import '../../providers/notifications_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/therapy_provider.dart';
 import '../../providers/user_session_provider.dart';
 import '../../widgets/home/home_action_cards.dart';
 import '../../widgets/home/mood_selector.dart';
 import '../../widgets/home/vitals_card.dart';
 import '../../widgets/motion/motion.dart';
+import '../../widgets/profile/profile_widgets.dart';
 import '../care/breathing_player_screen.dart';
 import '../care/browse_therapists_screen.dart';
 import '../care/motivation_screen.dart';
@@ -56,6 +58,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final unread = context.watch<NotificationsProvider>().unreadCount;
     final session = context.watch<UserSessionProvider>();
+    final me = context.watch<ProfileProvider>().profile.data;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -118,14 +121,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProgressScreen()))),
-                    child: CircleAvatar(
-                      radius: 21,
-                      backgroundColor: AppColors.sos,
-                      child: Text(
-                        session.initials,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                      ),
-                    ),
+                    child: ProfilePhoto(photoUrl: me?.photoUrl, gender: me?.gender, size: 44),
                   ),
                 ],
               ),

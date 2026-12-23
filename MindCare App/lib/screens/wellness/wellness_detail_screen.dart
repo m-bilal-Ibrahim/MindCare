@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
 import '../../models/wellness_data.dart';
 import '../../providers/wellness_provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../widgets/motivation/recitation_player.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
 import '../care/breathing_player_screen.dart';
@@ -90,7 +91,7 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
             else if (d == null)
               const WellnessDetailSkeleton()
             else
-              ..._content(d),
+              ...cascade(_content(d), step: 45),
           ],
         ),
       ),
@@ -110,7 +111,13 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
           ),
         )
       else
-        WellnessCover(item: item, size: 72, radius: 20),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BreathingGlow(
+            color: color,
+            child: WellnessCover(item: item, size: 88, radius: 44),
+          ),
+        ),
       const SizedBox(height: 18),
       Text(
         (item.category?.label ?? '').toUpperCase(),
@@ -143,6 +150,7 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
         const SizedBox(height: 18),
         _ActionTile(
           icon: Icons.air,
+          color: color,
           title: 'Start breathing',
           subtitle: d.breathing!.subtitle,
           onTap: () => Navigator.of(context).push(
@@ -172,6 +180,7 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
         const SizedBox(height: 12),
         _ActionTile(
           icon: Icons.play_circle_outline,
+          color: color,
           title: 'Watch the video',
           subtitle: 'Opens outside MindCare',
           trailing: Icons.open_in_new,
@@ -192,8 +201,8 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
                   width: 26,
                   height: 26,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
-                  child: Text('${i + 1}', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: const TextStyle(color: Colors.white,fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(step, style: AppTextStyles.body(color: AppColors.textDark))),
@@ -229,8 +238,16 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
 }
 
 class _ActionTile extends StatelessWidget {
-  const _ActionTile({required this.icon, required this.title, required this.subtitle, required this.onTap, this.trailing = Icons.chevron_right});
+  const _ActionTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.trailing = Icons.chevron_right,
+  });
   final IconData icon;
+  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -238,21 +255,22 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+    return Semantics(
+      button: true,
+      child: PressScale(
         onTap: onTap,
-        child: Padding(
+        radius: 18,
+        tint: color,
+        child: Container(
           padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Color.lerp(Colors.white, color, 0.09), borderRadius: BorderRadius.circular(18)),
           child: Row(
             children: [
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: AppColors.chipUnselected, borderRadius: BorderRadius.circular(12)),
-                child: Icon(icon, color: AppColors.primaryDark, size: 20),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, color: Colors.white, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(

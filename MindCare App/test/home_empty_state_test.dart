@@ -8,6 +8,7 @@ import 'package:mindcare_mobile/providers/checkin_provider.dart';
 import 'package:mindcare_mobile/providers/community_provider.dart';
 import 'package:mindcare_mobile/providers/notifications_provider.dart';
 import 'package:mindcare_mobile/providers/onboarding_provider.dart';
+import 'package:mindcare_mobile/providers/profile_provider.dart';
 import 'package:mindcare_mobile/providers/program_provider.dart';
 import 'package:mindcare_mobile/providers/settings_provider.dart';
 import 'package:mindcare_mobile/providers/therapy_provider.dart';
@@ -26,6 +27,7 @@ Widget _wrap(Widget child, {CheckinProvider? checkin}) => MultiProvider(
         ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => NotificationsProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
       ],
       child: MaterialApp(home: child),
     );

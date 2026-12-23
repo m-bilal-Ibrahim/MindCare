@@ -7,7 +7,6 @@ import '../../core/utils/validators.dart';
 import '../../main.dart';
 import '../../providers/user_session_provider.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/common/sos_button.dart';
 import '../../widgets/motion/motion.dart';
 import 'forgot_password_screen.dart';
 
@@ -125,13 +124,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(child: PrimaryButton(label: 'Sign in', icon: null, loading: _loading, onPressed: _onSignIn)),
-                    const SizedBox(width: 12),
-                    const SosButton(),
-                  ],
-                ),
+                PrimaryButton(label: 'Sign in', icon: null, loading: _loading, onPressed: _onSignIn),
                 const SizedBox(height: 24),
                 Center(
                   child: TextButton(
