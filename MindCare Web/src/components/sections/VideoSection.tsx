@@ -1,12 +1,13 @@
 // ============================================================
 // MindCare — "See it in action" Video Section
 // A silent loop of a therapy session plays as a preview. Play starts it from the
-// beginning with controls and music, the cover fading away.
+// beginning with controls and music, the cover fading away. When it ends or is
+// scrolled off the screen, it goes back to the silent preview.
 // Clip: Mixkit #32066 "Woman talking with her psychologist" (free 720p download).
 // Music: original piece composed for this clip (no third-party audio).
 // ============================================================
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Play } from 'lucide-react';
 import Reveal from '../motion/Reveal';
@@ -30,6 +31,24 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl = '/therapy-sessio
     v.play().catch(() => {});
     setPlaying(true);
   };
+
+  const backToPreview = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = true;
+    v.loop = true;
+    v.controls = false;
+    v.play().catch(() => {});
+    setPlaying(false);
+  };
+
+  // No music from a video the visitor can no longer see.
+  useEffect(() => {
+    if (!playing || !videoRef.current) return;
+    const seen = new IntersectionObserver(([e]) => e.intersectionRatio < 0.25 && backToPreview(), { threshold: 0.25 });
+    seen.observe(videoRef.current);
+    return () => seen.disconnect();
+  }, [playing]);
 
   return (
     <section id="watch" className="py-24 scroll-mt-20" aria-labelledby="watch-heading">
@@ -68,7 +87,7 @@ const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl = '/therapy-sessio
               preload="metadata"
               aria-label="A woman talking with her psychologist in a therapy session"
               className="absolute inset-0 w-full h-full object-cover"
-              onEnded={() => setPlaying(false)}
+              onEnded={backToPreview}
             />
 
             <AnimatePresence>
