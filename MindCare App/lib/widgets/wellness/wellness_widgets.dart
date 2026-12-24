@@ -191,7 +191,7 @@ class WellnessCover extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: item.imageUrl == null ? fallback : Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback),
+        child: item.imageUrl == null ? fallback : Image.network(item.imageUrl!, fit: BoxFit.cover, loadingBuilder: skeletonWhileLoading, errorBuilder: (_, __, ___) => fallback),
       ),
     );
   }

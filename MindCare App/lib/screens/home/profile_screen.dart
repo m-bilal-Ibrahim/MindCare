@@ -76,7 +76,8 @@ class ProfileScreen extends StatelessWidget {
     final session = context.watch<UserSessionProvider>();
     final displayName = session.fullName ?? 'You';
     final therapist = provider.therapistProfile;
-    final me = context.watch<ProfileProvider>().profile.data;
+    final profile = context.watch<ProfileProvider>().profile;
+    final me = profile.data;
 
     final profileItems = [
       ProfileListItem(
@@ -170,6 +171,7 @@ class ProfileScreen extends StatelessWidget {
                   child: ProfileHeader(
                     name: displayName,
                     gender: me?.gender,
+                    loading: me == null && profile.loading,
                     photoUrl: me?.photoUrl,
                     onPhotoTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MobileFrame(child: PersonalDetailsScreen())),

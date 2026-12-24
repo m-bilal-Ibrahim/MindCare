@@ -7,6 +7,7 @@ import '../../core/utils/validators.dart';
 import '../../models/community_data.dart';
 import '../../providers/circles_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/common/sos_button.dart';
 
 /// Message rule from validation-rules.md (posts 1–2000, comments 1–1000).
@@ -150,7 +151,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               Text('POST TO', style: AppTextStyles.label()),
               const SizedBox(height: 10),
               if (p.mine.data == null && p.mine.error == null)
-                Text('Loading your circles…', style: AppTextStyles.body(size: 13))
+                const Shimmer(
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [SkeletonBox(width: 120, height: 38, radius: 19), SkeletonBox(width: 96, height: 38, radius: 19), SkeletonBox(width: 140, height: 38, radius: 19)],
+                  ),
+                )
               else if (circles.isEmpty)
                 Text('Join a circle first, then you can post in it.', style: AppTextStyles.body(size: 13))
               else

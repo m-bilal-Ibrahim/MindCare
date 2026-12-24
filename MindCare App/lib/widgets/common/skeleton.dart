@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+/// `loadingBuilder` for [Image.network]: shimmers until the picture arrives.
+/// The image needs a fixed size from its parent.
+Widget skeletonWhileLoading(BuildContext context, Widget image, ImageChunkEvent? progress) =>
+    progress == null ? image : const Shimmer(child: SkeletonBox(height: double.infinity, radius: 0));
+
 /// Skeleton loading: grey placeholder shapes in the layout of the content
 /// that is on its way, with a soft light sweeping across them.
 ///

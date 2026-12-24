@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
 import '../../models/wellness_data.dart';
 import '../../providers/wellness_provider.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/motivation/recitation_player.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
@@ -107,7 +108,7 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
           borderRadius: BorderRadius.circular(22),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: color.withValues(alpha: 0.16))),
+            child: Image.network(item.imageUrl!, fit: BoxFit.cover, loadingBuilder: skeletonWhileLoading, errorBuilder: (_, __, ___) => Container(color: color.withValues(alpha: 0.16))),
           ),
         )
       else

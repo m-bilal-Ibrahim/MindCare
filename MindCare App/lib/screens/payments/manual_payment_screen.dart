@@ -10,6 +10,7 @@ import '../../core/utils/date_labels.dart';
 import '../../main.dart';
 import '../../models/payment_data.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/profile/profile_widgets.dart' show ProfileFormSkeleton, ProfileTopBar;
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
 import 'receipt_screen.dart';
@@ -320,13 +321,17 @@ class _MethodCard extends StatelessWidget {
             Center(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  m.qrUrl!,
-                  width: 180,
-                  height: 180,
-                  fit: BoxFit.contain,
-                  semanticLabel: '${m.kindLabel} QR code',
-                  errorBuilder: (_, __, ___) => Text('Pull down to refresh the QR code.', style: AppTextStyles.body(size: 12)),
+                child: SizedBox.square(
+                  dimension: 180,
+                  child: Image.network(
+                    m.qrUrl!,
+                    fit: BoxFit.contain,
+                    semanticLabel: '${m.kindLabel} QR code',
+                    loadingBuilder: skeletonWhileLoading,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Text('Pull down to refresh the QR code.', textAlign: TextAlign.center, style: AppTextStyles.body(size: 12)),
+                    ),
+                  ),
                 ),
               ),
             ),

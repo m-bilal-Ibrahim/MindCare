@@ -5,6 +5,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/aida_chat_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/common/skeleton.dart';
 
 class AidaPersonalityScreen extends StatefulWidget {
   const AidaPersonalityScreen({super.key});
@@ -19,6 +20,7 @@ class AidaPersonalityScreen extends StatefulWidget {
 class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
   String? _selected;
   bool _saving = false;
+  bool _loading = true;
 
   @override
   void initState() {
@@ -27,6 +29,7 @@ class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
       final chat = context.read<AidaChatProvider>();
       final error = await chat.loadTone();
       if (!mounted) return;
+      setState(() => _loading = false);
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
       } else {
@@ -71,7 +74,17 @@ class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
                   const SizedBox(height: 8),
                   Text('You can change this anytime. It only changes tone, never the care itself.', style: AppTextStyles.body()),
                   const SizedBox(height: 20),
-                  ...provider.aidaPersonalityOptions.map((option) {
+                  if (current == null && _loading)
+                    Shimmer(
+                      child: Column(
+                        children: [
+                          for (final _ in provider.aidaPersonalityOptions)
+                            const Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox(height: 112, radius: 20)),
+                        ],
+                      ),
+                    )
+                  else
+                    ...provider.aidaPersonalityOptions.map((option) {
                     final isSelected = _selected == option.name;
                     return GestureDetector(
                       onTap: () => setState(() => _selected = option.name),

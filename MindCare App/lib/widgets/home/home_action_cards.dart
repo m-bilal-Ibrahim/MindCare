@@ -167,15 +167,15 @@ class ActionPillRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: _GradientPill(label: 'BREATH', colors: const [AppColors.breathGradientStart, AppColors.breathGradientEnd], onTap: onBreathTap ?? () {}),
+          child: _GradientPill(icon: Icons.air, label: 'Breathe', colors: const [AppColors.breathGradientStart, AppColors.breathGradientEnd], onTap: onBreathTap ?? () {}),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _GradientPill(label: 'REFLECT', colors: const [AppColors.reflectGradientStart, AppColors.reflectGradientEnd], onTap: onReflectTap ?? () {}),
+          child: _GradientPill(icon: Icons.auto_stories_outlined, label: 'Reflect', colors: const [AppColors.reflectGradientStart, AppColors.reflectGradientEnd], onTap: onReflectTap ?? () {}),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _GradientPill(label: 'WELLNESS', colors: const [AppColors.programThinking, AppColors.audioCardEnd], onTap: onWellnessTap ?? () {}),
+          child: _GradientPill(icon: Icons.spa_outlined, label: 'Wellness', colors: const [AppColors.programThinking, Color(0xFF5746B8)], onTap: onWellnessTap ?? () {}),
         ),
       ],
     );
@@ -183,7 +183,8 @@ class ActionPillRow extends StatelessWidget {
 }
 
 class _GradientPill extends StatelessWidget {
-  const _GradientPill({required this.label, required this.colors, required this.onTap});
+  const _GradientPill({required this.icon, required this.label, required this.colors, required this.onTap});
+  final IconData icon;
   final String label;
   final List<Color> colors;
   final VoidCallback onTap;
@@ -195,16 +196,36 @@ class _GradientPill extends StatelessWidget {
       radius: 18,
       tint: colors.last,
       child: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        alignment: Alignment.centerLeft,
+        height: 92,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
           borderRadius: BorderRadius.circular(18),
         ),
-        child: Text(
-          label,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), shape: BoxShape.circle),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
+            const SizedBox(height: 8),
+            // One line always: shrinks on narrow phones or with large text.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

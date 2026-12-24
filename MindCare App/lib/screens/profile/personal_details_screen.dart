@@ -12,6 +12,7 @@ import '../../core/utils/validators.dart';
 import '../../models/profile_data.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/profile_widgets.dart';
 
@@ -320,7 +321,8 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
         value: _country,
         items: _countries,
         labelOf: (c) => c.name,
-        hint: _countries.isEmpty ? (_listsError ?? 'Loading countries…') : 'Choose your country',
+        loading: _countries.isEmpty && _listsError == null,
+        hint: _listsError ?? 'Choose your country',
         error: _serverErrors['country'],
         onChanged: _onCountry,
       ),
@@ -354,7 +356,8 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
         value: _language,
         items: _languages,
         labelOf: (l) => l.name,
-        hint: _languages.isEmpty ? (_listsError ?? 'Loading languages…') : 'Choose a language',
+        loading: _languages.isEmpty && _listsError == null,
+        hint: _listsError ?? 'Choose a language',
         error: _serverErrors['preferred_language'],
         onChanged: (l) => setState(() {
           _language = l;
@@ -401,6 +404,7 @@ class CitySearchField extends StatefulWidget {
 class _CitySearchFieldState extends State<CitySearchField> {
   Timer? _debounce;
   List<City> _suggestions = const [];
+  bool _searching = false;
   final _focus = FocusNode();
 
   @override
@@ -424,16 +428,26 @@ class _CitySearchFieldState extends State<CitySearchField> {
     final country = widget.countryCode;
     final q = Validators.normalizeLine(text);
     if (country == null || q.length < 2) {
-      setState(() => _suggestions = const []);
+      setState(() {
+        _suggestions = const [];
+        _searching = false;
+      });
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 300), () async {
+      setState(() => _searching = true);
+      var found = const <City>[];
       try {
-        final found = await widget.search(country, q);
-        if (mounted && _focus.hasFocus) setState(() => _suggestions = found);
+        found = await widget.search(country, q);
       } on ApiException {
-        if (mounted) setState(() => _suggestions = const []);
+        // No suggestions; the city can still be typed.
       }
+      // Skip answers to an older search.
+      if (!mounted || Validators.normalizeLine(widget.controller.text) != q) return;
+      setState(() {
+        _searching = false;
+        _suggestions = _focus.hasFocus ? found : const [];
+      });
     });
   }
 
@@ -450,7 +464,12 @@ class _CitySearchFieldState extends State<CitySearchField> {
           onChanged: _onType,
           decoration: profileInputDecoration(widget.countryCode == null ? 'Choose a country first' : 'Start typing your city', error: widget.error),
         ),
-        if (_suggestions.isNotEmpty)
+        if (_searching && _suggestions.isEmpty && _focus.hasFocus)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Shimmer(child: SkeletonLines(lines: 3, gap: 14)),
+          )
+        else if (_suggestions.isNotEmpty)
           Container(
             margin: const EdgeInsets.only(top: 6),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),

@@ -15,6 +15,7 @@ class ProfileHeader extends StatelessWidget {
     super.key,
     required this.name,
     this.gender,
+    this.loading = false,
     this.photoUrl,
     this.onPhotoTap,
     this.joinedInfo,
@@ -26,6 +27,9 @@ class ProfileHeader extends StatelessWidget {
 
   final String name;
   final Gender? gender;
+
+  /// The profile is on its way: the photo shimmers until it arrives.
+  final bool loading;
   final String? photoUrl;
   final VoidCallback? onPhotoTap;
   final String? joinedInfo;
@@ -45,7 +49,7 @@ class ProfileHeader extends StatelessWidget {
             children: [
               BreathingGlow(
                 color: AppColors.moodHopeful,
-                child: ProfilePhoto(photoUrl: photoUrl, gender: gender, size: 76, onTap: onPhotoTap),
+                child: ProfilePhoto(photoUrl: photoUrl, gender: gender, size: 76, busy: loading, onTap: onPhotoTap),
               ),
               const SizedBox(width: 16),
               Expanded(

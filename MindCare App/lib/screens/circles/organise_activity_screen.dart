@@ -11,6 +11,7 @@ import '../../models/community_data.dart';
 import '../../models/profile_data.dart' show City;
 import '../../providers/circles_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/profile/profile_widgets.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessPill;
 
@@ -33,6 +34,7 @@ class _OrganiseActivityScreenState extends State<OrganiseActivityScreen> {
   ActivityType _type = ActivityType.walk;
   City? _city;
   List<City> _cityOptions = const [];
+  bool _searchingCities = false;
   Timer? _debounce;
   DateTime? _startsAt;
   int _spots = 6;
@@ -71,12 +73,18 @@ class _OrganiseActivityScreenState extends State<OrganiseActivityScreen> {
     setState(() => _city = null);
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () async {
+      setState(() => _searchingCities = true);
+      var list = const <City>[];
       try {
-        final list = await context.read<CirclesProvider>().api.cities(q.trim());
-        if (mounted) setState(() => _cityOptions = list.take(6).toList());
+        list = await context.read<CirclesProvider>().api.cities(q.trim());
       } on ApiException catch (_) {
-        if (mounted) setState(() => _cityOptions = const []);
+        // No options; the patient can type again.
       }
+      if (!mounted || _citySearch.text != q) return; // an older search's answer
+      setState(() {
+        _searchingCities = false;
+        _cityOptions = list.take(6).toList();
+      });
     });
   }
 
@@ -185,6 +193,11 @@ class _OrganiseActivityScreenState extends State<OrganiseActivityScreen> {
                 error: _server['city'] ?? (_tried && _city == null ? 'Choose a city from the list.' : null),
               ),
             ),
+            if (_city == null && _searchingCities && _cityOptions.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Shimmer(child: SkeletonLines(lines: 3, gap: 14)),
+              ),
             if (_city == null)
               for (final c in _cityOptions)
                 ListTile(
@@ -194,6 +207,7 @@ class _OrganiseActivityScreenState extends State<OrganiseActivityScreen> {
                     _city = c;
                     _citySearch.text = c.name;
                     _cityOptions = const [];
+                    _searchingCities = false;
                     _server = Map.of(_server)..remove('city');
                   }),
                 ),

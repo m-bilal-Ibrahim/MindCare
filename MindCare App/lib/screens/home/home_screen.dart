@@ -58,14 +58,16 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final unread = context.watch<NotificationsProvider>().unreadCount;
     final session = context.watch<UserSessionProvider>();
-    final me = context.watch<ProfileProvider>().profile.data;
+    final profile = context.watch<ProfileProvider>().profile;
+    final me = profile.data;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
+          // Room to scroll the last cards clear of the SOS button.
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 164),
           children: [
             Reveal(
               index: 0,
@@ -121,7 +123,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProgressScreen()))),
-                    child: ProfilePhoto(photoUrl: me?.photoUrl, gender: me?.gender, size: 44),
+                    child: ProfilePhoto(photoUrl: me?.photoUrl, gender: me?.gender, size: 44, busy: me == null && profile.loading),
                   ),
                 ],
               ),
@@ -185,7 +187,7 @@ class HomeScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('YOUR BODY TODAY', style: AppTextStyles.label()),
+                  Flexible(child: Text('YOUR BODY TODAY', style: AppTextStyles.label())),
                   Consumer<CheckinProvider>(
                     builder: (_, provider, __) {
                       final vitals = provider.vitals;
@@ -212,7 +214,7 @@ class HomeScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('FOR YOU, TODAY', style: AppTextStyles.label()),
+                  Flexible(child: Text('FOR YOU, TODAY', style: AppTextStyles.label())),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProgressScreen()))),
                     child: Text(
