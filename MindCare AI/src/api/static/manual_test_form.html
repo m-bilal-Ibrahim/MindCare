@@ -273,6 +273,7 @@ document.getElementById('predict-form').addEventListener('submit', async (event)
         ' (model\'s probability for ' + data.predicted_class + ': ' + (data.confidence * 100).toFixed(1) + '%)' +
         (data.borderline_between ? '<br>Borderline between ' + esc(data.borderline_between.join(' and ')) +
           '. Reason: ' + esc(data.borderline_reasons.join('; ')) + '.' : '') + '</p>' +
+      (raisedByRule ? '<p><strong>Model\'s own probabilities (before the safety rule)</strong></p>' : '') +
       bars +
       '<p>Priority-review flag: <span class="flag ' + (data.uncertainty_flag ? 'yes">YES — recommend review' : 'no">no') + '</span>' +
         (reasons.length ? '<br>Why: ' + reasons.join('; ') + '.' : '') + '</p>' +
