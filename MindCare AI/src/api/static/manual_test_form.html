@@ -85,6 +85,11 @@
   .advice .tier { font-size: 0.9rem; }
   .advice h3 { font-size: 0.95rem; margin: 0.9rem 0 0.2rem; }
   .advice ul { margin: 0.2rem 0 0 1.1rem; padding: 0; font-size: 0.88rem; }
+  @media (prefers-color-scheme: dark) {
+    .warnings { color: #ffda6a; }
+    .flag.yes, .error { color: #ea868f; }
+    .flag.no { color: #75b798; }
+  }
 </style>
 </head>
 <body>
@@ -254,14 +259,18 @@ document.getElementById('predict-form').addEventListener('submit', async (event)
         '<h3>Nutrition</h3>' + list(b.nutrition) +
       '</div>';
 
+    // The low-sleep safety rule can raise the class above the model's own top class.
+    const modelClass = ['Low', 'Medium', 'High'].reduce((a, b) => data.probabilities[b] > data.probabilities[a] ? b : a);
+    const raisedByRule = modelClass !== data.predicted_class;
+
     // The API's `caveat` field is deliberately not rendered here: this page is a manual testing
     // tool, and the notice at the top of the page already says the tier and bundle are a
     // reconstruction, not clinical advice. /patient-summary still returns the caveat.
     body.innerHTML =
-      '<p>Predicted anxiety risk level (the actual model prediction):</p>' +
+      '<p>Predicted social anxiety level' + (raisedByRule ? ' (raised by the low-sleep safety rule; the model itself predicted ' + modelClass + ')' : '') + ':</p>' +
       '<p><span class="predicted-class ' + data.predicted_class + '">' + data.predicted_class + '</span></p>' +
       '<p>Confidence: <span class="flag ' + (data.confidence_label === 'confident' ? 'no">CONFIDENT' : 'yes">BORDERLINE') + '</span>' +
-        ' (top probability ' + (data.confidence * 100).toFixed(1) + '%)' +
+        ' (model\'s probability for ' + data.predicted_class + ': ' + (data.confidence * 100).toFixed(1) + '%)' +
         (data.borderline_between ? '<br>Borderline between ' + esc(data.borderline_between.join(' and ')) +
           '. Reason: ' + esc(data.borderline_reasons.join('; ')) + '.' : '') + '</p>' +
       bars +
