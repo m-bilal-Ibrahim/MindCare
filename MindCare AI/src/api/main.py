@@ -28,7 +28,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.inference.confidence import confidence_label
+from src.inference.confidence import apply_sleep_rule, confidence_label
 from src.inference.input_validation import ALL_FEATURES, InputValidationError, validate_patient
 from src.inference.stress_scale import PSS_FIELDS, PSS_ITEM_MAX, PSS_ITEM_MIN, estimate_stress_level
 from src.inference.template_advice import CAVEAT as SUMMARY_CAVEAT
@@ -51,16 +51,19 @@ LABEL_ENCODER_PATH = ROOT / "data" / "processed" / "mindcare_label_encoder_3clas
 # 11-feature v2 model, which catches the same 158/165 at 0.025 (411 flagged instead of 410).
 HIGH_PROBA_THRESHOLD = 0.025
 
-# Clinical safety rule, independent of the model: Sleep Hours below this forces the priority-review
-# flag. The model cannot see it - XGBoost does not extrapolate below the training minimum (2.3h), its
-# output is flat from ~4h down, and sleep barely moves P(High). 4h is a provisional cutoff (added
-# 2026-10-27) pending psychologist/supervisor sign-off.
-SEVERE_SLEEP_DEPRIVATION_HOURS = 4.0
+# Clinical safety rule on top of the model: Sleep Hours below 5 forces the priority-review flag and
+# makes the class at least Medium (borderline with High); below 3 makes it High. The model cannot see
+# this - XGBoost does not extrapolate below the training minimum (2.3h), its output is flat from ~4h
+# down, and sleep barely moves P(High). `probabilities` stay the model's own. Both cutoffs (3h and 5h,
+# set 2026-12-23; the flag alone was 4h before) are provisional, pending psychologist/supervisor sign-off.
+SEVERE_SLEEP_DEPRIVATION_HOURS = 5.0
+EXTREME_SLEEP_DEPRIVATION_HOURS = 3.0
 SEVERE_SLEEP_WARNING = (
-    "Sleep Hours={sleep} is below {cutoff}h - severe sleep deprivation is clinically alarming on its "
+    "Sleep Hours={sleep} is below {cutoff:g}h - severe sleep deprivation is clinically alarming on its "
     "own. Priority review forced by a safety rule, independent of the model's prediction (the model "
-    "does not respond to sleep below ~4h)."
+    "barely responds to low sleep)."
 )
+SLEEP_RAISED_WARNING = " The model itself predicted {model_class}; the rule raised the result to {shown_class}."
 
 # Clinical safety rule for vital signs, independent of the model. The extremes sweep
 # (reports/extremes_sweep_11feature_v2.md) found heart rate 30-220 bpm and breathing 5-60/min never
@@ -231,7 +234,7 @@ class PredictionResponse(BaseModel):
     warnings: list[str]
     estimated_caffeine_mg: float
     estimated_stress_level: int
-    # Confident / borderline label (src/inference/confidence.py). It changes no prediction.
+    # Confident / borderline label (src/inference/confidence.py).
     confidence: float
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
@@ -329,13 +332,24 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
     predicted_index = int(np.argmax(probabilities))
     p_high = float(probabilities[high_index])
 
-    predicted_class = class_names[predicted_index]
+    model_class = class_names[predicted_index]
     probability_by_class = {name: float(p) for name, p in zip(class_names, probabilities)}
     model_review_flag = p_high >= HIGH_PROBA_THRESHOLD
     sleep = patient_dict["Sleep Hours"]
     severe_sleep = sleep < SEVERE_SLEEP_DEPRIVATION_HOURS
+    extreme_sleep = sleep < EXTREME_SLEEP_DEPRIVATION_HOURS
+    predicted_class = model_class
+    # Model flag only: a sleep-forced flag is not evidence that the model sees a possible High.
+    confidence_fields = confidence_label(probability_by_class, model_class, model_review_flag)
     if severe_sleep:
-        warnings.append(SEVERE_SLEEP_WARNING.format(sleep=sleep, cutoff=SEVERE_SLEEP_DEPRIVATION_HOURS))
+        if model_class != "High":
+            predicted_class = "High" if extreme_sleep else "Medium"
+            confidence_fields = apply_sleep_rule(confidence_fields, probability_by_class, model_class, predicted_class)
+        warning = SEVERE_SLEEP_WARNING.format(
+            sleep=sleep, cutoff=EXTREME_SLEEP_DEPRIVATION_HOURS if extreme_sleep else SEVERE_SLEEP_DEPRIVATION_HOURS)
+        if predicted_class != model_class:
+            warning += SLEEP_RAISED_WARNING.format(model_class=model_class, shown_class=predicted_class)
+        warnings.append(warning)
     abnormal_vitals = False
     for feature, (low, high) in (("Heart Rate (bpm)", HEART_RATE_ALARM_BPM),
                                  ("Breathing Rate (breaths/min)", BREATHING_RATE_ALARM_PER_MIN)):
@@ -358,8 +372,7 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
         warnings=warnings,
         estimated_caffeine_mg=caffeine_mg,
         estimated_stress_level=stress_level,
-        # Model flag only: a sleep-forced flag is not evidence of "possible High".
-        **confidence_label(probability_by_class, predicted_class, model_review_flag),
+        **confidence_fields,
         model_version=ml_artifacts["model_version"],
     )
 
@@ -394,7 +407,7 @@ class PatientSummaryResponse(BaseModel):
     warnings: list[str]
     estimated_caffeine_mg: float
     estimated_stress_level: int
-    # Confident / borderline label (src/inference/confidence.py). It changes no prediction.
+    # Confident / borderline label (src/inference/confidence.py).
     confidence: float
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
