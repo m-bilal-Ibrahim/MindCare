@@ -1,11 +1,13 @@
-# Model Card — MindCare Anxiety Level Classifier (3-Class)
+# Model Card — MindCare Social Anxiety Level Classifier (3-Class)
 
 **Model:** XGBoost (`xgboost.XGBClassifier`), canonical since 2026-09-28, on **11 features since
 2026-10-02** (Sweating Level removed); see "Performance — 11-Feature v2 XGBoost". It replaced a tuned
 Random Forest; see "Performance — 12-Feature XGBoost" and `reports/model_comparison_12feature.md`.
 Sections covering Phases 14-19 below describe the earlier Random Forest models unless they say
 otherwise.
-**Target:** 3-class Anxiety Level — Low / Medium / High (primary target as of 2026-09-14)
+**Target:** social anxiety level (self-rated 1-10, as defined by the source dataset; not a validated
+clinical scale), in 3 classes from the `Anxiety Level (1-10)` column — Low / Medium / High (primary
+target as of 2026-09-14)
 **Status:** Prototype / research model. Not clinically validated.
 
 This card consolidates findings already established and documented in [`CLAUDE.md`](../CLAUDE.md)
@@ -33,8 +35,8 @@ for any other age. Platform rules (decided 2026-09-28):
   for minors. If a minor ever reaches this model, the API rejects them as "not eligible", with
   no referral.
 - **50 and over: can register, and are redirected straight to a psychologist**, with no AI
-  pre-assessment. The training data has almost no High-anxiety cases from age 50 on, so there
-  is almost no evidence the model can recognise High anxiety at these ages.
+  pre-assessment. The training data has almost no High cases (social anxiety level 7-10) from age
+  50 on, so there is almost no evidence the model can recognise a High level at these ages.
 
 See Known Limitations #12.
 
@@ -58,9 +60,39 @@ See Known Limitations #12.
   by design, since a third use was not justified as a genuinely new configuration requiring it.
   The 5-class Severity test set remains untouched.
 
+### Data source
+
+Recorded from the Kaggle page and its Croissant metadata on 2026-10-20 (`reports/sota_comparison.md`).
+
+- **Source:** Kaggle, "Social Anxiety Dataset",
+  https://www.kaggle.com/datasets/natezhang123/social-anxiety-dataset (version 2), file
+  `enhanced_anxiety_dataset.csv` (19 columns; the page says "10,000+ samples", and its preview's value
+  counts sum to 11,000, as in our file). The version also holds a second file,
+  `family_anxiety_14_dataset.csv`, with the same 19 columns; we do not use it.
+- **Author:** the page is owned by "Zhang Chenyuan" (account `natezhang123`) and lists the authors
+  Liam Henderson, Ethan Callahan and Charlotte Fraser. The Croissant metadata names "Thiago Monteiro" as
+  creator. We cannot tell which of these is accurate.
+- **Licence:** CC0: Public Domain.
+- **Our additions:** our first 19 columns are the Kaggle file's 19, in the same order (checked in code).
+  We add 4: Severity, Exercises, Sleep_Schedule, Nutrition.
+- **What the target measures: social anxiety.** The page calls it "Social Anxiety Dataset" and describes
+  `Anxiety Level (1-10)` as quantifying "the individual's social anxiety intensity". **The model's target
+  is therefore a 1-10 social-anxiety rating, not a measure of general or generalised anxiety, and it was
+  never measured with a validated instrument** such as GAD-7 or a social-anxiety scale.
+- **Synthetic or real: the page contradicts itself.** Its Context section calls it "This synthetic
+  dataset", but its Disclaimer and Collection Methodology say it was compiled from real survey responses
+  and observational studies, with Australia 2019-2022 as coverage. We keep our assessment: **very likely
+  synthetic** (near-uniform demographics, zero missing values or duplicates, templated text).
+- **Published use:** Nishwa DE, Abbas Z, Lee SW. Lifestyle, psychological and demographic predictors of
+  anxiety: insights from a large-scale survey and machine learning analysis. *Front Psychiatry*. 2026;
+  17:1727014. doi:10.3389/fpsyt.2026.1727014. They use the same Kaggle dataset and the same 1-3 / 4-6 /
+  7-10 groups, model the 1-10 rating as a regression, and report no numeric model scores.
+
 ### Target definition
 
-The 3-class target is derived **directly from the raw `Anxiety Level (1-10)` column**, not from
+The target is the social anxiety level (self-rated 1-10, as defined by the source dataset; not a
+validated clinical scale; see "Data source" above). The 3-class target is derived **directly from the
+raw `Anxiety Level (1-10)` column**, not from
 the 5-class Severity column (their boundaries don't align cleanly per earlier EDA):
 
 - **Low:** Anxiety Level 1-3
@@ -964,7 +996,7 @@ Not yet done for the 5-class Severity target beyond what's already in `reports/f
       Moving under-50 validation rows to age 55 turned off its review flag for 17 of 282.
     - XGBoost (current) barely shows the effect (0.885 → 0.863). The limit stands anyway,
       because the data gap does: with almost no High cases at 50+, nothing shows either model
-      can recognise High anxiety at those ages.
+      can recognise a High social anxiety level at those ages.
 
     This is a data-coverage limit, not a clinical judgement about older adults.
 13. **Nested cross-validation doesn't cover the decisions made outside it**
@@ -989,7 +1021,8 @@ Not yet done for the 5-class Severity target beyond what's already in `reports/f
     - **If the model is ever re-tuned and balanced weights win, the threshold must be re-derived.**
       Reusing 0.025 would flag far more patients: 41.8% of rows in that fold, against about 25%.
     - Calibration, SHAP, fairness and robustness were measured on the 12-feature XGBoost and were
-      not re-run for the 11-feature v2 model.
+      not re-run for the 11-feature v2 model. (SHAP and robustness have since been re-run for v2:
+      items 17 and 18, `reports/shap_v2.md` and `reports/robustness_v2.md`.)
 15. **The model does not respond to severe sleep deprivation; a safety rule covers it.** On the
     live model, with all other inputs held fixed, predictions are identical at 0, 1, 2 and 3 hours
     of sleep (Medium, P(High) 0.5%) and almost unchanged at 4 hours. Sleep moves Low vs Medium but
@@ -1016,6 +1049,58 @@ Not yet done for the 5-class Severity target beyond what's already in `reports/f
     (`"abnormal_vital_signs"`). **The cutoffs (heart rate 40/130 bpm, breathing 8/30 per minute)
     are provisional** and need clinical sign-off. Heart rate from the wearable band feeds this same
     input.
+17. **True-High patients with low reported caffeine are under-detected (review flag 12/23
+    out-of-fold); small sample; likely a synthetic-data coverage gap** (added 2026-10-14,
+    `reports/shap_v2.md`, section 5). Out-of-fold over the 9,350 train + validation rows, none of the
+    23 true-High patients reporting ≤ 200 mg/day of caffeine is labelled High, and the review flag
+    catches 12 of them, against 96.2% for all true-High patients. Only 2.4% of true-High rows report
+    ≤ 200 mg/day (39.2% of Low, 30.1% of Medium). These patients have the same stress level as other
+    High patients (median 9) but fewer therapy sessions, more sleep and more physical activity, so
+    the model, which has seen almost no such High patients, gives them a median P(High) of 0.027.
+    The model does not *require* high caffeine (with caffeine set to 0 mg/day, 128 of 165 true-High
+    validation patients are still predicted High). No threshold was changed. Caffeine is only
+    estimated from drink counts in the API. The under-detected group is better described as "high
+    reported stress with otherwise lower-risk lifestyle signals (more sleep, fewer therapy sessions,
+    more activity)"; low caffeine is a correlate, not the cause.
+
+18. **The model rarely predicts High for patients with few therapy sessions; therapy count likely acts as
+    a proxy for severity in this dataset (reverse causality), so new help-seekers may be under-called**
+    (added 2026-10-19, `reports/robustness_v2.md`, section 5). Out-of-fold over the 9,350 train + validation
+    rows, only 54 of 968 true-High patients (5.6%) have at most 2 therapy
+    sessions a month, against 70.8% of Low and 63.0% of Medium. For those
+    54 the model High recall is 0.0% (0 of 54; 92.9% with more
+    therapy), and the review flag catches 33 of 54 (61.1%; 98.2% with more therapy).
+    On validation rows with 0-2 sessions, setting Stress to 10 still gives a predicted-High share of
+    0.0000 (mean P(High) 0.0471), though 75.1% would be flagged. This also
+    explains why shifting Stress up barely changes the predicted class. No threshold was changed. Small sample;
+    very likely synthetic data.
+19. **The model predicts self-rated social anxiety, from a dataset of uncertain origin; it is not
+    screening for anxiety disorders** (added 2026-10-21, see "Data source"). The target is the source
+    dataset's social anxiety level (self-rated 1-10, not a validated clinical scale). The source page
+    contradicts itself on whether the data are synthetic or real, and its authorship is unclear. The model
+    must not be presented as screening for anxiety disorders in general, such as generalised anxiety
+    disorder.
+20. **Scientist: a statistically significant recall gap; cause unexplained; likely a data artifact; not evidence
+    of real occupational bias; disclosed and monitored** (added 2026-10-21, `reports/occupation_gap_v2.md`).
+    Out-of-fold over the 9,350 train + validation rows, the model labels 56 of 75 true-High Scientists High
+    (74.7%), against 88.8% for all other occupations. That is a gap of -0.141 (bootstrap 95% CI -0.250 to
+    -0.048; Fisher p 0.00136, Holm-adjusted across the 13 occupations p 0.0177). Scientist is the only
+    occupation with a significant gap after adjustment. The review flag catches 70 of 75 true-High Scientists
+    (93.3%, vs 96.4%; Holm p 1.0), so the safety net largely covers them. Occupation is unrelated to Stress Level
+    in this very likely synthetic dataset, and nothing here shows why the gap exists. It is reported as a
+    disclosed limitation to monitor, not as evidence of bias against scientists.
+
+### Items needing psychologist review
+
+- **Low-caffeine true-High patients (item 17):** true-High patients with low reported caffeine are
+  under-detected (review flag 12/23 out-of-fold); small sample; likely a synthetic-data coverage gap.
+  A reviewer should know that a patient with high stress but low caffeine, more sleep and fewer
+  therapy sessions may be shown as Low/Medium without a priority-review flag.
+- **Low-therapy true-High patients (item 18):** patients with few therapy sessions are almost never predicted
+  High (0 of 54 out-of-fold) and the review flag catches 33 of 54. A reviewer should treat a
+  new help-seeker with high stress as possibly High even when the model says Low/Medium.
+- Other open review items are tracked in their own pull requests: the alert-layer draft thresholds
+  (#54) and the 0.025 review-flag threshold with its evaluated alternatives (#57).
 
 ---
 
