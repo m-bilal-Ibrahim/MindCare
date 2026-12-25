@@ -209,6 +209,8 @@ export interface AnxietyPrediction {
   predicted_class: RiskClass;
   probabilities: Record<RiskClass, number>;
   uncertainty_flag: boolean;
+  /** Why the flag is set: model_p_high, severe_sleep, abnormal_vital_signs. Drafts saved before 2026-11 lack it. */
+  review_reasons?: string[];
   warnings: string[];
   estimated_caffeine_mg: number;
   estimated_stress_level: number;

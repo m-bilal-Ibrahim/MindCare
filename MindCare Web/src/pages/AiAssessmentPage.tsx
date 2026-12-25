@@ -471,9 +471,18 @@ const AiAssessmentPage: React.FC = () => {
   );
 };
 
+const REVIEW_REASONS: Record<string, string> = {
+  model_p_high: 'The model sees a meaningful chance of High social anxiety',
+  severe_sleep: 'Sleep under 5 hours (safety rule)',
+  abnormal_vital_signs: 'Abnormal heart or breathing rate (safety rule)',
+};
+
 export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
   const style = RISK_STYLES[result.predicted_class];
   const classes: RiskClass[] = ['Low', 'Medium', 'High'];
+  const reviewReasons = (result.review_reasons ?? []).filter((r) => r in REVIEW_REASONS);
+  // The AI's safety rule raised or adjusted the class, so `confidence` can be close to 0%.
+  const setBySleepRule = result.borderline_reasons.some((r) => r.startsWith('severe sleep safety rule'));
   return (
     <div className={`rounded-2xl border p-6 ${style.card}`}>
       {result.caveat && (
@@ -485,7 +494,8 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
       <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Predicted social anxiety level</p>
       <p className={`text-5xl font-black mb-1 ${style.text}`}>{result.predicted_class}</p>
       <p className="text-sm text-gray-700 mb-5">
-        Confidence <span className="font-bold">{pct(result.confidence)}</span>
+        {setBySleepRule ? `Model’s own probability of ${result.predicted_class}` : 'Confidence'}{' '}
+        <span className="font-bold">{pct(result.confidence)}</span>
         {' · '}
         <span className={result.confidence_label === 'borderline' ? 'font-semibold text-amber-700' : ''}>
           {result.confidence_label === 'borderline' ? 'Borderline' : 'Confident'}
@@ -510,16 +520,27 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         <div className="flex items-start gap-2 bg-white border border-red-200 text-red-800 rounded-xl px-3 py-2.5 text-sm mb-3">
           <AlertTriangle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            <span className="font-semibold">Priority review recommended</span> — the model sees a meaningful chance of
-            High social anxiety.
+            <span className="font-semibold">Priority review recommended</span>
+            {reviewReasons.map((r) => (
+              <span key={r} className="block">
+                {REVIEW_REASONS[r]}
+              </span>
+            ))}
           </span>
         </div>
       )}
 
-      {result.confidence_label === 'borderline' && result.borderline_between && (
-        <p className="text-sm text-amber-800 mb-3">
-          The model is unsure between <span className="font-semibold">{result.borderline_between.join(' and ')}</span>.
+      {setBySleepRule ? (
+        <p className="text-sm font-semibold text-amber-800 mb-3">
+          Result set by the low-sleep safety rule, not by the model alone.
         </p>
+      ) : (
+        result.confidence_label === 'borderline' &&
+        result.borderline_between && (
+          <p className="text-sm text-amber-800 mb-3">
+            The model is unsure between <span className="font-semibold">{result.borderline_between.join(' and ')}</span>.
+          </p>
+        )
       )}
 
       {result.warnings.length > 0 && (
