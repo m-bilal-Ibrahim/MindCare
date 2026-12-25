@@ -5,6 +5,7 @@
 // ============================================================
 
 import React, { useRef } from 'react';
+import { imgSkeleton } from '../common/Skeleton';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import Reveal from '../motion/Reveal';
 
@@ -19,11 +20,12 @@ const PathBannerSection: React.FC = () => {
       className="relative h-[70vh] min-h-[420px] overflow-hidden"
       aria-label="The path, one step at a time"
     >
-      <motion.div className="absolute inset-0 scale-110" style={{ y }} aria-hidden="true">
+      <motion.div className="mc-skeleton absolute inset-0 scale-110" style={{ y }} aria-hidden="true">
         <img
           src="https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?q=80&w=1800&auto=format&fit=crop"
           alt=""
           loading="lazy"
+          {...imgSkeleton}
           className="w-full h-full object-cover"
         />
       </motion.div>

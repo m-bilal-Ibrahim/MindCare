@@ -4,29 +4,39 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
-import '../../core/utils/date_labels.dart';
 import '../../models/account_data.dart';
-import '../../models/premium_data.dart';
 import '../../providers/account_provider.dart';
+import '../../providers/aida_chat_provider.dart';
 import '../../providers/journal_provider.dart';
+import '../../providers/motivation_provider.dart';
 import '../../providers/premium_provider.dart';
+import '../../providers/circles_provider.dart';
+import '../../providers/notifications_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
+import '../../providers/care_plan_provider.dart';
+import '../../providers/wellness_provider.dart';
 import '../../widgets/common/sos_button.dart';
+import '../../widgets/motion/motion.dart';
+import '../../widgets/profile/complete_profile_card.dart';
 import '../../widgets/profile/profile_header.dart';
 import '../../widgets/profile/profile_list_section.dart';
+import '../profile/mental_health_history_screen.dart';
+import '../profile/personal_details_screen.dart';
+import '../profile/profile_privacy_screen.dart';
 import '../care/aida_personality_screen.dart';
 import '../care/past_sessions_screen.dart';
 import '../care/therapist_detail_screen.dart';
+import '../payments/payments_screen.dart';
 import '../premium/journal_screen.dart';
-import '../premium/manage_subscription_screen.dart';
 import '../premium/outings_screen.dart';
 import '../premium/premium_screen.dart';
 import '../settings/appearance_screen.dart';
 import '../settings/notification_settings_screen.dart';
 import '../settings/privacy_data_screen.dart';
 import '../settings/wearables_screen.dart';
+import '../wellness/wellness_library_screen.dart';
 import 'rewards_screen.dart';
-import 'wallet_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -47,6 +57,13 @@ class ProfileScreen extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
+      context.read<MotivationProvider>().reset();
+      context.read<WellnessProvider>().reset();
+      context.read<ProfileProvider>().reset();
+      context.read<CirclesProvider>().reset();
+      context.read<NotificationsProvider>().reset();
+      context.read<AidaChatProvider>().reset();
+      context.read<CarePlanProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);
@@ -59,6 +76,22 @@ class ProfileScreen extends StatelessWidget {
     final session = context.watch<UserSessionProvider>();
     final displayName = session.fullName ?? 'You';
     final therapist = provider.therapistProfile;
+    final me = context.watch<ProfileProvider>().profile.data;
+
+    final profileItems = [
+      ProfileListItem(
+        icon: Icons.person_outline,
+        title: 'Personal details',
+        subtitle: me == null ? 'Name, photo, birthday, contact' : 'Others see you as ${me.isPublic ? me.fullName : me.pseudonym}',
+      ),
+      ProfileListItem(
+        icon: Icons.visibility_outlined,
+        title: 'Profile visibility',
+        trailing: me == null ? null : (me.isPublic ? 'Public' : 'Private'),
+      ),
+      const ProfileListItem(icon: Icons.history_edu_outlined, title: 'Mental health history', subtitle: 'Optional · encrypted', showDivider: false),
+    ];
+    const profileScreens = <Widget>[PersonalDetailsScreen(), ProfilePrivacyScreen(), MentalHealthHistoryScreen()];
 
     final careItems = [
       ProfileListItem(
@@ -66,8 +99,10 @@ class ProfileScreen extends StatelessWidget {
         title: 'Your therapist',
         subtitle: therapist == null ? 'Not matched yet · find a therapist' : '${therapist.name} · ${therapist.since}',
       ),
-      ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: provider.aidaPersonality),
-      ProfileListItem(icon: Icons.bookmark_border, title: 'Past sessions & notes', trailing: '${provider.pastSessionsCount}', showDivider: false),
+      ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone)),
+      ProfileListItem(icon: Icons.bookmark_border, title: 'Past sessions & notes', trailing: '${provider.pastSessionsCount}'),
+      const ProfileListItem(icon: Icons.spa_outlined, title: 'Wellness library', subtitle: 'Reading, breathing, routines'),
+      const ProfileListItem(icon: Icons.favorite_border, title: 'Saved', subtitle: 'What you kept from the library', showDivider: false),
     ];
 
     final premium = context.watch<PremiumProvider>();
@@ -76,14 +111,7 @@ class ProfileScreen extends StatelessWidget {
       ProfileListItem(
         icon: Icons.workspace_premium_outlined,
         title: 'MindCare Premium',
-        subtitle: switch (premium.status) {
-          PremiumStatus.trial => 'Free trial · ${premium.trialDaysLeft} ${premium.trialDaysLeft == 1 ? 'day' : 'days'} left',
-          PremiumStatus.active => 'Renews ${DateLabels.day(premium.nextChargeAt!)}',
-          PremiumStatus.trialCancelled || PremiumStatus.cancelled => 'Ends ${DateLabels.day(premium.accessEndsAt!)}',
-          PremiumStatus.none => premium.trialUsed
-              ? 'Rs 1,500 / month'
-              : '${PremiumProvider.trialDays}-day free trial, then Rs 1,500 / month',
-        },
+        subtitle: premium.isPremium ? 'Active' : 'Coming soon',
       ),
       ProfileListItem(
         icon: Icons.menu_book_outlined,
@@ -95,32 +123,20 @@ class ProfileScreen extends StatelessWidget {
         icon: Icons.directions_walk,
         title: 'Outing activities',
         subtitle: premium.isPremium ? 'Walks, coffee, meals, hikes' : 'Premium',
-        showDivider: premium.trialUsed,
+        showDivider: false,
       ),
-      if (premium.trialUsed)
-        ProfileListItem(
-          icon: Icons.receipt_long_outlined,
-          title: 'Manage subscription',
-          subtitle: premium.card == null ? 'Billing and cancellation' : '${premium.card!.masked} · cancel any time',
-          showDivider: false,
-        ),
     ];
     final premiumScreens = <Widget>[
       const PremiumScreen(),
       const JournalScreen(),
       const OutingsScreen(),
-      if (premium.trialUsed) const ManageSubscriptionScreen(),
     ];
 
     final accountItems = [
       ProfileListItem(icon: Icons.watch_outlined, title: 'Wearables', subtitle: provider.wearableConnected ? 'MindBand · connected' : 'Not connected'),
       const ProfileListItem(icon: Icons.shield_outlined, title: 'Privacy & data', subtitle: 'What your therapist sees'),
       ProfileListItem(icon: Icons.notifications_none, title: 'Notifications', trailing: provider.notificationsOn ? 'On' : 'Off'),
-      ProfileListItem(
-        icon: Icons.credit_card,
-        title: 'Billing & wallet',
-        trailing: provider.walletBalance == null ? null : 'Rs ${provider.walletBalance}',
-      ),
+      const ProfileListItem(icon: Icons.receipt_long_outlined, title: 'Payments', subtitle: 'Pay for sessions, receipts'),
     ];
 
     return Scaffold(
@@ -131,7 +147,7 @@ class ProfileScreen extends StatelessWidget {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
-              children: [
+              children: cascade([
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -153,12 +169,26 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   child: ProfileHeader(
                     name: displayName,
-                    initials: session.fullName != null ? session.initials : null,
+                    gender: me?.gender,
+                    photoUrl: me?.photoUrl,
+                    onPhotoTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MobileFrame(child: PersonalDetailsScreen())),
+                    ),
                     joinedInfo: provider.joinedInfo,
                     levelBadge: 'Level ${provider.levelNumber}',
                     streak: provider.checkinStreak,
                     sessions: provider.statsSessions,
                     exercises: provider.statsExercises,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                const CompleteProfileCard(),
+                const Text('PROFILE', style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12)),
+                const SizedBox(height: 12),
+                ProfileListSection(
+                  items: profileItems,
+                  onItemTap: (index) => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => MobileFrame(child: profileScreens[index])),
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -181,6 +211,12 @@ class ProfileScreen extends StatelessWidget {
                       case 2:
                         Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => MobileFrame(child: PastSessionsScreen())),
+                        );
+                        break;
+                      case 3:
+                      case 4:
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => MobileFrame(child: WellnessLibraryScreen(savedOnly: index == 4))),
                         );
                         break;
                     }
@@ -227,14 +263,15 @@ class ProfileScreen extends StatelessWidget {
                         break;
                       case 3:
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MobileFrame(child: WalletScreen())),
+                          MaterialPageRoute(builder: (_) => const MobileFrame(child: PaymentsScreen())),
                         );
                         break;
                     }
                   },
                 ),
                 const SizedBox(height: 22),
-                GestureDetector(
+                PressScale(
+                  tint: AppColors.sos,
                   onTap: () => _confirmSignOut(context),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -249,7 +286,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
+              ]),
             ),
             const Positioned(right: 16, bottom: 24, child: SosButton()),
           ],

@@ -9,6 +9,7 @@ import { HERO_STATS } from '../../constants';
 import Reveal from '../motion/Reveal';
 import AnimatedCounter from '../motion/AnimatedCounter';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
+import RiseText from '../motion/RiseText';
 
 const promises = [
   'A real, verified human at the center of every plan.',
@@ -32,12 +33,12 @@ const VisionMissionSection: React.FC = () => {
             <span className="w-1.5 h-1.5 rounded-full bg-orange-400" aria-hidden="true" />
             Vision
           </p>
-          <h2 className="text-3xl font-black leading-tight">
+          <h2 className="text-3xl font-black leading-tight"><RiseText>
             That every person has access to{' '}
             <em style={{ fontFamily: "'Playfair Display', serif" }}>good,</em>
             <br />
             <em style={{ fontFamily: "'Playfair Display', serif" }}>held</em> mental care.
-          </h2>
+          </RiseText></h2>
         </Reveal>
 
         {/* Mission */}

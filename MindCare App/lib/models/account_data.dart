@@ -28,42 +28,6 @@ class EarnTask {
   final bool done;
 }
 
-class PaymentMethod {
-  const PaymentMethod({
-    required this.id,
-    required this.name,
-    required this.lastFour,
-    required this.expiry,
-    required this.isDefault,
-    required this.gradientColors,
-  });
-
-  final String id;
-  final String name;
-  final String lastFour;
-  final String expiry;
-  final bool isDefault;
-  final List<Color> gradientColors;
-}
-
-class WalletTransaction {
-  const WalletTransaction({
-    required this.icon,
-    required this.iconBackground,
-    required this.title,
-    required this.subtitle,
-    required this.amount,
-    required this.isCredit,
-  });
-
-  final IconData icon;
-  final Color iconBackground;
-  final String title;
-  final String subtitle;
-  final String amount;
-  final bool isCredit;
-}
-
 class ProfileListItem {
   const ProfileListItem({
     required this.icon,
@@ -153,17 +117,6 @@ extension TherapistInitials on TherapistProfile {
     if (words.length == 1) return words.first[0].toUpperCase();
     return (words.first[0] + words.last[0]).toUpperCase();
   }
-}
-
-/// The next scheduled charge on the patient's account.
-class WalletCharge {
-  const WalletCharge({required this.title, required this.subtitle, required this.amount, this.note, this.initials, this.color});
-  final String title; // e.g. "Session · Dr. Sara Ahmed"
-  final String subtitle; // e.g. "Fri, 17 Oct · 5:00 PM"
-  final String amount; // e.g. "Rs 4,500"
-  final String? note; // e.g. "auto · Visa"
-  final String? initials;
-  final Color? color;
 }
 
 /// A care plan the patient had before the current one.

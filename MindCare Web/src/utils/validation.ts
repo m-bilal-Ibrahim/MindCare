@@ -91,6 +91,20 @@ export function validatePersonName(value: string, label: string): string | null 
 }
 
 /**
+ * "Free text" rule from validation-rules.md, same order and messages as the backend:
+ * length min–max → no HTML tags → at least 3 letters. Optional: empty passes.
+ */
+export function validateFreeText(value: string, label: string, min: number, max: number): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  const length = [...text].length;
+  if (length < min || length > max) return `${label} must be between ${min} and ${max} characters.`;
+  if (/<[\p{L}/!?]/u.test(text)) return `${label} can't contain HTML tags.`;
+  if ((text.match(/\p{L}/gu) ?? []).length < 3) return `${label} must contain at least 3 letters.`;
+  return null;
+}
+
+/**
  * Strips characters with no legitimate use in plain-text form fields
  * (angle brackets) to reduce accidental markup/script injection surface.
  * NOTE: React already escapes rendered text by default — this is a
@@ -99,36 +113,6 @@ export function validatePersonName(value: string, label: string): string | null 
  */
 export function sanitizeText(value: string): string {
   return value.replace(/[<>]/g, '').trim();
-}
-
-/**
- * Validates a PMDC license number format (e.g. "102-CP-44871").
- * Real verification against PMDC.gov.pk must happen server-side —
- * this only rejects obviously malformed input.
- */
-const PMDC_ID_REGEX = /^[A-Za-z0-9]{2,6}-[A-Za-z0-9]{1,8}-[A-Za-z0-9]{1,10}$/;
-
-export function validatePmdcLicense(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return 'PMDC license number is required.';
-  if (!PMDC_ID_REGEX.test(trimmed)) {
-    return 'Enter a valid PMDC license number (e.g. 102-CP-44871).';
-  }
-  return null;
-}
-
-/**
- * For fields that accept either an email or a PMDC ID (e.g. therapist
- * sign-in "Email or PMDC ID"). Detects which format was entered and
- * validates accordingly.
- */
-export function validateEmailOrPmdcId(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return 'Email or PMDC ID is required.';
-  if (trimmed.includes('@')) {
-    return validateEmail(trimmed);
-  }
-  return validatePmdcLicense(trimmed);
 }
 
 /**
@@ -210,4 +194,26 @@ export function getPasswordStrength(value: string): PasswordStrength {
   };
 
   return { score: clamped, ...levels[clamped] };
+}
+// ——— Credential file uploads (validation-rules.md "File uploads") ———
+// Same order and messages as the backend's core/files.check_upload: empty →
+// too big → wrong type. The type is read from the file's first bytes, like the
+// backend, not from its name. The backend checks again on upload.
+
+export const CREDENTIAL_FILE_MAX_MB = 5;
+export const CREDENTIAL_FILE_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+
+async function detectCredentialKind(file: File): Promise<'PDF' | 'JPG' | 'PNG' | null> {
+  const b = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'PDF'; // %PDF
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'JPG';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'PNG';
+  return null;
+}
+
+export async function validateCredentialFile(file: File, label: string): Promise<string | null> {
+  if (!file.size) return `${label} is empty.`;
+  if (file.size > CREDENTIAL_FILE_MAX_MB * 1024 * 1024) return `${label} must be ${CREDENTIAL_FILE_MAX_MB} MB or smaller.`;
+  if (!(await detectCredentialKind(file))) return `${label} must be one of: PDF, JPG, PNG.`;
+  return null;
 }

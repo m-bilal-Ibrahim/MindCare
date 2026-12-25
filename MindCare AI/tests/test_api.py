@@ -18,15 +18,18 @@ Run with: pytest tests/test_api.py -s -v
 
 from __future__ import annotations
 
+import hashlib
+import itertools
 import json
 
 import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import app, estimate_caffeine_mg
-from src.inference.input_validation import InputValidationError
+from src.inference.input_validation import InputValidationError, validate_patient
 from src.inference.predict_single import EXAMPLE_PATIENTS
 from src.inference.stress_scale import PSS_FIELDS, estimate_stress_level
+from src.inference.template_advice import TEMPLATE_VERSION, TIERS, estimate_tier, render
 
 
 @pytest.fixture(scope="module")
@@ -112,6 +115,59 @@ def test_predict_example_patients(client: TestClient) -> None:
     assert ambiguous["predicted_class"] == "Medium"
     assert ambiguous["estimated_caffeine_mg"] == 284
     assert ambiguous["estimated_stress_level"] == 6
+
+
+def test_severe_sleep_deprivation_forces_review_flag(client: TestClient) -> None:
+    patient = {**API_PATIENTS["clearly_low_risk"], "Sleep Hours": 2.0}
+    body = client.post("/predict", json=patient).json()
+    assert body["uncertainty_flag"] is True
+    assert body["review_reasons"] == ["severe_sleep"]
+    assert any("severe sleep deprivation" in w for w in body["warnings"])
+
+
+def test_sleep_at_cutoff_does_not_force_flag(client: TestClient) -> None:
+    patient = {**API_PATIENTS["clearly_low_risk"], "Sleep Hours": 4.0}
+    body = client.post("/predict", json=patient).json()
+    assert body["uncertainty_flag"] is False
+    assert body["review_reasons"] == []
+    assert not any("severe sleep deprivation" in w for w in body["warnings"])
+
+
+def test_review_reasons_model_and_sleep(client: TestClient) -> None:
+    # clearly_high_risk reports 3.5h of sleep, so it trips both rules as-is.
+    both = client.post("/predict", json=API_PATIENTS["clearly_high_risk"]).json()
+    assert both["review_reasons"] == ["model_p_high", "severe_sleep"]
+    high = client.post("/predict", json={**API_PATIENTS["clearly_high_risk"], "Sleep Hours": 6.0}).json()
+    assert high["review_reasons"] == ["model_p_high"]
+    summary = client.post("/patient-summary", json={**SUMMARY_WITH_EXTRAS, "Sleep Hours": 2.0}).json()
+    assert "severe_sleep" in summary["review_reasons"]
+
+
+@pytest.mark.parametrize("feature,value", [
+    ("Heart Rate (bpm)", 150), ("Heart Rate (bpm)", 35),
+    ("Breathing Rate (breaths/min)", 40), ("Breathing Rate (breaths/min)", 6),
+])
+def test_abnormal_vital_sign_forces_review_flag(client: TestClient, feature: str, value: int) -> None:
+    body = client.post("/predict", json={**API_PATIENTS["clearly_low_risk"], feature: value}).json()
+    assert body["uncertainty_flag"] is True
+    assert body["review_reasons"] == ["abnormal_vital_signs"]
+    assert body["predicted_class"] == "Low"  # prediction unchanged
+    assert any("abnormal resting vital sign" in w for w in body["warnings"])
+
+
+@pytest.mark.parametrize("feature,value", [
+    ("Heart Rate (bpm)", 40), ("Heart Rate (bpm)", 130),
+    ("Breathing Rate (breaths/min)", 8), ("Breathing Rate (breaths/min)", 30),
+])
+def test_vital_sign_at_cutoff_does_not_force_flag(client: TestClient, feature: str, value: int) -> None:
+    body = client.post("/predict", json={**API_PATIENTS["clearly_low_risk"], feature: value}).json()
+    assert "abnormal_vital_signs" not in body["review_reasons"]
+
+
+def test_abnormal_vitals_and_sleep_reasons_combine(client: TestClient) -> None:
+    patient = {**API_PATIENTS["clearly_low_risk"], "Sleep Hours": 2.0, "Heart Rate (bpm)": 150}
+    body = client.post("/predict", json=patient).json()
+    assert body["review_reasons"] == ["severe_sleep", "abnormal_vital_signs"]
 
 
 def test_caffeine_conversion_in_response(client: TestClient) -> None:
@@ -310,6 +366,35 @@ def test_age_out_of_range_is_rejected(client: TestClient) -> None:
     print(f"status: {response.status_code}")
     print(json.dumps(response.json(), indent=2))
     assert response.status_code == 422
+
+
+NUMBER_FIELDS = [
+    "Age", "Sleep Hours", "Physical Activity (hrs/week)", "Heart Rate (bpm)",
+    "Breathing Rate (breaths/min)", "Therapy Sessions (per month)", "Diet Quality (1-10)",
+    "cups_of_coffee", "pss_confident", "Alcohol Consumption (drinks/week)",
+]
+
+
+@pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("field", NUMBER_FIELDS)
+def test_non_finite_number_is_rejected(client: TestClient, field: str, value: float, path: str) -> None:
+    """NaN fails every comparison, so it used to pass the plausibility check and get a prediction
+    (Low, not flagged). The JSON literals NaN/Infinity are sent as raw text: json.dumps writes them,
+    and the client's own encoder would refuse to."""
+    if path == "/predict" and field == "Alcohol Consumption (drinks/week)":
+        pytest.skip("/predict ignores this /patient-summary-only field")
+    body = json.dumps({**SUMMARY_WITH_EXTRAS, field: value})
+    response = client.post(path, content=body, headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+    response.json()  # the 422 body itself must be valid JSON (it used to crash with a 500)
+
+
+def test_validate_patient_rejects_nan_directly() -> None:
+    patient = {k: v for k, v in EXAMPLE_PATIENTS["clearly_low_risk"].items() if not k.startswith("pss_")}
+    patient["Stress Level (1-10)"] = 2
+    with pytest.raises(InputValidationError, match="not a finite number"):
+        validate_patient({**patient, "Heart Rate (bpm)": float("nan")})
 
 
 @pytest.mark.parametrize("age", [0, 16, 17])
@@ -524,3 +609,35 @@ def test_confidence_label_matches_report_on_validation() -> None:
     assert round(float(correct[confident].mean()), 4) == 0.8530
     assert round(float(correct[~confident].mean()), 4) == 0.6792
     assert int(((y == 2) & confident & (pred != 2)).sum()) == 7
+
+
+def _every_bundle() -> list[dict[str, str]]:
+    """Every template branch: each tier and gender, sleep on/off target, caffeine and alcohol slots."""
+    return [render(tier, gender, sleep, caffeine, alcohol) for tier, gender, sleep, caffeine, alcohol in itertools.product(
+        TIERS, [None, "Female", "Male", "Other"], [2.0, 9.0], [95, 285], [None, 0, 2.5, 6])]
+
+
+def test_bundle_blocks_split_cleanly_on_semicolons() -> None:
+    """The contract MindCare Backend relies on: "; " between items, never ";" inside one, and at
+    most 10 items per block (its cap; the rest would be dropped silently)."""
+    for bundle in _every_bundle():
+        for block in bundle.values():
+            items = block.split(";")
+            assert [item.strip() for item in items] == block.split("; ")
+            assert all(item.strip() for item in items)
+            assert len(items) <= 10
+
+
+def test_template_version_is_bumped_with_the_output() -> None:
+    tiers = [estimate_tier(label, stress) for label in ("Low", "Medium", "High") for stress in range(1, 11)]
+    output = json.dumps([_every_bundle(), tiers], sort_keys=True)
+    assert (TEMPLATE_VERSION, hashlib.sha256(output.encode()).hexdigest()[:12]) == ("1", "bf895a10db30"), (
+        "The recommendation output changed: bump TEMPLATE_VERSION, then update this pair.")
+
+
+def test_responses_carry_versions(client: TestClient) -> None:
+    prediction = client.post("/predict", json=API_PATIENTS["clearly_low_risk"]).json()
+    summary = client.post("/patient-summary", json=API_PATIENTS["clearly_low_risk"]).json()
+    assert prediction["model_version"] == summary["model_version"] == "11feature_v2_xgb-18087e13"
+    assert summary["template_version"] == TEMPLATE_VERSION
+    assert "template_version" not in prediction

@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from apps.accounts.models import Role
 from apps.psychologists.models import (
     CREDENTIAL_FIELDS,
+    CredentialDocument,
     MAX_YEARS_OF_EXPERIENCE,
     MIN_YEARS_OF_EXPERIENCE,
     YEARS_OF_EXPERIENCE_MESSAGE,
@@ -20,7 +21,9 @@ from apps.reference.services import (
     resolve_location_fields,
 )
 from core.choices import Gender
+from core.files import JPEG, PDF, PNG
 from core.exceptions import DomainValidationError
+from integrations.storage_client import client as storage
 from core.validators import (
     normalize_display_text,
     normalize_identifier,
@@ -199,4 +202,106 @@ def update_psychologist_profile(*, profile, **fields):
             profile.specializations.set(specializations)
         if languages is not None:
             profile.languages.set(languages)
+    return profile
+
+
+# --- Credential documents (6.2) ----------------------------------------------
+# Allowed types and size for every credential file (docs/validation-rules.md).
+CREDENTIAL_FILE_KINDS = (PDF, JPEG, PNG)
+CREDENTIAL_FILE_MAX_MB = 5
+MAX_OTHER_DOCUMENTS = 3
+
+
+def store_credential_documents(*, profile, documents):
+    """Store already-validated uploads (core.files.CheckedUpload) for a profile.
+
+    `documents` maps a DocumentKind to a list of CheckedUpload. Runs inside the
+    registration transaction; if anything fails, files stored so far are deleted
+    before the error propagates, so a failed registration leaves no files behind.
+    Returns the stored keys.
+    """
+    stored = []
+    try:
+        for kind, uploads in documents.items():
+            for checked in uploads:
+                key = storage.store_checked(checked, folder=f"credentials/{profile.pk}")
+                stored.append(key)
+                CredentialDocument.objects.create(
+                    profile=profile,
+                    kind=kind,
+                    storage_key=key,
+                    file_type=checked.kind.extension,
+                    size=checked.size,
+                )
+    except Exception:
+        for key in stored:
+            storage.delete_file(key)
+        raise
+    return stored
+
+
+class DocumentNotFound(Exception):
+    pass
+
+
+def open_credential_document(*, admin, document_id, ip=None):
+    """A short-lived signed URL for an admin reviewing a credential file (6.3).
+
+    The audit row is written in the same transaction before the URL is made: no
+    row, no URL (fail closed; docs/decisions.md, 2026-10-11). Returns
+    (document, url, expires_in_seconds).
+    """
+    from django.conf import settings
+
+    from apps.audit.models import AuditAction, AuditResource
+    from apps.audit.services import record_access
+
+    with transaction.atomic():
+        document = (
+            CredentialDocument.objects.select_related("profile")
+            .filter(pk=document_id)
+            .first()
+        )
+        if document is None:
+            raise DocumentNotFound()
+        record_access(
+            actor=admin,
+            action=AuditAction.DOWNLOAD,
+            resource_type=AuditResource.CREDENTIAL_DOCUMENT,
+            resource_id=document.pk,
+            ip=ip,
+        )
+        expires = settings.SIGNED_URL_EXPIRY_SECONDS
+        url = storage.signed_url(document.storage_key, expires=expires)
+    return document, url, expires
+
+
+# --- Profile photo (6.1, Q16) -------------------------------------------------
+
+
+def set_psychologist_photo(*, profile, checked):
+    """Replace the photo shown to patients in the directory with an upload
+    already checked by core.files.check_photo."""
+    with transaction.atomic():
+        key = storage.replace_file(
+            old_key=profile.photo_key,
+            checked=checked,
+            folder=f"photos/psychologists/{profile.pk}",
+        )
+        try:
+            profile.photo_key = key
+            profile.save(update_fields=["photo_key", "updated_at"])
+        except Exception:
+            storage.delete_file(key)
+            raise
+    return profile
+
+
+def remove_psychologist_photo(*, profile):
+    old_key = profile.photo_key
+    with transaction.atomic():
+        profile.photo_key = ""
+        profile.save(update_fields=["photo_key", "updated_at"])
+        if old_key:
+            transaction.on_commit(lambda: storage.delete_file(old_key))
     return profile

@@ -5,6 +5,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../common/Skeleton';
 import { ErrorPanel, WakingHint } from './ApiStates';
 import {
   NOT_ACCEPTING_REASONS,
@@ -63,13 +64,13 @@ const AvailabilityCard: React.FC = () => {
           <h2 id="availability-title" className="font-bold text-gray-900">
             Accepting new patients
           </h2>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <div className="text-sm text-gray-500 mt-0.5">
             {!value
-              ? 'Loading…'
+              ? <SkeletonLines lines={1} className="mt-2 w-64 max-w-full" />
               : accepting
               ? 'You appear as available in the app’s psychologist directory.'
               : `Patients can’t send you new requests${reasonLabel ? ` · ${reasonLabel}` : ''}. Current patients aren’t affected.`}
-          </p>
+          </div>
         </div>
         <button
           type="button"

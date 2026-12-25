@@ -14,6 +14,12 @@ import 'providers/settings_provider.dart';
 import 'providers/premium_provider.dart';
 import 'providers/journal_provider.dart';
 import 'providers/outings_provider.dart';
+import 'providers/motivation_provider.dart';
+import 'providers/care_plan_provider.dart';
+import 'providers/wellness_provider.dart';
+import 'providers/profile_provider.dart';
+import 'providers/circles_provider.dart';
+import 'providers/aida_chat_provider.dart';
 import 'screens/onboarding/welcome_screen.dart';
 import 'screens/home/home_shell.dart';
 import 'screens/splash/splash_screen.dart';
@@ -41,6 +47,12 @@ class MindCareApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PremiumProvider()),
         ChangeNotifierProvider(create: (_) => JournalProvider()),
         ChangeNotifierProvider(create: (_) => OutingsProvider()),
+        ChangeNotifierProvider(create: (_) => MotivationProvider()),
+        ChangeNotifierProvider(create: (_) => WellnessProvider()),
+        ChangeNotifierProvider(create: (c) => ProfileProvider()..onName = c.read<UserSessionProvider>().setName),
+        ChangeNotifierProvider(create: (_) => CirclesProvider()),
+        ChangeNotifierProvider(create: (_) => AidaChatProvider()),
+        ChangeNotifierProvider(create: (_) => CarePlanProvider()),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {

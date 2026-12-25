@@ -20,7 +20,6 @@ import type {
   CarePlanCategory,
   ExerciseLibraryItem,
   MessageThread,
-  WeeklyReportData,
   TherapistProfileData,
   AvailabilitySlot,
   CircleSummary,
@@ -42,10 +41,14 @@ export const CONSOLE_ROUTES = {
   WEEKLY_REPORT: '/therapist/reports/:patientId',
   CIRCLES: '/therapist/circles',
   PROFILE: '/therapist/profile',
+  PATIENT_NOTES: '/therapist/patients/:rel/notes',
+  PATIENT_AI_DRAFT: '/therapist/patients/:rel/ai-draft',
   AI_ASSESSMENT: '/therapist/ai-assessment',
 } as const;
 
 export const buildPatientDetailRoute = (patientId: string) => `/therapist/patients/${patientId}`;
+export const buildPatientNotesRoute = (relationshipId: number) => `/therapist/patients/${relationshipId}/notes`;
+export const buildAiDraftRoute = (relationshipId: number) => `/therapist/patients/${relationshipId}/ai-draft`;
 export const buildCarePlanRoute = (patientId: string) => `/therapist/care-plans/${patientId}`;
 export const buildWeeklyReportRoute = (patientId: string) => `/therapist/reports/${patientId}`;
 
@@ -53,16 +56,16 @@ export const buildWeeklyReportRoute = (patientId: string) => `/therapist/reports
 export const THERAPIST_NAV_PRACTICE: TherapistNavItem[] = [
   { id: 'today', label: 'Today', route: CONSOLE_ROUTES.TODAY, icon: 'home' },
   { id: 'patients', label: 'Patients', route: CONSOLE_ROUTES.PATIENTS, icon: 'users' },
-  { id: 'schedule', label: 'Schedule', route: CONSOLE_ROUTES.SCHEDULE, icon: 'calendar', badge: 3 },
+  { id: 'schedule', label: 'Schedule', route: CONSOLE_ROUTES.SCHEDULE, icon: 'calendar' },
   { id: 'requests', label: 'Requests', route: CONSOLE_ROUTES.REQUESTS, icon: 'inbox' },
   { id: 'messages', label: 'Messages', route: CONSOLE_ROUTES.MESSAGES, icon: 'message', badge: 2 },
 ];
 
 export const THERAPIST_NAV_CARE: TherapistNavItem[] = [
   { id: 'ai-assessment', label: 'AI assessment', route: CONSOLE_ROUTES.AI_ASSESSMENT, icon: 'sparkles' },
-  { id: 'care-plans', label: 'Care plans', route: buildCarePlanRoute('p-layla'), icon: 'clipboard' },
+  { id: 'care-plans', label: 'Care plans', route: CONSOLE_ROUTES.PATIENTS, icon: 'clipboard' }, // plans are per patient: open one from Patients
   { id: 'circles', label: 'Circles', route: CONSOLE_ROUTES.CIRCLES, icon: 'circle-users' },
-  { id: 'reports', label: 'Reports', route: buildWeeklyReportRoute('p-layla'), icon: 'file' },
+  { id: 'reports', label: 'Reports', route: CONSOLE_ROUTES.PATIENTS, icon: 'file' }, // reports are per patient: open one from Patients
 ];
 
 export const THERAPIST_NAV_ACCOUNT: TherapistNavItem[] = [
@@ -421,7 +424,7 @@ export const SESSION_REQUESTS: SessionRequestEntry[] = [
     date: 'Thu · May 29',
     time: '5:00 PM',
     durationMin: 50,
-    note: 'First session — referred by Rozan helpline.',
+    note: 'First session — referred by a crisis helpline.',
     requestedAgo: 'yesterday',
     status: 'inbox',
   },
@@ -696,60 +699,6 @@ export const MESSAGE_THREADS: MessageThread[] = [
   },
 ];
 
-// ——— Weekly report (T07) ———
-export const LAYLA_WEEKLY_REPORT: WeeklyReportData = {
-  patientId: 'p-layla',
-  patientName: 'Layla Siddiqui',
-  weekRange: 'May 15 – May 21',
-  weekLabel: 'Week 21',
-  generatedDate: 'May 22',
-  stats: [
-    { label: 'Mood avg', value: '3.4 / 5', delta: '+0.6', meta: 'vs last week', deltaPositive: true },
-    { label: 'Check-ins', value: '6 / 7', meta: 'missed Tuesday' },
-    { label: 'Exercises', value: '11 / 19', meta: '58% of plan' },
-    { label: 'Resting HR', value: '68 bpm', delta: '-4', meta: 'overnight median', deltaPositive: true },
-  ],
-  summaryTitle: 'A quieter week than last',
-  summaryText:
-    'Mood lifted on three of four days when Layla journaled in the evening. Sleep is the bright spot — six nights at or above 6h 30, the best stretch since onboarding.',
-  moodDaily: [
-    { day: 'Thu', value: 2.8 },
-    { day: 'Fri', value: 3.2 },
-    { day: 'Sat', value: 3.0 },
-    { day: 'Sun', value: 3.6 },
-    { day: 'Mon', value: 3.5 },
-    { day: 'Tue', value: 2.9 },
-    { day: 'Wed', value: 3.8 },
-  ],
-  sensorPatterns: [
-    { label: 'Resting HR overnight', value: '64–72', meta: 'Trending down — good sign', trend: [72, 71, 70, 69, 68, 65, 64], color: '#f97316' },
-    { label: 'Sleep duration', value: '6h 12 – 7h 04', meta: '+38 min on average', trend: [5.8, 6.0, 6.2, 6.4, 6.6, 6.9, 7.0], color: '#166534' },
-    { label: 'EDA evening peaks', value: '2.1 µS avg', meta: 'Spikes Tue eve only', trend: [2.4, 2.3, 2.2, 2.1, 2.6, 2.0, 2.0], color: '#eab308' },
-  ],
-  keyInsights: [
-    {
-      id: 'ki1',
-      tone: 'positive',
-      title: 'Sunday journaling lifts Monday mood',
-      description: 'Avg +0.6 the day after Sunday entries — keep it.',
-    },
-    {
-      id: 'ki2',
-      tone: 'warning',
-      title: 'Tuesday review days are spike days',
-      description: '3 of last 4 Tue eves show EDA peaks before sleep.',
-    },
-    {
-      id: 'ki3',
-      tone: 'negative',
-      title: 'Skipped exercises cluster mid-week',
-      description: 'Wed/Thu compliance 2/7 — possibly too dense.',
-    },
-  ],
-  noteToPatient:
-    "You showed up six days this week — and the body data is showing it. Let's leave Wed/Thu lighter and protect Sunday journaling. That's the lever right now.",
-};
-
 // ——— Profile & availability (T10) ———
 const buildStandardAvailability = (): AvailabilitySlot[] => {
   const slots: AvailabilitySlot[] = [];
@@ -776,13 +725,13 @@ const buildStandardAvailability = (): AvailabilitySlot[] => {
 
 export const THERAPIST_AVAILABILITY: AvailabilitySlot[] = buildStandardAvailability();
 export const AVAILABILITY_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-export const PROFILE_TABS = ['Availability', 'Reviews', 'Earnings & wallet', 'Session logs', 'Credentials', 'Settings'] as const;
+export const PROFILE_TABS = ['Availability', 'Reviews', 'Earnings', 'Session logs', 'Credentials', 'Settings'] as const;
 
 export const THERAPIST_PROFILE: TherapistProfileData = {
   name: 'Dr. Tariq Mahmood',
   title: 'Clinical psychologist',
   verifiedDate: 'May 26',
-  license: 'PMDC #44-CP-3392',
+  license: 'Allied Health licence',
   yearsExperience: 12,
   city: 'Lahore, PK',
   timezone: 'GMT+5',
@@ -793,11 +742,6 @@ export const THERAPIST_PROFILE: TherapistProfileData = {
   languages: ['Urdu', 'English'],
   rating: 4.9,
   reviewCount: 218,
-  walletBalance: 'Rs 184,500',
-  walletDeltaVsLastMonth: '+12% vs Apr',
-  sessionsBilled: 32,
-  payoutDate: 'May 31',
-  payoutAccount: 'HBL •••• 3412',
   ratingBreakdown: [
     { stars: 5, count: 186 },
     { stars: 4, count: 24 },

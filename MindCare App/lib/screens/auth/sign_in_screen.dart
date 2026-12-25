@@ -7,7 +7,7 @@ import '../../core/utils/validators.dart';
 import '../../main.dart';
 import '../../providers/user_session_provider.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/common/sos_button.dart';
+import '../../widgets/motion/motion.dart';
 import 'forgot_password_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -68,7 +68,7 @@ class _SignInScreenState extends State<SignInScreen> {
             key: _formKey,
             autovalidateMode: AutovalidateMode.onUserInteraction,
             child: ListView(
-              children: [
+              children: cascade([
                 const SizedBox(height: 8),
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
@@ -124,13 +124,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(child: PrimaryButton(label: 'Sign in', icon: null, loading: _loading, onPressed: _onSignIn)),
-                    const SizedBox(width: 12),
-                    const SosButton(),
-                  ],
-                ),
+                PrimaryButton(label: 'Sign in', icon: null, loading: _loading, onPressed: _onSignIn),
                 const SizedBox(height: 24),
                 Center(
                   child: TextButton(
@@ -147,7 +141,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-              ],
+              ]),
             ),
           ),
         ),

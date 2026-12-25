@@ -3,6 +3,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Skeleton } from '../common/Skeleton';
 import Avatar from '../common/Avatar';
 import { ErrorPanel, WakingHint } from './ApiStates';
 import { getMyProfile, type MyPsychologistProfile } from '../../services/psychologist.service';
@@ -28,9 +29,10 @@ const ProfileHeader: React.FC = () => {
   if (!profile) {
     return (
       <div className="flex items-center gap-5" aria-live="polite">
-        <div className="w-14 h-14 rounded-full bg-gray-200 animate-pulse" />
+        <Skeleton className="w-14 h-14 rounded-full" />
         <div className="space-y-2">
-          <div className="h-8 w-56 rounded bg-gray-200 animate-pulse" />
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-72 max-w-full" />
           <WakingHint active />
         </div>
       </div>

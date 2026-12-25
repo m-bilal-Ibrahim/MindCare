@@ -1,23 +1,3 @@
-import 'package:flutter/material.dart';
-
-class WeeklyTask {
-  const WeeklyTask({
-    required this.category,
-    required this.schedule,
-    required this.title,
-    required this.done,
-    required this.total,
-    required this.color,
-  });
-
-  final String category;
-  final String schedule;
-  final String title;
-  final int done;
-  final int total;
-  final Color color;
-}
-
 class DailyStep {
   const DailyStep(this.label, this.done);
   final String label;

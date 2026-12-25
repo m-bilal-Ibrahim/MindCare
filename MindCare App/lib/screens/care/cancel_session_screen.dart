@@ -56,6 +56,15 @@ class _CancelSessionScreenState extends State<CancelSessionScreen> {
                     Text('Cancel ${provider.nextConfirmedLabel ?? 'this session'}?', style: AppTextStyles.heading(size: 24)),
                     const SizedBox(height: 8),
                     Text('A short note helps your therapist plan around it — totally optional.', style: AppTextStyles.body()),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: AppColors.insightBoltBg, borderRadius: BorderRadius.circular(16)),
+                      child: Text(
+                        "If you've paid and cancel late, the payment isn't refunded. Otherwise you get it all back automatically.",
+                        style: AppTextStyles.body(size: 13, color: AppColors.textDark),
+                      ),
+                    ),
                     const SizedBox(height: 20),
                     Container(
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),

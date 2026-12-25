@@ -16,6 +16,7 @@ from core.validators import (
     IdentifierValidator,
     OrganisationNameValidator,
     PersonNameValidator,
+    ServiceNumberValidator,
     normalize_identifier,
     normalize_multiline_text,
     normalize_phone,
@@ -47,19 +48,26 @@ class PersonNameField(_NormalisingMixin, models.CharField):
 
 
 class OrganisationNameField(_NormalisingMixin, models.CharField):
-    def __init__(self, *args, label="Name", rule_max_length=150, **kwargs):
+    def __init__(
+        self, *args, label="Name", rule_max_length=150, rule_min_length=2, **kwargs
+    ):
         self.label = label
         self.rule_max_length = rule_max_length
+        self.rule_min_length = rule_min_length
         kwargs.setdefault("max_length", 200)
         super().__init__(*args, **kwargs)
         self.validators.append(
-            OrganisationNameValidator(label, max_length=rule_max_length)
+            OrganisationNameValidator(
+                label, min_length=rule_min_length, max_length=rule_max_length
+            )
         )
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
         kwargs["label"] = self.label
         kwargs["rule_max_length"] = self.rule_max_length
+        if self.rule_min_length != 2:
+            kwargs["rule_min_length"] = self.rule_min_length
         return name, path, args, kwargs
 
 
@@ -116,6 +124,21 @@ class PhoneField(_NormalisingMixin, models.CharField):
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
         kwargs.pop("validators", None)
+        return name, path, args, kwargs
+
+
+class ServiceNumberField(_NormalisingMixin, models.CharField):
+    """A helpline or hospital number; short codes allowed (validation-rules.md)."""
+
+    def __init__(self, *args, label="Number", **kwargs):
+        self.label = label
+        kwargs.setdefault("max_length", 20)
+        super().__init__(*args, **kwargs)
+        self.validators.append(ServiceNumberValidator(label))
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs["label"] = self.label
         return name, path, args, kwargs
 
 

@@ -11,6 +11,10 @@ from django.utils import timezone
 
 from apps.accounts import demo
 from apps.accounts.models import ApprovalStatus, Role, User
+from apps.communities import services as communities
+from apps.communities.models import Community, CreatorApplication, Post
+from apps.moderation.models import ContentCase
+from apps.notifications.models import Notification
 from apps.patients.models import PatientProfile
 from apps.psychologists.models import PsychologistProfile
 from apps.relationships import selectors as relationship_selectors
@@ -78,7 +82,11 @@ class SeedDemoServiceTests(TestCase):
             names,
             {
                 spec["full_name"]
-                for spec in demo.DEMO_PSYCHOLOGISTS + demo.DEMO_PATIENTS
+                for spec in [
+                    *demo.DEMO_PSYCHOLOGISTS,
+                    *demo.DEMO_PATIENTS,
+                    demo.DEMO_APPLICANT,
+                ]
             },
         )
         sara.refresh_from_db()
@@ -87,10 +95,10 @@ class SeedDemoServiceTests(TestCase):
     def test_is_idempotent(self):
         first = demo.seed_demo_accounts(password=PASSWORD)
         second = demo.seed_demo_accounts(password=PASSWORD)
-        self.assertEqual(first["created"], 8)
+        self.assertEqual(first["created"], 9)
         self.assertEqual(second["created"], 0)
-        self.assertEqual(second["existing"], 8)
-        self.assertEqual(User.objects.filter(email__in=demo.DEMO_EMAILS).count(), 8)
+        self.assertEqual(second["existing"], 9)
+        self.assertEqual(User.objects.filter(email__in=demo.DEMO_EMAILS).count(), 9)
 
     def test_seeds_accepted_and_pending_relationships_with_one_psychologist(self):
         demo.seed_demo_accounts(password=PASSWORD)
@@ -156,7 +164,7 @@ class SeedDemoServiceTests(TestCase):
 
         result = demo.remove_demo_accounts()
 
-        self.assertEqual(result["users"], 8)
+        self.assertEqual(result["users"], 9)
         self.assertEqual(result["relationships"], 3)
         self.assertFalse(User.objects.filter(email__in=demo.DEMO_EMAILS).exists())
         self.assertTrue(User.objects.filter(pk=real_patient.user.pk).exists())
@@ -179,7 +187,7 @@ class SeedDemoCommandTests(TestCase):
         out = StringIO()
         with mock.patch.dict(os.environ, {"DEMO_PASSWORD": PASSWORD}):
             call_command("seed_demo", stdout=out)
-        self.assertEqual(User.objects.filter(email__in=demo.DEMO_EMAILS).count(), 8)
+        self.assertEqual(User.objects.filter(email__in=demo.DEMO_EMAILS).count(), 9)
         self.assertNotIn(PASSWORD, out.getvalue())
 
     def test_remove_option_needs_no_password(self):
@@ -187,4 +195,130 @@ class SeedDemoCommandTests(TestCase):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("DEMO_PASSWORD", None)
             call_command("seed_demo", "--remove", stdout=StringIO())
+        self.assertFalse(User.objects.filter(email__in=demo.DEMO_EMAILS).exists())
+
+
+class SeedDemoAdminDataTests(TestCase):
+    """6.3 demo data: a pending applicant with fictional documents, an open report."""
+
+    def setUp(self):
+        import tempfile
+
+        from django.test import override_settings
+
+        self.media = tempfile.mkdtemp()
+        self.override = override_settings(MEDIA_ROOT=self.media)
+        self.override.enable()
+
+    def tearDown(self):
+        import shutil
+
+        self.override.disable()
+        shutil.rmtree(self.media, ignore_errors=True)
+
+    def test_pending_applicant_with_documents_and_one_open_report(self):
+        from django.core.files.storage import default_storage
+
+        from apps.moderation.models import Report, ReportStatus
+
+        demo.seed_demo_accounts(password=PASSWORD)
+        demo.seed_demo_accounts(password=PASSWORD)  # idempotent
+        applicant = User.objects.get(email=demo.DEMO_APPLICANT["email"])
+        self.assertEqual(applicant.approval_status, ApprovalStatus.PENDING)
+        docs = applicant.psychologist_profile.documents.all()
+        self.assertEqual(sorted(d.kind for d in docs), ["degree", "license"])
+        for doc in docs:
+            self.assertTrue(default_storage.exists(doc.storage_key))
+        self.assertEqual(Report.objects.filter(status=ReportStatus.OPEN).count(), 1)
+
+    def test_remove_deletes_reports_and_document_files(self):
+        from django.core.files.storage import default_storage
+
+        from apps.moderation.models import Report
+
+        demo.seed_demo_accounts(password=PASSWORD)
+        keys = list(
+            User.objects.get(
+                email=demo.DEMO_APPLICANT["email"]
+            ).psychologist_profile.documents.values_list("storage_key", flat=True)
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            demo.remove_demo_accounts()
+        self.assertFalse(Report.objects.exists())
+        self.assertFalse(User.objects.filter(email__in=demo.DEMO_EMAILS).exists())
+        for key in keys:
+            self.assertFalse(default_storage.exists(key))
+
+    def test_demo_avatars_and_fictional_history(self):
+        from apps.patients.models import MentalHealthHistory
+
+        demo.seed_demo_accounts(password=PASSWORD)
+        demo.seed_demo_accounts(password=PASSWORD)  # idempotent
+        for spec in demo.DEMO_PSYCHOLOGISTS:
+            self.assertTrue(
+                User.objects.get(email=spec["email"]).psychologist_profile.photo_key
+            )
+        hina = User.objects.get(email=demo.DEMO_PATIENT_EMAILS[0]).patient_profile
+        self.assertTrue(hina.photo_key)
+        history = MentalHealthHistory.objects.get(profile=hina)
+        self.assertTrue(history.notes.startswith("Demo history (fictional)"))
+        from apps.motivation.selectors import has_opted_in_to_religious_content
+
+        self.assertTrue(has_opted_in_to_religious_content(user=hina.user))
+
+
+class SeedDemoCityTests(TestCase):
+    def test_seeds_one_unverified_city_and_removes_it(self):
+        from apps.reference.models import City
+
+        demo.seed_demo_accounts(password=PASSWORD)
+        demo.seed_demo_accounts(password=PASSWORD)
+        cities = City.objects.filter(name=demo.DEMO_CITY)
+        self.assertEqual(cities.count(), 1)
+        self.assertFalse(cities.get().is_verified)
+        demo.remove_demo_accounts()
+        self.assertFalse(City.objects.filter(name=demo.DEMO_CITY).exists())
+
+
+class SeedDemoCommunityTests(TestCase):
+    def test_community_is_seeded_once_without_notifying_admins(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            demo.seed_demo_accounts(password=PASSWORD)
+            demo.seed_demo_accounts(password=PASSWORD)
+        community = Community.objects.get()
+        self.assertEqual(community.name, demo.DEMO_COMMUNITY["name"])
+        self.assertEqual(community.memberships.count(), 2)
+        self.assertEqual(community.posts.count(), 2)
+        self.assertEqual(community.activities.count(), 1)
+        self.assertEqual(ContentCase.objects.filter(status="open").count(), 1)
+        self.assertFalse(
+            Notification.objects.filter(
+                type__startswith="community_application"
+            ).exists()
+        )
+
+    def test_chat_conversation_is_seeded_once(self):
+        from apps.chat.models import ChatSafetyFlag, Conversation
+
+        demo.seed_demo_accounts(password=PASSWORD)
+        demo.seed_demo_accounts(password=PASSWORD)
+        conversation = Conversation.objects.get()
+        self.assertEqual(conversation.patient.user.email, demo.DEMO_PATIENT_EMAILS[0])
+        self.assertEqual(conversation.messages.count(), len(demo.DEMO_CHAT))
+        self.assertEqual(conversation.message_count, len(demo.DEMO_CHAT))
+        self.assertEqual(conversation.status, "closed")
+        self.assertFalse(ChatSafetyFlag.objects.exists())
+
+    def test_remove_deletes_community_data_including_others_content(self):
+        demo.seed_demo_accounts(password=PASSWORD)
+        community = Community.objects.get()
+        outsider = make_patient()
+        communities.join_community(patient_profile=outsider, community_id=community.pk)
+        communities.create_post(
+            patient_profile=outsider, community_id=community.pk, body="Hello all."
+        )
+        demo.remove_demo_accounts()
+        for model in (Community, Post, ContentCase, CreatorApplication):
+            with self.subTest(model=model.__name__):
+                self.assertFalse(model.objects.exists())
         self.assertFalse(User.objects.filter(email__in=demo.DEMO_EMAILS).exists())

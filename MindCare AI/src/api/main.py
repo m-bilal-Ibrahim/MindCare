@@ -13,6 +13,8 @@ Run with: uvicorn src.api.main:app --reload
 
 from __future__ import annotations
 
+import hashlib
+import math
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -20,15 +22,17 @@ from typing import Literal
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.inference.confidence import confidence_label
 from src.inference.input_validation import ALL_FEATURES, InputValidationError, validate_patient
 from src.inference.stress_scale import PSS_FIELDS, PSS_ITEM_MAX, PSS_ITEM_MIN, estimate_stress_level
 from src.inference.template_advice import CAVEAT as SUMMARY_CAVEAT
-from src.inference.template_advice import estimate_tier, render
+from src.inference.template_advice import TEMPLATE_VERSION, estimate_tier, render
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +50,33 @@ LABEL_ENCODER_PATH = ROOT / "data" / "processed" / "mindcare_label_encoder_3clas
 # true-High rows predicted Medium (src/models/adopt_xgboost_12feature_model.py). Unchanged for the
 # 11-feature v2 model, which catches the same 158/165 at 0.025 (411 flagged instead of 410).
 HIGH_PROBA_THRESHOLD = 0.025
+
+# Clinical safety rule, independent of the model: Sleep Hours below this forces the priority-review
+# flag. The model cannot see it - XGBoost does not extrapolate below the training minimum (2.3h), its
+# output is flat from ~4h down, and sleep barely moves P(High). 4h is a provisional cutoff (added
+# 2026-10-27) pending psychologist/supervisor sign-off.
+SEVERE_SLEEP_DEPRIVATION_HOURS = 4.0
+SEVERE_SLEEP_WARNING = (
+    "Sleep Hours={sleep} is below {cutoff}h - severe sleep deprivation is clinically alarming on its "
+    "own. Priority review forced by a safety rule, independent of the model's prediction (the model "
+    "does not respond to sleep below ~4h)."
+)
+
+# Clinical safety rule for vital signs, independent of the model. The extremes sweep
+# (reports/extremes_sweep_11feature_v2.md) found heart rate 30-220 bpm and breathing 5-60/min never
+# flag a low or moderate patient: P(High) moves by <=0.001, and is flat outside the training range
+# (HR 60-119, breathing 12-29). Provisional cutoffs (added 2026-11-10), pending clinical sign-off.
+HEART_RATE_ALARM_BPM = (40.0, 130.0)  # alarm if strictly below the first or above the second
+BREATHING_RATE_ALARM_PER_MIN = (8.0, 30.0)
+ABNORMAL_VITAL_WARNING = (
+    "{feature}={value} is outside {low:g}-{high:g} - an abnormal resting vital sign. Consider medical "
+    "follow-up as well as psychological review. Priority review forced by a safety rule, independent "
+    "of the model's prediction (the model barely responds to this vital sign)."
+)
+
+# Why uncertainty_flag is set, so a client can say why without parsing warning text.
+# Empty list = not flagged. Codes are stable; the wording a client shows is up to it.
+ReviewReason = Literal["model_p_high", "severe_sleep", "abnormal_vital_signs"]
 
 # Average caffeine content per serving (mg) - commonly-cited USDA/Mayo-Clinic-style figures.
 # These are population averages, not measurements: actual caffeine content varies substantially
@@ -74,6 +105,16 @@ def estimate_caffeine_mg(cups_of_coffee: int, cups_of_tea: int, energy_drinks: i
         + cans_of_soda * SODA_MG_PER_CAN
     )
 
+
+def model_version() -> str:
+    """Name plus the first 8 hex digits of the served files' SHA-256, so it changes whenever any of
+    them does, with nothing to bump by hand. Covers the model only, not thresholds or safety rules."""
+    digest = hashlib.sha256()
+    for path in (PREPROCESSOR_PATH, MODEL_PATH, LABEL_ENCODER_PATH):
+        digest.update(path.read_bytes())
+    return f"11feature_v2_xgb-{digest.hexdigest()[:8]}"
+
+
 # Populated once at startup (see `lifespan` below) - never reloaded per-request.
 ml_artifacts: dict[str, object] = {}
 
@@ -86,6 +127,7 @@ async def lifespan(app: FastAPI):
     class_names = list(ml_artifacts["label_encoder"].classes_)
     ml_artifacts["class_names"] = class_names
     ml_artifacts["high_index"] = class_names.index("High")
+    ml_artifacts["model_version"] = model_version()
     yield
     ml_artifacts.clear()
 
@@ -185,6 +227,7 @@ class PredictionResponse(BaseModel):
     predicted_class: Literal["Low", "Medium", "High"]
     probabilities: dict[str, float]
     uncertainty_flag: bool
+    review_reasons: list[ReviewReason]
     warnings: list[str]
     estimated_caffeine_mg: float
     estimated_stress_level: int
@@ -193,6 +236,7 @@ class PredictionResponse(BaseModel):
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
     borderline_between: list[str] | None
+    model_version: str
 
 
 class HealthResponse(BaseModel):
@@ -200,6 +244,25 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     preprocessor_loaded: bool
     label_encoder_loaded: bool
+
+
+def _json_safe(value: object) -> object:
+    """Write NaN/Infinity as text: JSON has no such numbers, so encoding them raises."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's default 422, except that its echoed `input` is made JSON-safe first. Without this,
+    a request with NaN or Infinity in an integer field (e.g. "Age": Infinity) is rejected by the
+    schema but then crashes with a 500 while writing that rejection."""
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
 
 
 @app.get("/form", include_in_schema=False)
@@ -268,15 +331,36 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
 
     predicted_class = class_names[predicted_index]
     probability_by_class = {name: float(p) for name, p in zip(class_names, probabilities)}
-    review_flag = p_high >= HIGH_PROBA_THRESHOLD
+    model_review_flag = p_high >= HIGH_PROBA_THRESHOLD
+    sleep = patient_dict["Sleep Hours"]
+    severe_sleep = sleep < SEVERE_SLEEP_DEPRIVATION_HOURS
+    if severe_sleep:
+        warnings.append(SEVERE_SLEEP_WARNING.format(sleep=sleep, cutoff=SEVERE_SLEEP_DEPRIVATION_HOURS))
+    abnormal_vitals = False
+    for feature, (low, high) in (("Heart Rate (bpm)", HEART_RATE_ALARM_BPM),
+                                 ("Breathing Rate (breaths/min)", BREATHING_RATE_ALARM_PER_MIN)):
+        value = patient_dict[feature]
+        if value < low or value > high:
+            abnormal_vitals = True
+            warnings.append(ABNORMAL_VITAL_WARNING.format(feature=feature, value=value, low=low, high=high))
+    review_reasons: list[ReviewReason] = []
+    if model_review_flag:
+        review_reasons.append("model_p_high")
+    if severe_sleep:
+        review_reasons.append("severe_sleep")
+    if abnormal_vitals:
+        review_reasons.append("abnormal_vital_signs")
     return PredictionResponse(
         predicted_class=predicted_class,
         probabilities=probability_by_class,
-        uncertainty_flag=review_flag,
+        uncertainty_flag=bool(review_reasons),
+        review_reasons=review_reasons,
         warnings=warnings,
         estimated_caffeine_mg=caffeine_mg,
         estimated_stress_level=stress_level,
-        **confidence_label(probability_by_class, predicted_class, review_flag),
+        # Model flag only: a sleep-forced flag is not evidence of "possible High".
+        **confidence_label(probability_by_class, predicted_class, model_review_flag),
+        model_version=ml_artifacts["model_version"],
     )
 
 
@@ -306,6 +390,7 @@ class PatientSummaryResponse(BaseModel):
     predicted_class: Literal["Low", "Medium", "High"]
     probabilities: dict[str, float]
     uncertainty_flag: bool
+    review_reasons: list[ReviewReason]
     warnings: list[str]
     estimated_caffeine_mg: float
     estimated_stress_level: int
@@ -314,9 +399,11 @@ class PatientSummaryResponse(BaseModel):
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
     borderline_between: list[str] | None
+    model_version: str
     estimated_severity_tier: Literal["Minimal (1-2)", "Mild (3-4)", "Moderate (5-6)", "High (7-8)", "Severe (9-10)"]
     severity_tier_basis: SeverityTierBasis
     recommendation_bundle: RecommendationBundle
+    template_version: str
 
 
 @app.post("/patient-summary", response_model=PatientSummaryResponse)
@@ -344,4 +431,5 @@ def patient_summary(request: PatientSummaryRequest) -> PatientSummaryResponse:
         severity_tier_basis=SeverityTierBasis(
             method=tier["basis"], share_of_matching_patients=tier["share"], matching_patients=tier["n"]),
         recommendation_bundle=RecommendationBundle(**bundle),
+        template_version=TEMPLATE_VERSION,
     )

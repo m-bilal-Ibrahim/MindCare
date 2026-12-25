@@ -16,7 +16,16 @@ from django.utils import timezone
 
 logger = logging.getLogger("mindcare.audit")
 
-AUTH_EVENT_TYPES = {"register", "login", "login_failed", "logout", "token_refresh"}
+AUTH_EVENT_TYPES = {
+    "register",
+    "login",
+    "login_failed",
+    "logout",
+    "token_refresh",
+    "password_changed",
+    "password_reset_requested",
+    "password_reset",
+}
 
 
 def log_auth_event(
@@ -73,6 +82,58 @@ def log_relationship_event(
         "reason": reason,
         "actor_id": actor_id,
         "actor_role": actor_role,
+        "timestamp": timezone.now().isoformat(),
+    }
+    logger.info(json.dumps(payload))
+
+
+ADMIN_EVENTS = {
+    "account_approved",
+    "account_rejected",
+    "account_deactivated",
+    "account_reactivated",
+    "report_submitted",
+    "report_dismissed",
+    "report_actioned",
+    # Super-admin workflow (Phase 2, module 0)
+    "admin_created",
+    "admin_promoted",
+    "admin_demoted",
+    "admin_deactivated",
+    "admin_reactivated",
+    # admin-panel-2: reference data and content (ref_id = "<kind>:<id>")
+    "city_verified",
+    "city_merged",
+    "city_rejected",
+    "content_created",
+    "content_updated",
+    "content_deleted",
+    # Community support (6.8)
+    "community_application_approved",
+    "community_application_rejected",
+    "community_approval_revoked",
+    "community_removed",
+    "community_case_dismissed",
+    "community_content_removed",
+    "community_ban_imposed",
+    "community_ban_lifted",
+    "community_member_removed",
+}
+
+
+def log_admin_event(*, event, actor_id, target_user_id=None, reason=None, ref_id=None):
+    """An admin decision (approve, reject, deactivate, reactivate, report review)
+    or a report submission. IDs and reason codes only: never names, never what a
+    person typed (6.3; docs/decisions.md, 2026-10-11)."""
+    if event not in ADMIN_EVENTS:
+        raise ValueError(f"Unknown admin event: {event!r}")
+    payload = {
+        "event_type": "admin",
+        "event": event,
+        "actor_id": actor_id,
+        "target_user_id": target_user_id,
+        "reason": reason,
+        "ref_id": ref_id,
         "timestamp": timezone.now().isoformat(),
     }
     logger.info(json.dumps(payload))

@@ -1,7 +1,9 @@
 # Roadmap
 
 Backend build order, in dependency order. Each phase builds on the ones before it.
-Update the status column as phases land. See @architecture.md for the module layout
+Update the status column as phases land. Since 2026-10-08, work is planned and
+reported by the official module list (@modules.md, status in @status/module-tracker.md);
+this table stays as the backend's dependency order. See @architecture.md for the module layout
 and @decisions.md for the reasoning behind scope and ordering choices.
 
 | Phase | Scope | Status |
@@ -15,10 +17,10 @@ and @decisions.md for the reasoning behind scope and ordering choices.
 | 5 | Journals & psychologist notes — first PHI-sensitive module. **The DB-backed PHI access audit trail must ship before or with this phase** (see @decisions.md) | Not started |
 | 6 | AI recommendation workflow (backend side): psychologist approval gate, stub endpoint calling the separate AI service | Not started |
 | 7 | Wearable data ingestion — first phase that actually requires Celery + Redis | Not started |
-| 8 | Automated reports | Not started |
-| 9 | Payments (Stripe) | Not started |
+| 8 | Automated reports | On-demand reports done (6.14, 2026-11-23); scheduled weekly reports need a scheduler; sensor indicators wait for Phase 7 |
+| 9 | Payments (Stripe) | Backend done (6.11, 2026-12-03), test mode; Web and App screens pending |
 | 10 | Notifications (Firebase Cloud Messaging); also adds email verification, deliberately deferred from Phase 1 | Not started |
-| 11 | Communities (creator approval + moderation) | Not started |
+| 11 | Communities (creator approval + moderation) | Backend done (6.8, 2026-12-01); Web and App screens pending |
 | 12 | NGO onboarding | Not started |
 | 13 | Emergency assistance — detection thresholds and escalation rules need real design discussion; do not invent them | Not started |
 | 14 | Rewards / XP / badges | Not started |
@@ -41,7 +43,8 @@ Phase 1 (see @decisions.md, 2026-09-15).
 - **Invariant:** at least one super-admin must always exist. The check is done
   atomically (inside the same transaction as the demotion, with row locking) so
   two concurrent demotions cannot leave the system with zero super-admins.
-- **Credential document upload** (deferred from Phase 2, which ships text
+- **Credential document upload** (*psychologists: shipped 2026-10-11 with module 6.2,
+  storage and audit in the Phase 1 foundations PR; NGO documents still open*) (deferred from Phase 2, which ships text
   credentials only): psychologists upload license / degree certificates and NGOs
   their registration certificate, for admin review. Includes the
   `integrations/storage_client/` integration (private object storage; Render's disk

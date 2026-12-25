@@ -3,12 +3,13 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import Logo from '../common/Logo';
 import Button from '../common/Button';
 import { NAV_ITEMS, ROUTES } from '../../constants';
-import { useScrollPosition } from '../../hooks/useScrollPosition';
+import { useScrolledPast } from '../../hooks/useScrolledPast';
 import { cn } from '../../utils/cn';
 
 interface NavLink {
@@ -26,17 +27,18 @@ interface NavbarProps {
 const DEFAULT_CTA: NavLink = { label: 'Get started →', to: ROUTES.CLIENT_APP };
 
 const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
-  const scrollY = useScrollPosition();
+  const scrolled = useScrolledPast(20);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const scrolled = scrollY > 20;
+  const [hovered, setHovered] = useState<string | null>(null);
+  const { pathname } = useLocation();
 
   return (
     <header
       role="banner"
       className={cn(
-        'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+        'fixed top-0 left-0 right-0 z-50 transition-colors duration-300',
         scrolled
-          ? 'bg-[#F5F0E8]/95 backdrop-blur-md shadow-sm border-b border-gray-200/60'
+          ? 'bg-[#F5F0E8]/97 shadow-sm border-b border-gray-200/60'
           : 'bg-transparent'
       )}
     >
@@ -48,27 +50,41 @@ const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
         <Logo />
 
         {/* Desktop Nav */}
-        <ul className="hidden lg:flex items-center gap-1" role="list">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.label}>
-              {item.href.startsWith('/') ? (
-                <Link
-                  to={item.href}
-                  className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
-                >
-                  {item.label}
-                </Link>
-
-              ) : (
-                <a 
-                  href={item.href}
-                  className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
-                >
-                {item.label}
-                </a>
-              )}
-            </li>
-          ))}
+        {/* A white pill slides to the hovered link, and rests on the current page's link */}
+        <ul className="hidden lg:flex items-center gap-1" role="list" onMouseLeave={() => setHovered(null)}>
+          {NAV_ITEMS.map((item) => {
+            const current = item.href === pathname;
+            const pill = (hovered ?? NAV_ITEMS.find((i) => i.href === pathname)?.label) === item.label;
+            const className = cn(
+              'relative block px-3 py-2 text-sm transition-colors',
+              current || pill ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'
+            );
+            const content = (
+              <>
+                {pill && (
+                  <motion.span
+                    layoutId="nav-pill"
+                    className="absolute inset-0 rounded-full bg-white shadow-sm"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className="relative">{item.label}</span>
+              </>
+            );
+            return (
+              <li key={item.label} onMouseEnter={() => setHovered(item.label)}>
+                {item.href.startsWith('/') ? (
+                  <Link to={item.href} className={className} aria-current={current ? 'page' : undefined}>
+                    {content}
+                  </Link>
+                ) : (
+                  <a href={item.href} className={className}>
+                    {content}
+                  </a>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         {/* Right side */}

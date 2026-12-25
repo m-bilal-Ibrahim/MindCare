@@ -1,4 +1,4 @@
-# Trustworthiness Report — MindCare Anxiety Level Classifier (3-Class)
+# Trustworthiness Report — MindCare Social Anxiety Level Classifier (3-Class)
 
 Answers to the 25 Phase 35 questions, pulled only from
 [`docs/model_card.md`](model_card.md) and [`CLAUDE.md`](../CLAUDE.md), each verified against the
@@ -48,8 +48,8 @@ so explicitly rather than skipping the question or implying otherwise.
 > - **Caveat:** in one of five folds the tuning step chose balanced class weights on a near-tie,
 >   which needs a much higher review threshold (0.081). The deployed model is unweighted and keeps
 >   0.025 (Q22 item 14).
-> - **Not re-run:** SHAP and robustness still describe the 12-feature XGBoost. Calibration, the
->   review threshold and fairness were re-run for v2 on 2026-10-12 (next note).
+> - **Since re-run for v2:** calibration, the review threshold and fairness on 2026-10-12 (next note),
+>   SHAP on 2026-10-14 (`reports/shap_v2.md`) and robustness on 2026-10-19 (`reports/robustness_v2.md`).
 >
 > Wherever an answer below says "12-feature" for the current model, read it as the model's
 > predecessor. Q9, Q22 and Q23 carry update notes.
@@ -75,14 +75,15 @@ so explicitly rather than skipping the question or implying otherwise.
 > - **Third, disclosed test-set use (2026-10-11), for the v3 retrain** (untuned XGBoost with balanced
 >   weights, **not** the served model): balanced accuracy 0.8030, model High recall 0.8994. The served
 >   v2 still has no test-set number; the set is treated as spent again.
-> - **Still not re-run for v2:** SHAP and robustness.
+> - **Re-run for v2 shortly after:** SHAP (`reports/shap_v2.md`) and robustness (`reports/robustness_v2.md`).
 
 ---
 
 ### 1. What clinical problem does the model solve?
 
-It predicts an **anxiety risk level — Low / Medium / High** — from a patient's lifestyle and
-physiological data, as a decision-support suggestion within the MindCare platform
+It predicts a **social anxiety level — Low / Medium / High** (self-rated 1-10, as defined by the
+source dataset; not a validated clinical scale) from a patient's lifestyle and physiological data,
+not an anxiety-disorder screen, as a decision-support suggestion within the MindCare platform
 (`model_card.md`, "Intended Use"; `CLAUDE.md`, "What this is"). It does not diagnose; it produces
 a risk bucket for a psychologist to review.
 
@@ -130,9 +131,10 @@ For the primary (3-class) target: labels are derived **directly from the raw `An
 (1-10)` column** by fixed binning — Low = 1-3, Medium = 4-6, High = 7-10 (`model_card.md`,
 "Target definition"; `CLAUDE.md`, "Target change"). This was a deliberate choice over re-bucketing
 the 5-class Severity column, because Severity's boundaries don't align cleanly with these bins per
-earlier EDA. How the underlying raw `Anxiety Level` and `Severity` values were originally assigned
-in the source dataset itself is not documented — consistent with the dataset's likely-synthetic
-origin (see Q4).
+earlier EDA. The source dataset defines `Anxiety Level` as a social anxiety level (self-rated 1-10,
+not a validated clinical scale; `model_card.md`, "Data source"). How the raw `Anxiety Level` and
+`Severity` values were originally assigned is not documented — consistent with the dataset's
+likely-synthetic origin (see Q4).
 
 ### 6. How was leakage prevented?
 
@@ -425,7 +427,9 @@ This has **not** been done for the 5-class Severity target.
 > the gap persists out-of-fold — balanced accuracy 0.760 (95% CI 0.719–0.797) vs 0.811, model High
 > recall 0.747 (0.645–0.847) vs 0.877 — so it is now described as an **unexplained, persistent gap, not
 > established bias** (13 occupations tested; no Occupation–Stress relationship; synthetic data). Its
-> review-flag catch rate is still 93.3%. Engineer and Nurse are within noise. The text below is the
+> review-flag catch rate is still 93.3%. Tested 2026-10-21 (`reports/occupation_gap_v2.md`): significant after adjusting for all 13 occupations (p 0.018). Cause
+> unexplained; not evidence of real bias.
+> Engineer and Nurse are within noise. The text below is the
 > 2026-09 Random Forest finding, kept as history.
 
 **Only one subgroup dimension — Occupation — has been evaluated. No age, gender, or other
@@ -444,7 +448,7 @@ Two occupations were flagged for a High-class recall gap ≥0.10 below the overa
 | Scientist | 16 | 0.7500 | 0.1470 | Adequate sample |
 | Engineer | 14 | 0.7857 | 0.1113 | **Low — n<15** |
 
-The Scientist flag was investigated directly and **found not to replicate**: the feature
+The Scientist flag was investigated directly and, at the time, **found not to replicate**: the feature
 differences that would explain it (Stress Level, Sleep Hours, Therapy Sessions) are not
 statistically significant on the validation set (Welch t-test p=0.36 for 3-class), and the full
 dataset shows essentially no Occupation↔Stress Level relationship at all (ANOVA F=0.47, p=0.93).
@@ -835,9 +839,9 @@ Based strictly on the gaps this report surfaced:
     ever finalized (it retains its own, never-touched test split — see Q7).
 11. **Re-running the Phase 15-19 analysis stack (calibration, uncertainty flagging, SHAP,
     fairness, robustness) against the deployed model.** *Done 2026-09-28 for the 12-feature XGBoost
-    (`reports/model_comparison_12feature.md`). **Partly done 2026-10-12 for the served v2:**
-    calibration, the review threshold, fairness and re-tuning. **Still not re-run for v2:** SHAP
-    and robustness.* The
+    (`reports/model_comparison_12feature.md`). **Done for the served v2:** calibration,
+    the review threshold, fairness and re-tuning (2026-10-12), SHAP (2026-10-14) and robustness
+    (2026-10-19).* The
     original text follows. All of that depth currently
     exists only for the superseded 17-feature model (Q22 item 7, Q23) — the model actually
     deployed today has only headline accuracy/balanced-accuracy/macro-F1/recall figures, on

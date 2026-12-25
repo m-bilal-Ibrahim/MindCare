@@ -3,29 +3,43 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
+import '../../providers/aida_chat_provider.dart';
 import '../../widgets/common/primary_button.dart';
 
 class AidaPersonalityScreen extends StatefulWidget {
   const AidaPersonalityScreen({super.key});
+
+  /// The backend's tone (gentle, direct…) as the option name (Gentle, Direct…).
+  static String? toneLabel(String? tone) => tone == null || tone.isEmpty ? null : tone[0].toUpperCase() + tone.substring(1);
 
   @override
   State<AidaPersonalityScreen> createState() => _AidaPersonalityScreenState();
 }
 
 class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
-  late String _selected;
+  String? _selected;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _selected = context.read<AccountProvider>().aidaPersonality;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final chat = context.read<AidaChatProvider>();
+      final error = await chat.loadTone();
+      if (!mounted) return;
+      if (error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      } else {
+        setState(() => _selected ??= AidaPersonalityScreen.toneLabel(chat.tone));
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AccountProvider>();
-    final hasChanged = _selected != provider.aidaPersonality;
+    final current = AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone);
+    final hasChanged = _selected != null && _selected != current;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -86,7 +100,7 @@ class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
                                   Row(
                                     children: [
                                       Text(option.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textDark)),
-                                      if (option.name == provider.aidaPersonality) ...[
+                                      if (option.name == current) ...[
                                         const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -133,10 +147,13 @@ class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
                     ? null
                     : () async {
                         setState(() => _saving = true);
-                        await Future.delayed(const Duration(milliseconds: 400));
-                        if (!mounted) return;
-                        context.read<AccountProvider>().setAidaPersonality(_selected);
+                        final error = await context.read<AidaChatProvider>().saveTone(_selected!.toLowerCase());
+                        if (!mounted || !context.mounted) return;
                         setState(() => _saving = false);
+                        if (error != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+                          return;
+                        }
                         Navigator.of(context).maybePop();
                       },
               ),

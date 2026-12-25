@@ -45,18 +45,14 @@ export const HERO_STATS: { key: keyof PlatformStats; label: string }[] = [
 ];
 
 // ——— Partners ———
-export const PARTNERS: Partner[] = [
-  { name: 'Umang' },
-  { name: 'Rozan' },
-  { name: 'Karwan-e-Hayat' },
-  { name: 'Taskeen' },
-];
+// Only real, signed partner organisations go here. Empty = the home page hides the strip.
+export const PARTNERS: Partner[] = [];
 
 // ——— Team behind MindCare — photoUrl is populated from the backend ———
 export const TEAM_MEMBERS: TeamMember[] = [
-  { id: 'team-1', name: 'Muhammad Bilal Ibrahim', role: 'Full-Stack Developer' },
-  { id: 'team-2', name: 'Raja Rehan Mustafa', role: 'Backend Developer' },
-  { id: 'team-3', name: 'Malaika Irfan', role: 'Frontend Developer' },
+  { id: 'team-1', name: 'Muhammad Bilal Ibrahim', role: 'Full-Stack Developer', photoUrl: '/team/bilal.jpg', linkedin: 'https://www.linkedin.com/in/m-bilal-ibrahim' },
+  { id: 'team-2', name: 'Raja Rehan Mustafa', role: 'Backend Developer', photoUrl: '/team/rehan.jpg', linkedin: 'https://www.linkedin.com/in/rajarehan' },
+  { id: 'team-3', name: 'Malaika Irfan', role: 'Frontend Developer', photoUrl: '/team/malaika.jpg', linkedin: 'https://www.linkedin.com/in/malaika-irfan-7118b132a' },
 ];
 
 // ——— How It Works steps ———
@@ -69,7 +65,7 @@ export const HOW_IT_WORKS: HowItWorksStep[] = [
   {
     number: '02',
     title: 'Match with a therapist',
-    description: 'Verified, PMDC-listed clinicians. Aida proposes 3 — you pick. Switch any time.',
+    description: 'Verified, licensed psychologists. Aida proposes 3 — you pick. Switch any time.',
   },
   {
     number: '03',
@@ -157,6 +153,8 @@ export const ROUTES = {
   TERMS: '/terms',
   HIPAA: '/hipaa-alignment',
   COOKIES: '/cookies',
+  CHANGE_PASSWORD: '/account/password',
+  FORGOT_PASSWORD: '/forgot-password',
 } as const;
 
 // ——— Stories page ———
@@ -206,40 +204,8 @@ export const STORIES: StoryEntry[] = [
 export const STORIES_TOTAL_COUNT = 42;
 
 // ——— For NGOs page ———
-export const NGO_PARTNERS: NGOPartnerEntry[] = [
-  {
-    id: 'ngo-1',
-    initials: 'UH',
-    color: 'bg-orange-500',
-    name: 'Umang Helpline',
-    description: '24/7 helpline · nationwide',
-    routedCount: 1240,
-  },
-  {
-    id: 'ngo-2',
-    initials: 'R',
-    color: 'bg-emerald-700',
-    name: 'Rozan',
-    description: 'Counselling · referral · ISB/RWP',
-    routedCount: 412,
-  },
-  {
-    id: 'ngo-3',
-    initials: 'K',
-    color: 'bg-violet-500',
-    name: 'Karwan-e-Hayat',
-    description: 'Hospital partner · Karachi',
-    routedCount: 86,
-  },
-  {
-    id: 'ngo-4',
-    initials: 'T',
-    color: 'bg-amber-600',
-    name: 'Taskeen',
-    description: 'Helpline · 12h · LHR/FSD',
-    routedCount: 268,
-  },
-];
+// Only real, approved partner NGOs go here. Empty = the For NGOs page says none are listed yet.
+export const NGO_PARTNERS: NGOPartnerEntry[] = [];
 
 export const NGO_STATS: Stat[] = [
   { value: '2,054', label: 'Cases routed YTD' },
@@ -324,7 +290,7 @@ export const THERAPIST_ONBOARDING_STEPS: { id: string; label: string }[] = [
 
 export const THERAPIST_WHAT_HAPPENS_NEXT = [
   { id: 'n1', title: 'You finish all 4 steps', meta: '~10 minutes' },
-  { id: 'n2', title: 'Auto-checks run', meta: 'PMDC, HEC, Verisys — usually overnight' },
+  { id: 'n2', title: 'An admin checks your documents', meta: 'Allied Health licence and degree' },
   { id: 'n3', title: 'A senior reviews flagged items', meta: '~24 hours' },
   { id: 'n4', title: 'You get a welcome email', meta: 'Onboarding call · then patients' },
 ];
@@ -444,14 +410,14 @@ export const HELP_GUIDES: HelpGuide[] = [
         id: 't1',
         title: 'Apply to practice',
         where: 'Website',
-        body: 'Go to For therapists and tap Apply. The form has 4 steps: Identity (name, email, phone, password), Credentials (PMDC licence number, specialty, focus areas, degree and supporting documents), Practice (session pricing, weekly availability and languages), then Review and submit. It takes about 10 minutes.',
+        body: 'Go to For therapists and tap Apply. The form has 4 steps: Identity (name, email, phone, password), Credentials (Allied Health licence number, specialty, focus areas, degree and supporting documents), Practice (session pricing, weekly availability and languages), then Review and submit. It takes about 10 minutes.',
         link: { label: 'Start your application', to: '/therapist/apply' },
       },
       {
         id: 't2',
         title: 'Get verified',
         where: 'Email',
-        body: 'We check your PMDC, HEC and Verisys records, usually overnight, and a senior reviewer looks at anything flagged within about 24 hours. Once approved, you’ll get a welcome email and an onboarding call.',
+        body: 'An admin checks your Allied Health licence and degree before approving your account. Once approved, you’ll get a welcome email and an onboarding call.',
       },
       {
         id: 't3',
@@ -512,11 +478,13 @@ export const HELP_TOP_QUESTIONS: HelpTopQuestion[] = [
   },
 ];
 
-export const HELP_CRISIS_PHONE = '0311-7786264';
-export const HELP_CRISIS_PHONE_TEL = 'tel:+923117786264';
-// Official inbox for the About page "Contact" and Help page "Email us" form. Leave empty until the
-// team's address is live — the form still works; once this is set, sending
-// also opens the visitor's mail app with the message pre-filled to it.
+// Pakistan's public emergency numbers. Named helplines will come from the backend
+// (SOS module) once their numbers are verified and entered by an admin.
+export const HELP_CRISIS_PHONE = '1122'; // Rescue / ambulance
+export const HELP_CRISIS_PHONE_TEL = 'tel:1122';
+export const HELP_POLICE_PHONE = '15';
+export const HELP_POLICE_PHONE_TEL = 'tel:15';
+// Team inbox. When set, a contact message the backend can't take opens in the visitor's mail app instead.
 export const CONTACT_EMAIL = '';
 
 // ——— Pricing page ———
@@ -568,7 +536,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       'Community activity: anything you post, comment, or volunteer for inside a Community Support space.',
       'Engagement data: points, badges, streaks, and levels earned from wellness activities, sessions, and daily check-ins.',
       'Emergency data: any emergency contacts you configure, and the details of an SOS activation — the helplines, hospitals, or contacts notified.',
-      'Payment data: session fees, number of sessions taken, and amounts paid. Card and mobile-wallet details are handled by our payment processor and never stored on our servers.',
+      'Payment data: session fees, number of sessions taken, and amounts paid. Card details are typed only on Stripe’s payment page and never reach our servers.',
     ],
   },
   {
@@ -631,7 +599,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: 'MindCare is not a replacement for emergency services',
     body: [
       "The SOS button, available from every screen, connects you to local helplines and nearby hospitals, notifies your pre-configured emergency contacts, and attempts to connect you with an available psychologist in real time. Our AI chat assistant can also trigger SOS on its own if it detects signs of distress in a conversation.",
-      'If you or someone else is in immediate danger, please call Umang at 0311-7786264 or your local emergency number first. SOS is a bridge to help, not a substitute for emergency medical care.',
+      'If you or someone else is in immediate danger, please call 1122 (Rescue) or 15 (Police) first. SOS is a bridge to help, not a substitute for emergency medical care.',
     ],
   },
   {
@@ -679,7 +647,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     id: 'billing',
     title: 'Fees & billing',
     body: [
-      'Your profile shows your session fees, total sessions taken, and total amount paid at all times. Payment can be made by credit/debit card or mobile wallet, and invoices/receipts are issued for every transaction.',
+      'Your profile shows your session fees, total sessions taken, and total amount paid at all times. Payment is made by card on Stripe’s secure page, and an invoice / receipt is issued for every payment.',
       'NGO scholarships, where approved, can cover up to 80% of your cost.',
     ],
   },

@@ -70,7 +70,7 @@ const TherapistTodayPage: React.FC = () => {
 
           <ul className="divide-y divide-gray-100">
             {TODAY_SESSIONS.map((session) => (
-              <li key={session.id} className="py-4 flex items-center gap-4">
+              <li key={session.id} className="py-4 flex flex-wrap sm:flex-nowrap items-center gap-4">
                 <div className="w-20 shrink-0">
                   <p className="font-bold text-gray-900 text-sm">{session.time}</p>
                   <p className="text-xs text-gray-400">{session.durationMin} min</p>

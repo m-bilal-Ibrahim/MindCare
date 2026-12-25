@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/settings/ai_training_consent_card.dart';
 
 class PrivacyDataScreen extends StatefulWidget {
   const PrivacyDataScreen({super.key});
@@ -88,6 +89,8 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
                 }),
               ),
             ),
+            const SizedBox(height: 22),
+            const AiTrainingConsentCard(),
             const SizedBox(height: 22),
             Container(
               padding: const EdgeInsets.all(16),

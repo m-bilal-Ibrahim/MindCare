@@ -7,9 +7,10 @@ psychologists. **Location:** the `MindCare AI/` folder of the MindCare monorepo 
 `MindCare Backend/`, `MindCare App/` and `MindCare Web/`). It replaced a placeholder scaffold there
 on the `ai/anxiety-model-into-mindcare-ai` branch, via `git subtree add`, keeping this project's
 history. Paths in this file are relative to `MindCare AI/`, except `render.yaml` and
-`.github/workflows/keep-alive.yml`, which must be at the repository root. This repo trains a model to predict anxiety risk from patient
-lifestyle/physiological data. **As of 2026-09-14, the primary target is a 3-class
-Low/Medium/High Anxiety Level bucket** (see "Target change" section below); the original
+`.github/workflows/keep-alive.yml`, which must be at the repository root. This repo trains a model to predict the social anxiety level
+(self-rated 1-10, as defined by the source dataset; not a validated clinical scale) from patient
+lifestyle/physiological data. It is not an anxiety-disorder screen. **As of 2026-09-14, the primary target is a 3-class
+Low/Medium/High bucket of the `Anxiety Level (1-10)` column** (see "Target change" section below); the original
 5-class Anxiety Severity target is kept as a secondary/reference target for comparison.
 
 **Critical workflow constraint:** this model's output NEVER goes directly to patients.
@@ -40,6 +41,23 @@ data/raw/mindcare_dataset_final.csv — ~11,000 rows, 23 columns.
 zero missing values/duplicates, templated recommendation text). Treat all performance
 claims as prototype-level, not clinically validated. Document this caveat in any report
 or model card generated from this repo.
+
+**Data source (recorded 2026-10-20; details in `docs/model_card.md`, "Data source"):**
+- Kaggle "Social Anxiety Dataset", https://www.kaggle.com/datasets/natezhang123/social-anxiety-dataset (v2),
+  file `enhanced_anxiety_dataset.csv`, licence CC0: Public Domain. Owner "Zhang Chenyuan"; the listed
+  authors (Liam Henderson, Ethan Callahan, Charlotte Fraser) and the metadata creator ("Thiago Monteiro")
+  differ, so authorship is unclear.
+- Our first 19 columns are that file's 19, in order (checked in code); we add Severity, Exercises,
+  Sleep_Schedule and Nutrition.
+- **The target is SOCIAL anxiety:** the page says `Anxiety Level (1-10)` "quantifies the individual's social
+  anxiety intensity". It is not a general-anxiety measure and no validated instrument was used. Since
+  2026-10-21 the docs describe the target as "social anxiety level (self-rated 1-10, as defined by the
+  source dataset; not a validated clinical scale)" (model card Known Limitations #19). API fields,
+  endpoints, response keys, class labels and code identifiers keep their names.
+- The page contradicts itself: "This synthetic dataset" in its Context, versus "compiled from real-world
+  survey responses" in its Disclaimer. Our wording stays **very likely synthetic**.
+- Published use: Nishwa, Abbas & Lee, *Front Psychiatry* 2026;17:1727014, doi:10.3389/fpsyt.2026.1727014
+  (regression on the 1-10 rating; no numeric model scores).
 
 ## Target change (2026-09-14): 3-class Anxiety Level is now primary
 The primary target changed from 5-class Severity to a **3-class Low/Medium/High**
@@ -297,9 +315,9 @@ report balanced accuracy, macro-F1, and per-class recall (especially High) for t
     had High precision 0.919; the four unweighted folds chose 0.0234-0.0311. The deployed model
     is unweighted with 0.025. **If the model is ever re-tuned and balanced weights win, re-derive
     the threshold** — do not reuse 0.025.
-  - **Not re-run for this model:** calibration, SHAP, fairness and robustness
-    (`reports/model_comparison_12feature.md`) describe the 12-feature XGBoost. Validation and
-    train only; the test set was not used.
+  - **Since re-run for this model:** calibration, SHAP, fairness and robustness (2026-10-12 to
+    2026-10-19; see "Validation/CV-only checks", "Phase 17" and "Phase 19" for v2 below). The versions
+    in `reports/model_comparison_12feature.md` describe the 12-feature XGBoost.
   - Tests: `test_sweating_level_is_no_longer_an_input`, `test_serves_xgboost_with_its_review_threshold`.
 - **Supported age range restricted to 18-49, 2026-09-27:** the model makes predictions only for
   ages 18-49 inclusive. Any other age gets HTTP 422, with a different message per side (see the
@@ -321,7 +339,7 @@ report balanced accuracy, macro-F1, and per-class recall (especially High) for t
     - The 53-64 band had 3 true-High validation cases, and all 3 were missed.
     - **Update 2026-09-28:** XGBoost, the model since then, barely shows the effect (0.885 →
       0.863). The limit stands anyway: the reason is the data gap, since almost no High cases
-      at 50+ means no evidence either model recognises High anxiety there. The API's rejection
+      at 50+ means no evidence either model recognises a High social anxiety level there. The API's rejection
       message was reworded to say that, rather than claiming the model lowers P(High).
 
     Under-calling High is the most dangerous error for this system. 40 was rejected because
@@ -408,7 +426,8 @@ was run and the gap PERSISTS** - out-of-fold over 9,350 rows, Scientist balanced
 0.811, model High recall 0.747 (0.645-0.847)
 vs 0.877. This supersedes the "likely noise" conclusion below: describe it as an unexplained,
 persistent gap, still not established bias (13 occupations tested; no Occupation-Stress relationship;
-synthetic data).
+synthetic data). Tested 2026-10-21 (`reports/occupation_gap_v2.md`): significant after adjusting for all 13 occupations (p 0.018). Cause
+unexplained; not evidence of real bias.
 
 **Original conclusion (history, superseded 2026-10-12): treat the Scientist recall gap as likely validation-set sampling noise, not a
 validated fairness issue**, pending a larger sample (e.g. cross-validated fairness evaluation
@@ -533,7 +552,8 @@ preprocessing (Phase 10) is shared between the two targets.
       `src/evaluation/full_evaluation_3class.py`, `reports/full_evaluation_3class.md`)
 - [x] Phase 17 — Explainability (SHAP) (`src/explainability/shap_analysis_3class.py`,
       `reports/shap_summary_3class.md`, `reports/shap_summary_3class.png`) — NOTE: also
-      already done, not "not started"
+      already done, not "not started" (17-feature Random Forest; for the served v2 see
+      "Phase 17 — SHAP for the served 11-feature v2 XGBoost" below)
 - [x] Phase 18 — Fairness / subgroup analysis (`src/fairness/occupation_fairness_3class.py`,
       `reports/fairness_report_3class.md`) — NOTE: also already done, not "not started"
       (Random Forest era; for the served v2, by Gender and Occupation out-of-fold, see
@@ -703,6 +723,75 @@ preprocessing (Phase 10) is shared between the two targets.
 - [x] Fairness by Gender and Occupation (`src/fairness/fairness_11feature_v2.py`): Scientist gap persists
       out-of-fold (see "Known finding" above).
 - Summary in `docs/model_card.md`, "Current Status Summary".
+
+### Phase 17 — SHAP for the served 11-feature v2 XGBoost (2026-10-14, validation/CV only, test set NOT used)
+- [x] `src/explainability/shap_v2.py` -> `reports/shap_v2.md`, `reports/shap_v2.json`, `reports/shap_v2_summary.png`.
+      Guard first: the served files reproduce balanced accuracy 0.8055, 411 flagged, 158/165 true High flagged.
+      Exact TreeSHAP (`pred_contribs`), additivity error <= 5.3e-6; validation (served files) and 5-fold
+      out-of-fold (9,350 rows, seed 42).
+- Ranking for High (validation): Stress Level 41.3% of total mean |SHAP|, then Therapy Sessions 17.3%,
+  Sleep 15.9%, Caffeine 10.7%, Physical Activity 6.4%, Diet 2.9%; Occupation 0.3% and Family History 0.1%.
+  Same order out-of-fold. All-class view: Stress 46.0% (12-feature XGBoost 44.3%, 17-feature RF 32.9%).
+- Caffeine: no hard shortcut (caffeine set to 0 mg/day: 128/165 true High still predicted High), but true-High
+  patients who actually report <= 200 mg/day are never labelled High (0/23 out-of-fold) and the review flag
+  catches only 12/23 of them (vs 96.2% overall). Coverage gap: only 2.4% of true-High rows report <= 200 mg
+  (Low 39.2%, Medium 30.1%), and those 23 differ on therapy, sleep and activity, not stress. **Small sample;
+  model card Known Limitations item 17 and its psychologist-review list.**
+- The 17 true-High validation rows predicted Medium are pulled mainly by Sleep, Physical Activity and
+  Therapy Sessions (each among the top 2 pulls in 8-10 of 17); 4 of the 17 are aged 50+, which the API refuses.
+- Direction check (recommendation engine): Sleep, Caffeine, Physical Activity and Diet all match the clinical
+  direction on both views (|Spearman| 0.735-0.945); Caffeine (out-of-fold) and Diet are not monotonic across
+  quintiles. Association on synthetic data, not cause.
+
+### Phase 19 — Robustness for the served 11-feature v2 XGBoost (2026-10-19, validation only, test set NOT used)
+- [x] `src/evaluation/robustness_v2.py` -> `reports/robustness_v2.md` / `.json` (guarded: reproduces 0.8055 / 411 / 158 of 165).
+      Comparison is with `reports/robustness_3class.md`, which is the 17-feature Random Forest.
+- Knockout (train median): Stress -> balanced accuracy 0.3837, Therapy -> 0.5494,
+  Sleep -> 0.7040 (Sleep matters more than for the RF's 0.7922); all others within 0.02.
+- Noise (10 seeds): balanced accuracy 0.7591 at 0.25x std down to 0.6008 at 1.0x;
+  review-flag catch rate stays >= 0.859. v2 degrades less than the RF at 1.0x (RF 0.5560).
+- `validate_patient()` rejects all 10 invalid cases (negative/under-18/over-49 age, Stress 250, HR 9000, negative sleep,
+  caffeine 1500 mg, text value, missing field, all-999); the valid control row passes.
+- Stress shift: -3 -> predicted-High share 0.0242, +3 -> 0.0933 (baseline 0.0927); the
+  flagged share still rises with +3 (0.2491 -> 0.4745). **Root cause of "shift up changes nothing":
+  the Stress x Therapy interaction** (with Stress forced to 10, patients with <= 2 therapy sessions are never predicted
+  High) plus a soft plateau above Stress 8. Not clipping, not hard split saturation (splits separate every level 2-10).
+- Therapy dependence (out-of-fold): true-High patients with <= 2 therapy sessions (54 of 968, 5.6%) have
+  model High recall 0.0% and review-flag catch rate 61.1%. Likely reverse causality (therapy as a
+  severity proxy); model card Known Limitations item 18.
+
+### Ablation, PCA and significance for the served v2 (2026-10-19, validation/CV only, test set NOT used)
+- [x] `src/experiments/ablation_study.py` -> `reports/ablation_study.md` / `.json`: 10 decisions + 2 PCA variants re-run on one
+      shared set of 5 folds (guarded: served files reproduce 0.8055 / 411 / 158 of 165). Re-runs match the earlier
+      same-config reports (Sweating Level, derived features). Only Caffeine dropped (CV Δ balanced acc.
+      -0.0033, t-test p 0.033) and Therapy removed (-0.0081, p 0.039) reach raw p < 0.05,
+      but neither survives Holm-Bonferroni (0.328, 0.352): small, borderline-significant costs. XGBoost vs RF vs MLP:
+      no significant difference. p-values approximate (folds not independent).
+- Therapy removed does not fix the low-therapy gap: true High with <= 2 sessions predicted High 1/54 (v2 0),
+  flagged 35/54 at its own threshold 0.027 (v2 33 at 0.025). Decision left to the supervisor.
+- PCA (95% / 99%): no reliable gain, and per-feature interpretability is lost; evidence for the report only.
+
+### Comparison with published methods (2026-10-20, CV only, test set NOT used)
+- [x] `src/experiments/sota_baselines.py` -> `reports/sota_comparison.md` / `reports/sota_baselines.json`: 7 studies'
+      reported numbers (Table A, not comparable) plus published setups re-run on the ablation folds (Table B). SVM, MLP and
+      logistic regression tie v2 (Holm p >= 0.05); LightGBM is lower (defaults -0.0087, with undersampling -0.0215 balanced
+      acc.). The only paper on this dataset (Nishwa et al. 2026, Kaggle "Social Anxiety Dataset", which its page calls
+      synthetic) reports no numeric scores. `lightgbm` is installed in the venv only, not in `requirements.txt`.
+- [x] `src/experiments/lr_vs_v2.py` -> `reports/lr_vs_v2.json`, section "Why XGBoost if logistic regression ties?" in
+      `reports/sota_comparison.md` (same folds, out-of-fold). LR vs v2: Brier mean 0.0999 vs 0.0998; LR more robust to noise
+      (+0.0401 at 0.25x std, +0.0847 at 1.0x); flags 2,228 vs 2,361 patients for the same 931/968 true High (LR threshold
+      0.0178). v2 is better calibrated for High (ECE 0.0048 vs 0.0112) and Medium. Caffeine/age shortcut checks, SHAP and
+      fairness were not run for LR. **Served model unchanged; a decision for the supervisor.**
+- [x] `src/experiments/lr_candidate_evaluation.py` -> `reports/lr_candidate_evaluation.md` / `.json` (2026-10-21, guarded
+      against v2's served, SHAP and robustness numbers). Nested CV, LR vs v2: balanced accuracy 0.8122 vs 0.8121, model High
+      recall 0.8791 vs 0.8812, flag catch 0.9608 vs 0.9546 at flag volume 0.2327 vs 0.2425. Caffeine 0 -> 200 mg/day changes
+      predicted High by +34 of 165 for LR vs +1 for v2. Low-caffeine flagged 9/23 for LR vs 12/23; low-therapy 31/54 vs 33/54.
+      Age 49 -> 55 mean P(High) 0.863 -> 0.855 for LR vs 0.884 -> 0.862. Out-of-fold Scientist model High recall gap
+      -0.116 for LR vs -0.141 for v2, with n=75 (see the Scientist fairness note above; not yet re-assessed). Decision for the
+      supervisor.
+- [x] Scientist gap re-tested with n=75 out-of-fold: significant for v2 after Bonferroni; supersedes 'likely noise',
+      consistent with the 2026-10-12 update above. (`src/experiments/occupation_gap_v2.py` -> `reports/occupation_gap_v2.md`;
+      model card Known Limitations #20.)
 
 ### Phase 21/22 — Clinical validation comparison tool (built, no data yet)
 - [x] Clinical scoring scales and agreement metrics built in `src/evaluation/clinical_scales.py` and `src/evaluation/clinical_agreement.py`

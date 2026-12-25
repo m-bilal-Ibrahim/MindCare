@@ -2,92 +2,90 @@
 // MindCare — Hero Section (Screen 1)
 // ============================================================
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion, type Variants } from 'framer-motion';
-import { Shield, Heart, Lock, Stethoscope } from 'lucide-react';
+import { Lock, Stethoscope } from 'lucide-react';
 import Button from '../common/Button';
 import { ROUTES } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
 import AnimatedCounter from '../motion/AnimatedCounter';
+import HeroScanPortrait from '../motion/HeroScanPortrait';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
 
-// ——— Headline word-stagger: each phrase swings and focuses into place ———
+// ——— Headline word-stagger: each phrase swings into place ———
 const headlineContainer: Variants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.13, delayChildren: 0.15 } },
 };
 
 const headlineWord: Variants = {
-  hidden: { opacity: 0, y: 34, scale: 0.88, rotate: -3, filter: 'blur(12px)' },
+  hidden: { opacity: 0, y: 34, scale: 0.88, rotate: -3 },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
     rotate: 0,
-    filter: 'blur(0px)',
     transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
 // ——— Floating appointment card ———
 const AppointmentCard: React.FC = () => (
-  <motion.div
-    initial={{ opacity: 0, y: 16, scale: 0.95 }}
-    animate={{ opacity: 1, y: [0, -8, 0], scale: 1 }}
-    transition={{
-      opacity: { duration: 0.6, delay: 0.5 },
-      scale: { duration: 0.6, delay: 0.5 },
-      y: { duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1.1 },
-    }}
-    className="absolute top-3 right-3 sm:top-8 sm:right-0 bg-gray-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-2xl sm:min-w-[220px] z-10"
-  >
-    <p className="text-[10px] font-semibold tracking-widest text-gray-400 uppercase mb-2 sm:mb-3">
-      Next · Today 5 PM
-    </p>
-    <div className="flex items-center gap-3">
-      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center shrink-0">
-        <Stethoscope size={16} className="text-white" aria-hidden="true" />
+  <div className="floating-card absolute top-3 right-3 sm:top-8 sm:right-0 z-10" style={{ animationDuration: '5s' }}>
+    <motion.div
+      initial={{ opacity: 0, y: 16, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.6, delay: 0.5 }}
+      whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
+      className="bg-gray-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-2xl sm:min-w-[220px]"
+    >
+      <p className="text-[10px] font-semibold tracking-widest text-gray-400 uppercase mb-2 sm:mb-3">
+        Next · Today 5 PM
+      </p>
+      <div className="flex items-center gap-3">
+        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center shrink-0">
+          <Stethoscope size={16} className="text-white" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="font-semibold text-sm">Your Therapist</p>
+          <p className="text-gray-400 text-xs">Anxiety · 50 min</p>
+        </div>
       </div>
-      <div>
-        <p className="font-semibold text-sm">Your Therapist</p>
-        <p className="text-gray-400 text-xs">Anxiety · 50 min</p>
-      </div>
-    </div>
-  </motion.div>
+    </motion.div>
+  </div>
 );
 
 // ——— Mood mini-card ———
 const MoodCard: React.FC = () => (
-  <motion.div
-    initial={{ opacity: 0, y: -16, scale: 0.95 }}
-    animate={{ opacity: 1, y: [0, 8, 0], scale: 1 }}
-    transition={{
-      opacity: { duration: 0.6, delay: 0.7 },
-      scale: { duration: 0.6, delay: 0.7 },
-      y: { duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 1.3 },
-    }}
-    className="absolute bottom-3 left-3 sm:left-auto sm:bottom-0 sm:right-8 bg-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-xl border border-gray-100 w-[170px] sm:w-auto sm:min-w-[200px] z-10"
-  >
-    <p className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mb-2">
-      Mood · 14 Days
-    </p>
-    {/* Tiny SVG sparkline */}
-    <svg viewBox="0 0 120 30" className="w-full h-6 sm:h-8" aria-hidden="true">
-      <polyline
-        points="0,20 20,18 40,22 60,14 80,16 100,10 120,12"
-        fill="none"
-        stroke="#10B981"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-    <div className="flex items-center justify-between mt-2">
-      <span className="text-[10px] text-gray-400">2 weeks ago</span>
-      <span className="text-[10px] font-semibold text-emerald-600">↑ steady</span>
-    </div>
-  </motion.div>
+  <div className="floating-card absolute bottom-3 left-3 sm:left-auto sm:bottom-0 sm:right-8 z-10" style={{ animationDuration: '6s' }}>
+    <motion.div
+      initial={{ opacity: 0, y: -16, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.6, delay: 0.7 }}
+      whileHover={{ scale: 1.07, rotate: -2, transition: { type: 'spring', stiffness: 300, damping: 14 } }}
+      className="bg-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-xl border border-gray-100 w-[170px] sm:w-auto sm:min-w-[200px]"
+    >
+      <p className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mb-2">
+        Mood · 14 Days
+      </p>
+      {/* Tiny SVG sparkline */}
+      <svg viewBox="0 0 120 30" className="w-full h-6 sm:h-8" aria-hidden="true">
+        <polyline
+          points="0,20 20,18 40,22 60,14 80,16 100,10 120,12"
+          fill="none"
+          stroke="#10B981"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <div className="flex items-center justify-between mt-2">
+        <span className="text-[10px] text-gray-400">2 weeks ago</span>
+        <span className="text-[10px] font-semibold text-emerald-600">↑ steady</span>
+      </div>
+    </motion.div>
+  </div>
 );
 
 // ——— Hero avatar group (dummy users) ———
@@ -124,8 +122,6 @@ const AvatarGroup: React.FC = () => {
 const TrustBadges: React.FC = () => (
   <div className="flex flex-wrap gap-6 mt-6">
     {[
-      { icon: <Shield size={14} />, text: 'PMDC-verified therapists' },
-      { icon: <Heart size={14} />, text: 'Umang · Rozan partner' },
       { icon: <Lock size={14} />, text: 'HIPAA-aligned' },
     ].map(({ icon, text }) => (
       <div key={text} className="flex items-center gap-2 text-xs text-gray-500">
@@ -136,72 +132,9 @@ const TrustBadges: React.FC = () => (
   </div>
 );
 
-// ——— Looping meditation clip, standing in for "the work" ———
-// React sets `muted` only as a property (never the attribute), which mobile
-// autoplay policies can reject — so set both and start playback ourselves,
-// retrying on the first touch/scroll or when the tab becomes visible again.
-function useMobileSafeAutoplay() {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    video.muted = true;
-    video.setAttribute('muted', '');
-
-    const tryPlay = () => {
-      if (video.paused) video.play().catch(() => {});
-    };
-    const onVisible = () => document.visibilityState === 'visible' && tryPlay();
-
-    tryPlay();
-    video.addEventListener('canplay', tryPlay);
-    window.addEventListener('touchstart', tryPlay, { passive: true });
-    window.addEventListener('scroll', tryPlay, { passive: true });
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      video.removeEventListener('canplay', tryPlay);
-      window.removeEventListener('touchstart', tryPlay);
-      window.removeEventListener('scroll', tryPlay);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
-
-  return ref;
-}
-
-const HeroVisualBackdrop: React.FC = () => {
-  const videoRef = useMobileSafeAutoplay();
-  return (
-  <div className="relative w-full h-full" aria-hidden="true">
-    <div className="absolute inset-0 bg-gray-900 rounded-3xl overflow-hidden">
-      {/* Short looping clip — poster shows instantly, video fades in once it can play */}
-      <video
-        ref={videoRef}
-        autoPlay
-        preload="auto"
-        muted
-        loop
-        playsInline
-        poster="https://images.unsplash.com/photo-1519834785169-98be25ec3f84?q=80&w=1200&auto=format&fit=crop"
-        className="absolute inset-0 w-full h-full object-cover opacity-80"
-      >
-        <source src="https://assets.mixkit.co/videos/15715/15715-360.mp4" type="video/mp4" />
-      </video>
-      <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/30 to-gray-900/10" />
-      {/* Breathing blobs */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-gradient-to-br from-orange-300/25 to-rose-400/30 blur-2xl animate-breathe" />
-      <div
-        className="absolute top-8 left-8 w-32 h-32 rounded-full bg-gradient-to-br from-orange-400/20 to-amber-300/10 blur-xl animate-breathe"
-        style={{ animationDelay: '1.5s' }}
-      />
-    </div>
-  </div>
-  );
-};
-
 // ——— Main Hero Section ———
-const HeroSection: React.FC = () => (
+/** `play` false holds the portrait scan until the opening intro has uncovered the page. */
+const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = true, scanDelay }) => (
   <section
     className="relative min-h-screen pt-24 pb-16 overflow-hidden"
     aria-labelledby="hero-heading"
@@ -298,7 +231,7 @@ const HeroSection: React.FC = () => (
                 <span className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
                   ▶
                 </span>
-                Watch · 90 seconds
+                Watch · 14 seconds
               </a>
               <AvatarGroup />
             </div>
@@ -314,11 +247,9 @@ const HeroSection: React.FC = () => (
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="relative h-[340px] sm:h-96 lg:h-[520px]"
+          className="relative h-[440px] sm:h-[520px] lg:h-[580px]"
         >
-          <div className="absolute inset-0 lg:inset-8">
-            <HeroVisualBackdrop />
-          </div>
+          <HeroScanPortrait play={play} delay={scanDelay} />
           <AppointmentCard />
           <MoodCard />
         </motion.div>

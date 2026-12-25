@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 .env
 db.sqlite3
+
+# Uploaded files in local development and tests (production uses a private bucket)
+media/
+
+# AI training exports hold health data (export_ai_training_triples)
+*.jsonl

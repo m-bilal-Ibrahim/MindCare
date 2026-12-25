@@ -11,7 +11,7 @@ import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
-import { CONSOLE_ROUTES } from '../constants/therapistConsole';
+import { CONSOLE_ROUTES, buildAiDraftRoute, buildCarePlanRoute, buildPatientNotesRoute, buildWeeklyReportRoute } from '../constants/therapistConsole';
 import {
   END_REASONS,
   endRelationship,
@@ -23,6 +23,9 @@ import {
 } from '../services/psychologist.service';
 
 const AVATAR_COLORS = ['bg-amber-600', 'bg-emerald-700', 'bg-sky-600', 'bg-rose-500', 'bg-violet-600', 'bg-orange-500'];
+
+const ACTION =
+  'text-center text-sm font-semibold text-gray-700 border border-gray-200 bg-white px-3 py-2 rounded-xl hover:border-gray-400';
 
 const initialsOf = (name: string) =>
   name
@@ -143,7 +146,7 @@ const TherapistPatientsPage: React.FC = () => {
                 <p className="text-sm text-gray-500">Accepted requests show up here.</p>
               </div>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                 {patients.map((p, i) => {
                   const facts = [p.age != null ? `${p.age} yrs` : null, capitalize(p.gender)].filter(Boolean).join(' · ');
                   const place = [p.city?.name, p.country?.name].filter(Boolean).join(', ');
@@ -192,18 +195,32 @@ const TherapistPatientsPage: React.FC = () => {
                         )}
                       </dl>
 
-                      <div className="mt-auto flex items-center justify-between gap-3 pt-4 border-t border-gray-100">
-                        <span className="text-xs text-gray-400">Patient since {formatDate(p.accepted_at)}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActionError(null);
-                            setEnding(p);
-                          }}
-                          className="text-sm font-semibold text-red-700 border border-red-200 bg-red-50 px-4 py-2 rounded-xl hover:bg-red-100"
-                        >
-                          End care
-                        </button>
+                      <div className="mt-auto pt-4 border-t border-gray-100">
+                        <p className="text-xs text-gray-400 mb-3">Patient since {formatDate(p.accepted_at)}</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          <Link to={buildPatientNotesRoute(p.relationship_id)} className={ACTION}>
+                            Notes
+                          </Link>
+                          <Link to={buildCarePlanRoute(String(p.relationship_id))} className={ACTION}>
+                            Care plan
+                          </Link>
+                          <Link to={buildWeeklyReportRoute(String(p.relationship_id))} className={ACTION}>
+                            Medical report
+                          </Link>
+                          <Link to={buildAiDraftRoute(p.relationship_id)} className={ACTION}>
+                            AI draft
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActionError(null);
+                              setEnding(p);
+                            }}
+                            className="text-sm font-semibold text-red-700 border border-red-200 bg-red-50 px-3 py-2 rounded-xl hover:bg-red-100"
+                          >
+                            End care
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

@@ -9,21 +9,27 @@
 // works in a full-width page or a half-width column.
 // ============================================================
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ArrowRight, ArrowLeft, Eye, EyeOff, CheckCircle2, Pencil } from 'lucide-react';
 import Button from '../common/Button';
 import PasswordStrengthMeter from '../common/PasswordStrengthMeter';
 import { AdultConfirm, ChipGroup, SelectField, TextAreaField, TextField } from '../forms/Fields';
 import CityField from '../forms/CityField';
+import AuthBand, { BandAccent } from '../motion/AuthBand';
+import FileField from '../forms/FileField';
 import {
   ROUTES,
   THERAPIST_ONBOARDING_STEPS,
 } from '../../constants';
-import { register, flattenFieldErrors } from '../../services/api.service';
+import { register, flattenFieldErrors, sendSignupEmailCode, verifySignupEmailCode } from '../../services/api.service';
 import {
   validateRequiredText,
   validatePersonName,
+  validateCredentialFile,
+  CREDENTIAL_FILE_ACCEPT,
+  CREDENTIAL_FILE_MAX_MB,
   normalizeSingleLine,
   validateEmail,
   validatePassword,
@@ -91,7 +97,7 @@ const initialForm: FormState = {
   adult: false,
   license_number: '',
   license_issuing_country: 'PK',
-  license_issuing_authority: 'Pakistan Medical and Dental Council',
+  license_issuing_authority: 'Allied Health Professionals Council',
   degree: '',
   university: '',
   graduation_year: '',
@@ -108,11 +114,21 @@ const initialForm: FormState = {
 
 type Errors = Record<string, string | undefined>;
 
+// Credential files (sent as multipart with the application; only admins can open them).
+type DocKey = 'license_document' | 'degree_document' | 'other_documents';
+const DOC_LABELS: Record<DocKey, string> = {
+  license_document: 'License document',
+  degree_document: 'Degree certificate',
+  other_documents: 'Other document',
+};
+const MAX_OTHER_DOCUMENTS = 3;
+
 // Which step each error key belongs to (contract paths + client-only keys),
 // so a 400 from the backend takes the user straight to the right step.
 const STEP_OF: Record<string, TherapistRegisterStep> = {
   full_name: 'identity',
   email: 'identity',
+  email_code: 'identity',
   password: 'identity',
   confirm: 'identity',
   is_adult_confirmed: 'identity',
@@ -123,6 +139,9 @@ const STEP_OF: Record<string, TherapistRegisterStep> = {
   'profile.qualifications': 'credentials',
   degree: 'credentials',
   'profile.specializations': 'credentials',
+  license_document: 'credentials',
+  degree_document: 'credentials',
+  other_documents: 'credentials',
   consent: 'credentials',
   'profile.years_of_experience': 'practice',
   'profile.languages': 'practice',
@@ -147,8 +166,30 @@ const TherapistRegisterWizard: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<{ pending: boolean } | null>(null);
+  const [docs, setDocs] = useState<Record<DocKey, File[]>>({ license_document: [], degree_document: [], other_documents: [] });
+
+  // Check each picked file (same rules as the backend) before keeping it.
+  const addDocs = async (key: DocKey, picked: File[]) => {
+    for (const file of picked) {
+      const problem = await validateCredentialFile(file, DOC_LABELS[key]);
+      if (problem) {
+        setErrors((prev) => ({ ...prev, [key]: problem }));
+        return;
+      }
+    }
+    setDocs((prev) => ({ ...prev, [key]: [...prev[key], ...picked] }));
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+  const removeDoc = (key: DocKey, index: number) =>
+    setDocs((prev) => ({ ...prev, [key]: prev[key].filter((_, i) => i !== index) }));
 
   const stepIndex = STEP_ORDER.indexOf(activeStep);
+  // +1 moving forward, -1 going back: the next step slides in from that side.
+  const lastIndex = useRef(stepIndex);
+  const direction = stepIndex >= lastIndex.current ? 1 : -1;
+  useEffect(() => {
+    lastIndex.current = stepIndex;
+  }, [stepIndex]);
 
   // Live reference lists (the API only accepts values from these)
   const { options: SPECIALIZATION_OPTIONS } = useReferenceOptions('specializations', SPECIALIZATION_FALLBACK);
@@ -185,6 +226,77 @@ const TherapistRegisterWizard: React.FC = () => {
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // ——— Email code (proves the email is real before the account exists) ———
+  const email = form.email.trim().toLowerCase();
+  const [code, setCode] = useState('');
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [verifiedFor, setVerifiedFor] = useState<string | null>(null);
+  // shortcut: until the backend offers the code endpoints (404), sign-up works without a code; remove once they're live.
+  const [codeUnavailable, setCodeUnavailable] = useState(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const codeOpen = !codeUnavailable && codeSentTo === email && verifiedFor !== email;
+  const emailVerified = !codeUnavailable && verifiedFor === email;
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const sendCode = async () => {
+    setCodeBusy(true);
+    const res = await sendSignupEmailCode(email, 'psychologist');
+    setCodeBusy(false);
+    if (res.status === 404) {
+      setCodeUnavailable(true);
+      goToStep('credentials');
+      return;
+    }
+    if (!res.data && res.status !== 200) {
+      const fe = flattenFieldErrors(res.errorBody);
+      setErrors((prev) => ({ ...prev, email: fe.email ?? (fe._ || res.error || 'Couldn’t send the code. Please try again.') }));
+      return;
+    }
+    setCode('');
+    setCodeSentTo(email);
+    setResendIn(res.data?.resend_in ?? 60);
+    setErrors((prev) => ({ ...prev, email_code: undefined }));
+  };
+
+  const checkCode = async (value = code) => {
+    if (!/^\d{6}$/.test(value)) {
+      setErrors((prev) => ({ ...prev, email_code: 'Enter the 6-digit code from the email.' }));
+      return;
+    }
+    setCodeBusy(true);
+    const res = await verifySignupEmailCode(email, value);
+    setCodeBusy(false);
+    if (res.status === 404) {
+      setCodeUnavailable(true);
+      goToStep('credentials');
+      return;
+    }
+    if (res.data?.verified) {
+      setVerifiedFor(email);
+      setErrors((prev) => ({ ...prev, email_code: undefined }));
+      goToStep('credentials');
+      return;
+    }
+    const fe = flattenFieldErrors(res.errorBody);
+    setErrors((prev) => ({ ...prev, email_code: fe.code ?? fe.email_code ?? fe._ ?? res.error ?? 'That code didn’t work. Check it and try again.' }));
+  };
+
+  // Identity → Credentials: check the fields, then the email code.
+  const continueIdentity = () => {
+    const found = Object.fromEntries(Object.entries(checkIdentity()).filter(([, v]) => v)) as Errors;
+    setErrors((prev) => ({ ...prev, ...checkIdentity(), ...found }));
+    if (Object.keys(found).length) return;
+    if (codeUnavailable || emailVerified) goToStep('credentials');
+    else if (codeOpen) checkCode();
+    else sendCode();
+  };
+
   // ——— Client-side checks per step (the backend re-validates everything) ———
   const checkIdentity = (): Errors => ({
     full_name: validatePersonName(form.full_name, 'Full name') ?? undefined,
@@ -195,7 +307,7 @@ const TherapistRegisterWizard: React.FC = () => {
   });
 
   const checkCredentials = (): Errors => ({
-    'profile.license_number': validateRequiredText(form.license_number, 'Licence number', LIMITS.license) ?? undefined,
+    'profile.license_number': validateRequiredText(form.license_number, 'Allied Health licence number', LIMITS.license) ?? undefined,
     'profile.license_issuing_country': form.license_issuing_country ? undefined : 'Choose the issuing country.',
     'profile.license_issuing_authority':
       validateRequiredText(form.license_issuing_authority, 'Issuing authority', LIMITS.authority) ?? undefined,
@@ -204,6 +316,8 @@ const TherapistRegisterWizard: React.FC = () => {
       (qualificationsOf(form).length > LIMITS.qualifications ? 'Degree and university are too long.' : undefined),
     'profile.specializations':
       form.specializations.length >= MIN_SPECIALIZATIONS ? undefined : 'Pick at least one area you work with.',
+    license_document: docs.license_document.length ? undefined : 'Upload your license document.',
+    degree_document: docs.degree_document.length ? undefined : 'Upload your degree certificate.',
     consent: form.consent ? undefined : 'Please consent to verification to continue.',
   });
 
@@ -251,6 +365,7 @@ const TherapistRegisterWizard: React.FC = () => {
       full_name: normalizeSingleLine(form.full_name),
       role: 'psychologist',
       is_adult_confirmed: true,
+      ...(emailVerified ? { email_code: code } : {}),
       profile,
     };
   };
@@ -263,10 +378,18 @@ const TherapistRegisterWizard: React.FC = () => {
       goToStep(firstBad);
       return;
     }
+    if (!codeUnavailable && !emailVerified) {
+      goToStep('identity');
+      return;
+    }
 
     setSubmitting(true);
     setFormError(null);
-    const res = await register(buildPayload());
+    const res = await register(buildPayload(), {
+      license: docs.license_document[0],
+      degree: docs.degree_document[0],
+      others: docs.other_documents,
+    });
     setSubmitting(false);
 
     if (res.data) {
@@ -277,9 +400,17 @@ const TherapistRegisterWizard: React.FC = () => {
 
     if (res.status === 400 && res.errorBody) {
       const fieldErrors = flattenFieldErrors(res.errorBody);
+      // "other_documents.1" → shown on the Other documents field
+      for (const k of Object.keys(fieldErrors)) {
+        if (k.startsWith('other_documents.')) {
+          fieldErrors.other_documents ??= fieldErrors[k];
+          delete fieldErrors[k];
+        }
+      }
       // "qualifications" is built from degree/university/year
       if (fieldErrors['profile.qualifications']) fieldErrors.degree = fieldErrors['profile.qualifications'];
       setErrors(fieldErrors);
+      if (fieldErrors.email_code) setVerifiedFor(null); // expired or used: verify again
       const unplaced = Object.entries(fieldErrors).filter(([k]) => !STEP_OF[k]);
       setFormError(
         unplaced.length
@@ -317,52 +448,65 @@ const TherapistRegisterWizard: React.FC = () => {
       </div>
     ) : (
       <>
-        {/* Step tracker */}
-        <div className="flex items-center gap-2 mb-8">
-          {THERAPIST_ONBOARDING_STEPS.map((step, i) => {
-            const isDone = i < stepIndex;
-            const isActive = i === stepIndex;
-            return (
-              <React.Fragment key={step.id}>
-                <button
-                  type="button"
-                  onClick={() => (isDone ? goToStep(step.id as TherapistRegisterStep) : undefined)}
-                  className={`flex items-center gap-2 shrink-0 ${isDone ? 'cursor-pointer' : 'cursor-default'}`}
-                >
-                  <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                      isDone
-                        ? 'bg-emerald-600 text-white'
-                        : isActive
-                        ? 'bg-gray-900 text-white'
-                        : 'bg-white border border-gray-300 text-gray-400'
-                    }`}
-                  >
-                    {isDone ? <Check size={14} /> : i + 1}
-                  </span>
-                  <span
-                    className={`text-sm font-semibold ${isActive ? '' : 'hidden @lg:inline'} ${
-                      isActive || isDone ? 'text-gray-900' : 'text-gray-400'
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                </button>
-                {i < THERAPIST_ONBOARDING_STEPS.length - 1 && (
-                  <span className={`flex-1 min-w-3 h-0.5 ${isDone ? 'bg-emerald-600' : 'bg-gray-200'}`} />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
+        <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
+          <AuthBand eyebrow="Psychologist application" titleKey={stepIndex}>
+            {STEP_LEAD[stepIndex]} <BandAccent>{STEP_ACCENT[stepIndex]}</BandAccent>
+          </AuthBand>
 
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 sm:p-8">
+          {/* Progress: done steps can be revisited */}
+          <div className="px-6 sm:px-8 pt-5">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3 text-xs font-semibold">
+                {THERAPIST_ONBOARDING_STEPS.map((step, i) => (
+                  <button
+                    key={step.id}
+                    type="button"
+                    disabled={i >= stepIndex}
+                    onClick={() => goToStep(step.id as TherapistRegisterStep)}
+                    className={`items-center gap-1 ${
+                      i === stepIndex
+                        ? 'inline-flex text-gray-900'
+                        : `hidden @md:inline-flex ${i < stepIndex ? 'text-emerald-700 hover:text-gray-900' : 'text-gray-400'}`
+                    }`}
+                  >
+                    {i < stepIndex && <Check size={12} aria-hidden="true" />}
+                    {step.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs font-semibold text-gray-500 shrink-0">Step {stepIndex + 1} of {STEP_ORDER.length}</span>
+            </div>
+            <div className="relative h-1.5 rounded-full bg-gray-100 overflow-hidden">
+              <motion.div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 via-rose-500 to-purple-500 overflow-hidden"
+                animate={{ width: `${((stepIndex + 1) / STEP_ORDER.length) * 100}%` }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <motion.span
+                  className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                  animate={{ x: ['-105%', '330%'] }}
+                  transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 1.2, ease: 'easeInOut' }}
+                />
+              </motion.div>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-8" style={{ perspective: 1200 }}>
           {formError && (
             <p role="alert" className="mb-6 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
               {formError}
             </p>
           )}
 
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
+          <motion.div
+            key={activeStep}
+            custom={direction}
+            variants={stepSlide}
+            initial="enter"
+            animate="center"
+            exit="exit"
+          >
           {activeStep === 'identity' && (
             <>
               <StepHeader title="Identity" n={1} note="Your name, sign-in email and a password for your account." />
@@ -390,7 +534,7 @@ const TherapistRegisterWizard: React.FC = () => {
                   autoComplete="email"
                   maxLength={MAX_LENGTHS.email}
                   placeholder="saima.hashmi@example.com"
-                  hint="You'll sign in with this email once approved."
+                                    hint={emailVerified ? '✓ Email verified' : "You'll sign in with this email once approved. We'll email you a code to check it."}
                 />
                 <div>
                   <TextField
@@ -426,7 +570,68 @@ const TherapistRegisterWizard: React.FC = () => {
               <div className="mb-8">
                 <AdultConfirm checked={form.adult} onChange={(v) => set('adult', v, 'is_adult_confirmed')} error={e('is_adult_confirmed')} />
               </div>
-              <StepNav onContinue={() => proceed(checkIdentity, 'credentials')} continueLabel="Continue · Credentials" />
+              <AnimatePresence initial={false}>
+                {codeOpen && (
+                  <motion.div
+                    key="code"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mb-8 rounded-2xl border border-orange-100 bg-orange-50/60 p-5">
+                      <p className="text-sm font-bold text-gray-900 mb-1">Check your email</p>
+                      <p className="text-sm text-gray-600 mb-4">
+                        We sent a 6-digit code to <strong>{email}</strong>. It expires in 15 minutes.
+                      </p>
+                      <label htmlFor="email-code" className="block text-xs font-bold tracking-wide uppercase text-gray-700 mb-2">
+                        Verification code
+                      </label>
+                      <input
+                        id="email-code"
+                        value={code}
+                        onChange={(ev) => {
+                          const v = ev.target.value.replace(/\D/g, '').slice(0, 6);
+                          setCode(v);
+                          if (errors.email_code) setErrors((prev) => ({ ...prev, email_code: undefined }));
+                          if (v.length === 6) checkCode(v);
+                        }}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        aria-invalid={!!e('email_code')}
+                        aria-describedby={e('email_code') ? 'email-code-error' : undefined}
+                        placeholder="••••••"
+                        className="w-full max-w-[15rem] rounded-xl border border-gray-200 bg-white px-4 py-3 text-center text-2xl font-black tracking-[0.5em] text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                      />
+                      {e('email_code') && (
+                        <p id="email-code-error" role="alert" className="mt-2 text-xs font-semibold text-red-600">
+                          {e('email_code')}
+                        </p>
+                      )}
+                      <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-semibold">
+                        <button
+                          type="button"
+                          onClick={sendCode}
+                          disabled={resendIn > 0 || codeBusy}
+                          className="text-gray-700 underline underline-offset-2 disabled:text-gray-400 disabled:no-underline"
+                        >
+                          {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                        </button>
+                        <button type="button" onClick={() => setCodeSentTo(null)} className="text-gray-500 hover:text-gray-900">
+                          Use a different email
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <StepNav
+                onContinue={continueIdentity}
+                loading={codeBusy}
+                continueLabel={codeOpen ? 'Verify email' : emailVerified || codeUnavailable ? 'Continue · Credentials' : 'Send code · Continue'}
+              />
             </>
           )}
 
@@ -435,13 +640,13 @@ const TherapistRegisterWizard: React.FC = () => {
               <StepHeader title="Credentials" n={2} note="Your licence and training. An admin checks these before approving you." />
               <div className="grid grid-cols-1 @lg:grid-cols-2 gap-5 mb-5">
                 <TextField
-                  label="Licence number"
+                  label="Allied Health licence number"
                   required
                   value={form.license_number}
                   onValue={setProfile('license_number')}
                   error={e('profile.license_number')}
                   maxLength={MAX_LENGTHS.shortText}
-                  placeholder="PMDC-12345"
+                  placeholder="Your Allied Health registration number"
                 />
                 <SelectField
                   label="Issuing country"
@@ -485,6 +690,44 @@ const TherapistRegisterWizard: React.FC = () => {
                   onValue={(v) => set('graduation_year', v.replace(/\D/g, '').slice(0, 4))}
                   placeholder="2014"
                 />
+              </div>
+              <div className="mb-8">
+                <p className="text-sm font-bold text-gray-900 mb-1">Documents for verification</p>
+                <p className="text-xs text-gray-500 mb-4">
+                  PDF, JPG or PNG, up to {CREDENTIAL_FILE_MAX_MB} MB each. Only MindCare admins can open them.
+                </p>
+                <div className="grid grid-cols-1 @lg:grid-cols-2 gap-5">
+                  <FileField
+                    label="License document"
+                    required
+                    accept={CREDENTIAL_FILE_ACCEPT}
+                    files={docs.license_document}
+                    onAdd={(f) => addDocs('license_document', f)}
+                    onRemove={(i) => removeDoc('license_document', i)}
+                    error={e('license_document')}
+                  />
+                  <FileField
+                    label="Degree certificate"
+                    required
+                    accept={CREDENTIAL_FILE_ACCEPT}
+                    files={docs.degree_document}
+                    onAdd={(f) => addDocs('degree_document', f)}
+                    onRemove={(i) => removeDoc('degree_document', i)}
+                    error={e('degree_document')}
+                  />
+                  <div className="@lg:col-span-2">
+                    <FileField
+                      label={`Other documents · up to ${MAX_OTHER_DOCUMENTS}`}
+                      hint="Optional: e.g. a transcript or experience letter."
+                      accept={CREDENTIAL_FILE_ACCEPT}
+                      max={MAX_OTHER_DOCUMENTS}
+                      files={docs.other_documents}
+                      onAdd={(f) => addDocs('other_documents', f)}
+                      onRemove={(i) => removeDoc('other_documents', i)}
+                      error={e('other_documents')}
+                    />
+                  </div>
+                </div>
               </div>
               <div className="mb-8">
                 <ChipGroup
@@ -630,10 +873,11 @@ const TherapistRegisterWizard: React.FC = () => {
                 ['18 or older', form.adult ? 'Confirmed' : '—'],
               ]} />
               <ReviewSection title="Credentials" onEdit={() => goToStep('credentials')} rows={[
-                ['Licence', `${form.license_number} · ${labelOf(countries, form.license_issuing_country)}`],
+                ['Allied Health licence', `${form.license_number} · ${labelOf(countries, form.license_issuing_country)}`],
                 ['Issued by', form.license_issuing_authority],
                 ['Qualifications', qualificationsOf(form)],
                 ['Works with', form.specializations.map((s) => labelOf(SPECIALIZATION_OPTIONS, s)).join(', ')],
+                ['Documents', [...docs.license_document, ...docs.degree_document, ...docs.other_documents].map((f) => f.name).join(', ')],
               ]} />
               <ReviewSection title="Practice" onEdit={() => goToStep('practice')} rows={[
                 ['Experience', form.years_of_experience ? `${form.years_of_experience} years` : '—'],
@@ -652,6 +896,9 @@ const TherapistRegisterWizard: React.FC = () => {
               />
             </>
           )}
+          </motion.div>
+          </AnimatePresence>
+          </div>
         </div>
       </>
     )}
@@ -663,15 +910,22 @@ const TherapistRegisterWizard: React.FC = () => {
 
 const labelOf = (options: Option[], value: string) => options.find((o) => o.value === value)?.label ?? value;
 
-const StepHeader: React.FC<{ title: string; n: number; note: string }> = ({ title, n, note }) => (
-  <>
-    <div className="flex items-center justify-between gap-3 mb-2">
-      <h2 className="text-2xl font-black text-gray-900">{title}</h2>
-      <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-1 rounded-full shrink-0">Step {n} of 4</span>
-    </div>
-    <p className="text-sm text-gray-500 mb-8">{note}</p>
-  </>
+// The step's title and number are shown in the band above; this keeps the short note.
+const StepHeader: React.FC<{ title: string; n: number; note: string }> = ({ n, note }) => (
+  <p className="text-sm text-gray-500 mb-8">
+    <span className="block text-[11px] font-bold tracking-[0.2em] uppercase text-orange-600 mb-1">Step {n}</span>
+    {note}
+  </p>
 );
+
+const stepSlide = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 60, rotateY: dir * 8 }),
+  center: { opacity: 1, x: 0, rotateY: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const } },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -60, rotateY: dir * -8, transition: { duration: 0.25, ease: 'easeIn' as const } }),
+};
+
+const STEP_ACCENT = ['identity.', 'credentials.', 'practice.', 'application.'];
+const STEP_LEAD = ['Your', 'Your', 'Your', 'Review your'];
 
 const StepNav: React.FC<{
   onBack?: () => void;
@@ -680,7 +934,7 @@ const StepNav: React.FC<{
   continueLabel: string;
   loading?: boolean;
 }> = ({ onBack, backLabel = 'Back', onContinue, continueLabel, loading }) => (
-  <div className="flex flex-col-reverse @md:flex-row items-stretch @md:items-center justify-between gap-4 pt-4 border-t border-gray-100">
+  <div className="sticky bottom-0 z-10 -mx-6 sm:-mx-8 -mb-6 sm:-mb-8 px-6 sm:px-8 py-4 rounded-b-3xl bg-white/90 backdrop-blur flex flex-col-reverse @md:flex-row items-stretch @md:items-center justify-between gap-4 border-t border-gray-100">
     {onBack ? (
       <button type="button" onClick={onBack} className="text-sm font-semibold text-gray-600 hover:text-gray-900 flex items-center justify-center gap-1.5">
         <ArrowLeft size={14} /> {backLabel}

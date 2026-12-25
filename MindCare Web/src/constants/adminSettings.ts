@@ -81,12 +81,9 @@ export const ADMIN_USER_ROWS: AdminUserRow[] = [
 export const INTEGRATION_SERVICES: IntegrationService[] = [
   { id: 'zoom', initial: 'Z', color: 'bg-blue-100 text-blue-700', name: 'Zoom', connected: true, description: 'Auto-generate Meet links for confirmed sessions', meta: 'Webhook · v3 · last sync 2 min ago' },
   { id: 'gmeet', initial: 'G', color: 'bg-emerald-100 text-emerald-700', name: 'Google Meet', connected: true, description: 'Fallback when Zoom is down', meta: 'OAuth refreshed Mar 14' },
-  { id: 'stripe', initial: 'S', color: 'bg-violet-100 text-violet-700', name: 'Stripe', connected: true, description: 'Cards · subscriptions · payouts', meta: 'Live mode · 41 webhooks · 0 failed today' },
-  { id: 'easypaisa', initial: 'E', color: 'bg-emerald-50 text-emerald-700', name: 'Easypaisa', connected: true, description: 'Local mobile wallet payments', meta: 'Merchant ID 88-12-EP-441' },
-  { id: 'jazzcash', initial: 'J', color: 'bg-rose-100 text-rose-700', name: 'JazzCash', connected: true, description: 'Local mobile wallet payments', meta: 'Merchant ID JC-2206-LHR' },
+  { id: 'stripe', initial: 'S', color: 'bg-violet-100 text-violet-700', name: 'Stripe', connected: true, description: 'Session payments on Stripe’s own page', meta: 'Test mode' },
   { id: 'openai', initial: 'O', color: 'bg-teal-100 text-teal-700', name: 'OpenAI · GPT', connected: true, description: 'Powers Aida chat + recommendations', meta: 'gpt-4o-mini-aida · 12k req today · org-mc-prod' },
   { id: 'verisys', initial: 'V', color: 'bg-gray-200 text-gray-700', name: 'Verisys', connected: true, description: 'Therapist background checks', meta: 'Bulk API · 184 checks YTD' },
-  { id: 'pmdc', initial: 'P', color: 'bg-emerald-100 text-emerald-700', name: 'PMDC.gov.pk', connected: true, description: 'License auto-verification', meta: 'Daily nightly pull · cached' },
   { id: 'twilio', initial: 'T', color: 'bg-rose-100 text-rose-700', name: 'Twilio', connected: true, description: 'SMS · OTP + reminders', meta: 'PK long-code · 4.1k msgs today' },
   { id: 'slack', initial: 'S', color: 'bg-violet-100 text-violet-700', name: 'Slack', connected: false, description: 'On-call alerts for SOS & infra', meta: 'Bot token expired Mar 2' },
 ];
@@ -101,8 +98,6 @@ export const PRICING_PLANS: PricingPlanCard[] = [
 
 export const DISCOUNT_CODES: DiscountCode[] = [
   { code: 'WELCOME50', discount: '50% off month 1', cohort: 'Trial → paid', used: 412, total: 1000, expires: 'Jun 30', status: 'Live' },
-  { code: 'ROZAN-FREE', discount: '80% off · NGO seat', cohort: 'Rozan-referred', used: 54, total: 200, expires: 'no end', status: 'Live' },
-  { code: 'UMANG-FREE', discount: '100% off · 3 mo', cohort: 'Umang post-crisis', used: 37, total: 100, expires: 'no end', status: 'Live' },
   { code: 'STUDENT30', discount: '30% off · monthly', cohort: 'Student email', used: 218, total: null, expires: 'Aug 31', status: 'Live' },
   { code: 'LAUNCH26', discount: '40% off · yearly', cohort: 'All', used: 1902, total: 2000, expires: 'Jul 1', status: 'Sunset' },
 ];

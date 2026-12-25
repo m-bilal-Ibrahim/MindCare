@@ -47,6 +47,7 @@ export interface TeamMember {
   name: string;
   role: string;
   photoUrl?: string;
+  linkedin?: string;
 }
 
 export interface Therapist {
@@ -132,6 +133,8 @@ interface RegisterBase {
   full_name: string;
   /** Must be the JSON boolean true — the backend rejects "true" or 1. */
   is_adult_confirmed: true;
+  /** 6-digit code from POST /accounts/register/email-code/ (docs/signup-email-code-api-contract.md). */
+  email_code?: string;
 }
 
 export type RegisterPayload =

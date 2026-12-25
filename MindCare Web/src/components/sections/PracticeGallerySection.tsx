@@ -5,8 +5,11 @@
 // ============================================================
 
 import React from 'react';
+import { imgSkeleton } from '../common/Skeleton';
 import { motion } from 'framer-motion';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
+import RiseText from '../motion/RiseText';
+import TiltCard from '../motion/TiltCard';
 
 interface GalleryCard {
   id: string;
@@ -54,26 +57,22 @@ const PracticeGallerySection: React.FC = () => (
           </p>
         </RevealItem>
         <RevealItem>
-          <h2 id="practice-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight">
+          <h2 id="practice-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight"><RiseText>
             In practice, <em style={{ fontFamily: "'Playfair Display', serif" }}>not in theory.</em>
-          </h2>
+          </RiseText></h2>
         </RevealItem>
       </RevealGroup>
 
       <RevealGroup className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.15}>
         {CARDS.map((card) => (
           <RevealItem key={card.id}>
-            <motion.article
-              whileHover="hover"
-              initial="rest"
-              animate="rest"
-              className="group relative rounded-3xl overflow-hidden shadow-sm border border-gray-100 bg-white h-full"
-            >
-              <div className="relative h-64 overflow-hidden">
+            <TiltCard className="group rounded-3xl overflow-hidden border border-gray-100 bg-white">
+              <div className="mc-skeleton relative h-64 overflow-hidden">
                 <motion.img
                   src={card.image}
                   alt={card.title}
                   loading="lazy"
+                  {...imgSkeleton}
                   variants={{ rest: { scale: 1 }, hover: { scale: 1.08 } }}
                   transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                   className="w-full h-full object-cover"
@@ -89,7 +88,7 @@ const PracticeGallerySection: React.FC = () => (
                 <h3 className="text-base font-bold text-gray-900 mb-2">{card.title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{card.description}</p>
               </div>
-            </motion.article>
+            </TiltCard>
           </RevealItem>
         ))}
       </RevealGroup>

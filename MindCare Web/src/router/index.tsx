@@ -12,6 +12,8 @@ import { RequireTherapistAuth } from '../utils/authGuard';
 import { RequireAdminAuth } from '../utils/adminAuthGuard';
 import { AuthProvider } from '../utils/auth';
 import ScrollManager from './ScrollManager';
+import { PageSkeleton } from '../components/common/Skeleton';
+import { SessionTabIcon } from '../components/console/SessionStatus';
 
 const LandingPage = lazy(() => import('../pages/LandingPage'));
 const ClientAppPage = lazy(() => import('../pages/ClientAppPage'));
@@ -50,21 +52,18 @@ const NgoPartnersPage = lazy(() => import('../pages/NgoPartnersPage'));
 const BillingPage = lazy(() => import('../pages/BillingPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const AiAssessmentPage = lazy(() => import('../pages/AiAssessmentPage'));
-
-const PageLoader: React.FC = () => (
-  <div className="min-h-screen bg-[#F5F0E8] flex items-center justify-center" aria-live="polite" aria-label="Loading page">
-    <div className="flex flex-col items-center gap-4">
-      <div className="w-8 h-8 border-2 border-gray-900 border-t-transparent rounded-full animate-spin" />
-      <p className="text-sm text-gray-500 font-medium">Loading…</p>
-    </div>
-  </div>
-);
+const ChangePasswordPage = lazy(() => import('../pages/ChangePasswordPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
+const AdminAdminsPage = lazy(() => import('../pages/AdminAdminsPage'));
+const TherapistNotesPage = lazy(() => import('../pages/TherapistNotesPage'));
+const TherapistAiDraftPage = lazy(() => import('../pages/TherapistAiDraftPage'));
 
 const AppRouter: React.FC = () => (
   <BrowserRouter>
     <ScrollManager />
     <AuthProvider>
-        <Suspense fallback={<PageLoader />}>
+        <SessionTabIcon />
+        <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path={ROUTES.HOME} element={<LandingPage />} />
             <Route path={ROUTES.CLIENT_APP} element={<ClientAppPage />} />
@@ -81,10 +80,14 @@ const AppRouter: React.FC = () => (
             <Route path={ROUTES.TERMS} element={<TermsOfServicePage />} />
             <Route path={ROUTES.HIPAA} element={<HipaaAlignmentPage />} />
             <Route path={ROUTES.COOKIES} element={<CookiePolicyPage />} />
+            <Route path={ROUTES.CHANGE_PASSWORD} element={<ChangePasswordPage />} />
+            <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
 
             <Route path={CONSOLE_ROUTES.TODAY} element={<RequireTherapistAuth><TherapistTodayPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.PATIENTS} element={<RequireTherapistAuth><TherapistPatientsPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.PATIENT_DETAIL} element={<RequireTherapistAuth><PatientDetailPage /></RequireTherapistAuth>} />
+            <Route path={CONSOLE_ROUTES.PATIENT_NOTES} element={<RequireTherapistAuth><TherapistNotesPage /></RequireTherapistAuth>} />
+            <Route path={CONSOLE_ROUTES.PATIENT_AI_DRAFT} element={<RequireTherapistAuth><TherapistAiDraftPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.SCHEDULE} element={<RequireTherapistAuth><TherapistSchedulePage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.REQUESTS} element={<RequireTherapistAuth><TherapistRequestsPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.IN_SESSION} element={<RequireTherapistAuth><InSessionPage /></RequireTherapistAuth>} />
@@ -105,6 +108,7 @@ const AppRouter: React.FC = () => (
             <Route path={ADMIN_ROUTES.NGO_PARTNERS} element={<RequireAdminAuth><NgoPartnersPage /></RequireAdminAuth>} />
             <Route path={ADMIN_ROUTES.BILLING} element={<RequireAdminAuth><BillingPage /></RequireAdminAuth>} />
             <Route path={ADMIN_ROUTES.SETTINGS} element={<RequireAdminAuth><SettingsPage /></RequireAdminAuth>} />
+            <Route path={ADMIN_ROUTES.ADMINS} element={<RequireAdminAuth><AdminAdminsPage /></RequireAdminAuth>} />
 
             <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
           </Routes>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../profile/profile_header.dart' show daysLabel;
 
 class StreakStatsRow extends StatelessWidget {
   const StreakStatsRow({
@@ -38,7 +39,7 @@ class StreakStatsRow extends StatelessWidget {
                     child: const Icon(Icons.local_fire_department, color: Colors.white, size: 16),
                   ),
                   const SizedBox(height: 10),
-                  Text('${streak}d', style: AppTextStyles.heading(size: 24)),
+                  Text(daysLabel(streak), style: AppTextStyles.heading(size: 24)),
                   Text('check-in\nstreak', style: AppTextStyles.body(size: 12)),
                 ],
               ),
@@ -58,7 +59,7 @@ class StreakStatsRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('STATS', style: AppTextStyles.label()),
-                      Text('30d', style: AppTextStyles.body(size: 11)),
+                      Text('30 days',style: AppTextStyles.body(size: 11)),
                     ],
                   ),
                   const SizedBox(height: 10),

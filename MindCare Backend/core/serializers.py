@@ -45,16 +45,28 @@ class RejectUnknownFieldsMixin:
     ignoring them. Used where a client sending e.g. `pseudonym` must get a 400,
     not a 200 that quietly did nothing."""
 
+    # Keys that belong to the view, not the serializer (e.g. pagination).
+    allowed_extra_keys = ()
+
     def to_internal_value(self, data):
         # Checked here, not in validate(): `initial_data` only exists on the root
         # serializer, so nested / many=True children would silently accept typos.
         if isinstance(data, Mapping):
-            unknown = sorted(set(data) - set(self.fields))
+            unknown = sorted(
+                set(data) - set(self.fields) - set(self.allowed_extra_keys)
+            )
             if unknown:
                 raise serializers.ValidationError(
                     {key: ["This field can't be set."] for key in unknown}
                 )
         return super().to_internal_value(data)
+
+
+class RejectUnknownQueryKeysMixin(RejectUnknownFieldsMixin):
+    """The same for list endpoints' query strings: a typo like `?staus=open` gets
+    a 400 instead of the unfiltered list. Pagination keys are allowed."""
+
+    allowed_extra_keys = ("page", "page_size")
 
 
 # --- Validated input fields (docs/validation-rules.md) ------------------------
@@ -76,11 +88,11 @@ def person_name_field(label, **kwargs):
     return NormalizedCharField(validators=[PersonNameValidator(label)], **kwargs)
 
 
-def organisation_name_field(label, max_length=150, **kwargs):
-    return NormalizedCharField(
-        validators=[OrganisationNameValidator(label, max_length=max_length)],
-        **kwargs,
+def organisation_name_field(label, max_length=150, min_length=2, **kwargs):
+    validator = OrganisationNameValidator(
+        label, min_length=min_length, max_length=max_length
     )
+    return NormalizedCharField(validators=[validator], **kwargs)
 
 
 def free_text_field(label, min_length, max_length, **kwargs):
@@ -133,3 +145,27 @@ def number_field(label, minimum, maximum, **kwargs):
         error_messages={"invalid": message, "min_value": message, "max_value": message},
         **kwargs,
     )
+
+
+class PhotoUploadSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    """multipart/form-data with one `photo` file (6.1). Validated by content;
+    the validated value is a core.files.CheckedUpload, re-encoded and shrunk."""
+
+    photo = serializers.FileField(
+        error_messages={
+            "required": "Choose a photo to upload.",
+            "null": "Choose a photo to upload.",
+            "invalid": "Choose a photo to upload.",
+            "empty": "Photo is empty.",
+        }
+    )
+
+    def validate_photo(self, value):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from core.files import check_photo
+
+        try:
+            return check_photo(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from exc

@@ -12,7 +12,8 @@ import '../security/secure_storage_service.dart';
 ///   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 class AuthApi {
   AuthApi._({http.Client? client}) : _client = client ?? http.Client();
-  static final instance = AuthApi._();
+  /// Replaceable in widget tests (e.g. the sign-up screen).
+  static AuthApi instance = AuthApi._();
 
   @visibleForTesting
   AuthApi.withClient(http.Client client) : _client = client;
@@ -37,10 +38,12 @@ class AuthApi {
     required String password,
     required String fullName,
     required bool isAdultConfirmed,
+    String? emailCode,
   }) async {
     final timezone = await _deviceTimezone();
     await _post('/accounts/register/', {
       'email': email,
+      if (emailCode != null) 'email_code': emailCode,
       'password': password,
       'full_name': fullName,
       'role': 'patient',
@@ -48,6 +51,33 @@ class AuthApi {
       'is_adult_confirmed': isAdultConfirmed,
       'profile': {'timezone': timezone},
     });
+  }
+
+  /// Emails a 6-digit sign-up code (contract: MindCare Web/docs/
+  /// signup-email-code-api-contract.md). Returns the seconds before another
+  /// code may be asked for, or null when the backend doesn't offer email
+  /// codes yet (404): sign-up then goes ahead without one.
+  Future<int?> sendSignupCode(String email) async {
+    try {
+      final body = await _post('/accounts/register/email-code/', {'email': email, 'role': 'patient'});
+      return (body['resend_in'] as num?)?.toInt() ?? 60;
+    } on AuthException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Checks a sign-up code without using it up. Returns false when the
+  /// backend doesn't offer email codes yet (404); a wrong or expired code
+  /// throws with the message under `code`.
+  Future<bool> verifySignupCode(String email, String code) async {
+    try {
+      await _post('/accounts/register/email-code/verify/', {'email': email, 'code': code});
+      return true;
+    } on AuthException catch (e) {
+      if (e.statusCode == 404) return false;
+      rethrow;
+    }
   }
 
   /// Signs in and stores the access/refresh tokens in secure storage.
@@ -160,7 +190,10 @@ class AuthApi {
 /// messages (profile errors are flattened as `profile.<field>`); [message]
 /// is what to show when an error doesn't belong to a visible field.
 class AuthException implements Exception {
-  const AuthException(this.message, {this.fieldErrors = const {}});
+  const AuthException(this.message, {this.fieldErrors = const {}, this.statusCode = 0});
+
+  /// The HTTP status, or 0 when the server couldn't be reached.
+  final int statusCode;
 
   final String message;
   final Map<String, String> fieldErrors;
@@ -199,6 +232,7 @@ class AuthException implements Exception {
     return AuthException(
       general ?? 'Please check the highlighted fields.',
       fieldErrors: fields,
+      statusCode: status,
     );
   }
 

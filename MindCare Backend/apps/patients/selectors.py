@@ -5,6 +5,8 @@ filtering (e.g. scoping a psychologist's queries to their own patients)
 belongs here, not just in permission classes.
 """
 
+from django.db import transaction
+
 from apps.accounts.models import Role
 from apps.patients.models import PatientProfile
 from core.audit import log_identity_reveal
@@ -27,6 +29,13 @@ def _is_assigned_psychologist(*, viewer, patient_profile):
     return is_assigned_psychologist(viewer=viewer, patient_profile=patient_profile)
 
 
+def list_display_identity(*, patient_profile):
+    """What any list shows for a patient (admin lists included): the real name only
+    if the profile is public, otherwise the pseudonym. Never reveals, so nothing is
+    audited; opening the patient goes through get_patient_display_identity()."""
+    return get_patient_display_identity(patient_profile=patient_profile, viewer=None)
+
+
 def get_patient_display_identity(*, patient_profile, viewer):
     """The ONE place that decides whether a viewer sees a patient's real name or
     pseudonym. Phases 3 and 11 must call this, not reimplement it. Never add
@@ -46,6 +55,50 @@ def get_patient_display_identity(*, patient_profile, viewer):
     ):
         return real
     if viewer.role == Role.ADMIN:
+        # Fail closed: no audit row, no real name (docs/decisions.md, 2026-10-11).
+        from apps.audit.models import AuditAction, AuditResource
+        from apps.audit.services import record_access
+
+        with transaction.atomic():
+            record_access(
+                actor=viewer,
+                action=AuditAction.IDENTITY_REVEAL,
+                resource_type=AuditResource.PATIENT_IDENTITY,
+                resource_id=patient_profile.pk,
+                patient_user_id=patient_profile.user_id,
+            )
         log_identity_reveal(viewer_id=viewer.pk, patient_id=patient_profile.user_id)
         return real
     return pseudonymous
+
+
+def can_see_patient_photo(*, patient_profile, viewer):
+    """A patient's photo identifies them, so it follows the display-identity rule
+    (Q15, docs/decisions.md 2026-10-11): the patient, their current psychologist
+    and admins always; anyone else only if the profile is public."""
+    if patient_profile.is_profile_public:
+        return True
+    if viewer is None or not viewer.is_authenticated:
+        return False
+    if viewer.pk == patient_profile.user_id or viewer.role == Role.ADMIN:
+        return True
+    return viewer.role == Role.PSYCHOLOGIST and _is_assigned_psychologist(
+        viewer=viewer, patient_profile=patient_profile
+    )
+
+
+def patient_photo_url(*, patient_profile, viewer):
+    from integrations.storage_client.client import url_or_none
+
+    if not patient_profile.photo_key:
+        return None
+    if not can_see_patient_photo(patient_profile=patient_profile, viewer=viewer):
+        return None
+    return url_or_none(patient_profile.photo_key)
+
+
+def get_mental_health_history(*, patient_profile):
+    """The patient's own history (owner reads aren't audited), or None."""
+    from apps.patients.models import MentalHealthHistory
+
+    return MentalHealthHistory.objects.filter(profile=patient_profile).first()

@@ -23,7 +23,11 @@ from apps.psychologists.api.serializers import (
     PsychologistProfileOwnerSerializer,
     PsychologistRegistrationProfileSerializer,
 )
-from core.serializers import StrictTrueField, person_name_field
+from core.serializers import (
+    RejectUnknownFieldsMixin,
+    StrictTrueField,
+    person_name_field,
+)
 
 ADULT_CONFIRMATION_ERROR = "You must confirm you are 18 or older."
 
@@ -151,6 +155,29 @@ RegisterRequestDoc = PolymorphicProxySerializer(
     resource_type_field_name="role",
 )
 
+
+class RegisterMultipartDoc(serializers.Serializer):
+    """Psychologist registration as multipart/form-data (documentation only)."""
+
+    data = serializers.CharField(
+        help_text="The psychologist register body (see RegisterRequest), as a JSON string."
+    )
+    license_document = serializers.FileField(
+        required=False,
+        help_text="PDF, JPG or PNG, max 5 MB. Required when REQUIRE_CREDENTIAL_DOCS is on.",
+    )
+    degree_document = serializers.FileField(
+        required=False,
+        help_text="PDF, JPG or PNG, max 5 MB. Required when REQUIRE_CREDENTIAL_DOCS is on.",
+    )
+    other_documents = serializers.ListField(
+        child=serializers.FileField(),
+        required=False,
+        max_length=3,
+        help_text="Up to 3 more files, same rules.",
+    )
+
+
 RegisterResponseDoc = PolymorphicProxySerializer(
     component_name="RegisterResponse",
     serializers={
@@ -192,5 +219,69 @@ class MindCareTokenObtainPairSerializer(TokenObtainPairSerializer):
         except services.AccountRejectedError as exc:
             raise AuthenticationFailed(str(exc), code="account_rejected") from exc
 
-        refresh = self.get_token(user)
-        return {"refresh": str(refresh), "access": str(refresh.access_token)}
+        return token_pair(user)
+
+
+def token_pair(user):
+    """{refresh, access, must_change_password} for a freshly authenticated user."""
+    refresh = MindCareTokenObtainPairSerializer.get_token(user)
+    return {
+        "refresh": str(refresh),
+        "access": str(refresh.access_token),
+        "must_change_password": user.must_change_password,
+    }
+
+
+class TokenPairSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+    access = serializers.CharField()
+    must_change_password = serializers.BooleanField(
+        help_text=(
+            "true for an admin still on the temporary password a super-admin "
+            "gave them: send them to the change-password screen first."
+        )
+    )
+
+
+class PasswordResetRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+RESET_CODE_MESSAGE = "Enter the 6-digit code from the email."
+
+
+class PasswordResetConfirmSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    code = serializers.RegexField(
+        r"^\d{6}$",
+        error_messages={
+            "invalid": RESET_CODE_MESSAGE,
+            "blank": RESET_CODE_MESSAGE,
+            "required": RESET_CODE_MESSAGE,
+        },
+    )
+    new_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128
+    )
+
+
+class PasswordResetMessageSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+
+
+class PasswordChangeSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    current_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128
+    )
+    new_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128
+    )
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        messages = _password_problems(
+            attrs["new_password"], email=user.email, full_name=user.full_name
+        )
+        if messages:
+            raise serializers.ValidationError({"new_password": messages})
+        return attrs

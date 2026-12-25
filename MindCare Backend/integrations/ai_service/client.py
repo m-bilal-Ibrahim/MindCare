@@ -1,7 +1,9 @@
 """
 Client for the separate AI inference service (MindCare AI, FastAPI on Render).
 
-Thin HTTP wrapper around the service's `POST /predict`, using only the standard
+Thin HTTP wrapper around the service's `POST /patient-summary` (everything
+`/predict` returns, plus a caveat, an estimated severity tier and the dataset's
+recommendation bundle; docs/decisions.md, 2026-10-11), using only the standard
 library (no HTTP package in requirements/base.txt). It knows nothing about
 users or permissions; apps/ai/services.py decides who may call it. Per the
 project's hard rule, model output must never reach a patient without
@@ -18,7 +20,14 @@ from urllib.request import Request, urlopen
 
 logger = logging.getLogger("mindcare.integrations.ai_service")
 
-PREDICT_PATH = "/predict"
+# /patient-summary returns a strict superset of /predict's fields (its response is
+# built from the /predict result plus the summary fields), with the same
+# validation and 422s, so existing callers keep working.
+PATIENT_SUMMARY_PATH = "/patient-summary"
+# 6.7 AI chat (docs/decisions.md, 2026-12-11). Called with the shared secret in
+# SERVICE_TOKEN_HEADER so nobody else can spend the provider quota.
+CHAT_PATH = "/chat"
+SERVICE_TOKEN_HEADER = "X-Service-Token"
 # Statuses that mean "this input was refused". Any other 4xx (404 from a wrong
 # URL or a missing Render service, 429, ...) is a service problem, not the input's.
 REJECTION_STATUSES = {400, 422}
@@ -58,15 +67,18 @@ def _detail_message(body):
     return "The AI service rejected this input."
 
 
-def predict(*, base_url, features, timeout):
+def _post_json(*, base_url, path, payload, timeout, token=""):
     if not base_url:
         logger.warning("AI_SERVICE_URL is not set")
         raise AIServiceUnavailable("AI_SERVICE_URL is not set")
 
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if token:
+        headers[SERVICE_TOKEN_HEADER] = token
     request = Request(
-        base_url.rstrip("/") + PREDICT_PATH,
-        data=json.dumps(features).encode(),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        base_url.rstrip("/") + path,
+        data=json.dumps(payload).encode(),
+        headers=headers,
         method="POST",
     )
     try:
@@ -88,3 +100,25 @@ def predict(*, base_url, features, timeout):
     except ValueError:
         logger.warning("AI service returned a non-JSON answer")
         raise AIServiceUnavailable("non-JSON answer") from None
+
+
+def predict(*, base_url, features, timeout):
+    return _post_json(
+        base_url=base_url,
+        path=PATIENT_SUMMARY_PATH,
+        payload=features,
+        timeout=timeout,
+    )
+
+
+def chat(*, base_url, token, payload, timeout):
+    """The patient chat assistant (6.7). `payload` holds the conversation text:
+    sent, never logged. Returns the AI's JSON answer unchecked; apps/chat
+    validates it."""
+    return _post_json(
+        base_url=base_url,
+        path=CHAT_PATH,
+        payload=payload,
+        timeout=timeout,
+        token=token,
+    )

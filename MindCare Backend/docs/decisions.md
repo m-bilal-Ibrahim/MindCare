@@ -740,6 +740,10 @@ means Phase 3 needs no exception to that rule.
 300-character decline note wiped after the cooldown.
 
 ## 2026-10-06 - Phase 9 forward-note: subscriptions plug into the relationship; pro-rata refunds
+**Superseded 2026-10-28 (Phase 2 module 4, Q27 A):** the fee is now per session,
+set by the psychologist; there is no subscription. See "Phase 2 module 4: booking
+and fees" below. Kept for the record.
+
 **Decision (record only):**
 - Phase 9 adds `Subscription → CareRelationship` (additive). Lapse calls
   `end_relationship(…, ended_by="system", reason="subscription_lapsed")`; the reason
@@ -772,9 +776,11 @@ means Phase 3 needs no exception to that rule.
 - **Phase 5 clinical notes belong to the patient–psychologist pair,** shared across
   all `CareRelationship` rows for that pair (each request creates a new row, so a
   returning patient continues the same notes). Patient X with Dr A and with Dr B have
-  separate notes; Dr B never sees Dr A's notes. After care ends, the psychologist
+  separate notes; Dr B never sees Dr A's notes. ~~After care ends, the psychologist
   keeps read access to their **own** notes about the former patient, identified by
-  pseudonym; access to the real name and profile ends. Phase 5 decides the details;
+  pseudonym~~ (**replaced 2026-11-18**, Phase 2 module 5: only the current
+  psychologist reads notes; access ends with care); access to the real name and
+  profile ends. Phase 5 decides the details;
   Phase 3 needs no schema change for this.
 - **Phase 10:** email the psychologist on each new request and a reminder 3–5 hours
   before it expires (`expires_at` is stored for this; the scheduler comes with Phase
@@ -935,3 +941,1146 @@ commands would stay open, which is how a name with digits got in); Postgres CHEC
 constraints (Unicode matching depends on the database locale, so local and Supabase
 could behave differently); rewriting the invalid names with a data migration (would
 silently change people's names).
+
+## 2026-10-11 - Foundations: private object storage, a DB audit trail that fails closed, field encryption
+**Decision:**
+- **Storage:** uploads go to a **private Supabase Storage bucket** through its
+  S3-compatible API, using `django-storages` + `boto3`, with **storage-only S3
+  access keys** (not the `service_role` key, which reaches the whole database).
+  `integrations/storage_client` is the only entry point: it validates, stores under
+  `<folder>/<uuid>.<ext>`, and hands out **signed URLs valid for 5 minutes**. The
+  database stores only keys. Development and tests use local disk. A production
+  deploy without the bucket variables fails its system check (`mindcare.E002`), so
+  uploads can never land on Render's temporary disk.
+- **Upload checks** (`core/files.py`): type from magic bytes, never the extension or
+  Content-Type; size limit per field; random stored names; images re-encoded with
+  **Pillow**, which drops EXIF/GPS and anything appended to the file, with a pixel
+  limit against decompression bombs.
+- **Audit trail:** a new `apps/audit` app with an append-only `AccessLog` (actor id
+  and role, action, resource type and id, patient user id, IP, time; no content and
+  no names; ids are plain integers so rows outlive the people they mention). It can't
+  be updated or deleted through the ORM or Django admin. `record_access()` must run
+  **inside the transaction of the access it records**, so if the audit row can't be
+  written the data isn't returned (**fail closed**). It covers health-data reads and
+  writes, credential document downloads, and admin reveals of a private patient's
+  identity (now written to the table as well as the log line). Auth and relationship
+  events stay as structured log lines (2026-09-15).
+- **Field encryption:** `core.encryption.EncryptedTextField` stores Fernet tokens
+  (`cryptography`), key from `FIELD_ENCRYPTION_KEY`, with
+  `FIELD_ENCRYPTION_PREVIOUS_KEYS` for rotation. Encrypted columns can't be searched
+  (only `isnull` lookups work). A production deploy without a valid key fails its
+  system check (`mindcare.E001`). Losing the key loses the data, so a copy lives in a
+  password manager, never in the repo.
+- **Static files:** `prod.py`'s `STATICFILES_STORAGE` line was removed. Django 5.1
+  dropped that setting, so it had silently had no effect; static files keep the
+  default storage they actually use today (WhiteNoise middleware still serves them).
+**Alternatives considered:** Supabase's REST API with stdlib `urllib` (no packages,
+but needs the `service_role` key on Render); logging-only audit (decisions.md
+2026-09-15 rules it out for health data); fail-open auditing (data could be read
+with no trace); relying only on Supabase disk encryption (doesn't protect against a
+leaked database dump or an over-broad query).
+
+## 2026-10-11 - The AI gateway forwards to `/patient-summary` on the same endpoint
+**Decision:** `POST /api/v1/ai/anxiety-prediction/` now forwards to the AI service's
+`POST /patient-summary` instead of `/predict`. Same URL, permissions (approved,
+active psychologists only), throttle, and **no storage or logging**. It accepts two
+optional keys, `Gender` (`Female` / `Male` / `Other`) and `Alcohol Consumption
+(drinks/week)` (0–100), which the model never uses; they only fill the
+recommendation wording. The response adds `caveat`, `estimated_severity_tier`,
+`severity_tier_basis` and `recommendation_bundle`.
+**Why the same endpoint (Q27 option A):** `/patient-summary`'s response is a strict
+superset of `/predict`'s: the AI builds it from the `/predict` result
+(`**prediction.model_dump()` in `MindCare AI/src/api/main.py`) plus the summary
+fields, with the same validation and 422s. The Web's AI form merged in PR #28 keeps
+working unchanged, and `web/ai-recommendations` already reads the new fields when
+present, so the Web needs no change.
+**Rules that stay:** psychologist-facing only. The tier is an estimate (about 78%
+right with this model's predictions), and the bundle is the dataset's template text,
+never clinically validated. The Web shows `caveat` first. Nothing here reaches a
+patient: Phase 6's approval workflow (stored triple, separate training consent,
+age gate) is still required before any recommendation can.
+**Alternatives considered:** a new `/ai/patient-summary/` endpoint (option B, only if
+the response weren't a superset; it is, so the Web would have changed for nothing).
+
+## 2026-10-11 - 6.2: credential documents are uploaded with the registration request
+**Decision (Q19, Q20, Q21):**
+- A psychologist registers with **multipart/form-data**: a `data` part holding the
+  same JSON body as before, plus `license_document` (required; optional since the
+  REQUIRE_CREDENTIAL_DOCS entry below), `degree_document`
+  (same) and up to 3 `other_documents`. PDF, JPG or PNG, 5 MB each, checked by
+  content. Patients and NGOs keep sending JSON, and any file they send is refused.
+- Every file is validated **before** anything is written. The files are stored in the
+  registration transaction (`credentials/<profile id>/<uuid>.<ext>` in private
+  storage); if registration fails at any point, the stored files are deleted. So
+  there's no account without its documents, and no orphan files.
+- `CredentialDocument` keeps kind, detected type, size and upload time, plus the
+  storage key. The uploaded filename is not kept. The owner sees the list on
+  `/psychologists/me/` without keys or URLs. Admins open files in 6.3 through
+  audited, short-lived signed URLs; Django admin lists them read-only, with no link.
+- **Required at the API boundary** (the register serializer), not in
+  `register_user()`, the same as other required fields. So `seed_demo` and other
+  tooling can still create psychologists. Psychologists approved before this change
+  have no documents; they were approved on their text credentials.
+- **Superseded the same day (see "Credential files optional until
+  REQUIRE_CREDENTIAL_DOCS" below):** ~~Breaking for the Web's therapist signup:~~ a JSON psychologist registration now
+  gets a 400 asking for the files. This backend PR must ship together with the Web's
+  upload fields (merged back to back), so signup is never broken in production.
+- Deleting a psychologist in Django admin removes the document rows (CASCADE), but
+  not the files in the bucket; tidy-up of such test files is manual for now.
+- **Availability (working hours), session booking and video links are deferred to
+  Phase 2** with booking (Q21). The existing "accepting new patients" switch stays.
+- **NGO documents are deferred to Phase 2** with 6.12 (Q20). There is no NGO signup
+  screen yet.
+**Alternatives considered:** a single-use upload token after registration (two
+requests, plus a window where an account has no documents); letting pending accounts
+log in to upload (reverses the 2026-09-26 decision).
+
+## 2026-10-11 - Credential files optional until REQUIRE_CREDENTIAL_DOCS; NUM_PROXIES measured at 3
+**Decision:**
+- **Credential files don't break the live signup.** The frontend partner owns all
+  Web and App work and has just shipped the current therapist signup, which sends
+  JSON without files. So the license and degree files (6.2) are **optional** while
+  `REQUIRE_CREDENTIAL_DOCS` is off (the default). A psychologist can register with
+  JSON exactly as before, or with multipart plus any of the files; any file that is
+  sent is still checked by content and stored the same way. Without files the account
+  is created as before, and the admin review shows an empty `documents` list ("no
+  documents uploaded"). Setting `REQUIRE_CREDENTIAL_DOCS=true` on Render, once the Web
+  sends the files, makes the license and degree required again (400 with the same
+  messages). This replaces the "required at registration" part of the 6.2 entry above.
+- **`NUM_PROXIES = 3`.** Measured on production with the temporary probe (removed
+  in #34): `X-Forwarded-For` arrives as `client, cloudflare, render-internal`. DRF
+  takes the entry `NUM_PROXIES` from the right, so 3 picks the client. Set on Render
+  2026-10-11. If Render or Cloudflare ever changes the chain, measure again: too low
+  makes every user share one throttle bucket, too high lets a client forge its
+  address.
+**Alternatives considered:** keeping the files required and merging the backend
+together with a Web upload step (rejected: the Web is the partner's, on her own
+schedule, and live signup must keep working); a header-based client IP
+(`CF-Connecting-IP`), rejected 2026-10-10.
+
+## 2026-10-11 - 6.3 Admin panel: approvals, document review, monitoring, reports
+**Decision (Q22, Q23; approvals option A agreed on 2026-10-07):**
+- **Approvals** follow `MindCare Web/docs/admin-approvals-api-contract.md`:
+  `GET /accounts/admin/pending/?role=psychologist|ngo`, `POST
+  /accounts/admin/{id}/approve/`, `POST /accounts/admin/{id}/reject/` with an
+  optional reason. **One shared service** (`review_pending_account`) is used by the
+  API and by Django admin. It locks the row, refuses a non-pending account and a
+  **deactivated pending account (400)**, ends relationships on rejection, and writes
+  an audit log line. **No migration:** the reject reason lives only in that line.
+  The pending list also carries `ngo_profile` for NGO rows, and the psychologist's
+  `documents`.
+- **Credential document review:** `GET /accounts/admin/documents/{id}/` returns a
+  5-minute signed URL. Every call writes a `download` audit row first (fail closed).
+  Django admin lists documents but has no file link, so all file access goes through
+  the audited path.
+- **Monitoring:** `GET /accounts/admin/overview/` (counts by role and status,
+  pending approvals, relationships by status, open reports, weekly signups for 12
+  weeks; numbers only). `GET /accounts/admin/users/` lists every non-admin account.
+  A private patient shows only the pseudonym and no email, and **search never matches
+  a patient's real name or email** (pseudonym only), so a search can't reveal an
+  identity. Opening one account (`/admin/users/{id}/`) reveals a private patient's
+  name and email through `get_patient_display_identity()`, which is audited. It never
+  shows health data. Admins can **deactivate** (ends relationships) and
+  **reactivate** (ended relationships stay ended) any non-admin account. Admin
+  accounts stay with Django admin until Phase 2's super-admin workflow.
+- **Reports and complaints** (`apps/moderation`): only people who are or were in care
+  together can report each other. A patient sends `psychologist` (directory id) and
+  needs an accepted or ended relationship with them; a psychologist sends
+  `relationship`. There's a fixed reason list and an **optional description of 10–1000
+  characters, encrypted at rest**, never logged, admin-only, with every write and
+  admin read audited (fail closed). One open report per reporter per relationship;
+  10 reports a day per user. Admins **dismiss** a report, or **uphold** it, which
+  deactivates the reported account and closes every open report about them.
+  Time-limited bans and community content reports belong to 6.8.
+- **Storage switch moved to `base.py`:** the `SUPABASE_S3_*` variables turn on the
+  bucket in any environment, so `seed_demo` run locally against production writes
+  demo documents to the real bucket. Tests always use local disk. Production still
+  refuses to start without the bucket.
+**Alternatives considered:** time-limited suspensions now (rejected: the ban model is
+designed with 6.8); unencrypted descriptions (rejected: people write about health and
+harassment there); letting admins search patients by real name (rejected: it would
+reveal private identities without an audited reveal).
+
+## 2026-10-11 - 6.1: photos, one privacy switch, completion hint, encrypted mental health history
+**Decision (Q13–Q18):**
+- **Registration is unchanged** (Q13): name, email, password, 18+ declaration and
+  device timezone. `GET /patients/me/` now returns `profile_completion.missing` (date
+  of birth, gender, phone, city, language, photo, history), so the App can offer a
+  skippable "complete your profile" step right after signup using the existing
+  `PATCH /patients/me/`.
+- **One privacy switch** (Q14): `is_profile_public` now covers the real name **and the
+  photo**. `GET /patients/me/` returns a `privacy` object listing what the switch
+  reveals (`full_name`, `photo`) and what is always private (date of birth, gender,
+  phone, mental health history), so the App shows exactly what changes. No
+  per-field switches: age, gender and city next to a pseudonym re-identify people.
+- **Profile photos** for patients and psychologists (Q15, Q16):
+  `PUT`/`DELETE /patients/me/photo/` and `/psychologists/me/photo/`. JPG, PNG or WEBP,
+  5 MB, re-encoded (EXIF/GPS removed) and shrunk to 1024 px, stored privately, served
+  through 5-minute signed URLs, with 20 uploads an hour per user. **Who sees a patient's
+  photo:** the patient, their current psychologist and admins always; anyone else only
+  if the profile is public (`can_see_patient_photo()`). It's never on a pending
+  request. Psychologists' photos appear on directory cards.
+- **Mental health history** (Q17, Q18): optional, `GET`/`PUT`/`DELETE
+  /patients/me/history/`. Concerns come from the existing Specialization list, plus
+  previous diagnosis (yes / no / prefer not to say), current medication (same), previous
+  therapy (yes / no) and optional notes (10–1000 characters, free-text rule). **Every
+  field is encrypted at rest**, including the concerns, which are stored as encrypted
+  slugs rather than a relation, so which conditions a patient has is never readable in
+  plain form. Readers: the patient, and **only their current assigned psychologist**
+  (`GET /relationships/patients/{id}/history/`, approved and active). Never on a
+  pending request, never for admins, and access ends when care ends. **Every
+  psychologist read and every write is audited, fail closed.** The patient's own reads
+  aren't audited: reading your own record isn't a privacy event, and auditing every
+  App screen load would bury the reads that matter. `PUT` replaces the whole history;
+  `DELETE` removes it.
+- Psychologists who aren't approved yet may set their photo, like the other `/me/`
+  endpoints.
+**Alternatives considered:** per-field visibility switches (re-identification risk);
+storing concerns as a relation (fast to query, but readable in plain form);
+auditing the patient's own reads (noise without a privacy benefit).
+
+
+## 2026-10-11 - 6.10: duas and surahs in their own tables, behind a deletable opt-in
+**Decision (Q24–Q26):**
+- **`Dua` and `Surah` are separate tables** from `Quote` (2026-10-08). Each has
+  Arabic text, an optional transliteration, a translation, a source reference (duas) or
+  number, names and ayah count (surahs), and an optional recitation (`audio_key`) in
+  private storage served through 5-minute signed URLs. **Hadith is out of scope**
+  (Q26: the official module list names only duas and surahs).
+- **Seeded text is fetched, not typed** (Q25): 10 Quranic duas and 5 short surahs (Al-Fatiha,
+  Al-Kawthar, Al-Ikhlas, Al-Falaq, An-Nas) come from the alquran.cloud API into
+  `apps/motivation/data/religious_content.json`. The Arabic is the **Tanzil Quran Text
+  (Simple), CC BY 3.0, copied verbatim with attribution**; the English is **Pickthall
+  (1930), public domain**. As the API returns it, verse 1 of each surah except
+  Al-Fatiha starts with the Bismillah. Transliteration is left empty for admins to add.
+  **No audio is seeded:** admins upload recitations they hold the rights to in Django
+  admin (MP3, M4A or OGG, 15 MB, checked by content). **Someone knowledgeable must check
+  the text before launch.**
+- **The opt-in** (`ReligiousContentPreference`, patients only, Q24) is special-category
+  data under GDPR Art. 9. It's minimal: the row exists only while the patient is opted in,
+  and **opting out deletes it**. It's never logged, never in profile serializers, and
+  **deliberately not registered in Django admin**: admins have no need to see who is
+  religious. `GET`/`PUT /motivation/religious/preference/`.
+- **Access:** `/motivation/duas/`, `/duas/{id}/`, `/surahs/`, `/surahs/{number}/` for
+  patients who opted in only (403 with a message explaining how to turn it on
+  otherwise). Psychologists and admins get 403; admins manage the content in Django
+  admin. The quotes endpoints can't return this content, because it's a different table.
+- Demo: the fictional demo patient 1 is opted in.
+**Alternatives considered:** a `kind` field on `Quote` (rejected 2026-10-08); an
+external Quran API called at runtime (an outside dependency, and unclear audio
+licensing); keeping a `false` row on opt-out (stores belief data that isn't needed);
+showing the opt-in in Django admin (no purpose that needs it).
+
+
+## 2026-10-15 - Phase 2 module 0: super-admin workflow and admin-panel-2
+**Decision (Phase 2 answers: Q1 as specified, Q2–Q5 defaults):**
+- **Admin accounts are created by a super-admin** (`POST
+  /accounts/admin/admins/`) with a **one-time temporary password** returned once in
+  the response and never stored or logged in plain text. The account carries
+  `must_change_password=True`; while it is set, **every admin endpoint answers 403
+  `password_change_required`**, and login returns `must_change_password` so the Web
+  sends them to the change-password screen. `POST /accounts/password/change/` works
+  for every role: current password, Django's password rules for the new one, then
+  **every refresh token is revoked** and a new pair is returned for this device.
+  Access tokens already issued stay valid until they expire (15 minutes).
+- **Roles:** ordinary admins do everything in 6.3 and admin-panel-2. **Only
+  super-admins create, promote, demote, deactivate or reactivate admins.** Ordinary
+  admins are staff (not superuser) in the **"MindCare admins" group**: in Django
+  admin they can edit quotes, duas, surahs and reference data, and only view users.
+  Promotion makes the account a Django superuser too.
+- **Invariants:** at least one active super-admin always exists. `demote_self()`
+  locks every active super-admin row first, so two super-admins stepping down at
+  the same moment can't both succeed. A super-admin can demote only themselves, must
+  be demoted before being deactivated, and nobody deactivates their own account.
+  Deactivating any account (admin or not) now also revokes its refresh tokens.
+- ~~**Known gap:** an admin on a temporary password can still sign in to Django
+  admin (`/admin/`), which doesn't know the flag.~~ **Closed 2026-10-19** (module
+  1): MindCare's admin site refuses that login and any existing session.
+- **admin-panel-2:** city verification API (list, verify, **merge** an unverified
+  city into another in the same country, moving every profile and NGO service area
+  and dropping duplicate areas, **reject** = delete an unused unverified city);
+  content CRUD for quotes, duas and surahs with recitation upload (the same
+  content check as Django admin); an admin psychologist directory with **counts
+  only** (current patients, open requests), never which patients; `submitted_at`
+  ("waiting since") on pending approvals, which, like open reports and unverified
+  cities, are listed **oldest first**; and the Overview's
+  `recent_account_actions` (deactivated or rejected in the last 30 days, private
+  patients by pseudonym). NGO counts were already on the Overview.
+- **New timestamps:** `User.reviewed_at` and `User.deactivated_at` (cleared on
+  reactivation). Older rows are backfilled from `updated_at` as a best guess.
+  `submitted_at` is the account's `created_at`; if a later re-review flow sends an
+  account back to pending, it needs its own timestamp.
+- **No demo admin accounts** in `seed_demo`: a known demo password on an admin
+  would be a way into production.
+**Alternatives considered:** admins choosing their own password via an emailed
+invite (needs the email layer, which is module 1); letting any admin manage
+admins (one compromised account could lock out the rest); hard-deleting used
+cities (profiles PROTECT their city, and the data would be lost).
+
+
+## 2026-10-19 - Phase 2 module 1: email over the provider's HTTPS API, password reset by code
+**Decision (module 1 answers Q1–Q10):**
+- **Email goes through each provider's HTTPS API with stdlib `urllib`**
+  (`integrations/email_client`), no new package. Render's free plan blocks outbound
+  SMTP (25/465/587), and the alternate ports are too fragile to rely on.
+  `EMAIL_PROVIDER` is `brevo`, `resend`, `console` or `disabled`, with
+  `EMAIL_PROVIDER_API_KEY` and `DEFAULT_FROM_EMAIL` from the environment, so moving
+  from Brevo to Resend is a settings change only. `console` hands mail to Django's
+  default mailer (`MAILERS`, which Django 6.1 introduced in place of
+  `EMAIL_BACKEND`): the console in development, the in-memory outbox in tests.
+  Production defaults to `disabled` (warning `mindcare.W001`); `console` there fails
+  the deploy (`mindcare.E003`) because it would print codes into the logs, and a
+  provider without its key fails it too (`mindcare.E004`).
+- **Delivery** (`apps.notifications.services.send_email_after_commit`): after the
+  caller's transaction commits (a rolled-back action emails nobody), on a
+  background thread (a slow provider never delays the response, and response time
+  can't reveal whether an account exists). Failures are caught and logged as
+  `{"event": "email_failed", "template", "reason"}`: template name and a status
+  code or exception type only, **never the address, the code or the body**, and
+  never raised into the request. No retries: a lost reset email is re-requested.
+- **Password reset:** a **6-digit code** by email, **valid 15 minutes, dead after 5
+  wrong tries, stored hashed** (Django's password hasher), one use. `POST
+  /accounts/password/reset/` always answers the same 200. Any active account in
+  any role can reset, pending ones included; deactivated, rejected and unknown
+  emails get the same answer and no email. Limits: 5 requests an hour per IP, 3
+  codes an hour per account, and a new code supersedes the previous one. Code rows
+  are deleted after a day. `POST /accounts/password/reset/confirm/` answers one
+  generic message for every bad-code case. A right code with a weak password is
+  not used up. On success: new password, `must_change_password` cleared, every
+  refresh token revoked, and a "your password was changed" email (also sent after
+  `/password/change/`).
+- **Other emails in this module:** approval and rejection emails for psychologists
+  and NGOs (the rejection carries the fixed reason label and `SUPPORT_EMAIL`).
+  Email verification at signup is not part of it: it would change login for both
+  frontends, so it needs its own module.
+- **Django admin** now refuses an account on a temporary password (custom
+  `MindCareAdminSite`, installed through `config.apps.MindCareAdminConfig`),
+  closing module 0's known gap.
+- **Module 0 temporary passwords stay as shipped** (Q9).
+- **Sender (Q10):** for the demo the sender is a verified single address on
+  Brevo's free plan, with no domain authentication, so some mail may land in spam.
+  **Pre-release item:** authenticate a domain we own (SPF, DKIM, DMARC) before
+  real users rely on these emails.
+**Alternatives considered:** Django's SMTP backend on ports 2525/2587 (one firewall
+change from silent failure); `django-anymail` (a new package for two HTTP calls);
+sending during the request (slower, and timing would reveal which emails have
+accounts); a Celery task (needs a paid worker on Render); a reset link instead of a
+code (needs deep links in the App and a Web page; the code works the same in both).
+
+
+## 2026-10-28 - AI gateway wording: "social anxiety"; speed mode for the rest of Phase 2
+**Decision:**
+- **The gateway was already correct on `main`.** `POST /api/v1/ai/anxiety-prediction/`
+  forwards to `/patient-summary` (2026-10-11) and documents `caveat`,
+  `estimated_severity_tier`, `severity_tier_basis` and `recommendation_bundle`, with
+  optional `Gender` and `Alcohol Consumption (drinks/week)`. The AI partner's report
+  came from the client constant's old name, `PREDICT_PATH`; it is now
+  `PATIENT_SUMMARY_PATH`. No behaviour change.
+- **User-facing wording says "social anxiety"**: the model predicts **self-rated
+  social anxiety** (Low / Medium / High), not anxiety in general and not a diagnosis.
+  OpenAPI summary, view docstring, module reference and handoff use it. The URL and
+  the AI's own request keys stay unchanged.
+- **Speed mode for the rest of Phase 2** (modules 2–5, replaces "tests first"): build
+  the module, then one compact test file per module (happy path per endpoint,
+  permission checks, safety rules); affected app's tests plus the full suite once
+  before pushing. Validation on every field, the audit trail and encryption stay
+  mandatory. Short handoff docs.
+- **Working agreement:** one phase per session, partner fixes as small PRs, and a
+  `docs/status/phase-<N>-summary.md` at the end of each phase (CLAUDE.md).
+
+
+## 2026-10-28 - Phase 2 module 2: SOS (6.12)
+**Decision (module 2 answers Q11-Q20):**
+- **Manual button only** (Q11). Wearable and chatbot triggers wait for 6.5 and 6.7;
+  no thresholds are invented.
+- **SOS never blocks the patient.** `POST /emergency/sos/` has no throttle and always
+  answers 201 with the fixed message "If you are in immediate danger, call your local
+  emergency number now." plus whatever resources load. If recording the alert fails,
+  `alert` is null and the failure is logged by exception type only. Malformed
+  coordinates are dropped, not refused.
+- **Helplines and hospitals are entered by admins in Django admin; nothing is seeded**
+  in code, migrations or `seed_demo` (Q12, Q13). A helpline has a country, or none
+  ("works from any country"); the patient sees their profile country's helplines plus
+  the any-country ones. Hospitals are listed per city (the profile city). Numbers use a
+  new **service number** rule, because short codes like 1122 fail E.164.
+- **Location (Q14):** optional device coordinates, rounded to 3 decimals, stored
+  encrypted for admin follow-up, and cleared after 90 days (`purge_sos_locations`, and
+  on every new SOS). They are not used to pick hospitals: that would need geocoding (a
+  new service or package). Helplines, hospitals and NGOs follow the profile city, then
+  the profile country.
+- **Emergency contacts (Q15):** up to 3, every field encrypted, the patient confirms
+  each one agreed. **Email is required and phone optional**, since email is the only
+  channel we send on (no SMS). Writes are audited; reads by the patient are not (same
+  as the mental health history).
+- **Notifications (Q16, Q20):** contacts and the current psychologist are emailed, at
+  most once per 30 minutes per patient; later presses are still recorded. Contacts get
+  the patient's real name (the patient chose them); the psychologist's email names the
+  patient **by pseudonym only** and sends them to the app. Delivery is fire-and-forget:
+  the alert records what was queued, and a failed send shows up only as an
+  `email_failed` log line with the template name. No "any available psychologist" pool.
+- **Psychologists** get `GET /emergency/psychologist/alerts/`: their current patients'
+  alerts from the last 30 days, every row audited. Access ends when care ends.
+- **NGOs shown to patients (Q17):** approved, active NGOs whose service area covers the
+  profile city or the whole country: name, official phone, website, service area. The
+  official email stays admin-only.
+- **Admins (Q18):** list with pseudonyms (open oldest first); opening an alert is
+  audited and reveals the patient (audited), their email and phone, and the
+  coordinates. Statuses open / cancelled → followed up → closed with a fixed outcome.
+  SOS events and contacts are not registered in Django admin, so the audited API is the
+  only way in. Ordinary admins may manage helplines and hospitals.
+- **Cancel (Q19):** within 5 minutes; contacts who were alerted get a "safe" email; the
+  alert stays on record and admins can still follow it up.
+**Alternatives considered:** seeding well-known numbers (rejected: only verified
+numbers may be shown); geocoding device coordinates to pick hospitals (new dependency);
+SMS to contacts (paid provider and package); alerting every accepting psychologist
+(tells strangers about a crisis).
+
+
+## 2026-10-28 - Phase 2 module 3: mood check-ins
+**Decision (module 3 answers Q21-Q26):**
+- **Lives in `apps/journals`** (`MoodCheckIn`), the app for patient-authored entries,
+  under `/api/v1/journals/check-ins/`.
+- **Shape (Q21):** mood 1-5 (Very low ... Great), up to 5 feelings from a fixed list of
+  12, and an optional note of 10-500 characters, **encrypted** and private to the
+  patient. Mood and feelings stay readable so insights can be calculated in the
+  database; they hold no free text.
+- **One per local day (Q22):** the patient's timezone, or Asia/Karachi if none. A
+  database constraint enforces it. Editable only on that day; the streak is consecutive
+  local days ending today, or yesterday if today's isn't in yet.
+- **Psychologist (Q23):** the CURRENT assigned psychologist sees mood and feelings with
+  insights, never the note; every read is audited (fail closed). Access ends with care.
+- **Insights (Q24):** 7/30/90-day average, distribution, top 3 feelings, streak.
+  Calculated, not AI.
+- **Low mood (Q25):** no automatic action and no threshold; the App links to the
+  helplines on the check-in screen.
+- **Delete (Q26):** hard delete, audited. Every write is audited; the patient's own
+  reads aren't (same as the mental health history).
+- **`django.contrib.postgres` added to `INSTALLED_APPS`** (part of Django, no new
+  package): Django requires it for `ArrayField`, and module 4 needs it for the
+  exclusion constraint.
+**Alternatives considered:** encrypting the mood too (insights would need every row
+decrypted in Python, and the score isn't free text); several check-ins a day (noisy
+trends, no clear streak); showing notes to the psychologist (the journal belongs to
+the patient, project-vision section 11).
+
+
+## 2026-10-28 - Phase 2 module 4: booking and fees
+**Decision (module 4 answers Q27-Q34):**
+- **Per-session fee set by the psychologist (Q27 A)**, which replaces the 2026-10-06
+  subscription forward-note (marked superseded there). **PKR only (Q28 B)**, 100 to
+  100,000, shown in the psychologist directory (`session_fee_pkr`). The fee is copied
+  onto each session when it is booked, so later changes don't touch existing
+  bookings. **Payments stay in 6.11 (Phase 3)**: nothing is charged now.
+- **Length and hours (Q29):** 30, 50 or 60 minutes, always followed by a 10-minute
+  gap. Weekly working windows are wall-clock times in the psychologist's profile
+  timezone, on the quarter hour, at most 3 a day, no overlaps, each long enough for
+  one session; plus single days off (not in the past, up to a year ahead, refused on a
+  day that still has sessions). Slots start at a window's start and step by length +
+  gap. Editing hours or length never moves existing sessions.
+- **Who books (Q30 A):** only a patient with an accepted relationship, only with that
+  psychologist (`get_active_relationship()`, so a paused psychologist can't be booked).
+  Picking a slot creates a **request**; the psychologist **confirms** it or **proposes
+  another free slot**, which the patient accepts (or cancels). A request or proposal
+  that isn't answered **expires when its slot starts** (evaluated on read, persisted on
+  the next write, like relationship expiry).
+- **Rules (Q31 A):** at least 12 h notice, at most 30 days ahead, at most 2 upcoming
+  sessions per patient (the patient row is locked while booking, so two parallel
+  bookings can't both pass). Cancelling is free up to 24 h before a confirmed session;
+  later the patient's cancellation is recorded as `is_late_cancellation` for 6.11. A
+  psychologist's cancellation is never "late".
+- **Video link (Q32 A):** the psychologist's personal Zoom or Meet link (https only,
+  `zoom.us` or `meet.google.com` and their subdomains). Required before confirming or
+  proposing; the patient sees it **only on confirmed sessions**; no email carries it.
+  Stored in plain text: it's the psychologist's own contact detail, not patient data.
+- **No double booking (Q33 A):** a Postgres exclusion constraint (`btree_gist`, enabled
+  by `BtreeGistExtension` in the migration) refuses two requested / proposed /
+  confirmed sessions of one psychologist whose `[start, end + gap)` ranges overlap. The
+  slot check before it gives the clear message; the constraint settles races. Manual
+  Supabase step in `docs/deployment.md`.
+- **After the session (Q34 A):** the psychologist marks a confirmed session
+  `completed` or `no_show` once it has ended. No reminders yet. Emails for a new
+  request, confirmation, proposal, accepted proposal and cancellation go through the
+  module 1 email layer after commit. **The psychologist's emails never name the
+  patient**; the patient's name the psychologist.
+- **Care ending** cancels the relationship's future sessions (`cancelled_by=system`, no
+  email: the relationship ending is the news) inside `end_relationship()`.
+- **Audit:** every session write (book, confirm, propose, accept, cancel, outcome,
+  system cancel) writes an `appointment` audit row in its transaction (fail closed).
+  Schedule reads aren't audited: they show times and the display name the viewer may
+  already see, no health data. There's no free text on sessions, so nothing to encrypt.
+- Sessions `PROTECT` their relationship and profiles (6.11's records); `seed_demo
+  --remove` and the SQL in `docs/deployment.md` delete them first.
+**Alternatives considered:** a subscription (the 2026-10-06 note; replaced by Q27);
+instant booking without confirmation (the psychologist can't vet a time); generated
+Zoom meetings through the Zoom API (an OAuth app per psychologist, out of scope); an
+application-level overlap check only (two requests at the same moment would both pass).
+
+
+## 2026-11-18 - Phase 2 module 5: therapy notes (6.4)
+**Decision (module 5 answers Q35-Q39):**
+- **Shape (Q35 A):** three optional sections (observations, interventions, plan, each
+  10-5000 characters, free-text rule), an optional link to one of the pair's
+  confirmed / completed / no-show sessions (at most one note per session), a
+  progress rating 1-10 and a risk level low / medium / high (Q37). At least one
+  section or rating is needed. **Encrypted at rest:** the sections, the risk level,
+  every stored version, the addenda and the patient summary. The progress rating
+  stays a plain number so it can be charted, like the mood score (2026-10-28).
+- **Who (amends the 2026-10-06 forward-note):** notes still belong to the
+  patient-psychologist **pair**, across every relationship row, so a returning
+  patient continues the same notes. But **only the currently assigned psychologist**
+  (accepted relationship, approved and active) can read or write them. The
+  forward-note's "keeps read access to their own notes after care ends" is
+  **replaced**: access ends when care ends and comes back if the same pair starts
+  care again. Patients never see notes (Q38). **Admins never see notes** (Q39): no
+  admin endpoint, and the models aren't registered in Django admin.
+- **Lock (Q36 A):** editable for 24 hours after it was written, then locked. Every
+  save, including the first, stores a full encrypted version; later changes are
+  **addenda** (10-5000 characters, immutable). Addenda are allowed at any time.
+- **No deletion (Q39 A):** there is no delete endpoint. Notes `PROTECT` the patient,
+  psychologist, relationship and session, so an account with notes can't be deleted
+  by accident; erasure **anonymises, never deletes** (2026-10-06). Only the test-data
+  SQL in `docs/deployment.md` and `seed_demo --remove` delete them, for test accounts.
+- **What the patient sees (Q38 A):** `GET /clinical-notes/me/progress/` returns
+  completed and upcoming session counts, the latest summary a psychologist wrote
+  **for them** (one per pair, replaced with `PUT`), and their mood insights (#81).
+- **Audit:** every psychologist read (list, detail, versions, progress, summary)
+  and every write writes a `therapy_note` / `progress_summary` row in the same
+  transaction (fail closed). The patient's own progress read isn't audited (same rule
+  as mood and history).
+- **Progress over time (Q37):** `GET .../progress/` lists the rated notes oldest
+  first for a chart. Ratings are the psychologist's judgement, not calculated.
+**Alternatives considered:** one free-text note (no structure for 6.14's reports);
+editing forever with versions (a note could be rewritten after the fact, weakening it
+as a record); letting the former psychologist keep reading their notes (the user's
+Q-answer: current psychologist only); showing the patient their notes (the notes are
+the psychologist's working record; the summary is written for the patient).
+
+
+## 2026-11-18 - In-app notifications: fixed templates, no sensitive text, 90-day retention
+**Decision:** (No official module of its own: cross-cutting, supporting 6.2, 6.3, 6.4
+and 6.12. Handoff: `docs/handoff/notifications.md`.)
+- **`Notification` in `apps/notifications`:** recipient, a fixed `type`, title and body,
+  `target_type` + `target_id` for deep links, `is_read` / `read_at`, `created_at`.
+- **Title and body come only from fixed templates** (`apps/notifications/templates.py`).
+  The only value filled in is a session time in the recipient's timezone. **Never**
+  names (patient or psychologist), note or summary text, mood, SOS location, contact
+  details or diagnosis; a test checks the templates. Because nothing sensitive is in
+  them, **the rows are not encrypted**, and a psychologist's notification never names
+  the patient (the same rule as the booking emails).
+- **Triggers** (after the action's transaction commits, synchronously, `robust` so a
+  failure never breaks the action, an SOS above all): booking (request, confirm,
+  propose, proposal accepted, cancel; a psychologist cancelling a request or proposal
+  is `session_declined`; completed / no-show); relationships (request, accept,
+  decline, ended by the psychologist or the system; not when the patient ends it);
+  SOS (new alert and cancel → the current psychologist, only when the alert emailed
+  them, i.e. outside the 30-minute cooldown; → every active admin on every alert);
+  psychologist / NGO registration (→ admins), approval or rejection (→ applicant);
+  password changed or reset (→ user); progress summary written or updated (→ patient).
+- **Access:** any role, own notifications only (anyone else's id is a 404). Only
+  deletes are audited (`notification`, fail closed); reads aren't, since the rows hold
+  nothing sensitive. Throttle `notifications`, 120/min per user.
+- **Retention:** rows older than 90 days are deleted on every new notification and by
+  `manage.py purge_notifications` (the SOS-coordinates pattern).
+- **Not included:** push (FCM), new emails (the existing ones are unchanged) and
+  reminders (no scheduler until Celery beat). Clients poll `unread-count/` every 60 s.
+**Alternatives considered:** storing rendered text with names (a privacy leak in a
+table nobody audits); encrypting title and body (no benefit once they hold nothing
+sensitive); Celery for creation (needs a paid worker on Render); notifying the
+psychologist on every SOS press (the 30-minute cooldown already governs alerts to them).
+
+
+## 2026-11-19 - Secure messaging: one encrypted conversation per pair, participants only
+**Decision:** (No official module of its own: supports 6.4 and the care relationship.
+Handoff: `docs/handoff/messaging.md`.)
+- **New `apps/messaging`.** One `Conversation` per patient-psychologist **pair**
+  (unique), like therapy notes, so a returning patient continues the same thread.
+  It is created in `accept_request()`; migration 0002 backfills pairs already in
+  accepted care. Profiles are `PROTECT`ed (communication records; erasure
+  anonymises, 2026-10-06).
+- **Access:** the patient always reads their conversations; they can **send only
+  while that psychologist is their current one** (else 403, read-only). The
+  psychologist can open a conversation **only while they are the current,
+  approved and active psychologist**; a former or paused one gets 404, the same
+  as admins and everyone else. **Admins never see messages** (no endpoint, not
+  in Django admin).
+- **Messages:** text only, 1-2000 characters under a new **message rule**
+  (validation-rules.md): looser than free text (one letter or digit is enough,
+  so "ok" works), still no HTML. **Encrypted at rest.** No edit. The sender may
+  delete within 5 minutes: `deleted_at` is set and the **text is wiped**, since
+  nobody, admins included, could ever read a deleted message.
+- **Audit:** sends and deletes write a `message` row (ids only, fail closed).
+  **Reads aren't audited:** both participants are the intended readers, and a
+  10-second poll would bury the trail. The body is never logged, audited, put in
+  an error or a notification.
+- **Notifications:** `new_message`, "You have a new message.", target the
+  conversation; never the text or sender.
+- **Safety:** a fixed `safety_notice` on the conversation detail points to SOS. No
+  keyword scanning or automation (thresholds must not be invented, project-vision §27).
+- **Throttles:** sending 30 per 10 minutes per user (`messages: 30/10m`; a small
+  throttle subclass reads the multiplier, which DRF doesn't), reads 240/min.
+  Polling only (open conversation 10 s, unread count 60 s); no websockets.
+**Alternatives considered:** one conversation per relationship row (a returning
+patient would lose the history); keeping deleted text for moderation (nobody may read
+it, so it would be stored for no purpose); auditing every read (noise from polling);
+the free-text rule (would refuse short replies such as "ok").
+
+
+## 2026-11-19 - Care plan: psychologist-written goals and tasks the patient tracks
+**Decision (care plan answers Q1-Q18; handoff: `docs/handoff/care-plan-journal.md`):**
+- **Lives in `apps/recommendations` (Q1 A)** under `/api/v1/recommendations/`: it is the
+  "approved content reaches the patient" path, so Phase 6's AI drafts can later feed the
+  same plan **only after psychologist approval**. **No AI content in this module (Q2 A):**
+  every goal and task is typed by the psychologist; the stored triple, training consent
+  and age gate (2026-09-27) stay Phase 6 requirements.
+- **Shape (Q3 A, Q4 A):** one plan per patient-psychologist **pair** (unique, like notes
+  and messages), created with its first goal; plan → goals → tasks. Goal: title (3-120),
+  optional description (10-1000), category (`exercise`, `sleep`, `diet`, `mindfulness`,
+  `social`, `therapy_homework`, `other`), optional target date (today to +1 year), status
+  `active` / `achieved` / `dropped` (Q5 A). Task: title, optional instructions,
+  `once` / `daily` / `weekly` with 1-7 times a week, optional start and end dates (today
+  to +1 year, end ≥ start), status `active` / `archived` (Q6 A). Dates are the
+  patient's local days; ranges are checked only when a date changes, so old dates don't
+  block later edits.
+- **Limits (Q7 A):** 10 active goals, 10 active tasks per goal, 30 active tasks per plan
+  (also checked when a goal or task is made active again).
+- **Encryption (Q8 A):** titles, descriptions, instructions, completion notes and every
+  version snapshot are encrypted; status, category, frequency, dates and difficulty stay
+  plain so adherence is calculated in the database (the mood / progress-rating split).
+- **Tracking (Q9 A, Q10 A):** the patient marks a task done for **today or yesterday**
+  (their timezone), one completion per task per day (database constraint), a one-off task
+  once; optional encrypted note (10-500) and difficulty 1-5. Undo only on the day it
+  was logged. Completions are logged only while the task and goal are active and inside
+  the task's dates.
+- **Completion notes (Q11 A):** written for the plan, so the **current** psychologist
+  reads them, audited.
+- **Adherence (Q12 A):** calculated, not AI, over 7/30/90 days, per task, goal and plan,
+  for both sides. A task's schedule runs from its start date (or the day it was added,
+  if later) to its end date (or today); daily = one per day, weekly N = N per 7 days;
+  extra completions don't count twice. One-off and archived tasks are left out of the
+  percentages (one-off tasks show `is_done`); achieved and dropped goals are left out of
+  the plan total. **Completions don't count toward 6.13 streaks yet** (6.13 owns points).
+- **Editing (Q13 A, Q14 A):** the psychologist edits freely; every change bumps the plan
+  version and stores a full encrypted snapshot. Completed history is never changed and
+  nothing is hard-deleted (drop goals, archive tasks). Plans `PROTECT` both profiles
+  (erasure anonymises, 2026-10-06).
+- **Access (Q15-Q17 A):** only the CURRENT assigned psychologist (approved and active,
+  by relationship id; anyone else 404, paused 403 through the permission class). When
+  care ends the plan **freezes**: the patient keeps read-only access (403 on logging),
+  the former psychologist loses access, and it resumes if the same pair starts care
+  again. A paused psychologist's patient can read but not log. **Admins never see
+  plans** (no endpoint, not in Django admin).
+- **Audit:** every psychologist read (plan, completions, versions) and every write
+  (goal, task, completion, undo) writes a `care_plan` / `care_plan_completion` row in
+  the same transaction (fail closed). The patient's own reads aren't audited.
+- **Notifications (Q18 A):** the patient gets `care_plan_updated` ("Your psychologist
+  updated your care plan.") on every psychologist change; never what changed. Nothing
+  to the psychologist on completions; no reminders until Celery beat; no email.
+- **Throttles:** psychologist writes 120/hour, patient logging 60/hour.
+**Alternatives considered:** a new `care_plans` app (would split the approved-content
+path from Phase 6); a flat task list (no grouping by goal for 6.14 reports); private
+completion notes (the psychologist needs the patient's feedback on the plan); hard
+delete (would rewrite adherence history).
+
+
+## 2026-11-19 - Patient journal: strictly private, encrypted, no scanning
+**Decision (journal answers Q19-Q24):**
+- **`JournalEntry` in `apps/journals` (Q19 A)**, separate from the 500-character check-in
+  note: optional title (3-120), body (10-10,000), up to 5 feeling tags from the check-in
+  list, optional link to the mood check-in of the same local day. Several entries a day,
+  at most 20.
+- **Strictly private (Q20 A):** no psychologist path, no sharing, never admins (no
+  endpoint, not in Django admin) — project-vision §11, "the journal belongs to the
+  patient". Sharing chosen entries was considered and declined.
+- **Encryption and audit (Q21 A):** title, body and tags encrypted (tags as a
+  comma-separated encrypted value, like the history concerns). Writes and deletes are
+  audited (`journal_entry`, ids only, fail closed); the patient's own reads aren't.
+- **Edit and delete (Q22 A):** editable at any time with no version history; hard delete
+  by the patient.
+- **List (Q23 A):** paginated, newest first, filter by local date range in the database
+  and by tag after decryption (bounded by one patient's entries). No text search:
+  encrypted columns can't be searched.
+- **Safety (Q24 A):** 60 writes an hour per user; the list returns a fixed
+  `safety_notice` pointing to SOS and the local emergency number. **No keyword scanning
+  or alerts** (thresholds must not be invented, project-vision §27; and nobody else may
+  read the journal).
+**Alternatives considered:** extending the check-in note (one a day, 500 characters);
+sharing entries with the current psychologist (Q20 B: new behaviour, declined); version
+history (unnecessary for a private journal); risk-word flagging (conflicts with §27 and
+the privacy promise).
+
+
+## 2026-11-23 - 6.14 reports: on demand for the current psychologist, calculated, never stored
+**Decision (reports answers Q1-Q24, all option A; handoff: `docs/handoff/reports.md`):**
+- **Who (Q1-Q3):** only the CURRENT assigned psychologist (approved and active), by
+  the relationship id the care plan and notes use, `GET
+  /api/v1/reports/psychologist/patients/{id}/report/`. Anyone else 404; paused 403
+  (permission class); patients and admins never. Throttle `patient_reports`, 30/hour.
+- **Periods (Q4-Q7):** `week` (Monday-Sunday) or `month`, picked by any day in it
+  (default the current one, marked `is_partial`), or `custom` up to 183 days, in the
+  **patient's** local days (Asia/Karachi fallback). Never past today, and **never
+  before this pair's care first started** (the earliest accepted row of the pair), so
+  the report never widens mood access beyond the time in care. On demand only: no
+  scheduler, no weekly job.
+- **Sections (Q8-Q16):** sessions (outcomes, cancellations by who and how late,
+  expired, attendance = completed ÷ (completed + no-show), minutes, next confirmed;
+  no fees); therapy notes (count, progress ratings, risk levels; **never note text,
+  addenda or the summary**); mood (counts, average, distribution, top 3 feelings,
+  longest streak; **never the check-in note**); care plan (adherence per plan, goal and
+  task, completions, difficulty, goals achieved / dropped, the psychologist's own
+  titles; completion notes **counted, never returned**); SOS (count, dates, status;
+  never location or contacts); `sensors: {"available": false}` until 6.5. **The
+  journal is never read, not even counted.** No notifications or messages.
+- **Past adherence (Q12):** `CarePlanTask.archived_at` and `CarePlanGoal.closed_at`
+  are set from now on (cleared when made active again); an archived task counts until
+  the day before it was archived, a closed goal's tasks until the day before it
+  closed. Items archived or closed before this change have no date, are left out, and
+  the report says how many (`legacy_items_excluded`). The care-plan adherence
+  calculation now takes a window end (`expected_and_done()`), shared by both. In a
+  report **today counts only once the task is done**, so a partial period doesn't read
+  as missed (the live care-plan view is unchanged).
+- **Comparison and indicators (Q17, Q18):** attendance, average mood, adherence and
+  average progress rating against the previous period of the same kind (clipped to
+  the care start the same way); indicators are factual statements ("Risk level went
+  from medium to low.", "1 no-show."). **No clinical threshold:** any non-zero change
+  is reported and the psychologist judges it (project-vision §27).
+- **Output (Q19-Q21):** JSON only; series `[{"date", "value"}]` with `null` for
+  empty buckets, daily up to 31 days, else weekly (labelled by the week's Monday). No
+  PDF package: the Web prints with the browser. **Never stored**, so there is no extra
+  copy of health data to encrypt or delete.
+- **Audit (Q22):** one `patient_report` row per report (psychologist, patient user id,
+  relationship id), fail closed, in the same transaction. No notification (Q23).
+- **Demo (Q24):** `seed_demo` gives the demo pair about 90 days of history (care
+  backdated 95 days, check-ins, rated notes, past sessions with each outcome, an older
+  goal with an archived task, one closed SOS), each part added once.
+- **No new tests in this module** (the user's instruction for this PR, 2026-11-23),
+  a deliberate exception to the "service-layer test" rule in CLAUDE.md; verified by
+  hand on the local database instead (see the PR).
+**Alternatives considered:** stored snapshots (Q20 B: another copy of health data);
+server-side PDF (Q21 B: a new package); rebuilding past statuses from plan versions
+(Q12 B: complex); rolling 7/30/90-day windows only (Q4 B: no calendar weeks or
+months); reaching back before care started (Q6 B: widens mood access).
+
+
+## 2026-11-23 - 6.9 wellness library: admin-managed content, linked to care-plan tasks; seed content is a placeholder
+**Decision (6.9 answers Q1-Q27, all option A except Q25: B; handoff:
+`docs/handoff/wellness.md`):**
+- **New `apps/wellness`** at `/api/v1/wellness/` (Q1), one `WellnessItem` table with
+  `kind` = `article` / `practice` / `routine` (Q2, Q3) and one category from a fixed
+  list: `nutrition`, `exercise`, `yoga`, `stress_reduction`, `mindfulness`,
+  `relaxation`, `sleep` (Q4). No free tags: `difficulty` (`gentle` / `moderate` /
+  `demanding`) and `duration_minutes` (1-180) are the filters (Q5).
+- **Fields (Q6, Q7):** title 3-120, summary 10-300, body 30-20,000 plain text
+  (required for articles), up to 20 single-line steps of 3-500 (at least one for
+  practices and routines), safety note 10-500, source 3-200, sort order. Plain text
+  only, no Markdown.
+- **Breathing pattern (small decision, from Q26):** the App's mock breathing player
+  needs seconds per phase, so a practice may carry `breath_in_seconds` (1-20),
+  `breath_hold_seconds` (0-20), `breath_out_seconds` (1-20) and
+  `breath_hold_after_out_seconds` (0-20): all four or none, practices only.
+- **Media (Q8, Q9, Q22):** optional cover image (JPG / PNG / WEBP, 5 MB, re-encoded,
+  EXIF removed, shrunk to 1600 px) and audio (MP3 / M4A / OGG, 15 MB) in private
+  storage with 5-minute signed URLs; video only as an https **link** on
+  `youtube.com`, `youtu.be` or `vimeo.com`, opened outside the app (no video uploads:
+  free-tier storage). No media is seeded; admins upload what they hold the rights to.
+- **Management (Q10-Q12):** admins only (any admin; the "MindCare admins" group gets
+  the Django admin permissions), through an admin API and Django admin. **New items
+  start hidden** (`is_published=False`). An item a care-plan task has **ever** linked
+  to (`ever_linked`) can't be deleted, only hidden; Django admin has no bulk delete.
+- **Reading (Q13-Q15):** patients and approved, active psychologists read published
+  items (list with filters and title / summary search, detail); admins use the admin
+  API. A fixed disclaimer comes with the list and every item.
+- **Favourites (Q16):** patients save up to 200 items; private (never shown to the
+  psychologist or admins, not in Django admin), ids only, not encrypted, not audited.
+  **No progress tracking in the library (Q17):** progress comes from care-plan tasks.
+- **Care-plan link (Q18, Q19):** a task takes an optional `content` (a published item
+  id; null clears it), set only by the current psychologist through the existing task
+  create / edit endpoints, so it adds a plan version (the id is in the encrypted
+  snapshot), the `care_plan` audit row and the `care_plan_updated` notification. When
+  the item is later hidden, the task shows "This resource is no longer available."
+  and the item isn't returned. Linking admin-written content is the psychologist's
+  choice, not an AI recommendation, so the Phase 6 approval rule doesn't apply here.
+- **Diet (Q20):** general nutrition content only; no individual meal plans or calorie
+  targets (personal, so they belong in the care plan or 6.6).
+- **Seed content (Q21): 14 PLACEHOLDER items (2 per category), seeded HIDDEN by
+  migration `wellness.0002`.** Written generically by the MindCare team, with no
+  numbers, no claims that anything treats or cures a condition, and a safety note on
+  every physical item. **A clinical advisor must review every item before an admin
+  publishes it for real users.** `seed_demo` publishes nothing.
+- **Audit (Q23):** none for library reads, favourites or admin edits (the same as
+  quotes; admin edits write structured log lines with ids only).
+- **Limits (Q24):** `wellness` 120/min, `wellness_favourites` 60/hour,
+  `wellness_uploads` 20/hour (plus `admin`).
+- **Tests (Q25 B):** no new tests in this module and the suite isn't run (the user's
+  instruction for this PR), a deliberate exception to the service-layer test rule in
+  CLAUDE.md, like 6.14.
+- **Out of scope:** personalised and AI suggestions (6.6) and sensor-based ones (6.5);
+  6.9 bullet 2 is deferred to them (Q27).
+**Alternatives considered:** content inside `apps/motivation` (different purpose and
+audience); separate tables per kind (same fields everywhere); Markdown bodies (a
+renderer in both frontends); video uploads (storage size); psychologist-authored
+content (a second review queue); a "practised today" log (a second tracking system
+beside the care plan); seeding visible content (unreviewed text in front of patients).
+
+
+## 2026-11-23 - Scheduler: GitHub Actions cron runs management commands; reminders in-app first
+**Decision (scheduler answers Q1-Q24, all option A except Q22: B; setup:
+`docs/deployment.md`, "Scheduler"; handoff: `docs/handoff/reminders.md`):**
+- **No Celery beat or worker (Q1, Q21).** Two workflows in `.github/workflows/` run
+  `manage.py run_maintenance` (daily, 03:17 Asia/Karachi) and `manage.py
+  send_reminders` (every 15 minutes, off the hour) **on GitHub's runner**, connecting
+  straight to Supabase. This uses no Render hours (the AI keep-alive already uses
+  most of the free 750) and works while Render sleeps. `config/celery.py` and the
+  package stay, unused; the Celery TODO in deployment.md remains for work queued
+  from a request.
+- **Least privilege (Q2, Q3).** A dedicated Postgres role, `mindcare_scheduler`,
+  through the Supabase **session pooler** (GitHub's runners have no IPv6, and the
+  direct connection is IPv6-only). Column-level grants on users and profiles (never
+  password hashes, dates of birth or phone numbers), read-only elsewhere, writes only
+  to notifications and sent-reminder records, plus deleting old reset codes and
+  blanking old SOS coordinates. `config/settings/scheduler.py` needs only the
+  database URL, its own `SECRET_KEY` and the email variables: **no
+  `FIELD_ENCRYPTION_KEY`** (the jobs read no encrypted column), no storage keys, an
+  in-memory cache (Redis gets a placeholder because base.py requires the variable).
+  The commands skip system checks for that reason.
+- **Email from a command is synchronous (Q4)**: the process exits after the run, so a
+  background thread would be killed. `console` is refused in these settings (public
+  logs).
+- **Jobs (Q5):** maintenance purges notifications (90 days), SOS coordinates (90
+  days), reset codes (1 day) and sent-reminder records (30 days); its queries are the
+  **Supabase heartbeat (Q20)**, and an unreachable database fails the run. Reminders:
+  - **sessions (Q6):** ~24 h before (2-24 h, only for sessions confirmed at least
+    24 h ahead; the others just got the confirmation) and 5-90 min before, to the
+    patient and the psychologist; a paused psychologist gets none;
+  - **care requests (Q7):** the psychologist, when a pending request expires within
+    5 hours (the 2026-10-06 forward-note);
+  - **care plan (Q8):** once a day from 18:00 local, if the current psychologist's
+    plan has a task due today that isn't done (daily: not done today; weekly N: not
+    today and fewer than N in 7 days; one-off: never done);
+  - **check-in (Q9):** once a day from 20:00 local, if there's no check-in today. No
+    low-mood follow-up and no thresholds (project-vision §27).
+- **Channel (Q10):** every reminder is an in-app notification from fixed templates
+  (no names, task titles or mood). Email only for the 24-hour session reminder and
+  the care-request reminder. The psychologist's never name the patient.
+- **Time (Q11, Q12):** cron in UTC; every reminder in the recipient's profile
+  timezone (Asia/Karachi fallback). Quiet hours 22:00-08:00 for the care-plan and
+  check-in reminders; session and care-request reminders always go out.
+- **Opt-out (Q13):** `ReminderPreference` (check-in, care plan, session-reminder
+  email; all on by default; no row = defaults), `GET/PATCH
+  /api/v1/notifications/preferences/`. In-app session and care-request reminders
+  can't be turned off. Not health data: not encrypted, not audited.
+- **Idempotency (Q14, Q15):** each reminder writes a `SentReminder` row (user, kind,
+  target, slot: the session's start time or the local date) **before** it is sent,
+  under a unique constraint, so re-runs and overlaps never send twice (at most once:
+  if creating the notification fails after commit, it isn't retried). Plus a
+  Postgres advisory lock per command and a workflow `concurrency` group. Jobs work on
+  windows, so a late GitHub run still sends what's useful and skips what isn't.
+- **Expiry stays evaluated on read (Q17):** no job writes `expired`.
+- **Operations (Q16, Q18, Q19, Q23, Q24):** `--dry-run` runs everything in a
+  transaction and rolls back (notifications and emails are on_commit, so nothing is
+  sent); `--only <jobs>`; manual runs default to dry run. Output is one JSON line of
+  counts: **the repository is public, so are its Actions logs.** A failed run fails
+  the workflow, and GitHub emails the last editor of the cron. GitHub disables
+  scheduled workflows after 60 days without repository activity; deployment.md
+  explains re-enabling. Free while the repository is public; hourly if it ever
+  becomes private.
+- **Tests (Q22 B):** no new tests and the suite isn't run (the user's instruction for
+  this PR), a deliberate exception to the service-layer test rule in CLAUDE.md, like
+  6.14 and 6.9. Verified by running both commands locally (dry and real).
+**Alternatives considered:** a token-protected endpoint on Render called by the
+workflow (keeps credentials on Render, but keeps the free instance awake and adds a
+public endpoint); the app's owner `DATABASE_URL` in GitHub (full access from a public
+repository's secrets); a Celery worker and beat on Render (paid); "sent" timestamp
+columns on each model (one mechanism per reminder kind instead of one); emailing
+every reminder (spam risk on an unauthenticated sender domain).
+
+
+## 2026-12-01 - 6.8 Community Support: vetted creators, anonymous by default, community-only bans
+**Decision (13 interview answers, all option A; plan:
+`docs/superpowers/plans/2026-12-01-community-support.md`; handoff:
+`docs/handoff/community.md`). This settles the 2026-09-29 "Phase 11" forward-notes.**
+- **Members are patients only (Q1).** Psychologists would otherwise see their own
+  patients' real names under the display-identity rule. NGOs have no dashboard.
+- **Creators (Q2):** a public profile, an application (story and motivation,
+  encrypted) and admin approval; at most 3 open communities. One pending application;
+  reapply 30 days after a rejection or revocation. A creator who turns private keeps
+  their communities (shown under the pseudonym) but can't create or organise.
+- **Joining is instant (Q3);** only members read posts. A member removed by the
+  creator can't rejoin. The creator can't leave; closing is permanent (read only).
+- **Identity (Q4, settles the 2026-09-26 open question):** posts and comments are
+  anonymous by default and that choice is fixed. Anonymous items show a
+  **per-community nickname**, not the app pseudonym, so changing profile privacy
+  can't link them to a real name and nothing links a person across communities.
+  Named items go through `get_patient_display_identity()` with **no viewer**, at view
+  time (real name only while public). An anonymous item is never marked "creator".
+- **Blocking never links identities:** a block from an anonymous item hides only
+  that person's anonymous items in that community; from a named item, only named
+  ones. **No member list:** creators remove someone through one of their items, and
+  the answer is the same if the person is already gone.
+- **Content (Q5-Q7):** text only (message rule: 2000 / 1000), one level of comments,
+  heart and hug reactions, published immediately, no editing (so a reported item
+  can't be rewritten). **Attachments are out of scope** (settles the 2026-09-29
+  attachment question).
+- **Activities (Q8, Q9):** organised only by the creator; 1 hour to 90 days ahead,
+  2-50 spots, verified city. Meeting place and description encrypted; the place is
+  shown only to the organiser and signed-up members. The organiser sees public
+  profiles' names and a count of the others. No editing: cancel and create again. No
+  volunteer matching, ratings, outing payments or voice calls.
+- **Moderation (Q10, Q11):** creators remove posts, comments and members in their own
+  community. Reports go to admins **at once**, one open case per item, self-harm and
+  threats first, then most reported. **No thresholds and no auto-hide**
+  (project-vision §27). One report per person per item.
+- **Bans (Q12):** community-only, 7 / 15 / 30 days, ending by themselves; they stop
+  applying, creating, posting, commenting, reacting, organising and signing up, and
+  cancel upcoming sign-ups and activities. Reading, joining, reporting, therapy and
+  SOS are never affected. Repeat bans don't escalate automatically; the member sees
+  the end date and reason. Account deactivation stays the tool for severe cases.
+- **Self-harm reports (Q13):** the reporter gets a fixed notice and helplines. Nobody
+  else is alerted; the Phase 13 escalation question stays open.
+- **Privacy:** posts, comments, applications, activity details and report
+  descriptions are encrypted and never logged or put in a notification. Writes and
+  every admin read of an application or case are audited (fail closed); member reads
+  aren't. Admins see authors as members do, plus the user id; a private identity
+  needs the audited user page. Admins see community content only through a case.
+- **Retention:** deleted posts and comments are erased after 30 days by
+  `run_maintenance` unless a case is open (the 2026-09-29 soft-delete note, using the
+  scheduler instead of Celery beat). The job loads no encrypted column. Deleted text
+  is shown to admins only while its case is open.
+- **Not done:** the short cache for community lists (2026-09-29 note); lists are
+  paginated without per-row queries, and each viewer's list differs.
+- **JSON only** on member endpoints, because a form post would read a missing
+  `is_anonymous` as "show my name".
+**Alternatives considered:** the app-wide pseudonym for anonymous posts (linkable
+after a privacy change); blocking or removing by account (reveals which anonymous
+and named items share an author); a report threshold or auto-hide (invented
+numbers, easy to abuse); account-wide bans (cut a patient off from therapy and
+SOS); approval before publishing (needs staff for every post); photos (moderation
+and metadata work).
+
+## 2026-12-02 - Booking: lock the psychologist's row before setting a session time
+**Why:** `ConcurrentBookingTests` failed in about half of local runs and once in CI. Two patients booking the same slot each inserted a session; each insert then waited on the other inside the exclusion constraint and Postgres aborted one with `deadlock detected` (`OperationalError`), which `book_session()` didn't catch. Double booking was never possible, but a real patient would have got a server error instead of "slot unavailable". `book_session()` now locks the psychologist's profile row (`_lock_psychologist`) after the patient row and before the slot check, so racing requests queue and the second one sees the slot taken (the normal `SLOT_UNAVAILABLE` message). `propose_time()` takes the same lock after the session row, so a proposal can't race a booking or another proposal for the same slot. Lock order: patient or session first, psychologist second; nothing takes them the other way round.
+**Alternatives considered:** catching the deadlock and treating it as a lost race (relies on the error type and message, and the loser may be the wrong request); retrying the transaction (more moving parts). The exclusion constraint stays as the final guard. Cost: one psychologist's bookings and proposals are handled one at a time, which is fine at this scale.
+
+## 2026-12-03 - 6.11 payments: Stripe test mode, pay after confirmation
+**Decision (all recommended defaults, plan `docs/superpowers/plans/2026-12-03-payments.md`):**
+- **Stripe test mode only**, hosted Checkout page, called with the standard library (no SDK). A key that isn't `sk_test_` and any live event are refused. Off until `PAYMENTS_ENABLED=true`.
+- **When:** after the psychologist confirms. `Session.payment_required` is set at confirmation while payments are on, so earlier sessions are never charged. An unpaid session stays booked; the patient doesn't see the video link until paid. No automatic cancellation and no scheduler job.
+- **Truth:** only a signed webhook or the server asking Stripe marks a payment paid. Amount and currency are checked.
+- **Refunds:** automatic and full when a paid session is cancelled, except a patient's late cancellation; no-shows aren't refunded. This includes a patient ending care inside 24 hours (accepted when the plan was approved). Admins can refund any payment. A failed refund reads `refund_failed` and is retried by an admin; it never blocks a cancellation.
+- **Not included:** wallet, top-ups, saved cards, subscriptions, premium or outing payments, JazzCash / Easypaisa, payouts, commission, partial refunds, PDF files.
+- **Privacy:** Stripe gets the amount, the words "MindCare session" and internal ids. Payment writes and admin reads are audited; notifications carry no amount or name. Payments `PROTECT` their session and profiles.
+- **Minimum fee** stays PKR 100; if Stripe refuses small amounts the patient sees "This amount can't be paid online." Check with the test account.
+**Alternatives considered:** the official Stripe library (a new package); paying at booking (refunds for every declined request); auto-cancelling unpaid sessions (relies on the scheduler); a card form in the app (card data would pass through MindCare).
+
+## 2026-12-06 - 6.11 manual payments: screenshot confirmed by an admin, demo details only
+**Decision (answers to the 6-question batch: all recommended; plan
+`docs/superpowers/plans/2026-12-06-manual-payments.md`):**
+- **Why:** Stripe doesn't register Pakistani businesses and no gateway account exists. A
+  patient can instead pay by JazzCash, Easypaisa, Raast or bank transfer outside the app,
+  upload a screenshot, and an admin confirms it against the real statement.
+- **Demo only (Q1):** the payment details are fake rows flagged `is_demo`, and the apps show
+  "Demo, no real money". Taking real money into an account is a separate decision (it changes
+  the 2026-12-03 "test money only" position, and brings fraud, accounting and legal questions).
+- **Reference code (Q2):** the invoice number (`MC-2026-000123`), created when the patient
+  taps Pay, so it can go on the transfer; it stays the invoice number once paid.
+- **Rejected proof (Q3):** the payment returns to waiting with a fixed reason and the
+  patient uploads again on the same payment. Uploading again also replaces a screenshot
+  that is still waiting.
+- **Confirmation (Q4):** the admin enters the amount received; it must equal the session fee.
+- **Screenshot (Q5, adjusted):** private storage, re-encoded (EXIF removed), opened only by
+  admins through audited 5-minute links, and **deleted when the admin confirms or rejects
+  it**, when replaced, or never stored if the upload fails. A 30-day delete job was
+  dropped: the scheduler role has no storage keys (2026-11-23) and nothing needs the
+  file after the decision.
+- **Refunds:** the same rules as card payments, but the admin sends the money back outside
+  the app and marks the payment refunded; until then it reads `refund_pending`. A confirmed
+  payment for a session that was cancelled meanwhile is marked for refund.
+- **Switches:** `MANUAL_PAYMENTS_ENABLED` (off by default) and at least one active payment
+  method (Django admin only). Either way of paying being on makes a newly confirmed session
+  need payment. A session can have one open payment at a time (card or manual).
+- **Stripe (Q6):** code stays, switched off.
+- **Privacy:** no amounts or names in notifications (`payment_proof_received` goes to
+  admins, `payment_rejected` to the patient). Uploads, admin screenshot views, confirms and
+  rejects are audited, fail closed.
+**Alternatives considered:** a JazzCash online gateway (needs a merchant account and a new
+integration); a simulated "Pay" button for demo accounts (misleading, and the manual flow
+shows the real screens); keeping screenshots 30 days (needs storage keys in the scheduler);
+automatic matching of bank statements (no API).
+
+## 2026-12-07 - 6.13 Engagement and rewards: points, levels, badges and discount vouchers, patient-only
+**Decision (14 interview answers, all option A; plan:
+`docs/superpowers/plans/2026-12-07-engagement-rewards.md`; handoff: `docs/handoff/rewards.md`).**
+- **Events and points (Q1, Q2):** daily mood check-in 10, journal entry 5 (the content is never read),
+  care-plan task done 5, wellness practice or routine done 5 (new "mark done" endpoint), completed
+  therapy session 50. No-shows and cancellations earn nothing.
+- **Anti-abuse (Q3):** the point ledger has a unique key (patient, event, source, day), so one award per
+  event; deleting and redoing a check-in, or undoing and logging a task again, pays nothing more. Only
+  today's activity counts (a task logged for yesterday earns nothing). Tasks and practices share a
+  40-point daily cap. Points are never taken back automatically; an admin adds a visible, audited
+  correction (Django admin only, reason 10-200 characters).
+- **Streaks (Q4):** one activity streak (any qualifying activity in a local day). One missing day in any
+  7 is forgiven as a rest day and not counted. The mood-check-in streak in `journals` is unchanged.
+  Care-plan completions now count here, as promised on 2026-11-19.
+- **Levels (Q5):** 10 fixed levels (0, 50, 150, 300, 500, 800, 1200, 1700, 2400, 3200 XP) in code; a level
+  never goes down.
+- **Badges (Q6):** 12 fixed badges (first check-in, 3/7/30-day streak, first journal entry, first wellness
+  practice, 10 tasks, first and fifth session, levels 3/5/10), each awarded once.
+- **Rewards (Q7, Q8, Q10):** unlocked automatically by reaching a level; XP is never spent. Only session
+  discount vouchers now: 5% at level 3, 10% at 5, 15% at 8, 20% at 10; single use, valid 90 days.
+  Premium content and other "session benefits" are **deferred**: the premium model is still undecided
+  (project-vision section 28), so nothing is gated.
+- **Discounts and payments (Q9):** the patient chooses a voucher when starting a payment (`voucher_id`).
+  `Payment.amount_pkr` is the fee less the discount (never below PKR 100); `Session.fee_pkr` is unchanged.
+  The platform absorbs the discount: the psychologist is credited the full fee and never sees the discount
+  or any engagement data. A voucher is "in use" while its payment is waiting, "used" once paid, and free
+  again if the payment expires or is refunded (cancelled unpaid or fully refunded). Admins confirm the
+  discounted amount. Vouchers can't change an open payment; they apply when it is created.
+- **Leaderboards (Q11): not built.** Competition can hurt vulnerable patients and ranking against others
+  conflicts with the pseudonym rules. Listed as deferred in the PR; an opt-in board under a per-board
+  nickname is the option if it is wanted later (needs its own privacy review).
+- **Who sees what (Q12):** the patient only. Psychologists, admins (through the API) and reports (6.14)
+  see none of it. Admins see the ledger in Django admin for support only.
+- **Opt-out (Q13):** a patient setting switches engagement off: nothing shown, earned or notified; points
+  already earned are kept. Vouchers already unlocked stay usable.
+- **Other (Q14):** no backfill, so points start at launch. `level_up` and `badge_earned` notifications use
+  fixed generic wording. No streak reminders. `seed_demo` gives demo patient 1 a 12-day streak, sessions,
+  badges and an unused voucher; demo patient 2 starts fresh.
+- **Wiring:** other modules call `rewards.services.earn()` right after their own write; it runs in a
+  savepoint and never raises, so a rewards problem can't block a check-in, task or session. Nothing about
+  the activity is logged.
+**Alternatives considered:** spendable points (invites farming); separate streak per activity; database
+editable levels and badges (more work than the demo needs); lowering `Session.fee_pkr` (breaks the
+fee-equals-payment rule); psychologists seeing streaks (turns a game into a compliance score); backfilling
+live data (a production action).
+
+## 2026-12-08 - 6.6 AI recommendations: drafts reviewed by the psychologist, then landed in the care plan
+**Decision (6 interview answers, all recommended; plan:
+`docs/superpowers/plans/2026-12-08-ai-recommendations.md`; handoff:
+`docs/handoff/ai-recommendations.md`). This settles the 2026-09-27 Phase 6 notes (stored triple,
+separate training consent, age gate) and the 2026-10-07 "age range mismatch".**
+- **Input (Q1):** the psychologist fills the existing AI form for a CURRENT patient
+  (`POST psychologist/patients/{relationship_id}/ai-drafts/`). The form no longer takes `Age`: the
+  backend works it out from the patient's date of birth when the draft is generated. No sensor or
+  automatic prefill (6.5 later). The old stateless `/ai/anxiety-prediction/` stays unchanged (Q6).
+- **Age gate:** the AI service only accepts ages **18-49**, so the gate is **18 to 49 in whole years**
+  (eligible from the 18th birthday until the day before the 50th). This replaces the "18-50" working
+  reading in 2026-09-27; the AI side is the one that is enforced, so the two now agree. No date of
+  birth or outside the range gives a 400 with the reason and **no AI call and no record**, so
+  ineligible data never leaves the backend. Such patients get the plan written by hand in the care
+  plan. Because no draft exists for them, `ai_used` / skip-reason fields are not stored (nothing to
+  mark); the 400 message is the "why" for the dashboard.
+- **Stored triple (distinct, encrypted fields on `AIDraft`):** `input_snapshot` (the form plus the
+  computed age), `ai_response` (exactly as returned), `final_version` (the approved items), plus the
+  editable `items`, a `change_summary` of counts (accepted / edited / dropped / added; matched on
+  category + title, so a rename counts as one dropped and one added), and the reject reason and an
+  encrypted optional note. Health data is never logged; every read and write is audited (`ai_draft`,
+  fail closed).
+- **Landing (Q2):** the AI's three `;`-separated blocks become proposed items (exercise / sleep /
+  diet; at most 10 per category). The AI never says how often, so every item starts `daily` and the
+  psychologist adjusts it. The psychologist edits, drops or adds items (`PATCH`), then **approves**:
+  one care-plan goal per category ("Exercise", "Sleep schedule", "Nutrition") and one task per item
+  are created in **one plan version**, with the usual audit row and content-free `care_plan_updated`
+  notification. Plan limits (10 goals, 30 tasks) can fail the approval, which changes nothing. Each
+  approval creates new goals (no merging into existing ones); the psychologist can drop extras.
+  **The patient never sees a draft or any AI text before approval**: the approved items are ordinary
+  care-plan tasks.
+- **Lifecycle (Q5):** `draft` -> `approved` / `rejected` (a fixed reason is required, optional note
+  10-500 characters) or `discarded` (a mistaken form, no feedback) or `expired` (30 days, evaluated
+  on read). One open draft per pair (partial unique constraint). A finalised draft can't change.
+- **Separate training consent (Q3):** `TrainingConsent` on the patient (`GET/PUT
+  recommendations/patient/ai-training-consent/`): **off by default, never needed for anything**,
+  versioned wording returned by the API, withdrawable at any time (withdrawing also marks the
+  patient's drafts as not usable). The consent at the moment a draft is approved or rejected is
+  copied onto it; granting later does not cover earlier drafts. The psychologist never sees whether
+  a patient consented.
+- **Learning (Q4):** `manage.py export_ai_training_triples` writes de-identified JSON lines: only
+  approved or rejected drafts with consent both when finalised and now. No ids, names, dates beyond
+  the month, or the free-text reject note. **No retraining pipeline** (still deliberately undecided,
+  2026-09-27). Run by hand, locally; the file holds health data and is never committed.
+**Alternatives considered:** a patient-submitted form (AI output would be one step from the patient);
+auto-prefilling the form from check-ins (mapping rules to invent); approving whole text blocks (no
+trackable tasks); an export endpoint for the AI service (a data-leaving path before retraining is
+designed); keeping an "ai_used = false" record for ineligible patients (a row with no data).
+
+## 2026-12-11 - 6.7 AI chat assistance: a patient assistant that never replaces the psychologist
+**Decision (16 interview answers, all recommended; plan:
+`docs/superpowers/plans/2026-12-11-ai-chat.md`; handoff: `docs/handoff/ai-chat.md`). Settles the
+6.12 "chatbot trigger deferred to 6.7" note.**
+- **Where (Q1, Q15):** the AI service gets `POST /chat` and owns the system prompt, the provider call
+  and the safety label; the backend owns login, storage, limits, SOS and links. Calls carry
+  `X-Service-Token` (`AI_SERVICE_TOKEN`, the same on both Render services). Backend client: stdlib,
+  no new package.
+- **Provider (Q2):** Groq free tier, an open Llama-class model, **zero data retention switched on**.
+  Gemini's free tier was rejected: Google may use free-tier prompts to improve products and have
+  people read them. The AI partner confirms Groq's current terms before going live.
+- **Scope (Q3):** the patient assistant ("Aida", App) only. The psychologist assistant (§14) is a
+  later module: it would read clinical data and needs its own design.
+- **Distress (Q4, Q5; 6.12 bullet 3):** the AI labels each reply `none` / `concern` / `crisis` from its
+  own judgement. **No numeric thresholds or keyword lists** (project-vision §27). On `crisis` the
+  backend replaces the AI's text with a fixed message (not a psychologist; call your local emergency
+  number; press SOS), returns the SOS resources and a one-tap SOS action (`chat/.../sos/`, the normal
+  SOS). **The assistant never presses SOS itself**: auto-pressing would email families on a model's
+  false positive, an escalation rule §27 forbids inventing. A content-free `ChatSafetyFlag` (one per
+  conversation and level) is the "logged for admin monitoring" part: admins get a notification and
+  an audited flag list; the current psychologist gets a content-free in-app alert, at most once per
+  30 minutes. `concern` is recorded quietly and adds a "message your psychologist" link. No message
+  text ever goes to anyone but the patient.
+- **Data sent (Q6):** the last 10 messages of the conversation, the tone, `has_psychologist` and the
+  profile country code. No name, id, email, date of birth, check-ins, notes or journal.
+- **Storage (Q7, Q16):** separate conversations (one open at a time, closed at 50 messages, 5 started
+  per 24 hours); text encrypted; **the patient only** (no psychologist or admin path, not in Django
+  admin); hard delete by the patient; deleted 30 days after the last activity (`run_maintenance`
+  job `chat_conversations`). Writes audited by id; the patient's own reads aren't (journal rule).
+  Flags survive deletion (no text).
+- **Training (Q8):** chat is never used for training or exported; the 6.6 consent is unchanged.
+- **Suggestions (Q9):** the AI returns up to 2 codes from a fixed list (`wellness:<category>`,
+  `psychologist`, `check_in`, `journal`, `sos`); the backend turns them into links when read: up to 3
+  **published** library items ("general resources, not a personal plan"), the patient's own
+  psychologist or the directory. The model never names items or people, so the 6.6 approval rule for
+  personal AI recommendations is untouched.
+- **Notice (Q10):** a versioned one-time notice (not a psychologist, can be wrong, not for
+  emergencies, external AI provider, 30-day deletion); chatting before accepting → 409.
+- **Limits (Q11, Q12):** message 1-1,000 (message rule); 20 per 10 minutes and 100 a day; the chat
+  SOS is never throttled. AI down, slow (60 s) or malformed (an unknown safety label counts as
+  malformed, never as `none`) → 503 with a fixed message pointing to SOS and the psychologist; the
+  patient's message is kept for `retry/`; nothing is made up.
+- **Tone (Q13) and language (Q14):** tone (gentle / direct / playful / analytical) is a style hint
+  only; English only for now (safety wording reviewed in English).
+**Alternatives considered:** calling the provider from Django (prompts and safety in the backend);
+a scripted FAQ (not AI chat); Gemini's free tier (training and human review of prompts); auto-SOS on
+`crisis` (§27); sharing chats with the psychologist (breaks the patient-only promise); storing chat
+only in the App (no history across devices, no server-side limits).
+
+## 2026-12-11 - 6.6 follow-up: status lines as notes, `source_index`, a stricter de-identified export
+**Decision (answers to the AI partner's questions on 6.6; three options, all recommended):**
+- **Status lines are notes, not tasks.** The AI's templates mix tasks with lines that only describe the
+  patient ("Current: 6.5 hrs", "Increase by 1.5 hrs", "On target", "Caffeine OK: ...", "No alcohol:
+  good", "... not provided (needs ...)"). They are recognised by those fixed phrases in
+  `drafts.py` and returned as read-only `notes` on the draft; they never become items or care-plan
+  tasks. Tasks such as "Reduce caffeine to <200 mg/day (current: N mg)" stay. Drafts created before
+  this change keep the lines in their stored items, as the psychologist saw them.
+- **Edit tracking through `source_index`.** Every proposed item carries its position in the AI's list;
+  the psychologist's edited list sends it back (optional: a missing one is matched by category and title,
+  so the Web built in #121 keeps working). A renamed item is now one "edited", not one dropped plus one
+  added. The index is stored with the final items.
+- **The training export holds no text typed by the psychologist** (`schema_version` 2). Items kept exactly as
+  the AI wrote them carry their template text; edited items carry only their structure and which fields
+  changed; added items only category, frequency and times per week. This makes "de-identified" true by
+  construction instead of relying on scrubbing free text. `patient_key` is random per export run, so a
+  patient's drafts can stay on one side of a train/test split without linking exports.
+- **Not built:** retraining the Low / Medium / High model. `predicted_class` is the model's own output, not a
+  true label; that needs the patient's own consented 1-10 social anxiety rating recorded at the same time.
+  `model_version` and `template_version` (proposed by the AI side) need nothing here: they arrive inside
+  the stored `ai_response`.
+- **Heads-up from the AI side:** the Severe nutrition block has exactly 10 items, which is the per-category
+  cap; the AI will warn before adding an 11th.
+**Alternatives considered:** dropping status lines silently (the psychologist loses the context they
+carry); scrubbing the patient's name from typed text (misses names of anyone else); keeping title
+matching only (renames stay invisible to learning).
+
+## 2026-12-21 - Audit follow-ups: https-only AI URL, threaded gunicorn, mismatched Stripe payments refunded
+**Decision:** After the audit of PRs #101-#125:
+- `AI_SERVICE_URL` must be `https://` in production (`mindcare.E005`), because chat text and `X-Service-Token` travel there.
+- Render's start command is `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --threads 4 --timeout 90` (dashboard only), so a slow AI answer doesn't block the worker.
+- A paid Stripe event whose amount or currency differs from the payment is refunded in full (`refund_pending`, reason `payment_error`) and admins get `payment_needs_attention`, instead of being dropped.
+- Smaller: the AI training export writes an `ai_draft` download audit row first and `*.jsonl` is git-ignored; parallel chat retries store one reply; the new list endpoints reject unknown query keys and throttle reads (`payments_read`, `rewards_read` 240/min); a creator removing a member leaves a content-free `community_member_removed` log line; the Stripe checkout idempotency key is per payment.
+**Alternatives considered:** Only logging a mismatched payment (the money would stay with Stripe unnoticed); a `render.yaml` (the service is configured in the dashboard today).

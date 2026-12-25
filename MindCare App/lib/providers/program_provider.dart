@@ -2,24 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../models/program_data.dart';
 
-/// Care plan, daily wellbeing and Motivation Corner content.
+/// Daily wellbeing and Motivation Corner content. The care plan lives in
+/// CarePlanProvider.
 ///
-/// Everything starts empty: the care plan is set by the therapist and the
-/// rest comes from the backend, so screens show empty states until the
+/// Everything starts empty and comes from the backend, so screens show empty states until the
 /// matching `set…` method is called with real data. Steps and calm time
 /// come from sensor readings in CheckinProvider, not from here.
 class ProgramProvider extends ChangeNotifier {
-  // ----- Weekly care plan (set by therapist) -----
-  List<WeeklyTask> weeklyTasks = const [];
-
-  int get totalDone => weeklyTasks.fold(0, (sum, t) => sum + t.done);
-  int get totalTasks => weeklyTasks.fold(0, (sum, t) => sum + t.total);
-
-  void setWeeklyTasks(List<WeeklyTask> tasks) {
-    weeklyTasks = tasks;
-    notifyListeners();
-  }
-
   // ----- Wellbeing -----
 
   /// Daily step totals for recent days, oldest first, with their labels.

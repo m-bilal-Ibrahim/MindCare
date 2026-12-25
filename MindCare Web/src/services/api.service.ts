@@ -4,7 +4,12 @@
 // ============================================================
 
 import { API_BASE_URL } from '../constants';
-import { getAccessToken, getRefreshToken, isExpired, saveTokens } from './tokens';
+import { getAccessToken, getRefreshToken, isExpired, saveTokens, setMustChangePassword } from './tokens';
+
+/** The backend's 403 for an admin still on a temporary password (code password_change_required). */
+export const PASSWORD_CHANGE_REQUIRED_DETAIL = 'Change your temporary password before continuing.';
+/** Fired on window when that 403 arrives, so the session can send the user to the password screen. */
+export const PASSWORD_CHANGE_REQUIRED_EVENT = 'mc:password-change-required';
 import type {
   RegisterPayload,
   RegisteredUser,
@@ -33,6 +38,9 @@ function errorMessage(body: unknown, status: number): string {
   return `Request failed (${status}).`;
 }
 
+/** Fired when the backend no longer accepts the refresh token (expired or revoked). */
+export const SESSION_ENDED_EVENT = 'mc:session-ended';
+
 // One refresh at a time, shared by concurrent requests.
 let refreshing: Promise<boolean> | null = null;
 
@@ -40,14 +48,24 @@ let refreshing: Promise<boolean> | null = null;
 export function refreshTokens(): Promise<boolean> {
   refreshing ??= (async () => {
     const refresh = getRefreshToken();
-    if (!refresh || isExpired(refresh, 0)) return false;
+    if (!refresh) return false;
+    if (isExpired(refresh, 0)) {
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      return false;
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/accounts/refresh/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh }),
       });
-      if (!res.ok) return false;
+      if (res.status === 401) {
+        // Another tab may have just swapped this token for a new pair: then ours is simply old.
+        const current = getRefreshToken();
+        if (current && current !== refresh) return true;
+        window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      }
+      if (!res.ok) return false; // server asleep or failing: the session itself is still good
       const data = (await res.json()) as { access?: string; refresh?: string };
       if (!data.access) return false;
       saveTokens(data.access, data.refresh ?? refresh); // refresh tokens rotate
@@ -75,7 +93,8 @@ async function apiFetch<T>(
     return fetch(`${API_BASE_URL}${endpoint}`, {
       ...init,
       headers: {
-        'Content-Type': 'application/json',
+        // FormData sets its own multipart Content-Type (with the boundary).
+        ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init.headers,
       },
@@ -91,6 +110,10 @@ async function apiFetch<T>(
     }
 
     const body = await response.json().catch(() => null);
+    if (response.status === 403 && (body as { detail?: unknown } | null)?.detail === PASSWORD_CHANGE_REQUIRED_DETAIL) {
+      setMustChangePassword(true);
+      window.dispatchEvent(new Event(PASSWORD_CHANGE_REQUIRED_EVENT));
+    }
     if (!response.ok) {
       return { data: null, error: errorMessage(body, response.status), errorBody: body, status: response.status, loading: false };
     }
@@ -107,11 +130,48 @@ async function apiFetch<T>(
 
 // ——— Auth ———
 
-/** POST /accounts/login/ → { access, refresh }. The access token carries a "role" claim. */
+/**
+ * POST /accounts/login/ → { access, refresh, must_change_password }. The access token
+ * carries a "role" claim; must_change_password is true only for an admin a
+ * super-admin just created (temporary password).
+ */
 export function login(email: string, password: string) {
-  return apiFetch<{ access: string; refresh: string }>('/accounts/login/', {
+  return apiFetch<{ access: string; refresh: string; must_change_password?: boolean }>('/accounts/login/', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
+    skipAuth: true,
+  });
+}
+
+/**
+ * POST /accounts/password/change/ — any signed-in user. 200 = a new token pair
+ * (every other session, on every device, is signed out). 400 bodies are keyed
+ * current_password / new_password with the backend's messages.
+ */
+export function changePassword(currentPassword: string, newPassword: string) {
+  return apiFetch<{ access: string; refresh: string; must_change_password?: boolean }>('/accounts/password/change/', {
+    method: 'POST',
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
+/**
+ * POST /accounts/password/reset/ — emails a 6-digit reset code. Always 200 (same answer
+ * whether or not the email has an account); 400 only for a malformed email.
+ */
+export function requestPasswordReset(email: string) {
+  return apiFetch<{ detail: string }>('/accounts/password/reset/', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+    skipAuth: true,
+  });
+}
+
+/** POST /accounts/password/reset/confirm/ — 200 signs every session out. 400 keys: code, new_password, email. */
+export function confirmPasswordReset(email: string, code: string, newPassword: string) {
+  return apiFetch<{ detail: string }>('/accounts/password/reset/confirm/', {
+    method: 'POST',
+    body: JSON.stringify({ email, code, new_password: newPassword }),
     skipAuth: true,
   });
 }
@@ -170,12 +230,51 @@ export async function searchCities(country: string, search: string): Promise<Cit
  * 201 on success (no tokens: sign in afterwards). Psychologist and NGO
  * accounts come back approval_status "pending" until an admin approves.
  */
-export function register(payload: RegisterPayload) {
-  return apiFetch<RegisteredUser>('/accounts/register/', {
+export interface CredentialFiles {
+  license?: File | null;
+  degree?: File | null;
+  /** at most 3 */
+  others?: File[];
+}
+
+/**
+ * POST /accounts/register/email-code/ — emails a 6-digit sign-up code
+ * (docs/signup-email-code-api-contract.md). 404 means the backend doesn't offer it yet.
+ */
+export function sendSignupEmailCode(email: string, role: 'psychologist' | 'ngo' | 'patient') {
+  return apiFetch<{ detail?: string; resend_in?: number }>('/accounts/register/email-code/', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ email, role }),
     skipAuth: true,
   });
+}
+
+/** POST /accounts/register/email-code/verify/ — checks the code without using it up. */
+export function verifySignupEmailCode(email: string, code: string) {
+  return apiFetch<{ verified: boolean }>('/accounts/register/email-code/verify/', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+    skipAuth: true,
+  });
+}
+
+export function register(payload: RegisterPayload, files?: CredentialFiles) {
+  const hasFiles = !!(files && (files.license || files.degree || files.others?.length));
+  if (!hasFiles) {
+    return apiFetch<RegisteredUser>('/accounts/register/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      skipAuth: true,
+    });
+  }
+  // Psychologist with credential files: multipart, the JSON body in a "data" part
+  // plus license_document, degree_document and up to 3 other_documents.
+  const body = new FormData();
+  body.append('data', JSON.stringify(payload));
+  if (files!.license) body.append('license_document', files!.license);
+  if (files!.degree) body.append('degree_document', files!.degree);
+  for (const f of files!.others ?? []) body.append('other_documents', f);
+  return apiFetch<RegisteredUser>('/accounts/register/', { method: 'POST', body, skipAuth: true });
 }
 
 /**
@@ -297,15 +396,13 @@ export async function requestAppLink(email: string): Promise<ApiResponse<{ sent:
 
 // ——— Contact ———
 
-export async function sendContactMessage(
-  payload: ContactMessage
-): Promise<ApiResponse<{ received: true }>> {
-  // TODO: return apiFetch('/contact', { method: 'POST', body: JSON.stringify(payload) });
-  console.info('[MindCare] sendContactMessage called with', { ...payload, message: '[redacted]' });
-
-  return new Promise((resolve) =>
-    setTimeout(() => resolve({ data: { received: true }, error: null, loading: false }), 700)
-  );
+/** POST /contact/ — public. Spec for the backend: docs/contact-api-contract.md (404 until it exists). */
+export function sendContactMessage(payload: ContactMessage) {
+  return apiFetch<{ detail: string }>('/contact/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
 }
 
 export { apiFetch };

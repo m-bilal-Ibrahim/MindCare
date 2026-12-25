@@ -5,8 +5,8 @@ on:
     branches: [backend, main]
     paths:
       - 'MindCare Backend/**'
+  # Any base branch, so stacked PRs (built on an unmerged PR's branch) get CI too.
   pull_request:
-    branches: [main]
     paths:
       - 'MindCare Backend/**'
 
@@ -32,10 +32,10 @@ jobs:
         ports: ["6379:6379"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: "pip"

@@ -15,23 +15,9 @@ import type {
   NgoVerificationDetail,
   PlatformUser,
   UsersSummary,
-  ModerationCaseSummary,
-  ModerationCaseDetail,
-  ModerationSummary,
-  SosEventSummary,
-  SosCaseDetail,
-  SafetyStats,
   TherapistDirectoryEntry,
   TherapistDirectorySummary,
-  NgoPartnerCard,
-  NgoPartnersSummary,
   SosRoutingStep,
-  PartnerOnboardingSummary,
-  BillingStats,
-  RevenueMonthPoint,
-  PaymentMethodShare,
-  TransactionEntry,
-  RefundQueueItem,
 } from '../types/adminConsole';
 
 // ——— Routes ———
@@ -46,9 +32,13 @@ export const ADMIN_ROUTES = {
   NGO_PARTNERS: '/admin/ngo-partners',
   BILLING: '/admin/billing',
   SETTINGS: '/admin/settings',
+  ADMINS: '/admin/admins',
 } as const;
 
 // ——— Sidebar navigation ———
+/** Shown only to super-admins (the sidebar checks GET /accounts/admin/admins/). */
+export const ADMIN_NAV_ADMINS: AdminNavItem = { id: 'admins', label: 'Admins', route: ADMIN_ROUTES.ADMINS, icon: 'key' };
+
 export const ADMIN_NAV_OPERATIONS: AdminNavItem[] = [
   { id: 'overview', label: 'Overview', route: ADMIN_ROUTES.OVERVIEW, icon: 'home' },
   { id: 'verifications', label: 'Verifications', route: ADMIN_ROUTES.VERIFICATIONS, icon: 'shield' },
@@ -57,13 +47,13 @@ export const ADMIN_NAV_OPERATIONS: AdminNavItem[] = [
 ];
 
 export const ADMIN_NAV_TRUST_SAFETY: AdminNavItem[] = [
-  { id: 'moderation', label: 'Moderation', route: ADMIN_ROUTES.MODERATION, icon: 'flag', badge: 12 },
+  { id: 'moderation', label: 'Moderation', route: ADMIN_ROUTES.MODERATION, icon: 'flag' },
   { id: 'safety-sos', label: 'Safety / SOS', route: ADMIN_ROUTES.SAFETY, icon: 'alert-triangle' },
   { id: 'ngo-partners', label: 'NGO partners', route: ADMIN_ROUTES.NGO_PARTNERS, icon: 'heart' },
 ];
 
 export const ADMIN_NAV_PLATFORM: AdminNavItem[] = [
-  { id: 'billing', label: 'Billing', route: ADMIN_ROUTES.BILLING, icon: 'file' },
+  { id: 'billing', label: 'Payments', route: ADMIN_ROUTES.BILLING, icon: 'file' },
   { id: 'settings', label: 'Settings', route: ADMIN_ROUTES.SETTINGS, icon: 'sun' },
 ];
 
@@ -72,7 +62,6 @@ export const PLATFORM_STATS: PlatformStat[] = [
   { label: 'Active users', value: '12,408', delta: '+3.2%', meta: 'weekly active', trend: [9800, 10200, 10900, 11400, 11900, 12100, 12408], trendColor: 'green' },
   { label: 'Therapists', value: '184', delta: '+6', meta: '9 verifying', trend: [150, 158, 164, 170, 176, 180, 184], trendColor: 'neutral' },
   { label: 'Sessions · 7d', value: '2,876', delta: '+11%', meta: '92% completed', trend: [2100, 2300, 2450, 2550, 2700, 2800, 2876], trendColor: 'red' },
-  { label: 'MRR', value: 'Rs 9.4M', delta: '+4.6%', meta: 'of Rs 10M target', trend: [7.8, 8.1, 8.4, 8.7, 9.0, 9.2, 9.4], trendColor: 'gold' },
   { label: 'SOS · 30d', value: '14', delta: '', meta: 'all resolved · avg 4.2 min', trend: [3, 1, 4, 2, 1, 3, 0], trendColor: 'red' },
 ];
 
@@ -95,7 +84,7 @@ export const GROWTH_CHART_DATA: GrowthPoint[] = [
 export const RETENTION_WEEK4 = '71%';
 
 export const VERIFICATION_QUEUE_PREVIEW: QueuePreviewItem[] = [
-  { id: 'q-saima', name: 'Dr. Saima Hashmi', initials: 'DS', avatarColor: 'bg-blue-950', meta: 'PMDC verified · awaiting cert review', statusTag: 'Review', statusTone: 'default', timeAgo: '12 min ago' },
+  { id: 'q-saima', name: 'Dr. Saima Hashmi', initials: 'DS', avatarColor: 'bg-blue-950', meta: 'Allied Health licence · awaiting cert review', statusTag: 'Review', statusTone: 'default', timeAgo: '12 min ago' },
   { id: 'q-faisal', name: 'Dr. Faisal Mehmood', initials: 'DF', avatarColor: 'bg-emerald-700', meta: 'Documents uploaded', statusTag: 'New', statusTone: 'new', timeAgo: '1h ago' },
   { id: 'q-nida', name: 'Dr. Nida Tariq', initials: 'DN', avatarColor: 'bg-amber-600', meta: 'License expired — flagged', statusTag: 'Flag', statusTone: 'flag', timeAgo: '3h ago' },
   { id: 'q-hamza', name: 'Dr. Hamza Sheikh', initials: 'DH', avatarColor: 'bg-blue-900', meta: 'Background check pending', statusTag: 'Wait', statusTone: 'wait', timeAgo: '5h ago' },
@@ -152,7 +141,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 4,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '102-CP-44871 · Verified · valid through Aug 2027', status: 'verified' },
+      { id: 'c1', label: 'Allied Health licence', meta: '102-CP-44871 · Verified · valid through Aug 2027', status: 'verified' },
       { id: 'c2', label: 'MS Clinical Psychology', meta: 'FJWU · 2014 · Degree verified via HEC API', status: 'verified' },
       { id: 'c3', label: 'CBT certification', meta: 'Beck Institute · Auto-verified', status: 'verified' },
       { id: 'c4', label: 'EMDR training', meta: 'EMDR Asia · 2019 · Cert image uploaded · needs eye', status: 'needs-review' },
@@ -160,7 +149,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     ],
     timeline: [
       { time: 'May 19, 14:02', label: 'Application submitted' },
-      { time: 'May 19, 14:08', label: 'Auto-checks queued (Verisys + HEC + PMDC)' },
+      { time: 'May 19, 14:08', label: 'Auto-checks queued (Verisys + HEC + Allied Health Council)' },
       { time: 'May 20, 09:15', label: 'Auto-checks complete — 4 of 4 passed' },
       { time: 'May 21, 10:30', label: 'Flagged for human review — 1 cert needs eye check' },
     ],
@@ -189,7 +178,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 2,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '210-PSY-88231 · Verifying with PMDC.gov.pk', status: 'pending' },
+      { id: 'c1', label: 'Allied Health licence', meta: '210-PSY-88231 · Checking with the Allied Health Council', status: 'pending' },
       { id: 'c2', label: 'MD Psychiatry', meta: 'Dow University · 2016 · Degree verified via HEC API', status: 'verified' },
       { id: 'c3', label: 'Addiction medicine certificate', meta: 'Uploaded · awaiting review', status: 'needs-review' },
       { id: 'c4', label: 'Background check', meta: 'Queued with Verisys', status: 'pending' },
@@ -215,7 +204,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     credentialSummary: 'Counselling psychologist · MS Counselling · 6 yrs practice',
     riskScore: 4.1,
     riskLabel: 'Needs review.',
-    riskDescription: 'PMDC license shows as expired against the registry — requires clarification before approval.',
+    riskDescription: 'Allied Health licence shows as expired against the register — requires clarification before approval.',
     identityMatchSources: '4/4 sources',
     sanctionsStatus: 'OFAC/PEP clean',
     publicReviewsNote: 'Avg 4.5 across 1 source',
@@ -223,7 +212,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 2,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '188-CP-33021 · Expired Jan 2026 — flagged', status: 'needs-review' },
+      { id: 'c1', label: 'Allied Health licence', meta: '188-CP-33021 · Expired Jan 2026 — flagged', status: 'needs-review' },
       { id: 'c2', label: 'MS Counselling Psychology', meta: 'Punjab University · 2018 · Verified via HEC API', status: 'verified' },
       { id: 'c3', label: 'Grief counselling certificate', meta: 'Auto-verified', status: 'verified' },
       { id: 'c4', label: 'Background check', meta: 'Cleared by Verisys · No flags', status: 'verified' },
@@ -231,7 +220,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     timeline: [
       { time: 'May 17, 09:40', label: 'Application submitted' },
       { time: 'May 17, 16:00', label: 'Auto-checks complete' },
-      { time: 'May 18, 08:00', label: 'PMDC license flagged as expired' },
+      { time: 'May 18, 08:00', label: 'Allied Health licence flagged as expired' },
     ],
   },
   'q-hamza': {
@@ -258,7 +247,7 @@ export const THERAPIST_VERIFICATION_DETAILS: Record<string, TherapistVerificatio
     checksComplete: 3,
     checksTotal: 4,
     checks: [
-      { id: 'c1', label: 'PMDC license', meta: '244-CP-51092 · Verified · valid through 2028', status: 'verified' },
+      { id: 'c1', label: 'Allied Health licence', meta: '244-CP-51092 · Verified · valid through 2028', status: 'verified' },
       { id: 'c2', label: 'MS Clinical Psychology', meta: 'Bahauddin Zakariya University · 2019 · Verified', status: 'verified' },
       { id: 'c3', label: 'Sleep medicine module', meta: 'Auto-verified', status: 'verified' },
       { id: 'c4', label: 'Background check', meta: 'Submitted to Verisys · pending', status: 'pending' },
@@ -368,83 +357,6 @@ export const PLATFORM_USERS: PlatformUser[] = [
   { id: 'u-ahmed', initials: 'AW', avatarColor: 'bg-violet-500', name: 'Ahmed Wali', emailMasked: 'a.wali@gmail.com', city: 'Faisalabad', plan: 'Trial', therapistName: null, joined: 'May 25', status: 'Onboarding' },
 ];
 
-// ——— Moderation (A04) ———
-export const MODERATION_SUMMARY: ModerationSummary = { open: 12, highSeverity: 4, closedThisWeek: 38, autoFlagPercent: 73 };
-
-export const MODERATION_QUEUE: ModerationCaseSummary[] = [
-  { id: 'mod-1', severity: 'high', category: 'Post', context: 'Anxiety', title: 'Medical advice · reported ×3', preview: 'I take 200mg twice a day, you should too. Doctors …' },
-  { id: 'mod-2', severity: 'high', category: 'User', context: '—', title: 'Repeated flags across 3 circles', preview: 'Account flagged 4× in 14 days. Multiple users repo…' },
-  { id: 'mod-3', severity: 'med', category: 'Photo', context: 'New parents', title: 'Auto-flag · likely face / PII', preview: 'Photo upload contains a recognizable face — circl…' },
-  { id: 'mod-4', severity: 'med', category: 'Listener', context: 'Peer talk', title: 'Listener went off-script', preview: 'Have you tried God? My pastor helped me a lot, yo…' },
-  { id: 'mod-5', severity: 'high', category: 'Post', context: 'After loss', title: 'Self-harm mention · auto-flag', preview: 'Some days I think it would be easier to just stop.' },
-  { id: 'mod-6', severity: 'low', category: 'Post', context: 'Couples', title: 'Off-topic spam', preview: 'Selling unused therapy sessions DM me' },
-];
-
-export const MODERATION_CASE_DETAIL: ModerationCaseDetail = {
-  id: 'mod-1',
-  severity: 'high',
-  category: 'Post',
-  context: 'Anxiety circle',
-  title: 'Medical advice in a peer post',
-  reportedContent: "I take 200mg twice a day, you should too. Doctors don't know, this is what works.",
-  replies: 47,
-  likes: 22,
-  postedAgo: '2h ago',
-  authorHandle: '@warm-thistle',
-  authorInitial: 'W',
-  authorColor: 'bg-violet-500',
-  authorMemberSince: '4 months',
-  authorPostCount: 88,
-  authorPriorWarns: 1,
-  reportedByCount: 3,
-  reporters: [
-    { handle: '@quiet-river', initials: 'XQ', avatarColor: 'bg-orange-500', reason: 'Dangerous medical advice', timeAgo: '12m ago' },
-    { handle: '@late-march', initials: 'XL', avatarColor: 'bg-blue-900', reason: 'Could trigger self-harm', timeAgo: '38m ago' },
-    { handle: '@open-window', initials: 'XO', avatarColor: 'bg-orange-500', reason: 'Not a doctor', timeAgo: '1h ago' },
-  ],
-  authorHistory: [{ date: 'Mar 12', label: 'soft-warn · off-topic in Sober walk. Otherwise positive contributor.' }],
-  messageTemplate:
-    "Hi — we removed a post because medical dosing advice from peers isn't allowed here. The community is for stories and support, not prescriptions. Read the guideline →",
-};
-
-// ——— Safety / SOS (A05) ———
-export const SAFETY_STATS: SafetyStats = {
-  sosCount30d: 14,
-  delta30d: -3,
-  avgResponse: '4:12',
-  hospitalEscalations: 1,
-  hospitalEscalationMeta: 'May 18 · Lahore',
-  falsePositives: 2,
-  falsePositivesPercent: 14,
-};
-
-export const SOS_EVENTS: SosEventSummary[] = [
-  { id: 'sos-1', caseCode: 'MC-SOS-0231', anonId: 'anon-71f8', realNameHint: 'Layla S.', city: 'Islamabad', timeLabel: 'Today · 14:22', triggerType: 'user-initiated', triggerLabel: 'User-initiated · SOS button (Pulse screen)', durationLabel: '4 min 12s', status: 'resolved' },
-  { id: 'sos-2', caseCode: 'MC-SOS-0230', anonId: 'anon-2a3c', city: 'Lahore', timeLabel: 'Today · 03:08', triggerType: 'aida-detected', triggerLabel: 'Aida detection · keyword + EDA spike', durationLabel: '6 min 41s', status: 'resolved' },
-  { id: 'sos-3', caseCode: 'MC-SOS-0229', anonId: 'anon-9012', city: 'Karachi', timeLabel: 'Yest · 21:14', triggerType: 'sensor-flag', triggerLabel: 'Sensor flag · resolved by check-in', durationLabel: '3 min 02s', status: 'resolved-false-positive' },
-  { id: 'sos-4', caseCode: 'MC-SOS-0228', anonId: 'anon-44e1', city: 'Multan', timeLabel: 'May 19 · 11:50', triggerType: 'user-initiated', triggerLabel: 'User-initiated', durationLabel: '5 min 37s', status: 'resolved' },
-];
-
-export const SOS_CASE_DETAIL: SosCaseDetail = {
-  caseCode: 'MC-SOS-0231',
-  openedLabel: 'Today · 14:22',
-  resolvedInLabel: '4:12',
-  description:
-    'User pressed SOS from the Pulse screen during work hours. EDA had been climbing for 30 min. Aida went into crisis mode within 3 seconds.',
-  region: 'Islamabad',
-  triggerLabel: 'User · button',
-  responder: 'Umang helpline',
-  handoffTo: 'Dr. Tariq',
-  timeline: [
-    { time: '14:22:08', label: 'SOS triggered' },
-    { time: '14:22:11', label: 'Aida crisis mode engaged · grounding script' },
-    { time: '14:23:40', label: 'Umang helpline auto-dialed' },
-    { time: '14:24:01', label: 'Therapist Dr. Tariq notified' },
-    { time: '14:24:18', label: 'Helpline answered · user transferred' },
-    { time: '14:26:20', label: 'Resolved · user safe at home' },
-  ],
-};
-
 // ——— Therapists directory (A06) ———
 export const THERAPIST_DIRECTORY_SUMMARY: TherapistDirectorySummary = {
   totalCount: 196,
@@ -460,88 +372,21 @@ export const THERAPIST_DIRECTORY_SUMMARY: TherapistDirectorySummary = {
 };
 
 export const THERAPIST_DIRECTORY: TherapistDirectoryEntry[] = [
-  { id: 'dir-1', initials: 'DT', avatarColor: 'bg-orange-600', name: 'Dr. Tariq Mahmood', specialty: 'Anxiety · Burnout · CBT', city: 'Lahore', patients: 32, mrrContrib: 'Rs 184k', rating: 4.9, compliance: 92, status: 'Active' },
-  { id: 'dir-2', initials: 'DS', avatarColor: 'bg-violet-600', name: 'Dr. Sana Yousaf', specialty: 'Depression · Grief', city: 'Karachi', patients: 28, mrrContrib: 'Rs 162k', rating: 4.8, compliance: 89, status: 'Active' },
-  { id: 'dir-3', initials: 'HK', avatarColor: 'bg-emerald-700', name: 'Hira Khan, MSc', specialty: 'Couples · Family', city: 'Lahore', patients: 18, mrrContrib: 'Rs 96k', rating: 4.7, compliance: 95, status: 'Active' },
-  { id: 'dir-4', initials: 'DO', avatarColor: 'bg-emerald-800', name: 'Dr. Omar Raza', specialty: 'Addiction · Recovery', city: 'Islamabad', patients: 22, mrrContrib: 'Rs 138k', rating: 4.8, compliance: 88, status: 'Active' },
-  { id: 'dir-5', initials: 'DS2', avatarColor: 'bg-blue-900', name: 'Dr. Saima Hashmi', specialty: 'Trauma · EMDR', city: 'Lahore', patients: null, mrrContrib: null, rating: null, compliance: null, status: 'Onboarding' },
-  { id: 'dir-6', initials: 'DN', avatarColor: 'bg-amber-600', name: 'Dr. Nida Tariq', specialty: 'Anxiety · Sleep', city: 'Karachi', patients: 14, mrrContrib: 'Rs 72k', rating: 4.6, compliance: 78, status: 'Flagged', warning: 'License expired' },
-  { id: 'dir-7', initials: 'DF', avatarColor: 'bg-rose-500', name: 'Dr. Faisal Mehmood', specialty: 'Adolescent · ADHD', city: 'Multan', patients: null, mrrContrib: null, rating: null, compliance: null, status: 'Pending verify' },
+  { id: 'dir-1', initials: 'DT', avatarColor: 'bg-orange-600', name: 'Dr. Tariq Mahmood', specialty: 'Anxiety · Burnout · CBT', city: 'Lahore', patients: 32, rating: 4.9, compliance: 92, status: 'Active' },
+  { id: 'dir-2', initials: 'DS', avatarColor: 'bg-violet-600', name: 'Dr. Sana Yousaf', specialty: 'Depression · Grief', city: 'Karachi', patients: 28, rating: 4.8, compliance: 89, status: 'Active' },
+  { id: 'dir-3', initials: 'HK', avatarColor: 'bg-emerald-700', name: 'Hira Khan, MSc', specialty: 'Couples · Family', city: 'Lahore', patients: 18, rating: 4.7, compliance: 95, status: 'Active' },
+  { id: 'dir-4', initials: 'DO', avatarColor: 'bg-emerald-800', name: 'Dr. Omar Raza', specialty: 'Addiction · Recovery', city: 'Islamabad', patients: 22, rating: 4.8, compliance: 88, status: 'Active' },
+  { id: 'dir-5', initials: 'DS2', avatarColor: 'bg-blue-900', name: 'Dr. Saima Hashmi', specialty: 'Trauma · EMDR', city: 'Lahore', patients: null, rating: null, compliance: null, status: 'Onboarding' },
+  { id: 'dir-6', initials: 'DN', avatarColor: 'bg-amber-600', name: 'Dr. Nida Tariq', specialty: 'Anxiety · Sleep', city: 'Karachi', patients: 14, rating: 4.6, compliance: 78, status: 'Flagged', warning: 'License expired' },
+  { id: 'dir-7', initials: 'DF', avatarColor: 'bg-rose-500', name: 'Dr. Faisal Mehmood', specialty: 'Adolescent · ADHD', city: 'Multan', patients: null, rating: null, compliance: null, status: 'Pending verify' },
 ];
 
 // ——— NGO partners (A07) ———
-export const NGO_PARTNERS_SUMMARY: NgoPartnersSummary = { activePartners: 5, ytdRouted: 2054, closedLoopPercent: 100 };
-
-export const NGO_PARTNER_CARDS: NgoPartnerCard[] = [
-  { id: 'p-umang', initials: 'UH', avatarColor: 'bg-orange-500', name: 'Umang Helpline', status: 'Active', typeLine: 'Helpline · 24/7 · Nationwide · Urdu/English', pickupSla: '< 90s', ytdRouted: 1240, slaHitPercent: 94, email: 'helpline@umang.com.pk', phone: '0311-7786264' },
-  { id: 'p-rozan', initials: 'R', avatarColor: 'bg-emerald-700', name: 'Rozan', status: 'Active', typeLine: 'Counselling · referral · Islamabad, Rawalpindi', pickupSla: '< 5 min', ytdRouted: 412, slaHitPercent: 88, email: 'info@rozan.org', phone: '051-2890505' },
-  { id: 'p-karwan', initials: 'K', avatarColor: 'bg-violet-500', name: 'Karwan-e-Hayat', status: 'Active', typeLine: 'Hospital partner · Karachi', pickupSla: '< 15 min', ytdRouted: 86, slaHitPercent: 91, email: 'admin@kehayat.org', phone: '021-3637-3737' },
-  { id: 'p-taskeen', initials: 'T', avatarColor: 'bg-amber-600', name: 'Taskeen', status: 'Active', typeLine: 'Helpline · 12h · Lahore, Faisalabad', pickupSla: '< 3 min', ytdRouted: 268, slaHitPercent: 82, email: 'reach@taskeen.org', phone: '0316-8275336' },
-];
-
 export const SOS_ROUTING_TREE: SosRoutingStep[] = [
   { id: 'r1', label: 'SOS triggered (user or Aida)', tone: 'critical', indent: 0 },
   { id: 'r2', label: 'Aida crisis-mode engaged · grounding script · 8s', tone: 'neutral', indent: 1 },
   { id: 'r3', label: 'Identify region from device + profile', tone: 'neutral', indent: 1 },
-  { id: 'r4', label: 'If suicidal language → call Umang directly (24/7)', tone: 'critical', indent: 2 },
+  { id: 'r4', label: 'If suicidal language → call the crisis helpline directly (24/7)', tone: 'critical', indent: 2 },
   { id: 'r5', label: 'Else → primary NGO for that region', tone: 'neutral', indent: 2 },
 ];
 
-export const NGO_PARTNER_ONBOARDING: PartnerOnboardingSummary = {
-  name: 'Therapy Works',
-  meta: 'Submitted May 14 · sliding-scale clinic · Karachi',
-  checklist: [
-    { label: 'MOU signed', meta: 'May 18', done: true },
-    { label: 'Insurance cover', meta: 'Rs 5M cover · expires 2027', done: true },
-    { label: 'Helpline staff list', meta: '4 listed · 2 verified', done: true },
-  ],
-};
-
-// ——— Billing (A08) ———
-export const BILLING_STATS: BillingStats = {
-  grossMrr: 'Rs 9.4M',
-  grossMrrDelta: '+4.6%',
-  grossMrrPrevMonth: 'Rs 8.98M',
-  therapistPayout: 'Rs 6.8M',
-  revSharePercent: 72,
-  refunds: 'Rs 184k',
-  refundsDelta: '+12%',
-  refundsPercentOfGross: 1.9,
-  churn: 3.8,
-  churnDelta: -0.4,
-  trialToPaidPercent: 41,
-};
-
-export const REVENUE_MONTHS: RevenueMonthPoint[] = [
-  { label: 'J', mrr: 6.1, payouts: 4.2, refunds: 0.08 },
-  { label: 'J', mrr: 6.5, payouts: 4.5, refunds: 0.09 },
-  { label: 'A', mrr: 6.9, payouts: 4.8, refunds: 0.1 },
-  { label: 'S', mrr: 7.2, payouts: 5.0, refunds: 0.11 },
-  { label: 'O', mrr: 7.1, payouts: 4.9, refunds: 0.12 },
-  { label: 'N', mrr: 7.5, payouts: 5.2, refunds: 0.11 },
-  { label: 'D', mrr: 7.7, payouts: 5.4, refunds: 0.13 },
-  { label: 'J', mrr: 8.0, payouts: 5.6, refunds: 0.14 },
-  { label: 'F', mrr: 8.3, payouts: 5.9, refunds: 0.13 },
-  { label: 'M', mrr: 8.6, payouts: 6.1, refunds: 0.15 },
-  { label: 'A', mrr: 8.98, payouts: 6.4, refunds: 0.16 },
-  { label: 'M', mrr: 9.4, payouts: 6.8, refunds: 0.184 },
-];
-
-export const PAYMENT_METHOD_SHARE: PaymentMethodShare[] = [
-  { label: 'Mastercard', percent: 52, color: '#1a1a1a' },
-  { label: 'Easypaisa', percent: 28, color: '#166534' },
-  { label: 'JazzCash', percent: 12, color: '#f97316' },
-  { label: 'Bank transfer', percent: 8, color: '#d4a94a' },
-];
-
-export const RECENT_TRANSACTIONS: TransactionEntry[] = [
-  { id: 't1', whenLabel: '2h ago', who: 'Layla Siddiqui', type: 'Charge', method: 'Mastercard', amount: 'Rs 18,000', status: 'Success' },
-  { id: 't2', whenLabel: '3h ago', who: 'Dr. Tariq Mahmood', type: 'Payout', method: 'HBL •••• 3412', amount: 'Rs 184,500', status: 'Success' },
-  { id: 't3', whenLabel: '5h ago', who: 'Sana Yousaf', type: 'Refund', method: 'Easypaisa', amount: 'Rs 18,000', status: 'Pending' },
-  { id: 't4', whenLabel: '8h ago', who: 'Ammar Sheikh', type: 'Charge', method: 'JazzCash', amount: 'Rs 24,000', status: 'Success' },
-  { id: 't5', whenLabel: '11h ago', who: 'Bilal Rauf', type: 'Charge', method: 'Mastercard', amount: 'Rs 24,000', status: 'Failed' },
-];
-
-export const REFUND_QUEUE: RefundQueueItem[] = [
-  { id: 'r1', initials: 'SY', avatarColor: 'bg-emerald-800', name: 'Sana Y.', amount: 'Rs 18,000', reason: 'Therapist mismatch · session 1' },
-];

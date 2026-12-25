@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../providers/checkin_provider.dart';
+import '../motion/motion.dart';
 
 class VitalsSummaryCard extends StatelessWidget {
   const VitalsSummaryCard({super.key});
@@ -15,11 +17,17 @@ class VitalsSummaryCard extends StatelessWidget {
       child: Row(
         children: [
           // '—' until a reading arrives from a wearable or the backend.
-          Expanded(child: _Metric(label: 'HEART', value: vitals == null ? '—' : '${vitals.heartRate}', unit: 'bpm')),
+          Expanded(
+            child: _Metric(label: 'HEART', value: vitals == null ? '—' : '${vitals.heartRate}', unit: 'bpm'),
+          ),
           const _Divider(),
-          Expanded(child: _Metric(label: 'BREATH', value: vitals == null ? '—' : '${vitals.breathingRate}', unit: '/min')),
+          Expanded(
+            child: _Metric(label: 'BREATH', value: vitals == null ? '—' : '${vitals.breathingRate}', unit: '/min'),
+          ),
           const _Divider(),
-          Expanded(child: _Metric(label: 'STEPS', value: vitals?.steps == null ? '—' : _formatSteps(vitals!.steps!), unit: 'today')),
+          Expanded(
+            child: _Metric(label: 'STEPS', value: vitals?.steps == null ? '—' : _formatSteps(vitals!.steps!), unit: 'today'),
+          ),
         ],
       ),
     );
@@ -42,13 +50,28 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 6),
-        Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+        _value(),
         Text(unit, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
       ],
     );
   }
+}
+
+extension on _Metric {
+  /// Whole numbers count up from 0; '—' and "12,345" just show.
+  Widget _value() {
+    const style = TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: AppColors.textDark);
+    final n = int.tryParse(value.replaceAll(',', ''));
+    if (n == null) return Text(value, style: style);
+    return CountUp(value: n, style: style, format: value.contains(',') ? _thousands : null);
+  }
+
+  static String _thousands(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 }
 
 class _Divider extends StatelessWidget {

@@ -1,5 +1,5 @@
 // ============================================================
-// MindCare — Therapist Sign In Page ("Welcome back, doctor.")
+// MindCare — Therapist Sign In Page ("Welcome back, therapist.")
 // ============================================================
 
 import React, { useState } from 'react';
@@ -7,8 +7,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import Logo from '../components/common/Logo';
 import Button from '../components/common/Button';
+import { motion } from 'framer-motion';
+import AuthBand, { BandAccent } from '../components/motion/AuthBand';
 import { ROUTES, THERAPIST_LOGIN_TESTIMONIAL, THERAPIST_WAITING_ITEMS } from '../constants';
 import { validateEmail, validatePasswordForSignIn, MAX_LENGTHS } from '../utils/validation';
+import { SessionEndedNotice } from '../components/console/SessionStatus';
 import { useAuth, homeForRole } from '../utils/auth';
 import type { TherapistLoginPayload } from '../types';
 
@@ -69,22 +72,27 @@ const TherapistLoginPage: React.FC = () => {
     <div className="min-h-screen bg-[#F5F0E8] grid grid-cols-1 lg:grid-cols-2">
       {/* Left — form */}
       <div className="flex flex-col px-4 sm:px-10 py-8">
-        <div className="flex items-center justify-between mb-16">
+        <div className="flex items-center justify-between mb-10">
           <Logo />
           <Link to={ROUTES.HOME} className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
             ← Back
           </Link>
         </div>
 
-        <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center">
-          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">
-            Therapist · Sign in
-          </p>
-          <h1 className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-4">
-            Welcome back, <span className="italic font-serif font-normal">doctor.</span>
-          </h1>
-          <p className="text-gray-500 mb-10">3 patients are waiting for session notes.</p>
+        <motion.div
+          className="max-w-lg mx-auto w-full flex-1 flex flex-col justify-center"
+          initial={{ opacity: 0, y: 30, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
+          <AuthBand as="h1" eyebrow="Therapist · Sign in" titleKey="sign-in">
+            Welcome back, <BandAccent>therapist.</BandAccent>
+          </AuthBand>
+          <div className="p-6 sm:p-8">
+          <p className="text-gray-500 mb-8">3 patients are waiting for session notes.</p>
 
+          <SessionEndedNotice />
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div>
               <label htmlFor="identifier" className="block text-xs font-semibold text-gray-700 mb-1.5">
@@ -110,9 +118,13 @@ const TherapistLoginPage: React.FC = () => {
                 <label htmlFor="password" className="text-xs font-semibold text-gray-700">
                   Password
                 </label>
-                <button type="button" className="text-xs text-gray-500 hover:text-gray-900 underline underline-offset-2">
-                  Forgot?
-                </button>
+                <Link
+                  to={ROUTES.FORGOT_PASSWORD}
+                  state={{ email: form.identifier.trim() }}
+                  className="text-xs text-gray-500 hover:text-gray-900 underline underline-offset-2"
+                >
+                  Forgot password?
+                </Link>
               </div>
               <div className="relative">
                 <input
@@ -168,14 +180,9 @@ const TherapistLoginPage: React.FC = () => {
               <span className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" size="md">
-                Google
-              </Button>
-              <Button type="button" variant="secondary" size="md">
-                PMDC SSO
-              </Button>
-            </div>
+            <Button type="button" variant="secondary" size="md" fullWidth>
+              Google
+            </Button>
 
             <div className="bg-[#EFE9DF] rounded-xl px-4 py-4 text-sm text-gray-600">
               <span className="font-semibold text-gray-900">New to MindCare?</span> If you&apos;re a
@@ -195,7 +202,9 @@ const TherapistLoginPage: React.FC = () => {
               </Link>
             </p>
           </form>
-        </div>
+          </div>
+          </div>
+        </motion.div>
       </div>
 
       {/* Right — testimonial panel */}

@@ -3,46 +3,10 @@
 // ============================================================
 
 import React, { useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Home,
-  Users,
-  Calendar,
-  Inbox,
-  MessageSquare,
-  ClipboardList,
-  UsersRound,
-  FileText,
-  Sun,
-  Sparkles,
-  Bell,
-  Search,
-  LogOut,
-  type LucideIcon,
-} from 'lucide-react';
-import Avatar from '../common/Avatar';
-import {
-  THERAPIST_NAV_PRACTICE,
-  THERAPIST_NAV_CARE,
-  THERAPIST_NAV_ACCOUNT,
-} from '../../constants/therapistConsole';
-import { ROUTES } from '../../constants';
-import { useTherapistAuth } from '../../utils/authGuard';
+import { Bell, Search } from 'lucide-react';
+import TherapistSidebar from './TherapistSidebar';
+import { SignedInChip } from '../console/SessionStatus';
 import { sanitizeText, MAX_LENGTHS } from '../../utils/validation';
-import type { TherapistNavItem } from '../../types/therapistConsole';
-
-const ICON_MAP: Record<TherapistNavItem['icon'], LucideIcon> = {
-  home: Home,
-  users: Users,
-  calendar: Calendar,
-  inbox: Inbox,
-  message: MessageSquare,
-  clipboard: ClipboardList,
-  'circle-users': UsersRound,
-  file: FileText,
-  sun: Sun,
-  sparkles: Sparkles,
-};
 
 interface TherapistLayoutProps {
   breadcrumb: string[];
@@ -50,52 +14,8 @@ interface TherapistLayoutProps {
   children: ReactNode;
 }
 
-const NavGroup: React.FC<{ title: string; items: TherapistNavItem[]; currentPath: string }> = ({
-  title,
-  items,
-  currentPath,
-}) => (
-  <div className="mb-6">
-    <p className="px-3 text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-2">{title}</p>
-    <ul className="space-y-0.5">
-      {items.map((item) => {
-        const Icon = ICON_MAP[item.icon];
-        const isActive = item.route === currentPath;
-        return (
-          <li key={item.id}>
-            <Link
-              to={item.route}
-              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                isActive ? 'bg-white/10 text-white font-semibold' : 'text-gray-300 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-3">
-                <Icon size={16} aria-hidden="true" />
-                {item.label}
-              </span>
-              {item.badge ? (
-                <span className="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-bold flex items-center justify-center">
-                  {item.badge}
-                </span>
-              ) : null}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  </div>
-);
-
 const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAction, children }) => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { therapist, logout } = useTherapistAuth();
   const [search, setSearch] = useState('');
-
-  const handleSignOut = () => {
-    logout();
-    navigate(ROUTES.THERAPIST_LOGIN, { replace: true });
-  };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // UX-only cap; a real search endpoint must independently validate/sanitize
@@ -113,47 +33,14 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F0E8] flex">
-      {/* Sidebar */}
-      <aside className="w-64 shrink-0 bg-gray-950 text-white flex flex-col px-4 py-6">
-        <Link to="/" className="text-xl font-bold tracking-tight mb-1 px-2">
-          MindCare<span className="text-orange-500">.</span>
-        </Link>
-        <p className="px-2 text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-8">
-          Therapist console
-        </p>
-
-        <nav className="flex-1 overflow-y-auto">
-          <NavGroup title="Practice" items={THERAPIST_NAV_PRACTICE} currentPath={location.pathname} />
-          <NavGroup title="Care" items={THERAPIST_NAV_CARE} currentPath={location.pathname} />
-          <NavGroup title="Account" items={THERAPIST_NAV_ACCOUNT} currentPath={location.pathname} />
-        </nav>
-
-        {therapist && (
-          <div className="flex items-center gap-3 px-2 pt-4 border-t border-white/10">
-            <Avatar initials={therapist.initials} color="bg-orange-600" size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold truncate">{therapist.name}</p>
-              <p className="text-xs text-gray-500 truncate">Clinical psych · {therapist.license}</p>
-            </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              aria-label="Sign out"
-              title="Sign out"
-              className="w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0"
-            >
-              <LogOut size={15} />
-            </button>
-          </div>
-        )}
-      </aside>
+    <div className="mc-console min-h-screen bg-[#F5F0E8] flex flex-col lg:flex-row">
+      <TherapistSidebar />
 
       {/* Main column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="flex items-center gap-4 px-8 py-4 border-b border-gray-200 bg-[#F5F0E8]">
-          <nav aria-label="Breadcrumb" className="text-sm text-gray-500 shrink-0">
+        <header className="print:hidden lg:sticky lg:top-0 z-10 flex flex-wrap items-center gap-3 px-4 sm:px-6 xl:px-8 py-3 lg:py-4 border-b border-gray-200 bg-[#F5F0E8]">
+          <nav aria-label="Breadcrumb" className="text-sm text-gray-500 w-full sm:w-auto">
             {breadcrumb.map((crumb, i) => (
               <span key={crumb}>
                 {i > 0 && <span className="mx-1.5">/</span>}
@@ -162,7 +49,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
             ))}
           </nav>
 
-          <form onSubmit={handleSearchSubmit} role="search" className="flex-1 max-w-md ml-4">
+          <form onSubmit={handleSearchSubmit} role="search" className="flex-1 min-w-[11rem] max-w-md xl:ml-4">
             <label htmlFor="console-search" className="sr-only">
               Search patients, sessions, notes
             </label>
@@ -188,11 +75,14 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
             <Bell size={16} />
           </button>
 
-          {headerAction}
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <SignedInChip />
+            {headerAction}
+          </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-8 overflow-y-auto">{children}</main>
+        <main className="mc-console-main flex-1 w-full max-w-[120rem] p-4 sm:p-6 xl:p-8">{children}</main>
       </div>
     </div>
   );

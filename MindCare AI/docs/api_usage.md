@@ -1,6 +1,10 @@
-# MindCare Anxiety Level API — Usage Guide
+# MindCare Social Anxiety Level API — Usage Guide
 
-FastAPI service exposing the canonical XGBoost model (3-class Anxiety Level target; XGBoost
+The target is the social anxiety level (self-rated 1-10, as defined by the source dataset; not a
+validated clinical scale), in 3 classes (Low / Medium / High) from the `Anxiety Level (1-10)` column.
+API field, endpoint and label names are unchanged. See `docs/model_card.md`, "Data source".
+
+FastAPI service exposing the canonical XGBoost model (3-class social anxiety level target; XGBoost
 since 2026-09-28, see [`reports/model_comparison_12feature.md`](../reports/model_comparison_12feature.md);
 11 features since 2026-10-02, see
 [`reports/feature_reduction_sweatlevel_3class.md`](../reports/feature_reduction_sweatlevel_3class.md))
@@ -106,13 +110,13 @@ shouldn't be on the platform at all.
 
 - **Why under 18:** the training data contains no one under 18, and physiological norms (heart
   rate, breathing rate) and consent rules differ for minors.
-- **Why 50 and over:** these ages are in the training data, but the share of High-anxiety cases
-  drops from 12–15% below age 50 to about 1% from 50 on. That's almost certainly an artifact of
+- **Why 50 and over:** these ages are in the training data, but the share of High cases (social
+  anxiety level 7-10) drops from 12–15% below age 50 to about 1% from 50 on. That's almost certainly an artifact of
   a very likely synthetic dataset. With so few High examples at these ages, there is almost no
-  evidence the model can recognise High anxiety in older users. The Random Forest that preceded
+  evidence the model can recognise a High social anxiety level in older users. The Random Forest that preceded
   XGBoost clearly learned the artifact: for otherwise identical people, its mean P(High) fell
   from 0.90 at age 49 to 0.63 at 55. XGBoost barely does (0.885 → 0.863), but a model ignoring a
-  data gap doesn't fill it. Missing High anxiety is the most dangerous error, so the model is
+  data gap doesn't fill it. Missing a High level is the most dangerous error, so the model is
   not used for these ages.
 
 This is a scope limit set by the training data, not a clinical rule. It could be revisited with
@@ -223,27 +227,37 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
     "High": 0.0007
   },
   "uncertainty_flag": false,
+  "review_reasons": [],
   "warnings": [],
   "estimated_caffeine_mg": 95.0,
   "estimated_stress_level": 2,
   "confidence": 0.9660,
   "confidence_label": "confident",
   "borderline_reasons": [],
-  "borderline_between": null
+  "borderline_between": null,
+  "model_version": "11feature_v2_xgb-18087e13"
 }
 ```
 
 - `predicted_class`: one of `"Low"`, `"Medium"`, `"High"` — the model's top prediction.
 - `probabilities`: full 3-class probability distribution, keys always `Low`/`Medium`/`High`,
   values sum to 1.0.
-- `uncertainty_flag`: `true` if `probabilities.High >= 0.025` — the priority-review rule
+- `uncertainty_flag`: `true` if `probabilities.High >= 0.025` **or** a safety rule outside the
+  model fires: Sleep Hours below 4, heart rate below 40 or above 130 bpm, or breathing rate below 8
+  or above 30 per minute (see `review_reasons`) — the priority-review rule
   (`HIGH_PROBA_THRESHOLD` in `src/api/main.py`). It was 0.10 for the earlier Random Forest.
   XGBoost's probabilities are better calibrated, so it uses 0.025: the level at which it catches
   as many High cases as the old rule did on validation data (158 of 165). This means
   **"recommend priority review"**, not "reject this prediction" — every prediction should go through
   psychologist review regardless of this flag; it only reprioritizes attention.
-- `warnings`: list of human-readable strings for any field that was valid but outside the
-  training data's observed range. Empty list if none.
+- `review_reasons`: why the flag is set: `"model_p_high"` (P(High) ≥ 0.025) and/or
+  `"severe_sleep"` (Sleep Hours < 4) and/or `"abnormal_vital_signs"` (heart rate < 40 or > 130 bpm,
+  or breathing < 8 or > 30 per minute; its warning also suggests medical follow-up). Empty when
+  not flagged. Show the reason from this field, not from warning text.
+- `warnings`: list of human-readable strings. Each is either a field that was valid but outside
+  the training data's observed range, or a safety rule (severe sleep or an abnormal vital sign;
+  see `review_reasons`). Empty list if none. Show these to the reviewing psychologist; don't parse
+  them, because the wording may change. Use `review_reasons` for logic.
 - `estimated_caffeine_mg`: the computed daily caffeine total (mg) the model actually used,
   derived from the 4 serving-count fields — shown so a caller can display/log exactly what was
   assumed rather than treating the conversion as a black box.
@@ -255,8 +269,10 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
 - `confidence_label`: `"confident"` or `"borderline"` (added 2026-10-02). **It changes no prediction
   and does not make the model more accurate**; it tells the reviewing psychologist which predictions
   the model itself is unsure about. A prediction is `"confident"` only if `confidence` is at least
-  0.70 **and** it is not a flagged non-High prediction (`uncertainty_flag` true while
-  `predicted_class` is Low or Medium). Evidence
+  0.70 **and** it is not a flagged non-High prediction (P(High) ≥ 0.025, i.e. `"model_p_high"` in
+  `review_reasons`, while `predicted_class` is Low or Medium). The safety rules (severe sleep,
+  abnormal vital signs) do **not** affect this label: a flag from them says nothing about whether
+  the model is unsure. Evidence
   ([`reports/confidence_label_11feature_v2.md`](../reports/confidence_label_11feature_v2.md),
   out-of-fold over the 9,350 train + validation rows): 56.2% of predictions are confident and 85.8%
   of those are correct; borderline predictions are 70.2% correct. **"Confident" means the model is
@@ -267,6 +283,9 @@ caffeine mg value and the *computed* Stress Level, not the raw serving counts or
 - `borderline_between`: `null` when confident. Otherwise the classes the prediction is unsure
   between: its two most likely classes when the top probability is low, plus `"High"` when it is
   flagged as possibly High. Example: `["Medium", "Low"]`, `["Medium", "High"]`.
+- `model_version`: which model files answered, e.g. `"11feature_v2_xgb-18087e13"`. The suffix
+  comes from the files themselves, so it changes whenever they do. Store it with any saved
+  prediction. It does not cover the review threshold or the safety rules.
 
 ### Response body — 422 (rejected)
 
@@ -335,13 +354,15 @@ Content-Type: application/json
     "High": 0.0006624316447414458
   },
   "uncertainty_flag": false,
+  "review_reasons": [],
   "warnings": [],
   "estimated_caffeine_mg": 95.0,
   "estimated_stress_level": 2,
   "confidence": 0.9660267233848572,
   "confidence_label": "confident",
   "borderline_reasons": [],
-  "borderline_between": null
+  "borderline_between": null,
+  "model_version": "11feature_v2_xgb-18087e13"
 }
 ```
 
@@ -378,10 +399,16 @@ access logs as query parameters.
 | Field | Meaning |
 |---|---|
 | `caveat` | The fixed caveat above. Always present. |
-| `predicted_class`, `probabilities`, `uncertainty_flag`, `warnings`, `estimated_caffeine_mg`, `estimated_stress_level`, `confidence`, `confidence_label`, `borderline_reasons`, `borderline_between` | Identical to `/predict` for identical input. `predicted_class` is the **model's actual prediction**. |
+| `predicted_class`, `probabilities`, `uncertainty_flag`, `review_reasons`, `warnings`, `estimated_caffeine_mg`, `estimated_stress_level`, `confidence`, `confidence_label`, `borderline_reasons`, `borderline_between`, `model_version` | Identical to `/predict` for identical input. `predicted_class` is the **model's actual prediction**. |
 | `estimated_severity_tier` | One of `Minimal (1-2)`, `Mild (3-4)`, `Moderate (5-6)`, `High (7-8)`, `Severe (9-10)`. **An estimate, not a model prediction** (see below). |
 | `severity_tier_basis` | How the tier was chosen: `method`, `share_of_matching_patients` (how often this tier was right for dataset patients with the same predicted level and stress level; `null` if there were none) and `matching_patients`. |
 | `recommendation_bundle` | `exercises`, `sleep_schedule`, `nutrition`: the dataset's fixed template text for the estimated tier, with the patient's Sleep Hours, caffeine (over/under 200 mg), alcohol (0 or not) and protein (by Gender) filled in. |
+| `template_version` | Version of the bundle text, its slot wording and the tier lookup, e.g. `"1"`. |
+
+**Stable layout (MindCare Backend relies on it).** Each `recommendation_bundle` block is a list of
+items joined with `"; "`. An item never contains `;`, and a block has at most 10 items. Some items are
+status lines, not actions (for example `On target` or `Caffeine OK: 95 mg/day`). Existing fields keep
+their names and types; new fields may be added, so ignore unknown ones.
 
 **How the tier is estimated.** The dataset's Severity is a band of (Anxiety Level + Stress Level) / 2.
 The model never sees Anxiety Level, so the tier is the **most common tier among the 9,350 train +
@@ -402,6 +429,7 @@ answers 3/1/1/3, plus `"Gender": "Female"` and `"Alcohol Consumption (drinks/wee
   "predicted_class": "Medium",
   "probabilities": {"Low": 0.16264456510543823, "Medium": 0.8181824088096619, "High": 0.019173085689544678},
   "uncertainty_flag": false,
+  "review_reasons": [],
   "warnings": [],
   "estimated_caffeine_mg": 284.0,
   "estimated_stress_level": 8,
@@ -409,6 +437,7 @@ answers 3/1/1/3, plus `"Gender": "Female"` and `"Alcohol Consumption (drinks/wee
   "confidence_label": "confident",
   "borderline_reasons": [],
   "borderline_between": null,
+  "model_version": "11feature_v2_xgb-18087e13",
   "estimated_severity_tier": "Moderate (5-6)",
   "severity_tier_basis": {
     "method": "most common tier for this predicted level and stress level in the data",
@@ -419,7 +448,8 @@ answers 3/1/1/3, plus `"Gender": "Female"` and `"Alcohol Consumption (drinks/wee
     "exercises": "4-7-8 Breathing 3x/day 5 min each; Alternate Nostril Breathing 10 min/day; Walking/Swimming 30 min/day 5x/week; Yoga or Tai Chi 3x/week 45 min; PMR 20 min/day; Mindfulness Meditation 15 min/day",
     "sleep_schedule": "Target: 8 hrs/night; Fixed wake time daily; No screens 1 hr before bed; Blue-light filter from 20:00; No caffeine after 13:00; Magnesium 200 mg before bed (consult physician); Current: 6.5 hrs; Increase by 1.5 hrs",
     "nutrition": "Protein: 50 g/day; Omega-3: 1000 mg EPA+DHA/day; Magnesium: 400-420 mg/day; Zinc: 8-11 mg/day; Probiotics daily (yogurt/kefir); Free sugar <5% total energy; Eliminate ultra-processed foods; Reduce caffeine to <200 mg/day (current: 284 mg); Eliminate alcohol (current: 6 drinks/week)"
-  }
+  },
+  "template_version": "1"
 }
 ```
 

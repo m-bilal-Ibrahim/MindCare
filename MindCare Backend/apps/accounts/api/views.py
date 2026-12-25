@@ -4,12 +4,14 @@ Views stay thin: parse the request, delegate to services.py (writes) or
 selectors.py (reads), then serialize the result. No business logic here.
 """
 
+import json
+
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import ParseError, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -19,12 +21,20 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from apps.accounts import selectors, services
 from apps.accounts.api.serializers import (
     MindCareTokenObtainPairSerializer,
+    PasswordResetMessageSerializer,
+    PasswordChangeSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    TokenPairSerializer,
+    RegisterMultipartDoc,
     RegisterRequestDoc,
     RegisterResponseDoc,
     RegisterSerializer,
     registration_response_data,
+    token_pair,
 )
-from apps.accounts.models import ApprovalStatus
+from apps.accounts.models import ApprovalStatus, Role
+from apps.psychologists.api.serializers import CredentialDocumentsSerializer
 from core.exceptions import DomainValidationError
 
 
@@ -37,11 +47,26 @@ class RegisterView(APIView):
     authentication_classes = []
     throttle_classes = [RegisterRateThrottle]
 
-    @extend_schema(request=RegisterRequestDoc, responses={201: RegisterResponseDoc})
+    @extend_schema(
+        request={
+            "application/json": RegisterRequestDoc,
+            "multipart/form-data": RegisterMultipartDoc,
+        },
+        responses={201: RegisterResponseDoc},
+        description=(
+            "JSON for every role. A psychologist may instead send "
+            "multipart/form-data: a `data` part holding the same JSON body, plus "
+            "`license_document`, `degree_document` and up to 3 `other_documents` "
+            "(PDF, JPG or PNG, 5 MB each, checked by content). The license and "
+            "degree become required when the server sets REQUIRE_CREDENTIAL_DOCS."
+        ),
+    )
     def post(self, request):
-        serializer = RegisterSerializer(data=request.data)
+        payload, files = _split_register_request(request)
+        serializer = RegisterSerializer(data=payload)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        documents = _validated_documents(data["role"], files)
         try:
             user = services.register_user(
                 email=data["email"],
@@ -50,6 +75,7 @@ class RegisterView(APIView):
                 role=data["role"],
                 is_adult_confirmed=data["is_adult_confirmed"],
                 profile_data=data["profile"],
+                credential_documents=documents,
             )
         except services.DuplicateEmailError as exc:
             raise ValidationError({"email": str(exc)}) from exc
@@ -65,6 +91,35 @@ class RegisterView(APIView):
         )
 
 
+MALFORMED_DATA_PART = "Send the registration details as JSON in the 'data' field."
+
+
+def _split_register_request(request):
+    """JSON body as-is; multipart: the JSON `data` part plus the uploaded files."""
+    if not request.content_type.startswith("multipart/form-data"):
+        return request.data, {}
+    try:
+        payload = json.loads(request.data.get("data", ""))
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise ValidationError({"data": [MALFORMED_DATA_PART]})
+    return payload, request.FILES
+
+
+def _validated_documents(role, files):
+    """Psychologists may send their credential files (required only when
+    REQUIRE_CREDENTIAL_DOCS is on); other roles may not send any. Returns
+    DocumentKind -> [CheckedUpload] or None."""
+    if role != Role.PSYCHOLOGIST:
+        if files:
+            raise ValidationError({key: ["This field can't be set."] for key in files})
+        return None
+    documents = CredentialDocumentsSerializer(data=files)
+    documents.is_valid(raise_exception=True)
+    return documents.to_documents()
+
+
 class LoginRateThrottle(AnonRateThrottle):
     scope = "login"
 
@@ -74,6 +129,10 @@ class LoginView(TokenObtainPairView):
     throttle_classes = [LoginRateThrottle]
     permission_classes = [AllowAny]
     authentication_classes = []
+
+    @extend_schema(responses={200: TokenPairSerializer})
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
 
 class RefreshView(TokenRefreshView):
@@ -132,3 +191,114 @@ class LogoutView(APIView):
         token.blacklist()
         services.record_logout(user=request.user, ip=request.META.get("REMOTE_ADDR"))
         return Response(status=status.HTTP_205_RESET_CONTENT)
+
+
+class PasswordChangeRateThrottle(UserRateThrottle):
+    scope = "password_change"
+
+
+class PasswordChangeView(APIView):
+    """Any signed-in user changes their own password. Every other session is
+    signed out; this device gets a fresh token pair."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordChangeRateThrottle]
+
+    @extend_schema(
+        request=PasswordChangeSerializer,
+        responses={200: TokenPairSerializer},
+        description=(
+            "Checks the current password and Django's password rules for the new "
+            "one. On success every refresh token is revoked (all devices) and a "
+            "new pair is returned for this device; must_change_password is "
+            "cleared."
+        ),
+    )
+    def post(self, request):
+        body = PasswordChangeSerializer(data=request.data, context={"request": request})
+        body.is_valid(raise_exception=True)
+        try:
+            user = services.change_password(
+                user=request.user,
+                current_password=body.validated_data["current_password"],
+                new_password=body.validated_data["new_password"],
+                ip=request.META.get("REMOTE_ADDR"),
+            )
+        except services.WrongCurrentPassword as exc:
+            raise ValidationError(
+                {"current_password": ["Your current password is incorrect."]}
+            ) from exc
+        except DomainValidationError as exc:
+            raise ValidationError(exc.errors, code=exc.code) from exc
+        return Response(token_pair(user))
+
+
+class PasswordResetRateThrottle(AnonRateThrottle):
+    scope = "password_reset"
+
+
+class PasswordResetConfirmRateThrottle(AnonRateThrottle):
+    scope = "password_reset_confirm"
+
+
+RESET_REQUESTED_MESSAGE = (
+    "If an account exists for that email, we've sent a 6-digit code to it. "
+    "It works for 15 minutes."
+)
+
+
+class PasswordResetRequestView(APIView):
+    """Always the same 200, whether or not the email has an account."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PasswordResetRateThrottle]
+
+    @extend_schema(
+        request=PasswordResetRequestSerializer,
+        responses={200: PasswordResetMessageSerializer},
+        description=(
+            "Emails a 6-digit code (15 minutes, 5 tries) to an active account. "
+            "The answer is the same for unknown, deactivated or rejected emails. "
+            "5 requests an hour per address; 3 codes an hour per account (a new "
+            "code replaces the previous one)."
+        ),
+    )
+    def post(self, request):
+        body = PasswordResetRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        services.request_password_reset(
+            email=body.validated_data["email"], ip=request.META.get("REMOTE_ADDR")
+        )
+        return Response({"detail": RESET_REQUESTED_MESSAGE})
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PasswordResetConfirmRateThrottle]
+
+    @extend_schema(
+        request=PasswordResetConfirmSerializer,
+        responses={200: PasswordResetMessageSerializer},
+        description=(
+            "Sets the new password. Every session on every device is signed out, "
+            "so the client sends the person to sign in again. A wrong, expired or "
+            "used code, or an unknown email, all get the same `code` error."
+        ),
+    )
+    def post(self, request):
+        body = PasswordResetConfirmSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            services.confirm_password_reset(
+                email=body.validated_data["email"],
+                code=body.validated_data["code"],
+                new_password=body.validated_data["new_password"],
+                ip=request.META.get("REMOTE_ADDR"),
+            )
+        except services.InvalidResetCode as exc:
+            raise ValidationError({"code": [services.INVALID_RESET_CODE]}) from exc
+        except DomainValidationError as exc:
+            raise ValidationError(exc.errors, code=exc.code) from exc
+        return Response({"detail": "Your password was changed. Sign in again."})

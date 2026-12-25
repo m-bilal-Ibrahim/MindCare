@@ -28,12 +28,14 @@ LOCAL_APPS = [
     "apps.stats",
     "apps.ai",
     "apps.motivation",
+    "apps.wellness",
     "apps.patients",
     "apps.psychologists",
     "apps.relationships",
     "apps.appointments",
     "apps.clinical_notes",
     "apps.journals",
+    "apps.chat",
     "apps.recommendations",
     "apps.wearables",
     "apps.reports",
@@ -44,6 +46,8 @@ LOCAL_APPS = [
     "apps.ngo",
     "apps.rewards",
     "apps.emergency",
+    "apps.messaging",
+    "apps.audit",
 ]
 
 THIRD_PARTY_APPS = [
@@ -55,12 +59,13 @@ THIRD_PARTY_APPS = [
 ]
 
 DJANGO_APPS = [
-    "django.contrib.admin",
+    "config.apps.MindCareAdminConfig",  # django.contrib.admin with MindCare's site
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -123,6 +128,61 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Uploaded files (credential documents, photos, audio). Local disk by default;
+# the SUPABASE_S3_* variables switch to a private Supabase Storage bucket. The
+# database stores only keys; files are served through short-lived signed URLs
+# from integrations/storage_client (docs/decisions.md, 2026-10-11).
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "/media/"
+SIGNED_URL_EXPIRY_SECONDS = 300
+# Psychologist registration: are the license and degree files required? Off by
+# default so the live therapist signup (JSON, no files) keeps working; turn on
+# with REQUIRE_CREDENTIAL_DOCS=true once the Web sends the files
+# (docs/decisions.md, 2026-10-11).
+REQUIRE_CREDENTIAL_DOCS = env.bool("REQUIRE_CREDENTIAL_DOCS", default=False)
+
+# Uploads: a private Supabase Storage bucket over its S3-compatible API
+# (django-storages). Keys are storage-only S3 access keys, not the service_role
+# key (docs/decisions.md, 2026-10-11). Files are reachable only via signed URLs.
+# Turned on by the SUPABASE_S3_* variables, in any environment (so `seed_demo` run
+# locally against production writes demo files to the real bucket).
+if env("SUPABASE_S3_BUCKET", default=""):
+    STORAGES = {
+        **STORAGES,
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": env("SUPABASE_S3_BUCKET"),
+                "endpoint_url": env("SUPABASE_S3_ENDPOINT"),
+                "region_name": env("SUPABASE_S3_REGION"),
+                "access_key": env("SUPABASE_S3_ACCESS_KEY_ID"),
+                "secret_key": env("SUPABASE_S3_SECRET_ACCESS_KEY"),
+                "default_acl": None,
+                "querystring_auth": True,
+                "querystring_expire": SIGNED_URL_EXPIRY_SECONDS,
+                "file_overwrite": False,
+                "signature_version": "s3v4",
+                "addressing_style": "path",
+            },
+        },
+    }
+
+# prod.py sets this: a deploy fails its system check if uploads would land on
+# Render's temporary disk.
+REQUIRE_OBJECT_STORAGE = False
+# prod.py sets this: AI_SERVICE_URL must be https (check mindcare.E005).
+REQUIRE_HTTPS_AI_SERVICE = False
+
+# Field-level encryption for health data at rest (core/encryption.py). A Fernet
+# key; never committed. Previous keys (comma-separated) still decrypt during a
+# rotation. Production refuses to start without a valid key.
+FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY", default="")
+FIELD_ENCRYPTION_PREVIOUS_KEYS = env.list("FIELD_ENCRYPTION_PREVIOUS_KEYS", default=[])
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Django REST Framework
@@ -141,6 +201,45 @@ REST_FRAMEWORK = {
         "relationship_requests": "10/hour",
         "ai_prediction": "20/min",
         "motivation": "60/min",
+        "admin": "120/min",
+        "reports": "10/day",
+        "uploads": "20/hour",
+        "password_change": "10/hour",
+        "emergency_contacts": "30/hour",
+        "check_ins": "30/hour",
+        "bookings": "60/hour",
+        "clinical_notes": "120/hour",
+        "password_reset": "5/hour",
+        "password_reset_confirm": "20/hour",
+        "notifications": "120/min",
+        # "N/<k><unit>": apps.messaging.api.views.MessageSendThrottle reads the k.
+        "messages": "30/10m",
+        "messaging": "240/min",
+        "care_plan": "120/hour",
+        "care_plan_tracking": "60/hour",
+        "journal": "60/hour",
+        "patient_reports": "30/hour",
+        "wellness": "120/min",
+        "wellness_favourites": "60/hour",
+        "wellness_uploads": "20/hour",
+        # Community support (6.8)
+        "communities": "240/min",
+        "community_applications": "5/day",
+        "community_manage": "30/hour",
+        "community_membership": "60/hour",
+        "community_posts": "30/hour",
+        "community_comments": "60/hour",
+        "community_actions": "240/hour",
+        "activity_signups": "60/hour",
+        "content_reports": "20/day",
+        "payments": "60/hour",  # 6.11
+        "payments_read": "240/min",
+        # AI chat (6.7). "N/<k><unit>": apps.chat.api.views reads the k.
+        "chat": "120/min",
+        "chat_messages": "20/10m",
+        "chat_daily": "100/day",
+        "rewards": "60/hour",  # 6.13
+        "rewards_read": "240/min",
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }
@@ -148,6 +247,27 @@ REST_FRAMEWORK = {
 # MindCare AI inference service (FastAPI on Render). Base URL only; the client
 # appends /predict. Empty means "not configured": the AI endpoint answers 503.
 AI_SERVICE_URL = env("AI_SERVICE_URL", default="")
+# Shared secret sent as X-Service-Token to the AI service's /chat (6.7). Set the
+# same value on both Render services; empty sends no header (the AI refuses).
+AI_SERVICE_TOKEN = env("AI_SERVICE_TOKEN", default="")
+
+# Email (integrations/email_client; docs/decisions.md, 2026-10-19). Sent over the
+# provider's HTTPS API, because Render's free plan blocks outbound SMTP. Switching
+# provider is a settings change: EMAIL_PROVIDER plus its API key.
+#   brevo | resend : the provider's API (needs EMAIL_PROVIDER_API_KEY)
+#   console        : Django's default mailer (MAILERS; console here, in-memory in tests)
+#   disabled       : send nothing (prod.py's default until a provider is set)
+EMAIL_PROVIDER = env("EMAIL_PROVIDER", default="console")
+EMAIL_PROVIDER_API_KEY = env("EMAIL_PROVIDER_API_KEY", default="")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@mindcare.local")
+DEFAULT_FROM_NAME = env("DEFAULT_FROM_NAME", default="MindCare")
+# Shown in emails as the address to contact (e.g. after a rejection).
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", default="")
+EMAIL_TIMEOUT_SECONDS = 10
+# Emails are sent after the transaction commits, on a background thread, so a
+# slow provider never delays (or reveals anything through) the response.
+EMAIL_SEND_IN_BACKGROUND = True
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
 
 # django-cors-headers: lets MindCare Web call this API from a browser.
 # Only the deployed web origin here; dev.py adds the local Vite dev server.
@@ -193,6 +313,57 @@ SPECTACULAR_SETTINGS = {
             "referred_elsewhere",
             "treatment_completed",
         ],
+        "ReportReasonEnum": "apps.moderation.models.ReportReason",
+        "ReportStatusEnum": "apps.moderation.models.ReportStatus",
+        "RejectReasonEnum": "apps.accounts.services.RejectReason.CHOICES",
+        "DeactivateReasonEnum": "apps.accounts.services.DeactivateReason.CHOICES",
+        "RelationshipStatusEnum": "apps.relationships.models.RelationshipStatus",
+        "YesNoUnsureEnum": "apps.patients.models.YesNoUnsure",
+        "YesNoEnum": "apps.patients.models.YesNo",
+        "SOSStatusEnum": "apps.emergency.models.SOSStatus",
+        "SOSOutcomeEnum": "apps.emergency.models.SOSOutcome",
+        "LocationSourceEnum": "apps.emergency.models.LocationSource",
+        "ContactRelationshipEnum": "apps.emergency.models.ContactRelationship",
+        "MoodEnum": "apps.journals.models.Mood",
+        "EmotionTagEnum": "apps.journals.models.EmotionTag",
+        "SessionStatusEnum": "apps.appointments.models.SessionStatus",
+        "SessionLengthEnum": "apps.appointments.models.SessionLength",
+        "GoalCategoryEnum": "apps.recommendations.models.GoalCategory",
+        "DraftStatusEnum": "apps.recommendations.models.DraftStatus",
+        "DraftRejectReasonEnum": "apps.recommendations.models.RejectReason",
+        "DraftItemCategoryEnum": ["diet", "exercise", "sleep"],
+        "GoalStatusEnum": "apps.recommendations.models.GoalStatus",
+        "TaskFrequencyEnum": "apps.recommendations.models.TaskFrequency",
+        "TaskStatusEnum": "apps.recommendations.models.TaskStatus",
+        "RiskLevelEnum": "apps.clinical_notes.models.RiskLevel",
+        "ReportPeriodEnum": "apps.reports.selectors.ReportPeriod",
+        "ReportGranularityEnum": "apps.reports.selectors.Granularity",
+        "ChatConversationStatusEnum": "apps.chat.models.ConversationStatus",
+        "ChatFlagStatusEnum": "apps.chat.models.FlagStatus",
+        "ChatRoleEnum": "apps.chat.models.Role",
+        # Keeps the account role enum named RoleEnum next to ChatRoleEnum.
+        "RoleEnum": "apps.accounts.models.Role",
+        "ChatSafetyEnum": "apps.chat.models.Safety",
+        "ChatFlagLevelEnum": ["concern", "crisis"],
+        "ChatToneEnum": "apps.chat.models.Tone",
+        "WellnessKindEnum": "apps.wellness.models.WellnessKind",
+        "WellnessCategoryEnum": "apps.wellness.models.WellnessCategory",
+        "WellnessDifficultyEnum": "apps.wellness.models.Difficulty",
+        "CommunityTopicEnum": "apps.communities.models.Topic",
+        "CommunityStatusEnum": "apps.communities.models.CommunityStatus",
+        "CreatorApplicationStatusEnum": "apps.communities.models.ApplicationStatus",
+        "ActivityTypeEnum": "apps.communities.models.ActivityType",
+        "ActivityStatusEnum": "apps.communities.models.ActivityStatus",
+        "ContentReasonEnum": "apps.moderation.models.ContentReason",
+        "ContentKindEnum": "apps.moderation.models.ContentKind",
+        "CaseStatusEnum": "apps.moderation.models.CaseStatus",
+        "PaymentStatusEnum": "apps.payments.models.PaymentStatus",
+        "PaymentMethodEnum": "apps.payments.models.PaymentMethod",
+        "PaymentRejectionReasonEnum": "apps.payments.models.RejectionReason",
+        "PaymentMethodKindEnum": "apps.payments.models.PaymentMethodDetail.Kind",
+        "SessionPaymentStatusEnum": (
+            "apps.payments.selectors.SessionPaymentStatus.CHOICES"
+        ),
     },
 }
 
@@ -215,6 +386,12 @@ CELERY_TIMEZONE = TIME_ZONE
 # Third-party service credentials (used by integrations/)
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+# Online session payments (6.11). Off until switched on; needs a test-mode key.
+PAYMENTS_ENABLED = env.bool("PAYMENTS_ENABLED", default=False)
+# Manual payments (docs/decisions.md, 2026-12-06): the patient pays outside the app,
+# uploads a screenshot and an admin confirms. Off until switched on; also needs at
+# least one active payment method (Django admin). Demo details only for now.
+MANUAL_PAYMENTS_ENABLED = env.bool("MANUAL_PAYMENTS_ENABLED", default=False)
 ZOOM_API_KEY = env("ZOOM_API_KEY", default="")
 ZOOM_API_SECRET = env("ZOOM_API_SECRET", default="")
 FCM_SERVER_KEY = env("FCM_SERVER_KEY", default="")
@@ -229,6 +406,12 @@ LOGGING = {
     },
     "loggers": {
         "mindcare.audit": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Template name and failure kind only: never addresses or bodies.
+        "mindcare.email": {
             "handlers": ["console"],
             "level": "INFO",
             "propagate": False,
