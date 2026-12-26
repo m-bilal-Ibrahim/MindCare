@@ -19,6 +19,7 @@ from apps.relationships.api.serializers import (
     HistoryItemSerializer,
     InboxItemSerializer,
     PatientEndSerializer,
+    PatientSearchSerializer,
     PsychologistEndSerializer,
     RelationshipPatientViewSerializer,
     RequestCreateSerializer,
@@ -180,9 +181,16 @@ class DeclineRequestView(APIView):
 class PatientListView(APIView):
     permission_classes = PSYCHOLOGIST_PERMISSIONS
 
-    @extend_schema(responses=AssignedPatientSerializer(many=True))
+    @extend_schema(
+        parameters=[PatientSearchSerializer],
+        responses=AssignedPatientSerializer(many=True),
+    )
     def get(self, request):
-        rows = selectors.psychologist_patients(psychologist_user=request.user)
+        query = PatientSearchSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        rows = selectors.psychologist_patients(
+            psychologist_user=request.user, **query.validated_data
+        )
         return Response(AssignedPatientSerializer(rows, many=True).data)
 
 

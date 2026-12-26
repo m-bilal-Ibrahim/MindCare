@@ -106,21 +106,20 @@ def psychologist_inbox(*, psychologist_user):
     )
 
 
-def psychologist_patients(*, psychologist_user):
+def psychologist_patients(*, psychologist_user, search=""):
     if not _user_is_visible_psychologist(psychologist_user):
         return CareRelationship.objects.none()
-    return (
-        CareRelationship.objects.filter(
-            psychologist__user=psychologist_user, status=RelationshipStatus.ACCEPTED
-        )
-        .select_related(
-            "patient__user",
-            "patient__country",
-            "patient__city__country",
-            "patient__preferred_language",
-        )
-        .order_by("-responded_at", "-pk")
+    rows = CareRelationship.objects.filter(
+        psychologist__user=psychologist_user, status=RelationshipStatus.ACCEPTED
     )
+    if search:
+        rows = rows.filter(patient__user__full_name__icontains=search)
+    return rows.select_related(
+        "patient__user",
+        "patient__country",
+        "patient__city__country",
+        "patient__preferred_language",
+    ).order_by("-responded_at", "-pk")
 
 
 def psychologist_patient(*, psychologist_user, relationship_id):

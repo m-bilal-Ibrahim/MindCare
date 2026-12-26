@@ -22,7 +22,12 @@ from apps.relationships.models import (
     RelationshipStatus,
 )
 from apps.relationships.selectors import psychologist_is_visible, requester_summary
-from core.serializers import RejectUnknownFieldsMixin, StrictTrueField
+from core.serializers import (
+    RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
+    StrictTrueField,
+    search_field,
+)
 from core.validators import age_on
 
 CONFIRM_MESSAGE = "Confirm that you want to end this relationship."
@@ -184,3 +189,7 @@ class PsychologistEndSerializer(RejectUnknownFieldsMixin, serializers.Serializer
         choices=sorted(r.value for r in PSYCHOLOGIST_END_REASONS),
         required=False,
     )
+
+
+class PatientSearchSerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
+    search = search_field(required=False, allow_blank=True)
