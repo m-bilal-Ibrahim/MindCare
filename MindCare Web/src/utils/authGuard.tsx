@@ -16,14 +16,13 @@ interface TherapistSession {
   id: string;
   name: string;
   initials: string;
-  license: string;
 }
 
 export const useTherapistAuth = () => {
   const { session, signOut } = useAuth();
   const therapist: TherapistSession | null =
     session?.role === 'psychologist'
-      ? { id: session.userId, name: session.name, initials: session.initials, license: 'Allied Health' }
+      ? { id: session.userId, name: session.name, initials: session.initials }
       : null;
   return { therapist, isAuthenticated: !!therapist, logout: signOut };
 };

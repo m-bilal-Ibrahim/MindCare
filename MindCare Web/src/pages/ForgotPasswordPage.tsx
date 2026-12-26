@@ -11,13 +11,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import Logo from '../components/common/Logo';
 import Button from '../components/common/Button';
-import PasswordStrengthMeter from '../components/common/PasswordStrengthMeter';
 import { TextField } from '../components/forms/Fields';
+import { PASSWORD_MIN, passwordError } from '../components/forms/rules';
 import AuthBand, { BandAccent } from '../components/motion/AuthBand';
+import { WakingHint } from '../components/therapist/ApiStates';
 import { ROUTES } from '../constants';
 import { confirmPasswordReset, flattenFieldErrors, requestPasswordReset } from '../services/api.service';
 import { clearTokens } from '../services/tokens';
-import { MAX_LENGTHS, validateEmail, validatePassword, validatePasswordConfirmation } from '../utils/validation';
+import { MAX_LENGTHS, validateEmail, validatePasswordConfirmation } from '../utils/validation';
 
 type Step = 'email' | 'code' | 'done';
 type Errors = Partial<Record<'email' | 'code' | 'new_password' | 'confirm' | '_', string>>;
@@ -71,7 +72,7 @@ const ForgotPasswordPage: React.FC = () => {
     e.preventDefault();
     const found: Errors = {
       code: /^\d{6}$/.test(code) ? undefined : 'Enter the 6-digit code from the email.',
-      new_password: validatePassword(password) ?? undefined,
+      new_password: passwordError(password) ?? undefined,
       confirm: validatePasswordConfirmation(password, confirm) ?? undefined,
     };
     if (Object.values(found).some(Boolean)) return setErrors(found);
@@ -81,11 +82,11 @@ const ForgotPasswordPage: React.FC = () => {
     setBusy(false);
     if (!res.data) {
       const fe = flattenFieldErrors(res.errorBody);
+      // The email field isn't on this step, so its error goes on top.
       return setErrors({
         code: fe.code,
         new_password: fe.new_password,
-        email: fe.email,
-        _: fe.code || fe.new_password || fe.email ? undefined : res.error ?? 'Something went wrong. Please try again.',
+        _: fe.code || fe.new_password ? undefined : fe.email ?? res.error ?? 'Something went wrong. Please try again.',
       });
     }
     clearTokens(); // the backend signed every session out
@@ -152,6 +153,7 @@ const ForgotPasswordPage: React.FC = () => {
                   <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>
                     Send code <ArrowRight size={16} aria-hidden="true" />
                   </Button>
+                  <WakingHint active={busy} />
                 </motion.form>
               )}
 
@@ -198,6 +200,7 @@ const ForgotPasswordPage: React.FC = () => {
                   </div>
                   <div>
                     <TextField
+                      hint={`At least ${PASSWORD_MIN} characters, not only numbers.`}
                       label="New password"
                       required
                       type={show ? 'text' : 'password'}
@@ -210,7 +213,6 @@ const ForgotPasswordPage: React.FC = () => {
                       autoComplete="new-password"
                       maxLength={MAX_LENGTHS.password}
                     />
-                    <PasswordStrengthMeter password={password} />
                   </div>
                   <TextField
                     label="Confirm new password"
@@ -235,6 +237,7 @@ const ForgotPasswordPage: React.FC = () => {
                   <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>
                     Reset password <ArrowRight size={16} aria-hidden="true" />
                   </Button>
+                  <WakingHint active={busy} />
                 </motion.form>
               )}
 

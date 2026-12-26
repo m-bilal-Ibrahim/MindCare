@@ -267,32 +267,12 @@ export const THERAPIST_TESTIMONIAL = {
   initials: 'SY',
 };
 
-// ——— Therapist login page ———
-export const THERAPIST_LOGIN_TESTIMONIAL = {
-  label: 'YOUR PEOPLE, MAY 27',
-  quote: 'He listens like nobody is in a hurry. The panic loops have actually slowed down.',
-  attribution: '— Layla S., in care with Dr. Tariq for 3 months',
-};
-
-export const THERAPIST_WAITING_ITEMS = [
-  { id: 'w1', color: 'bg-rose-400', title: 'Session notes', meta: 'Layla S. · last Friday' },
-  { id: 'w2', color: 'bg-emerald-700', title: 'Care plan amendment', meta: 'Aida proposed for Bilal R.' },
-  { id: 'w3', color: 'bg-amber-600', title: '5 new patient requests', meta: 'inbox' },
-];
-
 // ——— Therapist registration ———
 export const THERAPIST_ONBOARDING_STEPS: { id: string; label: string }[] = [
   { id: 'identity', label: 'Identity' },
   { id: 'credentials', label: 'Credentials' },
   { id: 'practice', label: 'Practice' },
   { id: 'review', label: 'Review' },
-];
-
-export const THERAPIST_WHAT_HAPPENS_NEXT = [
-  { id: 'n1', title: 'You finish all 4 steps', meta: '~10 minutes' },
-  { id: 'n2', title: 'An admin checks your documents', meta: 'Allied Health licence and degree' },
-  { id: 'n3', title: 'A senior reviews flagged items', meta: '~24 hours' },
-  { id: 'n4', title: 'You get a welcome email', meta: 'Onboarding call · then patients' },
 ];
 
 export const THERAPIST_SPECIALTIES = [

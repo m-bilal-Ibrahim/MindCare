@@ -60,7 +60,7 @@ const TherapistSidebar: React.FC = () => {
         { title: 'Account', items: THERAPIST_NAV_ACCOUNT },
       ]}
       icons={ICON_MAP}
-      user={therapist && { name: therapist.name, initials: therapist.initials, detail: `Clinical psych · ${therapist.license}` }}
+      user={therapist && { name: therapist.name, initials: therapist.initials, detail: 'Psychologist' }}
       onSignOut={handleSignOut}
     />
   );

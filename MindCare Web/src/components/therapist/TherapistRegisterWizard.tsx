@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ArrowRight, ArrowLeft, Eye, EyeOff, CheckCircle2, Pencil } from 'lucide-react';
 import Button from '../common/Button';
-import PasswordStrengthMeter from '../common/PasswordStrengthMeter';
+import { WakingHint } from './ApiStates';
 import { AdultConfirm, ChipGroup, SelectField, TextAreaField, TextField } from '../forms/Fields';
 import CityField from '../forms/CityField';
 import AuthBand, { BandAccent } from '../motion/AuthBand';
@@ -25,6 +25,16 @@ import {
 } from '../../constants';
 import { register, flattenFieldErrors, sendSignupEmailCode, verifySignupEmailCode } from '../../services/api.service';
 import {
+  authorityError,
+  bioError,
+  cityError,
+  licenseNumberError,
+  passwordError,
+  qualificationsError,
+  yearsError,
+  PASSWORD_MIN,
+} from '../forms/rules';
+import {
   validateRequiredText,
   validatePersonName,
   validateCredentialFile,
@@ -32,7 +42,6 @@ import {
   CREDENTIAL_FILE_MAX_MB,
   normalizeSingleLine,
   validateEmail,
-  validatePassword,
   validatePasswordConfirmation,
   sanitizeText,
   MAX_LENGTHS,
@@ -64,7 +73,7 @@ const GENDER_OPTIONS: Option[] = [
 ];
 
 // Backend field limits (PsychologistRegistrationProfileSerializer)
-const LIMITS = { license: 64, authority: 200, qualifications: 1000, city: 120, bio: 2000 };
+const LIMITS = { license: 64, authority: 150, qualifications: 1000, city: 100, bio: 2000 };
 
 interface FormState {
   full_name: string;
@@ -97,7 +106,7 @@ const initialForm: FormState = {
   adult: false,
   license_number: '',
   license_issuing_country: 'PK',
-  license_issuing_authority: 'Allied Health Professionals Council',
+  license_issuing_authority: '',
   degree: '',
   university: '',
   graduation_year: '',
@@ -301,19 +310,17 @@ const TherapistRegisterWizard: React.FC = () => {
   const checkIdentity = (): Errors => ({
     full_name: validatePersonName(form.full_name, 'Full name') ?? undefined,
     email: validateEmail(form.email) ?? undefined,
-    password: validatePassword(form.password) ?? undefined,
+    password: passwordError(form.password) ?? undefined,
     confirm: validatePasswordConfirmation(form.password, form.confirm) ?? undefined,
     is_adult_confirmed: form.adult ? undefined : 'You must be 18 or older to join MindCare.',
   });
 
   const checkCredentials = (): Errors => ({
-    'profile.license_number': validateRequiredText(form.license_number, 'Allied Health licence number', LIMITS.license) ?? undefined,
+    'profile.license_number': licenseNumberError(form.license_number) ?? undefined,
     'profile.license_issuing_country': form.license_issuing_country ? undefined : 'Choose the issuing country.',
-    'profile.license_issuing_authority':
-      validateRequiredText(form.license_issuing_authority, 'Issuing authority', LIMITS.authority) ?? undefined,
-    degree:
-      validateRequiredText(form.degree, 'Degree') ??
-      (qualificationsOf(form).length > LIMITS.qualifications ? 'Degree and university are too long.' : undefined),
+    'profile.license_issuing_authority': authorityError(form.license_issuing_authority) ?? undefined,
+    // Degree, university and year are sent together as "qualifications".
+    degree: validateRequiredText(form.degree, 'Degree') ?? qualificationsError(qualificationsOf(form)) ?? undefined,
     'profile.specializations':
       form.specializations.length >= MIN_SPECIALIZATIONS ? undefined : 'Pick at least one area you work with.',
     license_document: docs.license_document.length ? undefined : 'Upload your license document.',
@@ -321,20 +328,14 @@ const TherapistRegisterWizard: React.FC = () => {
     consent: form.consent ? undefined : 'Please consent to verification to continue.',
   });
 
-  const checkPractice = (): Errors => {
-    const years = Number(form.years_of_experience);
-    return {
-      'profile.years_of_experience':
-        form.years_of_experience.trim() === '' || !Number.isInteger(years) || years < 0 || years > 70
-          ? 'Enter your years of experience as a whole number.'
-          : undefined,
-      'profile.languages': form.languages.length ? undefined : 'Pick at least one language.',
-      'profile.country': form.country ? undefined : 'Choose your country.',
-      'profile.city': validateRequiredText(form.city, 'City', LIMITS.city) ?? undefined,
-      'profile.timezone': form.timezone ? undefined : 'Choose your time zone.',
-      'profile.bio': form.bio.length > LIMITS.bio ? `Bio must be under ${LIMITS.bio} characters.` : undefined,
-    };
-  };
+  const checkPractice = (): Errors => ({
+    'profile.years_of_experience': yearsError(form.years_of_experience) ?? undefined,
+    'profile.languages': form.languages.length ? undefined : 'Pick at least one language.',
+    'profile.country': form.country ? undefined : 'Choose your country.',
+    'profile.city': cityError(form.city) ?? undefined,
+    'profile.timezone': form.timezone ? undefined : 'Choose your time zone.',
+    'profile.bio': bioError(form.bio) ?? undefined,
+  });
 
   const proceed = (check: () => Errors, next: TherapistRegisterStep) => {
     const found = Object.fromEntries(Object.entries(check()).filter(([, v]) => v)) as Errors;
@@ -534,7 +535,7 @@ const TherapistRegisterWizard: React.FC = () => {
                   autoComplete="email"
                   maxLength={MAX_LENGTHS.email}
                   placeholder="saima.hashmi@example.com"
-                                    hint={emailVerified ? '✓ Email verified' : "You'll sign in with this email once approved. We'll email you a code to check it."}
+                                    hint={emailVerified ? '✓ Email verified' : "You'll sign in with this email once approved."}
                 />
                 <div>
                   <TextField
@@ -544,10 +545,10 @@ const TherapistRegisterWizard: React.FC = () => {
                     value={form.password}
                     onValue={(v) => set('password', v)}
                     error={e('password')}
+                    hint={`At least ${PASSWORD_MIN} characters, not only numbers.`}
                     autoComplete="new-password"
                     maxLength={MAX_LENGTHS.password}
                   />
-                  <PasswordStrengthMeter password={form.password} />
                 </div>
                 <TextField
                   label="Confirm password"
@@ -630,7 +631,7 @@ const TherapistRegisterWizard: React.FC = () => {
               <StepNav
                 onContinue={continueIdentity}
                 loading={codeBusy}
-                continueLabel={codeOpen ? 'Verify email' : emailVerified || codeUnavailable ? 'Continue · Credentials' : 'Send code · Continue'}
+                continueLabel={codeOpen ? 'Verify email' : 'Continue · Credentials'}
               />
             </>
           )}
@@ -945,6 +946,7 @@ const StepNav: React.FC<{
     <Button variant="primary" size="md" onClick={onContinue} loading={loading}>
       {continueLabel} <ArrowRight size={14} />
     </Button>
+    <WakingHint active={!!loading} />
   </div>
 );
 
