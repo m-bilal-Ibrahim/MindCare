@@ -99,6 +99,14 @@ class DeletionTests(PrivacyTestCase):
         self.assertIsNone(self.client.get(REQUEST).data["request"])
         self.assertEqual(self.client.delete(REQUEST).status_code, 404)
 
+    def test_password_guessing_is_throttled(self):
+        codes = [
+            self.client.post(REQUEST, {"password": "wrong-password"}).status_code
+            for _ in range(6)
+        ]
+        self.assertEqual(codes[-1], 429, codes)
+        self.assertEqual(self.client.get(REQUEST).status_code, 200)
+
     def test_only_admins_see_and_complete_requests(self):
         pk = self.ask().data["id"]
         for url in (ADMIN, f"{ADMIN}{pk}/complete/", f"{ADMIN}{pk}/decline/"):

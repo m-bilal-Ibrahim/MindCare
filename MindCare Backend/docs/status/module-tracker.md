@@ -143,6 +143,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Item | Status | Notes |
 |---|---|---|
+| Integration gaps (2026-12-27) | backend done | Helpline and hospital admin API, sign-up email code and domain checks, reschedule, data export and deletion request, patient search, smaller fields; screens: `docs/handoff/integration-gaps.md` |
 | Patient journal (project-vision §11) | backend done (2026-11-19) | Private entries (title, body, feeling tags, optional same-day check-in link), all encrypted; patient only, never the psychologist or admins; edit any time, hard delete, writes audited; 20 a day; fixed safety notice; no scanning. App screens are the partner's: `docs/handoff/care-plan-journal.md` |
 | Secure messaging (patient ↔ psychologist) | backend done (2026-11-19) | One encrypted text conversation per pair; participants only (others 404, admins never); read-only for the patient after care ends, former psychologist loses access; delete within 5 min; 30 messages / 10 min; `new_message` notification without content; polling. Web and App screens are the partner's: `docs/handoff/messaging.md` |
 | In-app notifications | backend done (2026-11-18) | Fixed-template notifications for booking, relationships, SOS, account review, password change and the progress summary; list / unread-count / read / read-all / delete; 90-day retention. No push. Web and App bell screens are the partner's: `docs/handoff/notifications.md` |

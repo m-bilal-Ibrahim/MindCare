@@ -596,3 +596,18 @@ Paths are under `/api/v1/`.
 | `apps/chat/selectors.py` | `flags_for_admin()` | Crisis flags by default; `status=open` oldest first | `GET chat/admin/flags/` | MindCare Web |
 | `apps/chat/api/views.py` | notice, preferences, conversations, messages, retry, close, SOS, admin flag views | Thin views; patients only (admins for flags); throttles `chat` 120/min, `chat_messages` 20/10 min, `chat_daily` 100/day; the SOS view is never throttled | `chat/...` | MindCare App, MindCare Web |
 | `apps/accounts/demo.py` | `_ensure_demo_chat()` | One fictional, closed conversation for demo patient 1 (no AI call, no flag) | — (`manage.py seed_demo`) | — |
+
+### Integration gaps (2026-12-27)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/emergency/services.py` | `save_directory_entry()`, `deactivate_directory_entry()` | Audited create, edit and deactivate of helplines and hospitals | `emergency/admin/helplines/`, `emergency/admin/hospitals/` | MindCare Web |
+| `apps/emergency/selectors.py` | `admin_helplines()`, `admin_hospitals()` | Admin lists with filters and search | `GET emergency/admin/...` | MindCare Web |
+| `core/email_domains.py` | `check_email_domain()` | Refuse disposable domains and domains that can't receive mail | — | — |
+| `apps/accounts/services.py` | `request_signup_code()`, `check_signup_code()` | The sign-up email code | `POST accounts/register/email-code/`, `.../verify/` | MindCare Web, MindCare App |
+| `apps/appointments/services.py` | `reschedule_session()` | Patient asks for another time; the session is a request again | `POST appointments/sessions/{id}/reschedule/` | MindCare App |
+| `apps/patients/privacy.py` | `export_data()` | The patient's own data as JSON, audited | `POST patients/me/export/` | MindCare App |
+| `apps/patients/privacy.py` | `request_deletion()`, `withdraw_request()`, `open_request()` | The patient's deletion request | `GET/POST/DELETE patients/me/deletion-request/` | MindCare App |
+| `apps/patients/privacy.py` | `requests_for_admin()`, `complete_request()`, `decline_request()` | Admin decision; completing anonymises | `patients/admin/deletion-requests/` | MindCare Web |
+| `apps/relationships/selectors.py` | `psychologist_patients(search=)` | Search own patients by name | `GET relationships/patients/?search=` | MindCare Web |
+| `apps/messaging/selectors.py` | `relationship_id_for()` | Link a conversation to the patient page | `GET messaging/conversations/` | MindCare Web |

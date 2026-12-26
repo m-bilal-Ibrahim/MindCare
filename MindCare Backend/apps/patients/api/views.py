@@ -181,6 +181,10 @@ class DataExportView(_PatientPrivacyView):
 
 
 class MyDeletionRequestView(_PatientPrivacyView):
+    def get_throttles(self):
+        # Only POST checks a password.
+        return [DataExportThrottle()] if self.request.method == "POST" else []
+
     @extend_schema(responses={200: MyDeletionRequestSerializer})
     def get(self, request):
         row = privacy.open_request(profile=request.user.patient_profile)

@@ -391,3 +391,24 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | retry | `chat/conversations/{id}/retry/` (POST) | — | empty body | — | nothing unanswered → `There is no unanswered message to send again.` |
 | `latitude`, `longitude` | `chat/conversations/{id}/sos/` | as `emergency/sos/` | as `emergency/sos/` | no | never blocks the SOS, like `emergency/sos/` |
 | `level`, `status` | admin `chat/admin/flags/` (query) | — | Choice (`concern`, `crisis`; default `crisis`) / Choice (`open`, `reviewed`) | no | |
+
+### Integration gaps (2026-12-27)
+
+| Field | Where | Label | Rule | Required | Messages |
+|---|---|---|---|---|---|
+| `email` | register (all roles), sign-up code, NGO `official_email`, Django admin user form | Email | Email, and the domain must accept mail and not be a disposable one. A failed lookup allows | yes | `This email domain can't receive mail`, `Temporary email addresses aren't allowed` |
+| `email`, `role` | `accounts/register/email-code/` | Email / — | Email / Choice (`patient`, `psychologist`) | yes | 3 per address per hour (429) |
+| `code` | `accounts/register/email-code/verify/` | — | Exactly 6 digits, 15 minutes, 5 wrong tries | yes | `That code is wrong or has expired.` |
+| `email_code` | `accounts/register/` while the code is on | — | As above | yes | `Verify your email again.` |
+| Hospital `opening_hours` | admin hospitals API, Django admin | Opening hours | 2-100 characters | no | |
+| Hospital `latitude`, `longitude` | admin hospitals API, Django admin | — | -90 to 90 / -180 to 180, both or neither | no | |
+| `is_active`, `country`, `city`, `search` | `emergency/admin/...` (query) | — | true/false / code / id / Search text | no | |
+| `note` | `appointments/sessions/{id}/cancel/` | Note | Free text 2-500, encrypted | no | |
+| `starts_at` | `appointments/sessions/{id}/reschedule/` | — | A free slot, 12 hours to 30 days ahead, not the current time | yes | `This session can't be rescheduled any more.`, `A confirmed session can only be moved 24 hours or more ahead.`, `This session has a payment. Cancel it (it's refunded) and book a new time.` |
+| `mood` | `journals/entries/` | Mood | Number 1-5 | no | may be null |
+| `days`, `weeks` | `accounts/admin/overview/` (query) | — | 7, 30, 90 (default 30) / 4, 12, 26, 52 (default 12) | no | |
+| `search` | `relationships/patients/` (query) | — | Search text, matched on the patient's name | no | |
+| `password` | `patients/me/export/`, `patients/me/deletion-request/` | — | The account's password | yes | `Your password is incorrect.` |
+| (one open request) | `patients/me/deletion-request/` | — | — | — | `You've already asked us to delete your account.` |
+| `confirm` | `patients/admin/deletion-requests/{id}/complete/` | — | Must be true | yes | `Confirm that this can't be undone.` |
+| `status` | `patients/admin/deletion-requests/` (query) | — | `open` (default), `completed`, `declined`, `withdrawn` | no | |
