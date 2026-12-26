@@ -201,11 +201,9 @@ class _PeerTalkScreenState extends State<PeerTalkScreen> {
                   child: SizedBox(
                     height: 58,
                     child: ElevatedButton.icon(
-                      onPressed: provider.postingRequest ? null : () => context.read<CommunityProvider>().postPeerTalkRequest(),
-                      icon: provider.postingRequest
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.graphic_eq, color: Colors.white, size: 18),
-                      label: Text(provider.postingRequest ? 'Posting...' : 'Post · find a listener', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Peer talk isn't available yet. Press SOS if you need someone now."))),
+                      icon: const Icon(Icons.graphic_eq, color: Colors.white, size: 18),
+                      label: const Text('Post · find a listener', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF33415E),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -218,7 +216,7 @@ class _PeerTalkScreenState extends State<PeerTalkScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            Text("We'll let you know as soon as a listener is free.", textAlign: TextAlign.center, style: AppTextStyles.body(size: 12)),
+            Text("Peer talk isn't available yet.", textAlign: TextAlign.center, style: AppTextStyles.body(size: 12)),
           ],
         ),
       ),

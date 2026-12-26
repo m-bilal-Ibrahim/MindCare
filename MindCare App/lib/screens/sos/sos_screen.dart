@@ -2,12 +2,79 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/emergency_numbers.dart';
+import '../../core/services/api_client.dart';
+import '../../core/services/chat_api.dart' show EmergencyResources;
+import '../../core/utils/app_feedback.dart';
+import '../../main.dart';
+import 'emergency_contacts_screen.dart';
 
-/// SOS: a call button for the mental health helpline and a fixed list of
-/// verified national emergency numbers. Contacts, nearby help and the SOS
-/// log come later with the SOS backend.
-class SosScreen extends StatelessWidget {
+/// SOS: helplines, nearby help and the alert to the patient's psychologist
+/// and emergency contacts, all from /emergency/. The verified national
+/// numbers stay on screen when the server has none or can't be reached.
+class SosScreen extends StatefulWidget {
   const SosScreen({super.key});
+
+  @override
+  State<SosScreen> createState() => _SosScreenState();
+}
+
+class _SosScreenState extends State<SosScreen> {
+  EmergencyResources? _resources;
+  String? _loadError;
+  bool _sending = false;
+
+  /// The alert the server recorded after "Send SOS alert".
+  Map<String, dynamic>? _alert;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final body = await ApiClient.instance.get('/emergency/resources/') as Map<String, dynamic>;
+      if (mounted) {
+        setState(() {
+          _resources = EmergencyResources.fromJson(body);
+          _loadError = null;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _loadError = e.message);
+    } catch (_) {
+      // Keep the fixed numbers on screen.
+    }
+  }
+
+  Future<void> _send() async {
+    setState(() => _sending = true);
+    await runAction(context, () async {
+      final body = await ApiClient.instance.post('/emergency/sos/', const {}) as Map<String, dynamic>;
+      _resources = EmergencyResources.fromJson(body);
+      final alert = body['alert'];
+      _alert = alert is Map<String, dynamic> ? alert : null;
+      if (_alert == null && mounted) showMessage(context, "Your alert couldn't be recorded. Please call one of the numbers.");
+    });
+    if (mounted) setState(() => _sending = false);
+  }
+
+  Future<void> _imSafe() async {
+    final ok = await runAction(context, () => ApiClient.instance.post('/emergency/sos/${_alert!['id']}/cancel/', const {}), success: "Glad you're safe. The alert was cancelled.");
+    if (ok && mounted) setState(() => _alert = null);
+  }
+
+  List<EmergencyNumber> get _numbers {
+    final helplines = _resources?.helplines.where((h) => h.number.isNotEmpty).toList() ?? const [];
+    if (helplines.isEmpty) return emergencyNumbers;
+    return [
+      for (final h in helplines) _number(h, Icons.favorite_border, const Color(0xFFD8664B)),
+    ];
+  }
+
+  static EmergencyNumber _number(({String name, String number, String detail}) h, IconData icon, Color color) =>
+      EmergencyNumber(name: h.name, display: h.number, dial: h.number.replaceAll(RegExp(r'[^0-9+]'), ''), description: h.detail, icon: icon, color: color);
 
   /// Opens the phone's own dialer, pre-filled with the number. MindCare never
   /// places the call itself: the person sees the number, confirms, and calls
@@ -23,7 +90,15 @@ class SosScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final helpline = emergencyNumbers.first;
+    final numbers = _numbers;
+    final helpline = numbers.first;
+    final resources = _resources;
+    final nearby = [
+      if (resources != null) ...[
+        for (final h in resources.hospitals) if (h.number.isNotEmpty) _number(h, Icons.local_hospital_outlined, const Color(0xFFB0503C)),
+        for (final n in resources.ngos) if (n.number.isNotEmpty) _number(n, Icons.volunteer_activism_outlined, const Color(0xFF4A7A67)),
+      ],
+    ];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7DCD6),
@@ -105,12 +180,52 @@ class SosScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 32),
+            if (resources != null) ...[
+              Text(resources.message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF3A2620), fontWeight: FontWeight.w600, fontSize: 13)),
+              const SizedBox(height: 12),
+            ],
+            if (_alert == null)
+              FilledButton.icon(
+                onPressed: _sending ? null : _send,
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFAD4C36), padding: const EdgeInsets.symmetric(vertical: 14)),
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(_sending ? 'Sending…' : 'Send SOS alert'),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                child: Column(
+                  children: [
+                    Text(
+                      'Alert sent. Emergency contacts emailed: ${_alert!['contacts_notified'] ?? 0}.'
+                      '${_alert!['psychologist_notified'] == true ? ' Your psychologist was notified.' : ''}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(onPressed: _imSafe, child: const Text("I'm safe", style: TextStyle(color: Color(0xFF3A2620)))),
+                  ],
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: EmergencyContactsScreen()))),
+              child: const Text('Emergency contacts', style: TextStyle(color: Color(0xFFB0503C), fontWeight: FontWeight.w700)),
+            ),
+            if (_loadError != null)
+              TextButton(onPressed: _load, child: Text('$_loadError Tap to try again.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A6D65), fontSize: 12))),
+            const SizedBox(height: 12),
             const Text(
               'EMERGENCY NUMBERS',
               style: TextStyle(letterSpacing: 1, color: Color(0xFFB35440), fontWeight: FontWeight.w700, fontSize: 12),
             ),
             const SizedBox(height: 12),
-            for (final number in emergencyNumbers) _NumberTile(number: number, onTap: () => _call(context, number)),
+            for (final number in numbers) _NumberTile(number: number, onTap: () => _call(context, number)),
+            if (nearby.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text('NEARBY HELP', style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: Color(0xFF8A6D65))),
+              const SizedBox(height: 10),
+              for (final number in nearby) _NumberTile(number: number, onTap: () => _call(context, number)),
+            ],
           ],
         ),
       ),
