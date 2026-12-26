@@ -1,116 +1,40 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
-import '../../providers/account_provider.dart';
 
+import '../../core/services/api_client.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../widgets/common/async_view.dart';
+import 'schedule_screen.dart' show sessionTimeLabel;
+
+/// Sessions that are over: completed, missed, cancelled or expired.
 class PastSessionsScreen extends StatelessWidget {
   const PastSessionsScreen({super.key});
 
+  static const _labels = {'completed': 'Completed', 'no_show': 'Missed', 'cancelled': 'Cancelled', 'expired': 'Expired'};
+
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AccountProvider>();
-
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
-                ),
-                const Expanded(
-                  child: Text(
-                    'PAST SESSIONS',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text('Your sessions & notes.', style: AppTextStyles.heading(size: 26)),
-            const SizedBox(height: 6),
-            Text(
-              provider.pastSessions.isEmpty
-                  ? 'No sessions on record yet.'
-                  : '${provider.pastSessions.length} ${provider.pastSessions.length == 1 ? 'session' : 'sessions'} on record.',
-              style: AppTextStyles.body(),
-            ),
-            const SizedBox(height: 20),
-            if (provider.pastSessions.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
-                child: Row(
-                  children: [
-                    const Icon(Icons.history, size: 20, color: AppColors.textMuted),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'After each session, its date and any notes your therapist shares will appear here.',
-                        style: AppTextStyles.body(size: 13),
+      appBar: AppBar(backgroundColor: AppColors.background, title: const Text('Past sessions')),
+      body: AsyncView<List<Map<String, dynamic>>>(
+        load: () async => rowsOf(await ApiClient.instance.get('/appointments/sessions/', query: {'page_size': '50'})).where((s) => _labels.containsKey(s['status'])).toList(),
+        builder: (context, sessions, _) => sessions.isEmpty
+            ? const Center(child: MessageView(text: 'No past sessions yet.', icon: Icons.history))
+            : ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  for (final s in sessions)
+                    Card(
+                      color: Colors.white,
+                      child: ListTile(
+                        title: Text(sessionTimeLabel(s['starts_at'] as String)),
+                        subtitle: Text('${(s['psychologist'] as Map<String, dynamic>)['full_name']} · ${s['duration_minutes']} min'),
+                        trailing: Text(_labels[s['status']]!),
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
-            ...provider.pastSessions.map((session) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(11)),
-                          child: const Icon(Icons.terrain, size: 17, color: AppColors.textDark),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(session.therapistName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textDark)),
-                              Text('${session.date} · ${session.durationMinutes} min', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(session.summary, style: const TextStyle(fontSize: 13, color: AppColors.textDark, height: 1.4)),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(
-                          session.hasSharedNotes ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                          size: 14,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          session.hasSharedNotes ? 'Shared with your therapist' : 'Private — not shared',
-                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ),
       ),
     );
   }

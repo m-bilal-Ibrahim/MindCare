@@ -1,214 +1,170 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+
+import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
-import '../../models/account_data.dart';
-import '../../providers/account_provider.dart';
-import '../../providers/therapy_provider.dart';
+import '../../widgets/care/therapist_card.dart';
+import '../../widgets/common/async_view.dart';
 import '../../widgets/common/primary_button.dart';
+import '../messaging/messages_screen.dart';
+import '../profile/personal_details_screen.dart';
 import 'browse_therapists_screen.dart';
-import 'message_therapist_screen.dart';
-import 'reschedule_screen.dart';
+import 'past_sessions_screen.dart';
 import 'schedule_screen.dart';
 
-class TherapistDetailScreen extends StatelessWidget {
-  const TherapistDetailScreen({super.key});
+typedef _Data = ({Map<String, dynamic>? card, Map<String, dynamic>? current, Map<String, dynamic>? pending});
+
+/// One psychologist. Without [psychologistId], the patient's current one.
+class TherapistDetailScreen extends StatefulWidget {
+  const TherapistDetailScreen({super.key, this.psychologistId});
+  final int? psychologistId;
 
   @override
-  Widget build(BuildContext context) {
-    final therapist = context.watch<AccountProvider>().therapistProfile;
-    final hasActiveTherapist = context.watch<TherapyProvider>().selectedTherapist != null;
-    if (therapist == null) return const _NoTherapist();
+  State<TherapistDetailScreen> createState() => _TherapistDetailScreenState();
+}
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
-                ),
-                const Expanded(
-                  child: Text(
-                    'YOUR THERAPIST',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 42,
-                    backgroundColor: AppColors.moodStressed,
-                    child: Text(
-                      therapist.initials,
-                      style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(therapist.name, style: AppTextStyles.heading(size: 22)),
-                  const SizedBox(height: 4),
-                  Text(therapist.credentials, style: AppTextStyles.body(size: 13)),
-                  const SizedBox(height: 4),
-                  Text(therapist.since, style: AppTextStyles.body(size: 12)),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star, size: 16, color: Color(0xFFCB8B57)),
-                      const SizedBox(width: 4),
-                      Text('${therapist.rating}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark, fontSize: 13)),
-                      const SizedBox(width: 12),
-                      Text('${therapist.sessionsWithYou} sessions with you', style: AppTextStyles.body(size: 12)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => MobileFrame(child: MessageTherapistScreen(therapistName: therapist.name))),
-                    ),
-                    icon: const Icon(Icons.chat_bubble_outline, size: 16, color: AppColors.textDark),
-                    label: const Text('Message', style: TextStyle(color: AppColors.textDark)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      if (hasActiveTherapist) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MobileFrame(child: RescheduleScreen())),
-                        );
-                      } else {
-                        // No active booking to reschedule — send them
-                        // to view/confirm a plan first.
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MobileFrame(child: ScheduleScreen())),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.textDark),
-                    label: const Text('Reschedule', style: TextStyle(color: AppColors.textDark)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text('ABOUT', style: AppTextStyles.label()),
-            const SizedBox(height: 10),
-            Text(therapist.bio, style: const TextStyle(fontSize: 14, color: AppColors.textDark, height: 1.5)),
-            const SizedBox(height: 22),
-            Text('SPECIALTIES', style: AppTextStyles.label()),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: therapist.specialties.map((s) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                  child: Text(s, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 22),
-            Text('LANGUAGES', style: AppTextStyles.label()),
-            const SizedBox(height: 10),
-            Text(therapist.languages.join(' · '), style: const TextStyle(fontSize: 14, color: AppColors.textDark)),
-            const SizedBox(height: 28),
-            PrimaryButton(
-              label: 'Book another session',
-              icon: null,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const MobileFrame(child: BrowseTherapistsScreen())),
-              ),
-            ),
-          ],
-        ),
+class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
+  int _version = 0;
+  bool _busy = false;
+
+  Future<_Data> _load() async {
+    final api = ApiClient.instance;
+    final current = (await api.get('/relationships/current/') as Map<String, dynamic>)['relationship'] as Map<String, dynamic>?;
+    final pending = rowsOf(await api.get('/relationships/requests/')).where((r) => r['status'] == 'pending').firstOrNull;
+    final id = widget.psychologistId;
+    final card = id == null
+        ? (current?['psychologist'] as Map<String, dynamic>?)
+        : await api.get('/psychologists/directory/$id/') as Map<String, dynamic>;
+    return (card: card, current: current, pending: pending);
+  }
+
+  Future<void> _do(Future<void> Function() call, String success) async {
+    setState(() => _busy = true);
+    await runAction(context, call, success: success);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _version++;
+      });
+    }
+  }
+
+  Future<void> _request(int id) async {
+    setState(() => _busy = true);
+    try {
+      await ApiClient.instance.post('/relationships/requests/', {'psychologist': id});
+      if (mounted) showMessage(context, "Request sent. You'll get a notification when they answer.");
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final text = e.fieldErrors.isEmpty ? e.message : e.fieldErrors.values.first;
+      // The backend asks for a date of birth before the first request.
+      final needsDetails = e.fieldErrors.containsKey('date_of_birth');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(text),
+        action: needsDetails ? SnackBarAction(label: 'Add it', onPressed: () => _push(const PersonalDetailsScreen())) : null,
+      ));
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _version++;
+      });
+    }
+  }
+
+  Future<void> _end() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('End care?'),
+        content: const Text('Your upcoming sessions will be cancelled and you will no longer be able to message this psychologist.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Keep')),
+          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('End care', style: TextStyle(color: AppColors.sos))),
+        ],
       ),
     );
+    if (sure == true && mounted) await _do(() => ApiClient.instance.post('/relationships/current/end/', {'confirm': true}), 'Care ended.');
   }
-}
-/// Shown when the patient has no psychologist yet.
-class _NoTherapist extends StatelessWidget {
-  const _NoTherapist();
+
+  void _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screen)));
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
-                ),
-                const Expanded(
-                  child: Text(
-                    'YOUR THERAPIST',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 48),
+      appBar: AppBar(backgroundColor: AppColors.background, title: const Text('Your care')),
+      body: AsyncView<_Data>(
+        key: ValueKey(_version),
+        load: _load,
+        builder: (context, data, _) {
+          final card = data.card;
+          if (card == null) {
+            return Center(
+              child: MessageView(
+                text: 'No therapist yet. Once a psychologist accepts your request, their details, messages and sessions will appear here.',
+                icon: Icons.person_search_outlined,
+                actionLabel: 'Find a therapist',
+                onAction: () => _push(const BrowseTherapistsScreen()),
+              ),
+            );
+          }
+          final id = card['id'] as int;
+          final mine = (data.current?['psychologist'] as Map<String, dynamic>?)?['id'] == id;
+          final pendingHere = (data.pending?['psychologist'] as Map<String, dynamic>?)?['id'] == id;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            children: [
+              Center(child: PsychologistAvatar(card: card, radius: 42)),
+              const SizedBox(height: 12),
+              Text(card.fullName, textAlign: TextAlign.center, style: AppTextStyles.heading(size: 22)),
+              if (card['qualifications'] != null) Text('${card['qualifications']}', textAlign: TextAlign.center, style: AppTextStyles.body(size: 13)),
+              if (card.feeLabel != null) Text(card.feeLabel!, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13, weight: FontWeight.w700, color: AppColors.textDark)),
+              const SizedBox(height: 20),
+              if ((card['bio'] as String? ?? '').isNotEmpty) ...[
+                Text('ABOUT', style: AppTextStyles.label()),
+                const SizedBox(height: 8),
+                Text('${card['bio']}', style: const TextStyle(fontSize: 14, color: AppColors.textDark, height: 1.5)),
+                const SizedBox(height: 16),
               ],
-            ),
-            const SizedBox(height: 40),
-            Center(
-              child: Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(color: AppColors.chipUnselected, shape: BoxShape.circle),
-                child: const Icon(Icons.person_search_outlined, size: 36, color: AppColors.primaryDark),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text('No therapist yet', textAlign: TextAlign.center, style: AppTextStyles.heading(size: 26)),
-            const SizedBox(height: 10),
-            Text(
-              'Once a psychologist accepts your request, their details, messages and sessions will appear here.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.body(),
-            ),
-            const SizedBox(height: 28),
-            PrimaryButton(
-              label: 'Find a therapist',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const MobileFrame(child: BrowseTherapistsScreen())),
-              ),
-            ),
-          ],
-        ),
+              if (card.names('specializations').isNotEmpty) ...[
+                Text('SPECIALTIES', style: AppTextStyles.label()),
+                const SizedBox(height: 8),
+                Text(card.names('specializations')),
+                const SizedBox(height: 16),
+              ],
+              if (card.names('languages').isNotEmpty) ...[
+                Text('LANGUAGES', style: AppTextStyles.label()),
+                const SizedBox(height: 8),
+                Text(card.names('languages')),
+                const SizedBox(height: 16),
+              ],
+              const SizedBox(height: 8),
+              if (mine) ...[
+                PrimaryButton(label: 'Book a session', icon: null, onPressed: () => _push(const ScheduleScreen())),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(onPressed: () => _push(const MessagesScreen()), icon: const Icon(Icons.chat_bubble_outline, size: 16), label: const Text('Message')),
+                OutlinedButton.icon(onPressed: () => _push(const PastSessionsScreen()), icon: const Icon(Icons.history, size: 16), label: const Text('Past sessions')),
+                TextButton(onPressed: _busy ? null : _end, child: const Text('End care', style: TextStyle(color: AppColors.sos))),
+              ] else if (pendingHere) ...[
+                const Text('Your request is waiting for an answer.', textAlign: TextAlign.center),
+                TextButton(
+                  onPressed: _busy ? null : () => _do(() => ApiClient.instance.post('/relationships/requests/${data.pending!['id']}/cancel/', const {}), 'Request cancelled.'),
+                  child: const Text('Cancel request', style: TextStyle(color: AppColors.sos)),
+                ),
+              ] else if (data.current != null)
+                const Text('You already have a psychologist. End care with them before requesting another.', textAlign: TextAlign.center)
+              else if (data.pending != null)
+                const Text('You have a request waiting. Cancel it before sending another.', textAlign: TextAlign.center)
+              else if (card['is_accepting_patients'] != true)
+                const Text('Not accepting new patients right now.', textAlign: TextAlign.center)
+              else
+                PrimaryButton(label: 'Send care request', icon: null, loading: _busy, onPressed: () => _request(id)),
+            ],
+          );
+        },
       ),
     );
   }

@@ -1,274 +1,137 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+
+import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
-import '../../providers/therapy_provider.dart';
 import '../../widgets/care/therapist_card.dart';
+import '../../widgets/common/async_view.dart';
 import '../../widgets/common/sos_button.dart';
-import 'plan_trial_screen.dart';
+import 'therapist_detail_screen.dart';
 
-class BrowseTherapistsScreen extends StatelessWidget {
+/// The Care tab: your psychologist or pending request, then the directory.
+class BrowseTherapistsScreen extends StatefulWidget {
   const BrowseTherapistsScreen({super.key});
 
-  void _showFilters(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.background,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetContext) {
-        final therapy = context.read<TherapyProvider>();
-        return SafeArea(
-          child: StatefulBuilder(
-            builder: (sheetContext, setSheetState) {
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 18), decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
-                    ),
-                    Text('Sort & filter', style: AppTextStyles.heading(size: 20)),
-                    const SizedBox(height: 16),
-                    _SheetOption(
-                      icon: Icons.star_outline,
-                      label: 'Highest rated first',
-                      selected: therapy.sortMode == 'rating',
-                      onTap: () {
-                        therapy.setSortMode('rating');
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                    _SheetOption(
-                      icon: Icons.attach_money,
-                      label: 'Price: low to high',
-                      selected: therapy.sortMode == 'price_low',
-                      onTap: () {
-                        therapy.setSortMode('price_low');
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                    _SheetOption(
-                      icon: Icons.eco_outlined,
-                      label: '7-day trial available',
-                      selected: therapy.sortMode == 'trial',
-                      onTap: () {
-                        therapy.setSortMode('trial');
-                        Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                    if (therapy.sortMode != 'default') ...[
-                      const SizedBox(height: 16),
-                      Center(
-                        child: TextButton(
-                          onPressed: () {
-                            therapy.setSortMode('default');
-                            Navigator.of(sheetContext).pop();
-                          },
-                          child: const Text('Clear sort & filter', style: TextStyle(color: AppColors.sos, fontWeight: FontWeight.w600)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-        );
-      },
+  @override
+  State<BrowseTherapistsScreen> createState() => _BrowseTherapistsScreenState();
+}
+
+class _BrowseTherapistsScreenState extends State<BrowseTherapistsScreen> {
+  static const _chips = ['All', 'Anxiety', 'Depression', 'Couples', 'Trauma'];
+  String _chip = _chips.first;
+  String _search = '';
+  int _version = 0;
+
+  Future<({Map<String, dynamic>? current, Map<String, dynamic>? pending, List<Map<String, dynamic>> cards})> _load() async {
+    final api = ApiClient.instance;
+    final current = await api.get('/relationships/current/') as Map<String, dynamic>;
+    final requests = rowsOf(await api.get('/relationships/requests/'));
+    final cards = <Map<String, dynamic>>[];
+    for (var page = 1; page <= 5; page++) {
+      final body = await api.get('/psychologists/directory/', query: {'page': '$page', 'page_size': '50'}) as Map<String, dynamic>;
+      cards.addAll(rowsOf(body));
+      if (body['next'] == null) break;
+    }
+    return (
+      current: current['relationship'] as Map<String, dynamic>?,
+      pending: requests.where((r) => r['status'] == 'pending').firstOrNull,
+      cards: cards,
     );
+  }
+
+  Future<void> _open([int? id]) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: TherapistDetailScreen(psychologistId: id))));
+    if (mounted) setState(() => _version++);
+  }
+
+  bool _matches(Map<String, dynamic> c) {
+    final specialties = c.names('specializations').toLowerCase();
+    if (_chip != 'All' && !specialties.contains(_chip.toLowerCase())) return false;
+    final q = _search.trim().toLowerCase();
+    return q.isEmpty || '${c.fullName} $specialties ${c.names('languages')}'.toLowerCase().contains(q);
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<TherapyProvider>();
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        bottom: false,
         child: Stack(
           children: [
             ListView(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 150),
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('CARE', style: AppTextStyles.label()),
-                          const SizedBox(height: 6),
-                          Text('Find your person.', style: AppTextStyles.heading(size: 28)),
-                        ],
-                      ),
-                    ),
-                    Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _showFilters(context),
-                        child: SizedBox(
-                          width: 42,
-                          height: 42,
-                          child: Icon(
-                            Icons.tune,
-                            color: provider.sortMode != 'default' ? AppColors.progressActive : AppColors.textDark,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (provider.sortMode != 'default') ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(_sortLabel(provider), style: const TextStyle(fontSize: 12, color: AppColors.progressActive, fontWeight: FontWeight.w600)),
-                  ),
-                ],
+                Text('CARE', style: AppTextStyles.label()),
+                const SizedBox(height: 6),
+                Text('Find your person.', style: AppTextStyles.heading(size: 28)),
                 const SizedBox(height: 18),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
                   child: TextField(
-                    onChanged: (value) => context.read<TherapyProvider>().setSearchQuery(value),
+                    onChanged: (v) => setState(() => _search = v),
                     decoration: const InputDecoration(
                       icon: Icon(Icons.search, color: AppColors.textMuted),
                       border: InputBorder.none,
-                      hintText: 'Search by specialty, language...',
+                      hintText: 'Search by name, specialty, language...',
                       contentPadding: EdgeInsets.symmetric(vertical: 16),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: TherapyProvider.filterChips.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final chip = TherapyProvider.filterChips[index];
-                      final selected = provider.selectedFilter == chip;
-                      return GestureDetector(
-                        onTap: () => context.read<TherapyProvider>().setFilter(chip),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: selected ? AppColors.chipSelected : AppColors.chipUnselected,
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: Text(
-                            chip,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: selected ? Colors.white : AppColors.chipTextUnselected,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final chip in _chips)
+                      ChoiceChip(
+                        label: Text(chip),
+                        selected: _chip == chip,
+                        showCheckmark: false,
+                        selectedColor: AppColors.chipSelected,
+                        backgroundColor: AppColors.chipUnselected,
+                        labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _chip == chip ? Colors.white : AppColors.chipTextUnselected),
+                        onSelected: (_) => setState(() => _chip = chip),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 18),
-                if (provider.therapists.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
-                    decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(22)),
-                    child: Column(
+                AsyncView(
+                  key: ValueKey(_version),
+                  load: _load,
+                  builder: (context, data, reload) {
+                    final mine = (data.current ?? data.pending)?['psychologist'] as Map<String, dynamic>?;
+                    final shown = data.cards.where(_matches).toList();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(Icons.person_search_outlined, size: 32, color: AppColors.textMuted),
-                        const SizedBox(height: 12),
-                        Text('No psychologists listed yet', style: AppTextStyles.heading(size: 20)),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Verified psychologists will appear here as they join MindCare.',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.body(size: 13),
-                        ),
+                        if (mine != null)
+                          Card(
+                            color: const Color(0xFFDCEAE2),
+                            margin: const EdgeInsets.only(bottom: 16),
+                            child: ListTile(
+                              leading: PsychologistAvatar(card: mine, radius: 20),
+                              title: Text(mine.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text(data.current != null ? 'Your psychologist' : 'Request sent. Waiting for an answer.'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _open(data.current != null ? null : mine['id'] as int),
+                            ),
+                          ),
+                        if (data.cards.isEmpty)
+                          const MessageView(text: 'No psychologists listed yet', icon: Icons.person_search_outlined)
+                        else if (shown.isEmpty)
+                          const MessageView(text: 'No therapists match this filter.', icon: Icons.search_off)
+                        else
+                          for (final c in shown) TherapistCard(card: c, onView: () => _open(c['id'] as int)),
                       ],
-                    ),
-                  )
-                else if (provider.filteredTherapists.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.search_off, size: 32, color: AppColors.textMuted),
-                        const SizedBox(height: 12),
-                        Text('No therapists match this filter.', style: AppTextStyles.body()),
-                      ],
-                    ),
-                  )
-                else
-                  ...provider.filteredTherapists.map(
-                    (therapist) => TherapistCard(
-                      therapist: therapist,
-                      onViewPlan: () {
-                        context.read<TherapyProvider>().selectTherapist(therapist);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MobileFrame(child: PlanTrialScreen())),
-                        );
-                      },
-                    ),
-                  ),
+                    );
+                  },
+                ),
               ],
             ),
             const Positioned(right: 0, bottom: 90, child: SosButton()),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _sortLabel(TherapyProvider provider) {
-    switch (provider.sortMode) {
-      case 'rating':
-        return 'Sorted by rating';
-      case 'price_low':
-        return 'Sorted by price';
-      case 'trial':
-        return 'Trial available only';
-      default:
-        return '';
-    }
-  }
-}
-
-class _SheetOption extends StatelessWidget {
-  const _SheetOption({required this.icon, required this.label, required this.onTap, this.selected = false});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 19, color: selected ? AppColors.progressActive : AppColors.textDark),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 14, color: selected ? AppColors.progressActive : AppColors.textDark, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
-              ),
-            ),
-            if (selected) const Icon(Icons.check, size: 18, color: AppColors.progressActive),
           ],
         ),
       ),
