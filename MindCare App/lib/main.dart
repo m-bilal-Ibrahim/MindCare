@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'providers/onboarding_provider.dart';
 import 'providers/checkin_provider.dart';
 import 'providers/therapy_provider.dart';
+import 'providers/account_provider.dart';
 import 'providers/program_provider.dart';
 import 'providers/community_provider.dart';
 import 'providers/notifications_provider.dart';
@@ -62,6 +63,7 @@ class MindCareApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => OnboardingProvider()),
         ChangeNotifierProvider(create: (_) => CheckinProvider()),
         ChangeNotifierProvider(create: (_) => TherapyProvider()),
+        ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => ProgramProvider()),
         ChangeNotifierProvider(create: (_) => CommunityProvider()),
         ChangeNotifierProvider(create: (_) => NotificationsProvider()),

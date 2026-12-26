@@ -81,9 +81,12 @@ class _JournalBody extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('YOUR ENTRIES', style: AppTextStyles.label()),
-                      Text(
-                        '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
-                        style: AppTextStyles.body(size: 12),
+                      Flexible(
+                        child: Text(
+                          '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'} · sharing not available yet',
+                          textAlign: TextAlign.end,
+                          style: AppTextStyles.body(size: 12),
+                        ),
                       ),
                     ],
                   ),
@@ -196,6 +199,14 @@ class _EntryTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Grey until entries can carry a mood.
+            Container(
+              width: 12,
+              height: 12,
+              margin: const EdgeInsets.only(top: 4),
+              decoration: const BoxDecoration(color: AppColors.border, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

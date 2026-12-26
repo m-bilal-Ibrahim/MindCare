@@ -21,7 +21,7 @@ class ProfileHeader extends StatelessWidget {
     required this.levelBadge,
     required this.streak,
     required this.sessions,
-    required this.points,
+    this.exercises,
   });
 
   final String name;
@@ -32,7 +32,9 @@ class ProfileHeader extends StatelessWidget {
   final String levelBadge;
   final int streak;
   final int sessions;
-  final int points;
+
+  /// Null while the backend has no exercise count.
+  final int? exercises;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +90,7 @@ class ProfileHeader extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _StatPill(icon: Icons.self_improvement, color: AppColors.progressActive, value: points, label: 'points'),
+              child: _StatPill(icon: Icons.self_improvement, color: AppColors.progressActive, value: exercises, label: 'exercises'),
             ),
           ],
         ),
@@ -101,7 +103,7 @@ class _StatPill extends StatelessWidget {
   const _StatPill({required this.icon, required this.color, required this.value, required this.label, this.format});
   final IconData icon;
   final Color color;
-  final int value;
+  final int? value;
   final String label;
   final String Function(int)? format;
 
@@ -123,11 +125,13 @@ class _StatPill extends StatelessWidget {
             const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: CountUp(
-                value: value,
-                format: format,
-                style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700),
-              ),
+              child: value == null
+                  ? Text('—', style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700))
+                  : CountUp(
+                      value: value!,
+                      format: format,
+                      style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700),
+                    ),
             ),
             const SizedBox(height: 2),
             Text(label, style: AppTextStyles.body(size: 12)),

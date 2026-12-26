@@ -11,7 +11,18 @@ the App: the feature is hidden, says it isn't available, or shows an empty state
 | Peer talk | none | Listener requests. The screen says it isn't available. |
 | Outings, Premium, wearables | none | Endpoints, or remove the screens. |
 | My sessions (reschedule) | no patient reschedule route | The patient cancels and books again. |
-| Privacy and data | none | Data export and account deletion for patients. |
+| Privacy and data | none | Sharing switches, data export and account deletion for patients. |
+| Join call | none | In-call chat, captions and issue reports. The App only opens the video link. |
+| Therapist list and profile | none | Ratings, reviews, free trial, monthly and yearly plans. |
+| Cancel session | `/appointments/sessions/{id}/cancel/` | No field for a note to the psychologist. |
+| Past sessions | none | Session notes shared with the patient. |
+| Past programs | none | Earlier care plans and programs. |
+| Audio player, bookmarks | none | Audio tracks and saved tracks. |
+| Notify your circle | none | Notifying chosen contacts without raising SOS. |
+| Journal | `/journals/entries/` | A mood on an entry, and sharing an entry with the psychologist. |
+| Notifications | `/notifications/preferences/` | Settings for Aida check-ins, streaks, circles and product updates. |
+| Rewards, profile | `/rewards/me/` | A count of completed exercises. |
+| Nearby hospitals | `/emergency/resources/` | Distance and opening hours. |
 
 ## Needs setup before the demo (production data or settings)
 

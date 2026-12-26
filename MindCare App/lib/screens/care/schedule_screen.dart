@@ -2,29 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../core/utils/date_labels.dart';
 import '../../main.dart';
+import '../../models/therapy_data.dart';
 import '../../providers/therapy_provider.dart';
+import '../../widgets/care/day_chip.dart';
+import '../../widgets/care/slot_tile.dart';
+import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 import '../payments/manual_payment_screen.dart';
 import 'browse_therapists_screen.dart';
+import 'cancel_session_screen.dart';
+import 'in_session_screen.dart';
 import 'past_sessions_screen.dart';
+import 'reschedule_screen.dart';
+import 'your_program_screen.dart';
 
-typedef _Data = ({Map<String, dynamic>? slots, List<Map<String, dynamic>> upcoming});
-
-/// "Fri 2 Jan · 5:00 PM" in the phone's timezone.
-String sessionTimeLabel(String iso) {
-  final t = DateTime.parse(iso).toLocal();
-  return '${DateLabels.weekdayShort(t)} ${t.day}/${t.month} · ${DateLabels.time(t)}';
-}
-
-/// My upcoming sessions and the psychologist's free slots (/appointments/).
+/// Upcoming sessions and the psychologist's free slots (/appointments/).
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
 
@@ -34,170 +33,401 @@ class ScheduleScreen extends StatefulWidget {
 
 class _ScheduleScreenState extends State<ScheduleScreen> {
   int _version = 0;
-  String? _slot;
   bool _busy = false;
 
-  Future<_Data> _load() async {
-    final api = ApiClient.instance;
-    final sessions = rowsOf(await api.get('/appointments/sessions/'));
-    final upcoming = sessions.where((s) => const {'requested', 'proposed', 'confirmed'}.contains(s['status'])).toList()
-      ..sort((a, b) => (a['starts_at'] as String).compareTo(b['starts_at'] as String));
-    final current = (await api.get('/relationships/current/') as Map<String, dynamic>)['relationship'];
-    final slots = current == null ? null : await api.get('/appointments/slots/') as Map<String, dynamic>;
-    return (slots: slots, upcoming: upcoming);
+  /// Opens [screen] and reloads on the way back.
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screen)));
+    if (mounted) setState(() => _version++);
   }
 
   Future<void> _do(Future<void> Function() call, String success) async {
     setState(() => _busy = true);
-    await runAction(context, call, success: success);
+    final ok = await runAction(context, call, success: success);
     if (!mounted) return;
-    context.read<TherapyProvider>().load();
-    // Reload either way: a slot may just have been taken.
     setState(() {
       _busy = false;
-      _slot = null;
-      _version++;
+      // A slot may just have been taken: reload after a failure too.
+      if (!ok) _version++;
     });
   }
 
-  Future<void> _cancel(Map<String, dynamic> s) async {
-    final free = DateTime.tryParse(s['free_cancellation_until'] as String? ?? '');
-    final late = free != null && DateTime.now().isAfter(free);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Cancel this session?'),
-        content: Text(late ? 'It is close to the start, so this will count as a late cancellation.' : 'The time is released for someone else.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Keep it')),
-          TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Cancel session', style: TextStyle(color: AppColors.sos))),
-        ],
-      ),
-    );
-    if (sure == true && mounted) await _do(() => ApiClient.instance.post('/appointments/sessions/${s['id']}/cancel/', const {}), 'Session cancelled.');
-  }
-
-  Future<void> _pay(Map<String, dynamic> s) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: ManualPaymentScreen(sessionId: s['id'] as int, startsAt: DateTime.parse(s['starts_at'] as String).toLocal()))));
-    if (mounted) setState(() => _version++);
-  }
-
-  Future<void> _join(String link) async {
+  Future<void> _join(String? link) async {
+    if (link == null) return showMessage(context, 'The video link appears here once your psychologist adds it.');
     if (!await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication) && mounted) showMessage(context, "Couldn't open the video link: $link");
-  }
-
-  void _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screen)));
-
-  Widget _session(Map<String, dynamic> s) {
-    final status = s['status'] as String;
-    final payment = s['payment_status'] as String?;
-    final label = {'requested': 'Waiting for confirmation', 'proposed': 'New time proposed', 'confirmed': 'Confirmed'}[status] ?? status;
-    return Card(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(sessionTimeLabel(s['starts_at'] as String), style: AppTextStyles.heading(size: 18)),
-            Text('${(s['psychologist'] as Map<String, dynamic>)['full_name']} · ${s['duration_minutes']} min · PKR ${s['fee_pkr']}', style: AppTextStyles.body(size: 13)),
-            const SizedBox(height: 4),
-            Text(
-              '$label${payment == 'unpaid' ? ' · Not paid' : payment == 'awaiting_confirmation' ? ' · Payment being checked' : payment == 'paid' ? ' · Paid' : ''}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (s['video_link'] != null) TextButton(onPressed: () => _join(s['video_link'] as String), child: const Text('Join video call')),
-                if (status == 'proposed') TextButton(onPressed: _busy ? null : () => _do(() => ApiClient.instance.post('/appointments/sessions/${s['id']}/accept/', const {}), 'New time accepted.'), child: const Text('Accept new time')),
-                if (payment == 'unpaid' || payment == 'awaiting_confirmation') TextButton(onPressed: () => _pay(s), child: Text(payment == 'unpaid' ? 'Pay' : 'Payment status')),
-                TextButton(onPressed: _busy ? null : () => _cancel(s), child: const Text('Cancel', style: TextStyle(color: AppColors.sos))),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _booking(Map<String, dynamic>? data) {
-    if (data == null) {
-      return [MessageView(text: 'You need an accepted psychologist before booking a session.', icon: Icons.person_search_outlined, actionLabel: 'Find a therapist', onAction: () => _push(const BrowseTherapistsScreen()))];
-    }
-    if (data['bookable'] != true) return const [MessageView(text: "Your psychologist hasn't opened bookings yet.", icon: Icons.event_busy_outlined)];
-    final slots = (data['slots'] as List? ?? const []).cast<String>();
-    final full = (data['upcoming_sessions'] as int? ?? 0) >= (data['max_upcoming_sessions'] as int? ?? 2);
-    if (full) return const [MessageView(text: 'You have the maximum number of upcoming sessions. Cancel one to book a different time.')];
-    if (slots.isEmpty) return const [MessageView(text: 'No free times in the next 30 days.', icon: Icons.event_busy_outlined)];
-    final byDay = <String, List<String>>{};
-    for (final s in slots) {
-      final t = DateTime.parse(s).toLocal();
-      byDay.putIfAbsent('${DateLabels.weekdayShort(t)} ${t.day}/${t.month}', () => []).add(s);
-    }
-    return [
-      Text('PKR ${data['fee_pkr']} for ${data['session_minutes']} minutes', style: AppTextStyles.body(size: 13)),
-      for (final day in byDay.entries) ...[
-        const SizedBox(height: 14),
-        Text(day.key.toUpperCase(), style: AppTextStyles.label()),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final s in day.value)
-              ChoiceChip(label: Text(DateLabels.time(DateTime.parse(s).toLocal())), selected: _slot == s, onSelected: (_) => setState(() => _slot = s)),
-          ],
-        ),
-      ],
-      const SizedBox(height: 18),
-      PrimaryButton(
-        label: _slot == null ? 'Pick a time' : 'Request ${sessionTimeLabel(_slot!)}',
-        icon: null,
-        loading: _busy,
-        onPressed: _slot == null ? null : () => _do(() => ApiClient.instance.post('/appointments/sessions/', {'starts_at': _slot}), "Requested. You'll be notified when it's confirmed."),
-      ),
-    ];
   }
 
   @override
   Widget build(BuildContext context) {
+    return AsyncView<void>(
+      key: ValueKey(_version),
+      load: () => context.read<TherapyProvider>().loadSchedule(),
+      builder: (context, _, __) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final provider = context.watch<TherapyProvider>();
+    final therapist = provider.current;
+    final open = provider.openSessions;
+    final next = provider.nextConfirmed;
+    final slot = provider.selectedSlot;
+    final info = provider.slotInfo;
+    final weekDays = TherapyProvider.weekDays;
+    final selectedDay = weekDays[provider.selectedDayIndex];
+
+    final bookable = info?['bookable'] == true;
+    final full = (info?['upcoming_sessions'] as int? ?? 0) >= (info?['max_upcoming_sessions'] as int? ?? 2);
+    final slots = provider.availabilityForSelectedDay;
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        title: const Text('My sessions'),
-        actions: [TextButton(onPressed: () => _push(const PastSessionsScreen()), child: const Text('Past'))],
-      ),
-      body: Stack(
-        children: [
-          ListView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
-            children: [
-              AsyncView<_Data>(
-                key: ValueKey(_version),
-                load: _load,
-                builder: (context, data, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            ListView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 150),
+              children: [
+                Row(
                   children: [
-                    Text('UPCOMING', style: AppTextStyles.label()),
-                    const SizedBox(height: 8),
-                    if (data.upcoming.isEmpty) const MessageView(text: 'No upcoming sessions.', icon: Icons.event_outlined),
-                    for (final s in data.upcoming) _session(s),
-                    if (data.upcoming.isNotEmpty) Text('To move a session, cancel it and request a new time.', style: AppTextStyles.body(size: 12)),
-                    const SizedBox(height: 20),
-                    Text('BOOK A SESSION', style: AppTextStyles.label()),
-                    const SizedBox(height: 8),
-                    ..._booking(data.slots),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'SCHEDULE',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _push(const YourProgramScreen()),
+                      icon: const Icon(Icons.more_horiz, color: AppColors.textDark),
+                    ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                if (therapist == null)
+                  MessageView(
+                    text: provider.pendingCare == null
+                        ? 'You need an accepted psychologist before booking a session.'
+                        : 'Your care request is waiting for an answer. Booking opens once it is accepted.',
+                    icon: Icons.person_search_outlined,
+                    actionLabel: 'Find a therapist',
+                    onAction: () => _push(const BrowseTherapistsScreen()),
+                  )
+                else
+                  Row(
+                    children: [
+                      TherapistAvatar(therapist: therapist, radius: 24),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("${therapist.name.replaceFirst('Dr. ', '')}'s week", style: AppTextStyles.heading(size: 22)),
+                            const SizedBox(height: 2),
+                            Text(
+                              bookable ? 'PKR ${info!['fee_pkr']} for ${info['session_minutes']} minutes' : 'Pick a time that works for you.',
+                              style: AppTextStyles.body(size: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(onPressed: () => _push(const PastSessionsScreen()), child: const Text('Past sessions', style: TextStyle(color: AppColors.textDark))),
+                ),
+                if (next == null)
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.event_available_outlined, color: AppColors.textMuted),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('No confirmed session', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                              const SizedBox(height: 2),
+                              Text('Request a time below. It shows here once it is confirmed.', style: AppTextStyles.body(size: 12)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  _nextCard(next),
+                for (final s in open.where((s) => s != next)) _requestCard(s),
+                if (therapist != null) ...[
+                  const SizedBox(height: 22),
+                  Text('REQUEST A TIME · ${DateLabels.monthShort(selectedDay.day).toUpperCase()}', style: AppTextStyles.label()),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 74,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: weekDays.length,
+                      itemBuilder: (context, index) => DayChip(
+                        label: weekDays[index].label,
+                        date: weekDays[index].date,
+                        selected: index == provider.selectedDayIndex,
+                        onTap: () => context.read<TherapyProvider>().selectDay(index),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('AVAILABILITY', style: AppTextStyles.label()),
+                      const Row(
+                        children: [
+                          _LegendDot(color: AppColors.progressActive, label: 'free'),
+                          SizedBox(width: 10),
+                          _LegendDot(color: AppColors.textMuted, label: 'booked'),
+                          SizedBox(width: 10),
+                          _LegendDot(color: AppColors.border, label: 'off', outline: true),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (!bookable || full || slots.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
+                      child: Text(
+                        !bookable
+                            ? "Your psychologist hasn't opened bookings yet."
+                            : full
+                                ? 'You have the maximum number of upcoming sessions. Cancel one to book a different time.'
+                                : "No open times for this day.",
+                        style: AppTextStyles.body(size: 13),
+                      ),
+                    )
+                  else
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 2.6,
+                      children: [
+                        for (final ScheduleSlot s in slots)
+                          SlotTile(slot: s, selected: slot?.iso == s.iso, onTap: () => context.read<TherapyProvider>().selectSlot(s)),
+                      ],
+                    ),
+                ],
+              ],
+            ),
+            if (slot == null)
+              const Positioned(right: 16, bottom: 24, child: SosButton())
+            else
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
+                  decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Requesting · ${selectedDay.label}, ${DateLabels.monthShort(selectedDay.day)} ${selectedDay.date} · ${slot.time}',
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark, fontSize: 13),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 140,
+                        child: PrimaryButton(
+                          label: 'Send request',
+                          icon: null,
+                          loading: _busy,
+                          onPressed: () => _do(provider.requestSession, "Requested. You'll be notified when it's confirmed."),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const SosButton(),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _payLabel(String? payment) => switch (payment) {
+        'unpaid' => ' · Not paid',
+        'awaiting_confirmation' => ' · Payment being checked',
+        'paid' => ' · Paid',
+        _ => '',
+      };
+
+  List<Widget> _payButton(Map<String, dynamic> s) {
+    final payment = s['payment_status'] as String?;
+    if (payment != 'unpaid' && payment != 'awaiting_confirmation') return const [];
+    return [
+      TextButton(
+        onPressed: () => _push(ManualPaymentScreen(sessionId: s['id'] as int, startsAt: DateTime.parse(s['starts_at'] as String).toLocal())),
+        child: Text(payment == 'unpaid' ? 'Pay' : 'Payment status'),
+      ),
+    ];
+  }
+
+  Widget _nextCard(Map<String, dynamic> s) {
+    ButtonStyle white() => OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: BorderSide.none,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+        );
+    final name = (s['psychologist'] as Map<String, dynamic>)['full_name'];
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('NEXT CONFIRMED', style: AppTextStyles.label()),
+                    const SizedBox(height: 6),
+                    Text(sessionTimeLabel(s['starts_at'] as String), style: AppTextStyles.heading(size: 22)),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _push(InSessionScreen(session: s)),
+                icon: const Icon(Icons.videocam_outlined, size: 16, color: Colors.white),
+                label: const Text('Join Meet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.progressActive,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 ),
               ),
             ],
           ),
-          const Positioned(right: 16, bottom: 24, child: SosButton()),
+          const SizedBox(height: 4),
+          Text('Online · $name${_payLabel(s['payment_status'] as String?)}', style: AppTextStyles.body(size: 12)),
+          Wrap(
+            children: [
+              if (s['video_link'] != null) TextButton(onPressed: () => _join(s['video_link'] as String), child: const Text('Open video link')),
+              ..._payButton(s),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _push(const RescheduleScreen()),
+                  style: white(),
+                  child: const Text('Reschedule', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600, fontSize: 13)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _push(CancelSessionScreen(session: s)),
+                  style: white(),
+                  child: const Text('Cancel · with note', style: TextStyle(color: AppColors.sos, fontWeight: FontWeight.w600, fontSize: 13)),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _requestCard(Map<String, dynamic> s) {
+    final status = s['status'] as String;
+    final label = switch (status) { 'requested' => 'awaiting confirmation', 'proposed' => 'new time proposed', _ => 'confirmed' };
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: const Color(0xFFF0DEB9), borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.schedule, size: 17, color: AppColors.textDark),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${sessionTimeLabel(s['starts_at'] as String)} · $label', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                const SizedBox(height: 4),
+                Text('${s['duration_minutes']} min · PKR ${s['fee_pkr']}${_payLabel(s['payment_status'] as String?)}', style: AppTextStyles.body(size: 12)),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    if (status == 'proposed')
+                      TextButton(
+                        onPressed: _busy ? null : () => _do(() => context.read<TherapyProvider>().acceptSession(s['id'] as int), 'New time accepted.'),
+                        child: const Text('Accept new time'),
+                      ),
+                    if (status == 'confirmed') TextButton(onPressed: () => _push(InSessionScreen(session: s)), child: const Text('Join Meet')),
+                    ..._payButton(s),
+                    TextButton(onPressed: () => _push(CancelSessionScreen(session: s)), child: const Text('Cancel', style: TextStyle(color: AppColors.sos))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label, this.outline = false});
+  final Color color;
+  final String label;
+  final bool outline;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: outline ? Colors.transparent : color,
+            shape: BoxShape.circle,
+            border: outline ? Border.all(color: color) : null,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+      ],
     );
   }
 }

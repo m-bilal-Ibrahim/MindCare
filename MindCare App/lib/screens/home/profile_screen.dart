@@ -7,6 +7,7 @@ import '../../main.dart';
 import '../../core/services/api_client.dart';
 import '../../models/profile_data.dart' show Gender;
 import '../../providers/therapy_provider.dart';
+import '../../providers/account_provider.dart';
 import '../../models/account_data.dart';
 import '../../providers/aida_chat_provider.dart';
 import '../../providers/journal_provider.dart';
@@ -28,6 +29,7 @@ import '../profile/mental_health_history_screen.dart';
 import '../profile/personal_details_screen.dart';
 import '../profile/profile_privacy_screen.dart';
 import '../care/aida_personality_screen.dart';
+import '../care/past_sessions_screen.dart';
 import '../care/schedule_screen.dart';
 import '../care/your_program_screen.dart';
 import '../messaging/messages_screen.dart';
@@ -70,6 +72,7 @@ class ProfileScreen extends StatelessWidget {
       context.read<CheckinProvider>().reset();
       context.read<JournalProvider>().reset();
       context.read<TherapyProvider>().reset();
+      context.read<AccountProvider>().reset();
       context.read<AidaChatProvider>().reset();
       context.read<CarePlanProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
@@ -107,6 +110,7 @@ class ProfileScreen extends StatelessWidget {
       ),
       ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone)),
       const ProfileListItem(icon: Icons.bookmark_border, title: 'My sessions', subtitle: 'Upcoming, past and payment'),
+      const ProfileListItem(icon: Icons.history, title: 'Past sessions & notes'),
       const ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'With your psychologist'),
       const ProfileListItem(icon: Icons.event_note_outlined, title: 'My care plan', subtitle: 'Tasks from your psychologist'),
       const ProfileListItem(icon: Icons.menu_book_outlined, title: 'My journal', subtitle: 'Private to you'),
@@ -197,6 +201,7 @@ class ProfileScreen extends StatelessWidget {
                       const TherapistDetailScreen(),
                       const AidaPersonalityScreen(),
                       const ScheduleScreen(),
+                      const PastSessionsScreen(),
                       const MessagesScreen(),
                       const YourProgramScreen(),
                       const JournalScreen(),
@@ -323,9 +328,8 @@ class _HeaderState extends State<_Header> {
         gender: widget.gender,
         photoUrl: widget.photoUrl,
         onPhotoTap: widget.onPhotoTap,
-        levelBadge: 'Level ${_rewards['level'] ?? 1}',
+        levelBadge: 'Level ${_rewards['level'] ?? 1} · ${_rewards['xp'] ?? 0} points',
         streak: _rewards['current_streak'] as int? ?? 0,
         sessions: _sessions,
-        points: _rewards['xp'] as int? ?? 0,
       );
 }

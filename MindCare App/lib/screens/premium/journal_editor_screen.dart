@@ -3,10 +3,43 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
+import '../../providers/checkin_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
+
+/// A mood swatch. Entries can't carry a mood yet, so it isn't selectable.
+class _MoodDot extends StatelessWidget {
+  const _MoodDot({required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: 0.45,
+      child: Column(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color.lerp(color, Colors.white, 0.4)!, color],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textDark)),
+        ],
+      ),
+    );
+  }
+}
 
 class JournalEditorScreen extends StatefulWidget {
   const JournalEditorScreen({super.key});
@@ -87,6 +120,18 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
+                Text('HOW ARE YOU FEELING?', style: AppTextStyles.label()),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final mood in CheckinProvider.dailyMoods)
+                      _MoodDot(label: mood.label, color: mood.color),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('Adding a mood to an entry is not available yet.', style: AppTextStyles.body(size: 12)),
+                const SizedBox(height: 22),
                 Container(
                   padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
@@ -118,6 +163,18 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Material(
+                  color: AppColors.cardBackground,
+                  borderRadius: BorderRadius.all(Radius.circular(18)),
+                  child: SwitchListTile(
+                    secondary: Icon(Icons.visibility_outlined, size: 18, color: AppColors.textDark),
+                    title: Text('Share with my therapist', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                    subtitle: Text('Not available yet. Only you can read it.'),
+                    value: false,
+                    onChanged: null,
                   ),
                 ),
               ],

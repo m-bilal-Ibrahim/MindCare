@@ -70,7 +70,17 @@ class JournalEntryScreen extends StatelessWidget {
               child: SelectableText(entry.body, style: AppTextStyles.body(size: 15, color: AppColors.textDark).copyWith(height: 1.6)),
             ),
             const SizedBox(height: 14),
-            Text('Private to you.', style: AppTextStyles.body(size: 12)),
+            const Material(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.all(Radius.circular(18)),
+              child: SwitchListTile(
+                secondary: Icon(Icons.lock_outline, size: 18, color: AppColors.textDark),
+                title: Text('Private to you', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                subtitle: Text('Sharing with your therapist is not available yet.'),
+                value: false,
+                onChanged: null,
+              ),
+            ),
           ],
         ),
       ),

@@ -1,82 +1,129 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../models/therapy_data.dart';
 import '../motion/motion.dart';
 
-/// Small helpers over a directory card (GET /psychologists/directory/).
-extension PsychologistCard on Map<String, dynamic> {
-  String get fullName => this['full_name'] as String? ?? '';
-
-  String get initials {
-    final parts = fullName.replaceFirst('Dr. ', '').trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-    return parts.take(2).map((p) => p[0].toUpperCase()).join();
-  }
-
-  String names(String key) => (this[key] as List? ?? const []).whereType<Map<String, dynamic>>().map((e) => e['name']).join(', ');
-
-  String? get feeLabel => this['session_fee_pkr'] == null ? null : 'PKR ${this['session_fee_pkr']} / ${this['session_minutes']} min';
-}
-
-class PsychologistAvatar extends StatelessWidget {
-  const PsychologistAvatar({super.key, required this.card, this.radius = 26});
-  final Map<String, dynamic> card;
+/// The psychologist's photo, or their initials.
+class TherapistAvatar extends StatelessWidget {
+  const TherapistAvatar({super.key, required this.therapist, this.radius = 26});
+  final Therapist therapist;
   final double radius;
 
   @override
   Widget build(BuildContext context) {
-    final url = card['photo_url'] as String?;
+    final photo = therapist.photoUrl;
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.progressActive,
-      foregroundImage: url == null ? null : NetworkImage(url),
-      child: Text(card.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      backgroundColor: therapist.avatarColor,
+      backgroundImage: photo == null ? null : NetworkImage(photo),
+      child: photo == null ? Text(therapist.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)) : null,
     );
   }
 }
 
 class TherapistCard extends StatelessWidget {
-  const TherapistCard({super.key, required this.card, required this.onView});
-  final Map<String, dynamic> card;
-  final VoidCallback onView;
+  const TherapistCard({super.key, required this.therapist, required this.onViewPlan});
+  final Therapist therapist;
+  final VoidCallback onViewPlan;
 
   @override
   Widget build(BuildContext context) {
-    final open = card['is_accepting_patients'] == true;
-    final years = card['years_of_experience'];
+    final details = [
+      if (therapist.yearsExperience != null) '${therapist.yearsExperience} yrs',
+      if (therapist.languages.isNotEmpty) therapist.languages,
+    ].join('  ·  ');
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: PressScale(
-        onTap: onView,
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PsychologistAvatar(card: card),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(card.fullName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textDark)),
-                    const SizedBox(height: 2),
-                    Text(card.names('specializations'), style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
-                    const SizedBox(height: 4),
-                    Text([if (years != null) '$years yrs', card.names('languages')].join('  ·  '), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                    if (card.feeLabel != null) ...[
-                      const SizedBox(height: 4),
-                      Text(card.feeLabel!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textDark)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TherapistAvatar(therapist: therapist),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(therapist.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textDark)),
+                        const SizedBox(height: 2),
+                        Text(therapist.specialty, style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                        const SizedBox(height: 4),
+                        Text(details, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                        const SizedBox(height: 2),
+                        const Row(
+                          children: [
+                            Icon(Icons.star_border, size: 13, color: AppColors.textMuted),
+                            SizedBox(width: 3),
+                            Text('Ratings not available yet', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(therapist.feeText, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                      const Text('/ session', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
                     ],
-                    const SizedBox(height: 8),
-                    Text(open ? 'Accepting new patients' : 'Not accepting right now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: open ? AppColors.progressActive : AppColors.sos)),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const Icon(Icons.chevron_right, color: AppColors.textMuted),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _Tag(
+                    label: therapist.accepting ? 'Open' : 'Not taking patients',
+                    bg: therapist.accepting ? const Color(0xFFDCEAE2) : const Color(0xFFF0DBD3),
+                    dotColor: therapist.accepting ? AppColors.progressActive : AppColors.sos,
+                  ),
+                  const Spacer(),
+                  ElevatedButton(
+                    onPressed: onViewPlan,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.progressActive,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    ),
+                    child: const Text('View plan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.label, required this.bg, required this.dotColor});
+  final String label;
+  final Color bg;
+  final Color dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+        ],
       ),
     );
   }
