@@ -2,11 +2,10 @@
 // MindCare — Therapist Console Layout (sidebar + topbar shell)
 // ============================================================
 
-import React, { useState, type ReactNode } from 'react';
-import { Bell, Search } from 'lucide-react';
+import React, { type ReactNode } from 'react';
+import NotificationBell from './NotificationBell';
 import TherapistSidebar from './TherapistSidebar';
 import { SignedInChip } from '../console/SessionStatus';
-import { sanitizeText, MAX_LENGTHS } from '../../utils/validation';
 
 interface TherapistLayoutProps {
   breadcrumb: string[];
@@ -15,23 +14,6 @@ interface TherapistLayoutProps {
 }
 
 const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAction, children }) => {
-  const [search, setSearch] = useState('');
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // UX-only cap; a real search endpoint must independently validate/sanitize
-    // and must scope results to this therapist's own patients server-side.
-    setSearch(e.target.value.slice(0, MAX_LENGTHS.shortText));
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = sanitizeText(search);
-    if (!query) return;
-    // TODO: wire to real search endpoint (patients, sessions, notes)
-    // eslint-disable-next-line no-console
-    console.info('[MindCare] Console search submitted:', query);
-  };
-
   return (
     <div className="mc-console min-h-screen bg-[#F5F0E8] flex flex-col lg:flex-row">
       <TherapistSidebar />
@@ -49,33 +31,8 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
             ))}
           </nav>
 
-          <form onSubmit={handleSearchSubmit} role="search" className="flex-1 min-w-[11rem] max-w-md xl:ml-4">
-            <label htmlFor="console-search" className="sr-only">
-              Search patients, sessions, notes
-            </label>
-            <div className="relative">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-              <input
-                id="console-search"
-                type="search"
-                value={search}
-                onChange={handleSearchChange}
-                maxLength={MAX_LENGTHS.shortText}
-                placeholder="Search patients, sessions, notes…"
-                className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-gray-900"
-              />
-            </div>
-          </form>
-
-          <button
-            type="button"
-            className="w-10 h-10 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-600 hover:border-gray-400 shrink-0"
-            aria-label="Notifications"
-          >
-            <Bell size={16} />
-          </button>
-
           <div className="ml-auto flex flex-wrap items-center gap-3">
+            <NotificationBell />
             <SignedInChip />
             {headerAction}
           </div>
