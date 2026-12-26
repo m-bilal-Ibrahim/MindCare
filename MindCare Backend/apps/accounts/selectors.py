@@ -6,9 +6,10 @@ belongs here, not just in permission classes.
 """
 
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.db.models import Count, Q
-from django.db.models.functions import TruncWeek
+from django.db.models.functions import TruncDate, TruncWeek
 from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -34,6 +35,10 @@ ADMIN_STATUS_FILTERS = {
     "deactivated": Q(is_active=False),
 }
 SIGNUP_WEEKS = 12
+SESSION_DAYS = 30
+TOP_COMMUNITIES = 5
+# The platform's own day (as for the scheduled jobs), not any one user's.
+PLATFORM_TIMEZONE = ZoneInfo("Asia/Karachi")
 
 
 def pending_accounts(*, role):
@@ -162,7 +167,51 @@ def admin_psychologists(*, accepting=None, status=None, search=None, now=None):
     return qs
 
 
-def platform_overview():
+def _sessions_per_day(days):
+    """Booked sessions (confirmed, completed or missed) for each of the last
+    `days` platform days, including the empty ones."""
+    from apps.appointments.models import Session, SessionStatus
+
+    today = timezone.now().astimezone(PLATFORM_TIMEZONE).date()
+    first = today - timedelta(days=days - 1)
+    counts = dict(
+        Session.objects.filter(
+            status__in=[
+                SessionStatus.CONFIRMED,
+                SessionStatus.COMPLETED,
+                SessionStatus.NO_SHOW,
+            ]
+        )
+        .annotate(day=TruncDate("starts_at", tzinfo=PLATFORM_TIMEZONE))
+        .filter(day__gte=first, day__lte=today)
+        .values("day")
+        .annotate(n=Count("id"))
+        .values_list("day", "n")
+    )
+    return [
+        {"date": day.isoformat(), "sessions": counts.get(day, 0)}
+        for day in (first + timedelta(days=n) for n in range(days))
+    ]
+
+
+def _top_communities():
+    """The open circles with the most members. Names are public; counts only."""
+    from apps.communities.models import Community, CommunityStatus, MembershipStatus
+
+    return list(
+        Community.objects.filter(status=CommunityStatus.OPEN)
+        .annotate(
+            members=Count(
+                "memberships",
+                filter=Q(memberships__status=MembershipStatus.ACTIVE),
+            )
+        )
+        .order_by("-members", "name")
+        .values("id", "name", "members")[:TOP_COMMUNITIES]
+    )
+
+
+def platform_overview(*, days=SESSION_DAYS, weeks=SIGNUP_WEEKS):
     """Counts for the admin Overview. Numbers only: no names, no health data."""
     from apps.emergency.selectors import open_sos_count
     from apps.moderation.models import Report, ReportStatus
@@ -196,7 +245,7 @@ def platform_overview():
         .values_list("status", "n")
     )
 
-    since = timezone.now() - timedelta(weeks=SIGNUP_WEEKS)
+    since = timezone.now() - timedelta(weeks=weeks)
     weekly = (
         User.objects.exclude(role=Role.ADMIN)
         .filter(created_at__gte=since)
@@ -223,5 +272,7 @@ def platform_overview():
         "open_reports": Report.objects.filter(status=ReportStatus.OPEN).count(),
         "open_sos_count": open_sos_count(),
         "weekly_signups": list(signups.values()),
+        "sessions_per_day": _sessions_per_day(days),
+        "top_communities": _top_communities(),
         "recent_account_actions": recent_account_actions(),
     }

@@ -61,3 +61,26 @@ class AdminDisplayTests(CareTestCase):
         rows = self.client.get("/api/v1/accounts/admin/psychologists/").data["results"]
         self.assertEqual(rows[0]["specializations"], names)
         self.assertTrue(names)
+
+
+class OverviewStatsTests(APITestCase):
+    URL = "/api/v1/accounts/admin/overview/"
+
+    def setUp(self):
+        cache.clear()
+        self.client.force_authenticate(make_admin())
+
+    def test_sessions_per_day_and_top_circles_over_a_chosen_range(self):
+        from apps.accounts.selectors import platform_overview
+
+        body = self.client.get(self.URL + "?days=7&weeks=4").data
+        self.assertEqual(len(body["sessions_per_day"]), 7)
+        self.assertEqual({row["sessions"] for row in body["sessions_per_day"]}, {0})
+        self.assertEqual(body["top_communities"], [])
+        self.assertEqual(len(platform_overview()["sessions_per_day"]), 30)
+
+    def test_bad_ranges_are_refused(self):
+        for query in ("days=8", "weeks=0", "weeks=x", "dayz=7"):
+            self.assertEqual(
+                self.client.get(f"{self.URL}?{query}").status_code, 400, query
+            )
