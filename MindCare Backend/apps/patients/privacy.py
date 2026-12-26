@@ -12,8 +12,14 @@ from apps.audit.services import record_access
 from apps.chat.models import ChatMessage, ChatSettings
 from apps.chat.models import Conversation as ChatConversation
 from apps.clinical_notes.models import ProgressSummary
-from apps.communities.models import Comment, Membership, MembershipStatus, Post
-from apps.communities.models import RemovedBy
+from apps.communities.models import (
+    Comment,
+    CreatorApplication,
+    Membership,
+    MembershipStatus,
+    Post,
+    RemovedBy,
+)
 from apps.emergency.models import EmergencyContact, SOSEvent
 from apps.journals.models import JournalEntry, MoodCheckIn
 from apps.messaging.models import Message
@@ -26,6 +32,7 @@ from apps.patients.models import (
 )
 from apps.payments.models import Payment
 from apps.recommendations.models import CarePlan, TaskCompletion, TrainingConsent
+from apps.recommendations.services import set_training_consent
 from apps.relationships.services import end_for_unavailable_account
 from apps.wellness.models import WellnessFavourite
 from core.exceptions import DomainValidationError
@@ -176,6 +183,13 @@ def export_data(*, user, ip=None):
         "progress_summaries": _rows(
             ProgressSummary.objects.filter(patient=profile), "text", "updated_at"
         ),
+        "community_creator_applications": _rows(
+            CreatorApplication.objects.filter(patient=profile),
+            "story",
+            "motivation",
+            "status",
+            "created_at",
+        ),
         "community_posts": _rows(
             Post.objects.filter(author__patient=profile, deleted_at__isnull=True),
             "body",
@@ -273,8 +287,8 @@ def complete_request(*, admin, request_id, ip=None):
 
 def _anonymise(profile):
     """Identity and the patient's private content go; the care record (sessions,
-    payments, therapy notes, care plans, the psychologist's messages, SOS events,
-    reports) stays, tied to a pseudonym."""
+    payments, therapy notes, care plans, the messages with psychologists, SOS
+    events, reports) stays, tied to a pseudonym."""
     user = profile.user
     old_email, photo = user.email, profile.photo_key
     now = timezone.now()
@@ -299,16 +313,19 @@ def _anonymise(profile):
     TaskCompletion.objects.filter(task__goal__plan__patient=profile).update(note="")
     Session.objects.filter(patient=profile).update(cancel_note="")
     SOSEvent.objects.filter(patient=profile).update(coordinates=None)
-    TrainingConsent.objects.filter(patient=profile, granted=True).update(
-        granted=False, withdrawn_at=now
-    )
+    CreatorApplication.objects.filter(patient=profile).update(story="", motivation="")
+    if TrainingConsent.objects.filter(patient=profile, granted=True).exists():
+        set_training_consent(patient_profile=profile, granted=False)
     # Community posts and comments: deleted as if by the author, erased by the
     # maintenance job after its usual 30 days.
     for model in (Post, Comment):
         model.objects.filter(author__patient=profile, deleted_at__isnull=True).update(
             deleted_at=now, removed_by=RemovedBy.AUTHOR
         )
-    Membership.objects.filter(patient=profile).update(status=MembershipStatus.LEFT)
+    for membership in Membership.objects.filter(patient=profile):
+        membership.status = MembershipStatus.LEFT
+        membership.nickname = f"Deleted{membership.pk}"
+        membership.save(update_fields=["status", "nickname"])
 
     profile.is_profile_public = False
     profile.date_of_birth = None

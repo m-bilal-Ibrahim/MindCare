@@ -8,9 +8,13 @@ from apps.accounts.models import User
 from apps.appointments.models import Session
 from apps.audit.models import AccessLog, AuditAction, AuditResource
 from apps.clinical_notes.models import TherapyNote
+from apps.communities.models import Community, CreatorApplication, Membership
 from apps.emergency.models import EmergencyContact
 from apps.journals.models import JournalEntry
 from apps.patients.models import AccountDeletionRequest
+from apps.patients.privacy import complete_request
+from apps.recommendations.models import TrainingConsent
+from apps.recommendations.services import set_training_consent
 from apps.relationships.models import CareRelationship
 from apps.relationships.services import accept_request, request_psychologist
 from core.testing import PASSWORD, make_admin, make_patient, make_psychologist
@@ -126,6 +130,27 @@ class DeletionTests(PrivacyTestCase):
         self.assertEqual(AccountDeletionRequest.objects.get(pk=pk).status, "completed")
         self.assertEqual(self.client.post(url, {"confirm": True}).status_code, 400)
         self.assertEqual(TherapyNote.objects.count() + Session.objects.count(), 0)
+
+    def test_completing_removes_application_text_nickname_and_consent(self):
+        community = Community.objects.create(
+            creator=make_patient(), name="Calm", description="d" * 40, topic="anxiety"
+        )
+        membership = Membership.objects.create(
+            community=community, patient=self.patient, nickname="Hina Q"
+        )
+        CreatorApplication.objects.create(
+            patient=self.patient, story="s" * 120, motivation="m" * 120
+        )
+        set_training_consent(patient_profile=self.patient, granted=True)
+        pk = self.ask().data["id"]
+        complete_request(admin=make_admin(), request_id=pk)
+
+        application = CreatorApplication.objects.get(patient=self.patient)
+        self.assertEqual((application.story, application.motivation), ("", ""))
+        membership.refresh_from_db()
+        self.assertEqual(membership.nickname, f"Deleted{membership.pk}")
+        self.assertEqual(membership.status, "left")
+        self.assertFalse(TrainingConsent.objects.get(patient=self.patient).granted)
 
     def test_decline_leaves_the_account_alone(self):
         pk = self.ask().data["id"]
