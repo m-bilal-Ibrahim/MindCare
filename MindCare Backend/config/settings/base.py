@@ -201,6 +201,7 @@ REST_FRAMEWORK = {
         "login": "5/min",
         "register": "10/hour",
         "email_code": "20/hour",
+        "data_export": "5/hour",
         "email_code_verify": "60/hour",
         "reference": "120/min",
         "public_stats": "60/min",
@@ -313,6 +314,7 @@ SPECTACULAR_SETTINGS = {
     # Several request bodies have a `reason` field with different choice sets;
     # name each enum explicitly so the schema has no naming collisions.
     "ENUM_NAME_OVERRIDES": {
+        "DeletionStatusEnum": "apps.patients.models.DeletionStatus",
         "DeclineReasonEnum": "apps.relationships.models.DeclineReason",
         "NotAcceptingReasonEnum": "apps.psychologists.models.NotAcceptingReason",
         "PsychologistEndReasonEnum": [

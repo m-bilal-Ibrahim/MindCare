@@ -57,6 +57,9 @@ class AuditResource(models.TextChoices):
     # SOS directory (admin edits)
     HELPLINE = "helpline", "Helpline"
     HOSPITAL = "hospital", "Hospital"
+    # Patient privacy
+    ACCOUNT_DATA = "account_data", "Account data export"
+    ACCOUNT_DELETION = "account_deletion", "Account deletion request"
 
 
 class AppendOnlyQuerySet(models.QuerySet):

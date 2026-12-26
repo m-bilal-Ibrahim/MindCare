@@ -132,3 +132,43 @@ class MentalHealthHistory(ValidatedModelMixin, models.Model):
                 self.notes,
             )
         )
+
+
+class DeletionStatus(models.TextChoices):
+    OPEN = "open", "Waiting for an admin"
+    COMPLETED = "completed", "Completed (account anonymised)"
+    DECLINED = "declined", "Declined"
+    WITHDRAWN = "withdrawn", "Withdrawn by the patient"
+
+
+class AccountDeletionRequest(models.Model):
+    """A patient asking for their account to be deleted. An admin completes it
+    by anonymising (docs/decisions.md, 2026-12-27). No free text."""
+
+    patient = models.ForeignKey(
+        PatientProfile, on_delete=models.PROTECT, related_name="deletion_requests"
+    )
+    status = models.CharField(
+        max_length=20, choices=DeletionStatus.choices, default=DeletionStatus.OPEN
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    handled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["patient"],
+                condition=models.Q(status="open"),
+                name="patients_one_open_deletion_request",
+            )
+        ]
+
+    def __str__(self):
+        return f"Deletion request #{self.pk} ({self.status})"
