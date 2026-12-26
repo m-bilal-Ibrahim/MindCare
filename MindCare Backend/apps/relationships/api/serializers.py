@@ -78,6 +78,7 @@ class RelationshipPatientViewSerializer(serializers.ModelSerializer):
 
 ASSIGNED_PATIENT_FIELDS = [
     "relationship_id",
+    "patient_id",
     "accepted_at",
     "full_name",
     "pseudonym",
@@ -123,6 +124,9 @@ class AssignedPatientSerializer(serializers.Serializer):
     NEVER date_of_birth."""
 
     relationship_id = serializers.IntegerField(source="id", read_only=True)
+    patient_id = serializers.IntegerField(
+        read_only=True, help_text="The patient profile id (as in messaging)."
+    )
     accepted_at = serializers.DateTimeField(source="responded_at", read_only=True)
     full_name = serializers.CharField(source="patient.user.full_name", read_only=True)
     pseudonym = serializers.CharField(source="patient.pseudonym", read_only=True)

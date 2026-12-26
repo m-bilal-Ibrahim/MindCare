@@ -130,6 +130,7 @@ def admin_psychologists(*, accepting=None, status=None, search=None, now=None):
     now = now or timezone.now()
     qs = (
         PsychologistProfile.objects.select_related("user", "country", "city")
+        .prefetch_related("specializations")
         .annotate(
             current_patient_count=Count(
                 "care_relationships",

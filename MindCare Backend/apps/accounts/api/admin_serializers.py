@@ -368,6 +368,9 @@ class AdminPsychologistSerializer(serializers.Serializer):
     country = serializers.CharField(source="country.code")
     city = serializers.CharField(source="city.name")
     years_of_experience = serializers.IntegerField()
+    specializations = serializers.SlugRelatedField(
+        many=True, read_only=True, slug_field="name"
+    )
     created_at = serializers.DateTimeField(source="user.created_at")
 
     def get_last_active(self, obj) -> str:

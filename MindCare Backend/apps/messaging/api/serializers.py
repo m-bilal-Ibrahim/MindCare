@@ -21,6 +21,9 @@ class OtherPartySerializer(serializers.Serializer):
 class ConversationSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     other_party = OtherPartySerializer()
+    relationship_id = serializers.IntegerField(
+        allow_null=True, help_text="Current care relationship; null once it ended."
+    )
     last_message_at = serializers.DateTimeField(allow_null=True)
     unread_count = serializers.IntegerField()
     can_send = serializers.BooleanField(
