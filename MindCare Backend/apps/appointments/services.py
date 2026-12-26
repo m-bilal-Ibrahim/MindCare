@@ -352,7 +352,7 @@ def accept_proposal(*, patient_user, session_id, ip=None):
     return _act(now, {"pk": session_id, "patient__user": patient_user}, apply)
 
 
-def _cancel(session, by, now):
+def _cancel(session, by, now, note=""):
     if session.status not in BLOCKING_STATUSES or session.starts_at <= now:
         raise DomainValidationError({"session": [NOT_CANCELLABLE]})
     session.is_late_cancellation = (
@@ -363,8 +363,10 @@ def _cancel(session, by, now):
     session.status = SessionStatus.CANCELLED
     session.cancelled_by = by
     session.cancelled_at = now
+    session.cancel_note = note
     session.save(
         update_fields=[
+            "cancel_note",
             "status",
             "cancelled_by",
             "cancelled_at",
@@ -376,11 +378,11 @@ def _cancel(session, by, now):
     payments.on_session_cancelled(session=session)
 
 
-def patient_cancel_session(*, patient_user, session_id, ip=None):
+def patient_cancel_session(*, patient_user, session_id, note="", ip=None):
     now = timezone.now()
 
     def apply(session):
-        _cancel(session, CancelledBy.PATIENT, now)
+        _cancel(session, CancelledBy.PATIENT, now, note)
         _audit(patient_user, AuditAction.UPDATE, session, ip)
         _email_psychologist(
             "session_cancelled_by_patient", emails.session_cancelled_by_patient, session

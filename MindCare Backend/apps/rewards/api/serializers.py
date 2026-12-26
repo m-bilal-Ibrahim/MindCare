@@ -27,6 +27,9 @@ class RewardsSummarySerializer(serializers.Serializer):
     daily_cap_left = serializers.IntegerField(required=False)
     badges_earned = serializers.IntegerField(required=False)
     badges_total = serializers.IntegerField(required=False)
+    exercises_completed = serializers.IntegerField(
+        required=False, help_text="Care-plan tasks marked done, all time."
+    )
     vouchers_available = serializers.IntegerField(required=False)
 
 
