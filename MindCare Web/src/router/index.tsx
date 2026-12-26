@@ -40,7 +40,6 @@ const CarePlanEditorPage = lazy(() => import('../pages/CarePlanEditorPage'));
 const MessagesPage = lazy(() => import('../pages/MessagesPage'));
 const WeeklyReportPage = lazy(() => import('../pages/WeeklyReportPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
-const CirclesPage = lazy(() => import('../pages/CirclesPage'));
 const AdminLoginPage = lazy(() => import('../pages/AdminLoginPage'));
 const AdminOverviewPage = lazy(() => import('../pages/AdminOverviewPage'));
 const AdminVerificationsPage = lazy(() => import('../pages/AdminVerificationsPage'));
@@ -99,7 +98,6 @@ const AppRouter: React.FC = () => (
             <Route path={CONSOLE_ROUTES.WEEKLY_REPORT} element={<RequireTherapistAuth><WeeklyReportPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.PROFILE} element={<RequireTherapistAuth><ProfilePage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.ALERTS} element={<RequireTherapistAuth><TherapistAlertsPage /></RequireTherapistAuth>} />
-            <Route path={CONSOLE_ROUTES.CIRCLES} element={<RequireTherapistAuth><CirclesPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.AI_ASSESSMENT} element={<RequireTherapistAuth><AiAssessmentPage /></RequireTherapistAuth>} />
 
             <Route path={ADMIN_ROUTES.SIGN_IN} element={<AdminLoginPage />} />

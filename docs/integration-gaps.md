@@ -1,0 +1,14 @@
+# Integration gaps
+- Patient detail (Web): needs the patient profile id in `GET relationships/patients/{id}/` to open that patient's conversation (`/therapist/messages?patient=<profile id>`; messaging only gives `other_party.id`). The "Message" button opens the Messages page without preselecting.
+- Circles (Web, psychologist): every communities endpoint is patients-only (403). The mock Circles page and its sidebar entry were removed.
+- Today / In-session / Patient detail (Web): no wearables/sensor API for psychologists and no live-session telemetry or transcript; those panels were removed.
+- Messages (Web, psychologist): conversations give only the patient profile id (`other_party.id`), not the `relationship_id` the patient page is keyed by; needs `relationship_id` in the conversation. The header's "Notes" and "Start session" buttons were removed.
+- Console top search (Web, psychologist): there is no search endpoint for patients, sessions or notes; the search box was removed.
+- Content (Web, admin): helplines and hospitals have no admin API (Django admin only). The "Helplines & hospitals" tab links to Django admin instead; CRUD endpoints are needed to manage them in the console.
+- Verifications / Payments (Web, admin), local setup only: without the Supabase storage variables, document and screenshot links are relative `/media/...` URLs that `runserver` doesn't serve (404), so files can't be opened against a local backend. Signed storage URLs (production) aren't affected. No web change.
+- NGO partners (Web, admin): no API for SOS routing rules, adding or editing partners, or coverage maps; the mock routing tree and those buttons were removed.
+- Therapists (Web, admin): the directory has no specialty, rating or compliance data and there is no invite endpoint; those columns, cards and buttons were removed.
+- Payments (Web, admin): `payments/admin/` gives only `patient_user_id`, no patient display name; rows show "User #id" linking to the account.
+- Sign-up (Web, psychologist): `accounts/register/email-code/` and `/verify/` don't exist (404). The wizard skips the email code and registers without it.
+- Profile (Web, psychologist): there is no ratings or reviews API, so the Reviews tab and rating card were removed; `full_name` and licence fields can't be edited (shown read-only).
+- Login / apply pages (Web): no API for testimonials, take-home split or earnings averages; the invented ones were removed, and so was the "Google" sign-in button (no social sign-in endpoint).
