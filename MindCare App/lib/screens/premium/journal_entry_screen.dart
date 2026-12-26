@@ -4,8 +4,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
 import '../../providers/journal_provider.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../widgets/premium/premium_widgets.dart';
-import 'journal_screen.dart';
 
 class JournalEntryScreen extends StatelessWidget {
   const JournalEntryScreen({super.key, required this.entryId});
@@ -26,8 +26,9 @@ class JournalEntryScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      context.read<JournalProvider>().deleteEntry(entryId);
-      Navigator.of(context).pop();
+      final navigator = Navigator.of(context);
+      final journal = context.read<JournalProvider>();
+      if (await runAction(context, () => journal.deleteEntry(entryId), success: 'Entry deleted.')) navigator.pop();
     }
   }
 
@@ -37,7 +38,6 @@ class JournalEntryScreen extends StatelessWidget {
     if (entry == null) {
       return const Scaffold(backgroundColor: AppColors.background, body: SizedBox.shrink());
     }
-    final mood = moodById(entry.moodId);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -59,14 +59,6 @@ class JournalEntryScreen extends StatelessWidget {
               style: AppTextStyles.label(),
             ),
             const SizedBox(height: 10),
-            if (mood != null)
-              Row(
-                children: [
-                  Container(width: 12, height: 12, decoration: BoxDecoration(color: mood.color, shape: BoxShape.circle)),
-                  const SizedBox(width: 8),
-                  Text('Feeling ${mood.label.toLowerCase()}', style: AppTextStyles.body(size: 13, color: AppColors.textDark)),
-                ],
-              ),
             const SizedBox(height: 14),
             if (entry.title != null) ...[
               Text(entry.title!, style: AppTextStyles.heading(size: 26)),
@@ -78,41 +70,7 @@ class JournalEntryScreen extends StatelessWidget {
               child: SelectableText(entry.body, style: AppTextStyles.body(size: 15, color: AppColors.textDark).copyWith(height: 1.6)),
             ),
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
-              child: Row(
-                children: [
-                  Icon(
-                    entry.sharedWithTherapist ? Icons.visibility_outlined : Icons.lock_outline,
-                    size: 18,
-                    color: AppColors.textDark,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.sharedWithTherapist ? 'Shared with your therapist' : 'Private to you',
-                          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark),
-                        ),
-                        Text(
-                          entry.sharedWithTherapist ? 'They can read this entry.' : 'Turn on to let your therapist read it.',
-                          style: AppTextStyles.body(size: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: entry.sharedWithTherapist,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: AppColors.progressActive,
-                    onChanged: (v) => context.read<JournalProvider>().setShared(entry.id, v),
-                  ),
-                ],
-              ),
-            ),
+            Text('Private to you.', style: AppTextStyles.body(size: 12)),
           ],
         ),
       ),

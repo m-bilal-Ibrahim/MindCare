@@ -1,58 +1,60 @@
 import 'package:flutter/material.dart';
+
+import '../core/services/api_client.dart';
+import '../core/utils/app_feedback.dart';
 import '../models/premium_data.dart';
 
-/// The patient's private journal (a Premium feature).
-///
-/// Starts empty. Entries live in memory until the backend's journals API
-/// exists; then load them with [setEntries] and save through it. Entries
-/// are only visible to the therapist when [JournalEntry.sharedWithTherapist]
-/// is on.
+/// The patient's private journal (/journals/entries/). Only they can read it.
 class JournalProvider extends ChangeNotifier {
-  final List<JournalEntry> _entries = [];
+  JournalProvider([ApiClient? api]) : _api = api ?? ApiClient.instance;
+
+  static const _base = '/journals/entries/';
+
+  final ApiClient _api;
+  List<JournalEntry> _entries = const [];
 
   /// Newest first.
-  List<JournalEntry> get entries => List.unmodifiable(_entries);
+  List<JournalEntry> get entries => _entries;
 
-  int get sharedCount => _entries.where((e) => e.sharedWithTherapist).length;
+  bool loaded = false;
+  String? error;
 
-  void setEntries(List<JournalEntry> entries) {
-    _entries
-      ..clear()
-      ..addAll(entries)
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  Future<void> load() async {
+    error = null;
     notifyListeners();
-  }
-
-  JournalEntry addEntry({required String body, String? title, String? moodId, bool share = false}) {
-    final entry = JournalEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      createdAt: DateTime.now(),
-      title: (title == null || title.trim().isEmpty) ? null : title.trim(),
-      body: body.trim(),
-      moodId: moodId,
-      sharedWithTherapist: share,
-    );
-    _entries.insert(0, entry);
-    notifyListeners();
-    return entry;
-  }
-
-  void setShared(String id, bool shared) {
-    final i = _entries.indexWhere((e) => e.id == id);
-    if (i == -1) return;
-    _entries[i] = _entries[i].copyWith(sharedWithTherapist: shared);
-    notifyListeners();
-  }
-
-  void deleteEntry(String id) {
-    _entries.removeWhere((e) => e.id == id);
-    notifyListeners();
-  }
-
-  JournalEntry? byId(String id) {
-    for (final e in _entries) {
-      if (e.id == id) return e;
+    try {
+      // shortcut: the newest 50 entries; add paging when someone has more.
+      _entries = rowsOf(await _api.get(_base, query: {'page_size': '50'})).map(JournalEntry.fromJson).toList();
+      loaded = true;
+    } on ApiException catch (e) {
+      error = e.message;
     }
-    return null;
+    notifyListeners();
+  }
+
+  /// Saves a new entry. Throws [ApiException] with the backend's message.
+  Future<void> addEntry({required String body, String? title}) async {
+    final saved = await _api.post(_base, {
+      'body': body.trim(),
+      if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+    }) as Map<String, dynamic>;
+    _entries = [JournalEntry.fromJson(saved), ..._entries];
+    notifyListeners();
+  }
+
+  Future<void> deleteEntry(String id) async {
+    await _api.delete('$_base$id/');
+    _entries = [for (final e in _entries) if (e.id != id) e];
+    notifyListeners();
+  }
+
+  JournalEntry? byId(String id) => _entries.where((e) => e.id == id).firstOrNull;
+
+  /// Forget everything on sign-out.
+  void reset() {
+    _entries = const [];
+    loaded = false;
+    error = null;
+    notifyListeners();
   }
 }

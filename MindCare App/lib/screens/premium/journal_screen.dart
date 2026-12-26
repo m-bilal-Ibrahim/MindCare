@@ -4,41 +4,37 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
 import '../../main.dart';
-import '../../models/checkin_data.dart';
 import '../../models/premium_data.dart';
-import '../../providers/checkin_provider.dart';
 import '../../providers/journal_provider.dart';
+import '../../widgets/common/async_view.dart';
+import '../../widgets/premium/premium_widgets.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
-import '../../widgets/premium/premium_widgets.dart';
 import 'journal_editor_screen.dart';
 import 'journal_entry_screen.dart';
 
-DailyMoodOption? moodById(String? id) {
-  if (id == null) return null;
-  for (final m in CheckinProvider.dailyMoods) {
-    if (m.id == id) return m;
-  }
-  return null;
-}
-
-class JournalScreen extends StatelessWidget {
+class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key});
 
-  void _write(BuildContext context) => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const MobileFrame(child: JournalEditorScreen())),
-      );
+  @override
+  State<JournalScreen> createState() => _JournalScreenState();
+}
+
+class _JournalScreenState extends State<JournalScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<JournalProvider>().load();
+    });
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return PremiumGate(
-      caption: 'JOURNAL',
-      icon: Icons.menu_book_outlined,
-      title: 'Your private journal',
-      description: 'A quiet place to write things down. Add your mood, look back over time, and share only the entries you choose with your therapist.',
-      child: _JournalBody(onWrite: () => _write(context)),
-    );
-  }
+  Widget build(BuildContext context) => _JournalBody(
+        onWrite: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const MobileFrame(child: JournalEditorScreen())),
+        ),
+      );
 }
 
 class _JournalBody extends StatelessWidget {
@@ -70,11 +66,15 @@ class _JournalBody extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text('Only you can read your journal, unless you share an entry with your therapist.', style: AppTextStyles.body()),
+                Text('Only you can read your journal.', style: AppTextStyles.body()),
                 const SizedBox(height: 20),
                 _PromptCard(onTap: onWrite),
                 const SizedBox(height: 24),
-                if (entries.isEmpty)
+                if (!journal.loaded)
+                  journal.error == null
+                      ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                      : MessageView(text: journal.error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: journal.load)
+                else if (entries.isEmpty)
                   const _EmptyJournal()
                 else ...[
                   Row(
@@ -82,7 +82,7 @@ class _JournalBody extends StatelessWidget {
                     children: [
                       Text('YOUR ENTRIES', style: AppTextStyles.label()),
                       Text(
-                        '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'} · ${journal.sharedCount} shared',
+                        '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
                         style: AppTextStyles.body(size: 12),
                       ),
                     ],
@@ -185,7 +185,6 @@ class _EntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mood = moodById(entry.moodId);
     return GestureDetector(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => MobileFrame(child: JournalEntryScreen(entryId: entry.id))),
@@ -197,13 +196,6 @@ class _EntryTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 12,
-              height: 12,
-              margin: const EdgeInsets.only(top: 4),
-              decoration: BoxDecoration(color: mood?.color ?? AppColors.border, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,14 +207,6 @@ class _EntryTile extends StatelessWidget {
                         style: AppTextStyles.label().copyWith(fontSize: 11),
                       ),
                       const Spacer(),
-                      if (entry.sharedWithTherapist)
-                        const Row(
-                          children: [
-                            Icon(Icons.visibility_outlined, size: 13, color: AppColors.progressActive),
-                            SizedBox(width: 4),
-                            Text('Shared', style: TextStyle(fontSize: 11, color: AppColors.progressActive, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
                     ],
                   ),
                   const SizedBox(height: 6),

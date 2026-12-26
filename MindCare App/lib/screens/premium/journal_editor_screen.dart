@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
-import '../../providers/checkin_provider.dart';
 import '../../providers/journal_provider.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 
@@ -18,8 +18,7 @@ class JournalEditorScreen extends StatefulWidget {
 class _JournalEditorScreenState extends State<JournalEditorScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
-  String? _moodId;
-  bool _share = false;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -28,18 +27,25 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     super.dispose();
   }
 
-  void _save() {
-    if (_body.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Write a few words before saving.')),
-      );
-      return;
+  Future<void> _save() async {
+    final body = _body.text.trim();
+    final title = _title.text.trim();
+    final problem = body.length < 10 || body.length > 10000
+        ? 'Entry must be between 10 and 10000 characters.'
+        : title.isNotEmpty && (title.length < 3 || title.length > 120)
+            ? 'Title must be between 3 and 120 characters.'
+            : null;
+    if (problem != null) return showMessage(context, problem);
+    setState(() => _saving = true);
+    final navigator = Navigator.of(context);
+    final journal = context.read<JournalProvider>();
+    final ok = await runAction(context, () => journal.addEntry(body: body, title: title), success: 'Saved to your journal.');
+    if (!mounted) return;
+    if (ok) {
+      navigator.pop();
+    } else {
+      setState(() => _saving = false);
     }
-    context.read<JournalProvider>().addEntry(body: _body.text, title: _title.text, moodId: _moodId, share: _share);
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(_share ? 'Saved and shared with your therapist.' : 'Saved to your journal.')),
-    );
   }
 
   @override
@@ -81,21 +87,6 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                Text('HOW ARE YOU FEELING?', style: AppTextStyles.label()),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    for (final mood in CheckinProvider.dailyMoods)
-                      _MoodDot(
-                        label: mood.label,
-                        color: mood.color,
-                        selected: _moodId == mood.id,
-                        onTap: () => setState(() => _moodId = _moodId == mood.id ? null : mood.id),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 22),
                 Container(
                   padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
@@ -129,32 +120,6 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.visibility_outlined, size: 18, color: AppColors.textDark),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Share with my therapist', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                            Text('Off means only you can read it.', style: AppTextStyles.body(size: 12)),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: _share,
-                        activeThumbColor: Colors.white,
-                        activeTrackColor: AppColors.progressActive,
-                        onChanged: (v) => setState(() => _share = v),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
             Positioned(
@@ -163,7 +128,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
               bottom: 16,
               child: Row(
                 children: [
-                  Expanded(child: PrimaryButton(label: 'Save entry', icon: Icons.check, onPressed: _save)),
+                  Expanded(child: PrimaryButton(label: 'Save entry', icon: Icons.check, loading: _saving, onPressed: _save)),
                   const SizedBox(width: 12),
                   const SosButton(),
                 ],
@@ -171,54 +136,6 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _MoodDot extends StatelessWidget {
-  const _MoodDot({required this.label, required this.color, required this.selected, required this.onTap});
-  final String label;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: 46,
-            height: 46,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: selected ? AppColors.textDark : Colors.transparent, width: 2),
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color.lerp(color, Colors.white, 0.4)!, color],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.textDark,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-        ],
       ),
     );
   }

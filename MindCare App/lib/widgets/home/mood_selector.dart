@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../main.dart';
+import '../../screens/sos/sos_screen.dart';
 import '../../providers/checkin_provider.dart';
 import '../motion/motion.dart';
 
@@ -19,7 +21,21 @@ class MoodSelector extends StatelessWidget {
         return PressScale(
           wash: false,
           tint: mood.color,
-          onTap: () => context.read<CheckinProvider>().selectDailyMood(mood.id),
+          onTap: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final navigator = Navigator.of(context);
+            final error = await context.read<CheckinProvider>().selectDailyMood(mood.id);
+            if (error != null) {
+              messenger.showSnackBar(SnackBar(content: Text(error)));
+              return;
+            }
+            // A low mood always gets a way to the helplines.
+            final low = CheckinProvider.moodValue(mood.id) <= 2;
+            messenger.showSnackBar(SnackBar(
+              content: Text(low ? 'Check-in saved. Help is here if you need it.' : 'Check-in saved.'),
+              action: low ? SnackBarAction(label: 'Helplines', onPressed: () => navigator.push(MaterialPageRoute(builder: (_) => const MobileFrame(child: SosScreen())))) : null,
+            ));
+          },
           child: Column(
             children: [
               MoodOrb(color: mood.color, selected: selected, phase: e.key),
