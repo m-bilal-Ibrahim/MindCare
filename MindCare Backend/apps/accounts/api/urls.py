@@ -10,6 +10,8 @@ from apps.accounts.api.views import (
     PasswordResetRequestView,
     RefreshView,
     RegisterView,
+    SignupCodeVerifyView,
+    SignupCodeView,
 )
 
 from apps.accounts.api.admin_views import (
@@ -34,6 +36,12 @@ app_name = "accounts"
 
 urlpatterns = [
     path("register/", RegisterView.as_view(), name="register"),
+    path("register/email-code/", SignupCodeView.as_view(), name="register-email-code"),
+    path(
+        "register/email-code/verify/",
+        SignupCodeVerifyView.as_view(),
+        name="register-email-code-verify",
+    ),
     path("login/", LoginView.as_view(), name="login"),
     path("refresh/", RefreshView.as_view(), name="refresh"),
     path("logout/", LogoutView.as_view(), name="logout"),
