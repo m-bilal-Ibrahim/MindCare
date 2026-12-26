@@ -33,6 +33,9 @@ export const ADMIN_ROUTES = {
   BILLING: '/admin/billing',
   SETTINGS: '/admin/settings',
   ADMINS: '/admin/admins',
+  CITIES: '/admin/cities',
+  CHAT_FLAGS: '/admin/chat-flags',
+  CONTENT: '/admin/content',
 } as const;
 
 // ——— Sidebar navigation ———
@@ -49,12 +52,14 @@ export const ADMIN_NAV_OPERATIONS: AdminNavItem[] = [
 export const ADMIN_NAV_TRUST_SAFETY: AdminNavItem[] = [
   { id: 'moderation', label: 'Moderation', route: ADMIN_ROUTES.MODERATION, icon: 'flag' },
   { id: 'safety-sos', label: 'Safety / SOS', route: ADMIN_ROUTES.SAFETY, icon: 'alert-triangle' },
+  { id: 'chat-flags', label: 'Chat flags', route: ADMIN_ROUTES.CHAT_FLAGS, icon: 'flag' },
   { id: 'ngo-partners', label: 'NGO partners', route: ADMIN_ROUTES.NGO_PARTNERS, icon: 'heart' },
 ];
 
 export const ADMIN_NAV_PLATFORM: AdminNavItem[] = [
   { id: 'billing', label: 'Payments', route: ADMIN_ROUTES.BILLING, icon: 'file' },
-  { id: 'settings', label: 'Settings', route: ADMIN_ROUTES.SETTINGS, icon: 'sun' },
+  { id: 'content', label: 'Content', route: ADMIN_ROUTES.CONTENT, icon: 'file' },
+  { id: 'cities', label: 'Cities', route: ADMIN_ROUTES.CITIES, icon: 'sun' },
 ];
 
 // ——— Overview (A01) ———

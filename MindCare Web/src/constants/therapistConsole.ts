@@ -40,6 +40,7 @@ export const CONSOLE_ROUTES = {
   MESSAGES: '/therapist/messages',
   WEEKLY_REPORT: '/therapist/reports/:patientId',
   CIRCLES: '/therapist/circles',
+  ALERTS: '/therapist/alerts',
   PROFILE: '/therapist/profile',
   PATIENT_NOTES: '/therapist/patients/:rel/notes',
   PATIENT_AI_DRAFT: '/therapist/patients/:rel/ai-draft',
@@ -58,10 +59,11 @@ export const THERAPIST_NAV_PRACTICE: TherapistNavItem[] = [
   { id: 'patients', label: 'Patients', route: CONSOLE_ROUTES.PATIENTS, icon: 'users' },
   { id: 'schedule', label: 'Schedule', route: CONSOLE_ROUTES.SCHEDULE, icon: 'calendar' },
   { id: 'requests', label: 'Requests', route: CONSOLE_ROUTES.REQUESTS, icon: 'inbox' },
-  { id: 'messages', label: 'Messages', route: CONSOLE_ROUTES.MESSAGES, icon: 'message', badge: 2 },
+  { id: 'messages', label: 'Messages', route: CONSOLE_ROUTES.MESSAGES, icon: 'message' },
 ];
 
 export const THERAPIST_NAV_CARE: TherapistNavItem[] = [
+  { id: 'alerts', label: 'SOS alerts', route: CONSOLE_ROUTES.ALERTS, icon: 'alert' },
   { id: 'ai-assessment', label: 'AI assessment', route: CONSOLE_ROUTES.AI_ASSESSMENT, icon: 'sparkles' },
   { id: 'care-plans', label: 'Care plans', route: CONSOLE_ROUTES.PATIENTS, icon: 'clipboard' }, // plans are per patient: open one from Patients
   { id: 'circles', label: 'Circles', route: CONSOLE_ROUTES.CIRCLES, icon: 'circle-users' },

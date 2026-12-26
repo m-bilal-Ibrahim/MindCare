@@ -50,11 +50,14 @@ const SafetyPage = lazy(() => import('../pages/SafetyPage'));
 const TherapistsPage = lazy(() => import('../pages/TherapistsPage'));
 const NgoPartnersPage = lazy(() => import('../pages/NgoPartnersPage'));
 const BillingPage = lazy(() => import('../pages/BillingPage'));
-const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const AiAssessmentPage = lazy(() => import('../pages/AiAssessmentPage'));
 const ChangePasswordPage = lazy(() => import('../pages/ChangePasswordPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
 const AdminAdminsPage = lazy(() => import('../pages/AdminAdminsPage'));
+const TherapistAlertsPage = lazy(() => import('../pages/TherapistAlertsPage'));
+const AdminCitiesPage = lazy(() => import('../pages/AdminCitiesPage'));
+const AdminChatFlagsPage = lazy(() => import('../pages/AdminChatFlagsPage'));
+const AdminContentPage = lazy(() => import('../pages/AdminContentPage'));
 const TherapistNotesPage = lazy(() => import('../pages/TherapistNotesPage'));
 const TherapistAiDraftPage = lazy(() => import('../pages/TherapistAiDraftPage'));
 
@@ -95,6 +98,7 @@ const AppRouter: React.FC = () => (
             <Route path={CONSOLE_ROUTES.MESSAGES} element={<RequireTherapistAuth><MessagesPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.WEEKLY_REPORT} element={<RequireTherapistAuth><WeeklyReportPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.PROFILE} element={<RequireTherapistAuth><ProfilePage /></RequireTherapistAuth>} />
+            <Route path={CONSOLE_ROUTES.ALERTS} element={<RequireTherapistAuth><TherapistAlertsPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.CIRCLES} element={<RequireTherapistAuth><CirclesPage /></RequireTherapistAuth>} />
             <Route path={CONSOLE_ROUTES.AI_ASSESSMENT} element={<RequireTherapistAuth><AiAssessmentPage /></RequireTherapistAuth>} />
 
@@ -107,7 +111,9 @@ const AppRouter: React.FC = () => (
             <Route path={ADMIN_ROUTES.THERAPISTS} element={<RequireAdminAuth><TherapistsPage /></RequireAdminAuth>} />
             <Route path={ADMIN_ROUTES.NGO_PARTNERS} element={<RequireAdminAuth><NgoPartnersPage /></RequireAdminAuth>} />
             <Route path={ADMIN_ROUTES.BILLING} element={<RequireAdminAuth><BillingPage /></RequireAdminAuth>} />
-            <Route path={ADMIN_ROUTES.SETTINGS} element={<RequireAdminAuth><SettingsPage /></RequireAdminAuth>} />
+            <Route path={ADMIN_ROUTES.CITIES} element={<RequireAdminAuth><AdminCitiesPage /></RequireAdminAuth>} />
+            <Route path={ADMIN_ROUTES.CHAT_FLAGS} element={<RequireAdminAuth><AdminChatFlagsPage /></RequireAdminAuth>} />
+            <Route path={ADMIN_ROUTES.CONTENT} element={<RequireAdminAuth><AdminContentPage /></RequireAdminAuth>} />
             <Route path={ADMIN_ROUTES.ADMINS} element={<RequireAdminAuth><AdminAdminsPage /></RequireAdminAuth>} />
 
             <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />

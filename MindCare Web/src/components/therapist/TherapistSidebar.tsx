@@ -15,6 +15,7 @@ import {
   FileText,
   Sun,
   Sparkles,
+  AlertTriangle,
   type LucideIcon,
 } from 'lucide-react';
 import ConsoleSidebar from '../console/ConsoleSidebar';
@@ -38,6 +39,7 @@ const ICON_MAP: Record<TherapistNavItem['icon'], LucideIcon> = {
   file: FileText,
   sun: Sun,
   sparkles: Sparkles,
+  alert: AlertTriangle,
 };
 
 const TherapistSidebar: React.FC = () => {
