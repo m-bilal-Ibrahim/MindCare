@@ -274,9 +274,49 @@ export interface MyPsychologistProfile {
   timezone: string;
   gender: string | null;
   bio: string;
+  /** Signed link that expires after a few minutes. */
+  photo_url: string | null;
+  documents: CredentialDocument[];
+}
+
+export interface CredentialDocument {
+  id: number;
+  kind: 'license' | 'degree' | 'other';
+  file_type: string;
+  size: number;
+  uploaded_at: string;
+}
+
+/** What PATCH /psychologists/me/ can change. Licence fields are locked after registration. */
+export interface ProfileUpdate {
+  specializations: string[];
+  years_of_experience: number;
+  languages: string[];
+  country: string;
+  city: string;
+  timezone: string;
+  gender: string | null;
+  bio: string;
 }
 
 /** GET /psychologists/me/ — works for pending psychologists too. */
 export function getMyProfile() {
   return apiFetch<MyPsychologistProfile>('/psychologists/me/');
+}
+
+/** PATCH /psychologists/me/ */
+export function updateMyProfile(changes: Partial<ProfileUpdate>) {
+  return apiFetch<MyPsychologistProfile>('/psychologists/me/', { method: 'PATCH', body: JSON.stringify(changes) });
+}
+
+/** PUT /psychologists/me/photo/ — multipart, field "photo" (JPG, PNG or WEBP, 5 MB). */
+export function setMyPhoto(file: File) {
+  const body = new FormData();
+  body.append('photo', file);
+  return apiFetch<MyPsychologistProfile>('/psychologists/me/photo/', { method: 'PUT', body });
+}
+
+/** DELETE /psychologists/me/photo/ */
+export function removeMyPhoto() {
+  return apiFetch<MyPsychologistProfile>('/psychologists/me/photo/', { method: 'DELETE' });
 }

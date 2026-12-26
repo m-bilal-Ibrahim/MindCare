@@ -1,82 +1,68 @@
 // ============================================================
 // MindCare — Therapist Console: Profile & Availability
+// Profile (view / edit / photo), "accepting new patients",
+// earnings and the uploaded credential documents. Weekly hours
+// live on the Schedule page.
 // ============================================================
 
-import React, { useState } from 'react';
-import { Star, ArrowRight } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import EarningsPanel from '../components/therapist/EarningsPanel';
 import ProfileHeader from '../components/therapist/ProfileHeader';
+import ProfileEditForm from '../components/therapist/ProfileEditForm';
 import AvailabilityCard from '../components/therapist/AvailabilityCard';
-import Avatar from '../components/common/Avatar';
-import {
-  THERAPIST_PROFILE,
-  THERAPIST_AVAILABILITY,
-  AVAILABILITY_HOURS,
-  PROFILE_TABS,
-} from '../constants/therapistConsole';
-import type { AvailabilitySlot, AvailabilityStatus } from '../types/therapistConsole';
+import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { getMyProfile, type MyPsychologistProfile } from '../services/psychologist.service';
+import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 
-const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const TABS = ['Profile', 'Earnings', 'Credentials'] as const;
+type ProfileTab = (typeof TABS)[number];
 
-const STATUS_CYCLE: AvailabilityStatus[] = ['open', 'tentative', 'blocked', 'closed'];
-
-const STATUS_STYLES: Record<AvailabilityStatus, string> = {
-  open: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
-  tentative: 'bg-amber-100 text-amber-800 border border-amber-200 font-bold',
-  blocked: 'bg-gray-900 text-white',
-  closed: 'bg-transparent',
-};
-
-type ProfileTab = (typeof PROFILE_TABS)[number];
+const DOC_KINDS = { license: 'License document', degree: 'Degree certificate', other: 'Other document' } as const;
 
 const ProfilePage: React.FC = () => {
-  const profile = THERAPIST_PROFILE;
-  const [activeTab, setActiveTab] = useState<ProfileTab>('Availability');
-  const [slots, setSlots] = useState<Map<string, AvailabilitySlot>>(
-    () => new Map(THERAPIST_AVAILABILITY.map((s) => [`${s.day}-${s.hour}`, s]))
-  );
+  const [activeTab, setActiveTab] = useState<ProfileTab>('Profile');
+  const [profile, setProfile] = useState<MyPsychologistProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleCellClick = (day: number, hour: number) => {
-    const key = `${day}-${hour}`;
-    const current = slots.get(key)?.status ?? 'closed';
-    const nextIndex = (STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length;
-    const next = STATUS_CYCLE[nextIndex];
-    setSlots((prev) => new Map(prev).set(key, { day, hour, status: next }));
-  };
+  const load = useCallback(async () => {
+    setError(null);
+    const res = await getMyProfile();
+    if (res.data) setProfile(res.data);
+    else setError(res.error ?? 'Couldn’t load your profile.');
+  }, []);
 
-  const renderCell = (day: number, hour: number) => {
-    const slot = slots.get(`${day}-${hour}`);
-    const status = slot?.status ?? 'closed';
-
-    return (
-      <button
-        key={`${day}-${hour}`}
-        type="button"
-        onClick={() => handleCellClick(day, hour)}
-        className={`h-11 rounded-lg text-[11px] font-semibold flex items-center justify-center transition-colors hover:opacity-80 ${STATUS_STYLES[status]}`}
-        aria-label={`${DAYS[day]} ${hour}:00 — ${status}`}
-      >
-        {status === 'open' && 'OPEN'}
-        {status === 'tentative' && 'TENT'}
-        {status === 'blocked' && '•'}
-      </button>
-    );
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
 
   return (
     <TherapistLayout breadcrumb={['Account', 'Profile & availability']}>
       <div className="mb-8">
-        <ProfileHeader />
+        {error ? (
+          <ErrorPanel message={error} onRetry={load} />
+        ) : profile ? (
+          <ProfileHeader profile={profile} onChange={setProfile} />
+        ) : (
+          <LoadingPanel label="Loading your profile…" />
+        )}
       </div>
 
-      <div className="mb-10 max-w-2xl">
+      <div className="mb-10 max-w-2xl space-y-4">
         <AvailabilityCard />
+        <Link
+          to={CONSOLE_ROUTES.SCHEDULE}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-gray-900"
+        >
+          Set your weekly hours on the Schedule page <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
-        {PROFILE_TABS.map((tab) => (
+        {TABS.map((tab) => (
           <button
             key={tab}
             type="button"
@@ -90,143 +76,48 @@ const ProfilePage: React.FC = () => {
         ))}
       </div>
 
-      {activeTab !== 'Availability' && activeTab !== 'Reviews' && activeTab !== 'Earnings' ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-400">
-          {activeTab} — coming soon in this demo.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Main column */}
-          <div className="xl:col-span-2 space-y-6">
-            {activeTab === 'Availability' && (
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">
-                    Your week · Standard availability
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="border border-gray-200 text-gray-700 text-sm font-semibold px-3 py-2 rounded-xl hover:border-gray-400"
-                    >
-                      Apply for 4 weeks
-                    </button>
-                    <button
-                      type="button"
-                      className="bg-gray-900 text-white text-sm font-semibold px-3 py-2 rounded-xl hover:bg-gray-800"
-                    >
-                      Save changes
-                    </button>
-                  </div>
-                </div>
-                <h2 className="text-2xl font-black text-gray-900 mb-6">When patients can request you</h2>
+      <div className="max-w-4xl">
+        {activeTab === 'Earnings' && <EarningsPanel />}
 
-                <div className="grid" style={{ gridTemplateColumns: '48px repeat(7, 1fr)' }}>
-                  <div />
-                  {DAYS.map((d) => (
-                    <p key={d} className="text-xs font-semibold tracking-widest text-gray-400 text-center pb-2">
-                      {d}
-                    </p>
-                  ))}
+        {activeTab === 'Profile' && profile && <ProfileEditForm profile={profile} onSaved={setProfile} />}
 
-                  {AVAILABILITY_HOURS.map((hour) => (
-                    <React.Fragment key={hour}>
-                      <p className="text-xs text-gray-400 flex items-center pr-2">{hour}:00</p>
-                      {DAYS.map((_, dayIndex) => (
-                        <div key={`${dayIndex}-${hour}`} className="p-0.5">
-                          {renderCell(dayIndex, hour)}
-                        </div>
-                      ))}
-                    </React.Fragment>
-                  ))}
-                </div>
-
-                <p className="text-xs text-gray-400 mt-4">
-                  Click a cell to cycle Open → Tentative → Blocked → Closed. Patients only see Open slots as
-                  requestable.
-                </p>
-              </div>
+        {activeTab === 'Credentials' && profile && (
+          <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+            <h2 className="font-bold text-gray-900 mb-1">Your licence</h2>
+            <p className="text-xs text-gray-500 mb-4">
+              These can’t be changed after registration. Contact support to correct them.
+            </p>
+            <dl className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-x-4 gap-y-2 text-sm mb-6">
+              {[
+                ['License number', profile.license_number],
+                ['Issuing country', profile.license_issuing_country?.name],
+                ['Issuing authority', profile.license_issuing_authority],
+                ['Qualifications', profile.qualifications],
+              ].map(([label, value]) => (
+                <React.Fragment key={label}>
+                  <dt className="text-gray-500">{label}</dt>
+                  <dd className="text-gray-900 break-words">{value || '—'}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            <h2 className="font-bold text-gray-900 mb-2">Uploaded documents</h2>
+            {profile.documents.length === 0 ? (
+              <p className="text-sm text-gray-500">No documents uploaded.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {profile.documents.map((d) => (
+                  <li key={d.id} className="py-3 flex flex-wrap justify-between gap-2 text-sm">
+                    <span className="font-semibold text-gray-900">{DOC_KINDS[d.kind] ?? d.kind}</span>
+                    <span className="text-gray-500">
+                      {d.file_type.toUpperCase()} · uploaded {formatDate(d.uploaded_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
-
-            {activeTab === 'Reviews' && (
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">
-                  Ratings · 12 months
-                </p>
-                <div className="flex items-center gap-8 mb-6">
-                  <div>
-                    <p className="text-5xl font-black text-gray-900">{profile.rating.toFixed(1)}</p>
-                    <p className="text-sm text-gray-500">of 5 · {profile.reviewCount} reviews</p>
-                  </div>
-                  <div className="flex-1 space-y-1.5">
-                    {profile.ratingBreakdown.map((r) => (
-                      <div key={r.stars} className="flex items-center gap-2 text-xs text-gray-500">
-                        <span className="w-3">{r.stars}</span>
-                        <Star size={11} className="fill-amber-400 text-amber-400" />
-                        <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-600 rounded-full"
-                            style={{ width: `${(r.count / profile.reviewCount) * 100}%` }}
-                          />
-                        </div>
-                        <span className="w-8 text-right">{r.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">
-                  What your people say
-                </p>
-                <ul className="divide-y divide-gray-100">
-                  {profile.recentReviews.map((r) => (
-                    <li key={r.id} className="py-4 flex items-start gap-3">
-                      <Avatar initials={r.initials} color={r.color} size="sm" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <p className="font-bold text-gray-900 text-sm">{r.handle}</p>
-                          <span className="flex items-center gap-0.5">
-                            {Array.from({ length: r.rating }).map((_, i) => (
-                              <Star key={i} size={11} className="fill-amber-400 text-amber-400" />
-                            ))}
-                          </span>
-                          <span className="text-xs text-gray-400">{r.timeAgo}</span>
-                        </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">{r.content}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {activeTab === 'Earnings' && <EarningsPanel />}
-          </div>
-
-          {/* Sidebar */}
-          <aside className="space-y-6">
-            <button
-              type="button"
-              onClick={() => setActiveTab('Reviews')}
-              className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-6 text-left hover:border-gray-300 transition-colors"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-3xl font-black text-gray-900">{profile.rating.toFixed(1)}</p>
-                  <p className="text-sm text-gray-500">
-                    {profile.reviewCount} reviews · See all <ArrowRight size={11} className="inline" aria-hidden="true" />
-                  </p>
-                </div>
-                <span className="flex items-center gap-0.5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} size={16} className="fill-amber-400 text-amber-400" />
-                  ))}
-                </span>
-              </div>
-            </button>
-          </aside>
-        </div>
-      )}
+          </section>
+        )}
+      </div>
     </TherapistLayout>
   );
 };
