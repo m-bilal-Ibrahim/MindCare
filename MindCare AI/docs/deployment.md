@@ -109,6 +109,9 @@ in `src/api/main.py`, pinned by `tests/test_api.py`. They are not exposed as env
 because a typo in a dashboard field would silently change which patients get flagged for review.
 Changing them is a code change, with tests and a decision-log entry in `CLAUDE.md`.
 
+**Chat is demo-only.** Groq's terms bar real health data, so use Aida with demo accounts and invented
+messages only (`MindCare Backend/docs/decisions.md`, 2026-12-27).
+
 **Before turning chat on:** (1) re-read Groq's current terms, including its rules on health data,
 consumer use and users under 18; (2) turn on zero data retention in Groq's Data Controls; (3) set both
 variables, with the same token on the backend.

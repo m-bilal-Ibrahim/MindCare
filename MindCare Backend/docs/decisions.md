@@ -2010,6 +2010,7 @@ designed); keeping an "ai_used = false" record for ineligible patients (a row wi
   `X-Service-Token` (`AI_SERVICE_TOKEN`, the same on both Render services). Backend client: stdlib,
   no new package.
 - **Provider (Q2):** Groq free tier, an open Llama-class model, **zero data retention switched on**.
+  *(Model and use changed: see 2026-12-27.)*
   Gemini's free tier was rejected: Google may use free-tier prompts to improve products and have
   people read them. The AI partner confirms Groq's current terms before going live.
 - **Scope (Q3):** the patient assistant ("Aida", App) only. The psychologist assistant (§14) is a
@@ -2084,3 +2085,17 @@ matching only (renames stay invisible to learning).
 - A paid Stripe event whose amount or currency differs from the payment is refunded in full (`refund_pending`, reason `payment_error`) and admins get `payment_needs_attention`, instead of being dropped.
 - Smaller: the AI training export writes an `ai_draft` download audit row first and `*.jsonl` is git-ignored; parallel chat retries store one reply; the new list endpoints reject unknown query keys and throttle reads (`payments_read`, `rewards_read` 240/min); a creator removing a member leaves a content-free `community_member_removed` log line; the Stripe checkout idempotency key is per payment.
 **Alternatives considered:** Only logging a mismatched payment (the money would stay with Stripe unnoticed); a `render.yaml` (the service is configured in the dashboard today).
+
+## 2026-12-27 - Chat model is `openai/gpt-oss-120b`; Aida is demo-only
+**Decision:**
+- The chat model is `openai/gpt-oss-120b` on Groq's free tier, replacing the "Llama-class model" of
+  2026-12-11 (Q2): Groq shut down its Llama chat models for free accounts on 2026-08-16 and names this
+  one as a replacement.
+- **Aida is demo-only, used with demo accounts and invented messages.** Groq's
+  [services agreement](https://console.groq.com/docs/legal/services-agreement) (read 2026-12-11) bars
+  protected health information without a separate agreement, says the services are not for consumer
+  use and requires users to be 18 or older. No real person's health data may be sent to it.
+- This is a rule for the people running the app: nothing in the code tells a demo account from a real
+  one. Real patients need an agreement with Groq or another provider first, and a new entry here.
+**Alternatives considered:** waiting for a signed agreement before shipping chat (the project could not
+show the feature); another free provider (2026-12-11 rejected Gemini's free tier).
