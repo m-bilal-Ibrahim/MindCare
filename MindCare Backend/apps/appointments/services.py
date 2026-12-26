@@ -41,6 +41,7 @@ from apps.notifications.models import NotificationType
 from apps.notifications.services import notify, send_email_after_commit
 from apps.patients.models import PatientProfile
 from apps.payments import services as payments
+from apps.payments.models import PaymentStatus
 from apps.psychologists.models import PsychologistProfile
 from apps.relationships.selectors import get_active_relationship
 from apps.rewards import services as rewards
@@ -57,6 +58,11 @@ SAME_TIME = "Choose a different time from the current one."
 NEED_LINK = "Add your Zoom or Google Meet link before confirming sessions."
 NOT_REQUESTED = "This session isn't waiting for your answer."
 NOT_PROPOSED = "There's no new time to accept for this session."
+NOT_MOVABLE = "This session can't be rescheduled any more."
+TOO_LATE_TO_MOVE = "A confirmed session can only be moved 24 hours or more ahead."
+PAID_CANT_MOVE = (
+    "This session has a payment. Cancel it (it's refunded) and book a new time."
+)
 NOT_CANCELLABLE = "This session can't be cancelled any more."
 NOT_ENDED = "You can mark the outcome once a confirmed session has ended."
 WINDOW_ORDER = "End time must be after the start time."
@@ -348,6 +354,62 @@ def accept_proposal(*, patient_user, session_id, ip=None):
             "session_proposal_accepted", emails.session_proposal_accepted, session
         )
         _notify_psychologist(NotificationType.SESSION_PROPOSAL_ACCEPTED, session)
+
+    return _act(now, {"pk": session_id, "patient__user": patient_user}, apply)
+
+
+def reschedule_session(*, patient_user, session_id, starts_at, ip=None):
+    """The patient asks for another free time: the session becomes a request
+    again for the psychologist to answer (docs/decisions.md, 2026-12-27). The
+    fee stays as booked. Not with money in play (an unanswered request expires
+    without a refund), and not inside the late-cancellation window (moving, then
+    cancelling, would dodge it)."""
+    now = timezone.now()
+
+    def apply(session):
+        if session.status not in BLOCKING_STATUSES or session.starts_at <= now:
+            raise DomainValidationError({"session": [NOT_MOVABLE]})
+        if (
+            session.status == SessionStatus.CONFIRMED
+            and session.starts_at - now < selectors.FREE_CANCELLATION
+        ):
+            raise DomainValidationError({"session": [TOO_LATE_TO_MOVE]})
+        if session.payments.exclude(
+            status__in=(PaymentStatus.EXPIRED, PaymentStatus.REFUNDED)
+        ).exists():
+            raise DomainValidationError({"session": [PAID_CANT_MOVE]})
+        psych = session.psychologist
+        rel = get_active_relationship(patient=session.patient)
+        if rel is None or rel.pk != session.relationship_id:
+            raise DomainValidationError({"relationship": [NO_PSYCHOLOGIST]})
+        _lock_psychologist(psych)
+        settings = selectors.booking_settings_for(psych)
+        has_windows = selectors.windows_for(psych).exists()
+        if selectors.not_bookable_reason(settings, has_windows):
+            raise DomainValidationError({"psychologist": [NOT_OPEN]})
+        if starts_at == session.starts_at:
+            raise DomainValidationError({"starts_at": [SAME_TIME]})
+        if starts_at < now + selectors.MIN_NOTICE:
+            raise DomainValidationError({"starts_at": [NOTICE]})
+        if starts_at > now + selectors.HORIZON:
+            raise DomainValidationError({"starts_at": [HORIZON]})
+        if starts_at not in selectors.free_slots(
+            psych, now=now, exclude_session_id=session.pk
+        ):
+            raise DomainValidationError({"starts_at": [SLOT_UNAVAILABLE]})
+        _set_times(session, starts_at, settings.session_minutes)
+        session.requested_starts_at = starts_at
+        session.status = SessionStatus.REQUESTED
+        session.confirmed_at = None
+        session.payment_required = False
+        try:
+            with transaction.atomic():
+                session.save()
+        except IntegrityError as exc:
+            raise DomainValidationError({"starts_at": [SLOT_UNAVAILABLE]}) from exc
+        _audit(patient_user, AuditAction.UPDATE, session, ip)
+        _email_psychologist("session_requested", emails.session_requested, session)
+        _notify_psychologist(NotificationType.SESSION_REQUESTED, session)
 
     return _act(now, {"pk": session_id, "patient__user": patient_user}, apply)
 

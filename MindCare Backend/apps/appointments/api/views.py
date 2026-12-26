@@ -358,3 +358,24 @@ class PatientCancelSessionView(PatientView):
             ip=_ip(request),
         )
         return Response(PatientSessionSerializer(session).data)
+
+
+class RescheduleSessionView(PatientView):
+    @extend_schema(
+        request=StartsAtSerializer,
+        responses={200: PatientSessionSerializer, **ERRORS},
+        description="Ask for another free time. The session goes back to "
+        "`requested` until the psychologist confirms. Not for a confirmed "
+        "session less than 24 h away, or one with a payment.",
+    )
+    def post(self, request, session_id):
+        body = StartsAtSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        session = _run(
+            services.reschedule_session,
+            patient_user=request.user,
+            session_id=session_id,
+            starts_at=body.validated_data["starts_at"],
+            ip=_ip(request),
+        )
+        return Response(PatientSessionSerializer(session).data)
