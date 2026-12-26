@@ -8,6 +8,7 @@ import '../../main.dart';
 import '../../providers/user_session_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/motion/motion.dart';
+import 'change_password_screen.dart';
 import 'forgot_password_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -55,7 +56,10 @@ class _SignInScreenState extends State<SignInScreen> {
     context.read<UserSessionProvider>().setNameFromEmailIfUnset(_emailController.text.trim());
 
     setState(() => _loading = false);
+    final next = AuthApi.instance.mustChangePassword;
+    final navigator = Navigator.of(context);
     Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    if (next) navigator.push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ChangePasswordScreen())));
   }
 
   @override

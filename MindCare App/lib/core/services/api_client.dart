@@ -20,6 +20,10 @@ class ApiClient {
 
   static final ApiClient instance = ApiClient();
 
+  /// Set by the app: called when the session can't be refreshed (401), so
+  /// one place sends the patient back to sign in.
+  static void Function()? onSessionExpired;
+
   final http.Client _client;
   final TokenStore _tokens;
 
@@ -50,7 +54,7 @@ class ApiClient {
     if (response.statusCode == 401) {
       await _refreshTokens();
       response = await _request(method, path, query: query, body: body, file: file);
-      if (response.statusCode == 401) throw const ApiException.sessionExpired();
+      if (response.statusCode == 401) _expired();
     }
     final decoded = _decode(response.bodyBytes);
     if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
@@ -94,7 +98,7 @@ class ApiClient {
 
   Future<void> _doRefresh() async {
     final refresh = await _tokens.refresh();
-    if (refresh == null) throw const ApiException.sessionExpired();
+    if (refresh == null) _expired();
     final http.Response response;
     try {
       response = await _client
@@ -110,9 +114,14 @@ class ApiClient {
     final decoded = _decode(response.bodyBytes);
     if (response.statusCode != 200 || decoded is! Map<String, dynamic> || decoded['access'] is! String) {
       await _tokens.clear();
-      throw const ApiException.sessionExpired();
+      _expired();
     }
     await _tokens.save(access: decoded['access'] as String, refresh: decoded['refresh'] as String?);
+  }
+
+  Never _expired() {
+    onSessionExpired?.call();
+    throw const ApiException.sessionExpired();
   }
 
   /// Decodes as UTF-8 regardless of the Content-Type charset, so Arabic

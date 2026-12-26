@@ -9,8 +9,7 @@ class Validators {
 
   static String? fullName(String? value) {
     if (value == null || value.trim().isEmpty) return 'Please enter your full name';
-    if (value.trim().length < 2) return 'Name looks too short';
-    return null;
+    return personName(value, label: 'Full name');
   }
 
   static String? email(String? value) {

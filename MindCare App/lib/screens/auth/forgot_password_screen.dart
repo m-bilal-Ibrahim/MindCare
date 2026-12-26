@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../core/services/auth_api.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/validators.dart';
 import '../../widgets/common/primary_button.dart';
 
+/// Forgot password: email, then the 6-digit code and a new password.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -13,103 +16,111 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  bool _sending = false;
-  bool _sent = false;
+  final _email = TextEditingController();
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  Map<String, String> _errors = const {};
+  bool _busy = false;
+
+  /// The backend's "we've sent a code" text once step one is done.
+  String? _notice;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    for (final c in [_email, _code, _password, _confirm]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() call) async {
+    setState(() {
+      _busy = true;
+      _errors = const {};
+    });
+    try {
+      await call();
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _errors = e.fieldErrors);
+      if (e.fieldErrors.isEmpty) showMessage(context, e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _send() => _run(() async {
+        final notice = await AuthApi.instance.requestPasswordReset(_email.text.trim());
+        if (mounted) setState(() => _notice = notice);
+      });
+
+  Future<void> _reset() => _run(() async {
+        await AuthApi.instance.confirmPasswordReset(email: _email.text.trim(), code: _code.text.trim(), newPassword: _password.text);
+        if (!mounted) return;
+        showMessage(context, 'Your password was changed. Sign in again.');
+        Navigator.of(context).pop();
+      });
+
+  Widget _field(TextEditingController c, String label, String key, String hint, {bool secret = false, TextInputType? keyboard, String? Function(String?)? validator}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppTextStyles.label()),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: c,
+            obscureText: secret,
+            keyboardType: keyboard,
+            autocorrect: false,
+            validator: validator,
+            decoration: InputDecoration(hintText: hint, errorText: _errors[key], errorMaxLines: 3),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_sent) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: const BoxDecoration(color: AppColors.progressActive, shape: BoxShape.circle),
-                  child: const Icon(Icons.mail_outline, color: Colors.white, size: 36),
-                ),
-                const SizedBox(height: 24),
-                Text('Check your inbox.', style: AppTextStyles.heading(size: 24)),
-                const SizedBox(height: 8),
-                Text(
-                  "If an account exists for ${_emailController.text.trim()}, we've sent a link to reset your password.",
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body(),
-                ),
-                const SizedBox(height: 32),
-                PrimaryButton(label: 'Back to sign in', icon: null, onPressed: () => Navigator.of(context).pop()),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
+    final codeStep = _notice != null;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
           child: Form(
             key: _formKey,
             autovalidateMode: AutovalidateMode.onUserInteraction,
             child: ListView(
               children: [
-                const SizedBox(height: 8),
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
-                  padding: EdgeInsets.zero,
                   alignment: Alignment.centerLeft,
                 ),
-                const SizedBox(height: 24),
-                Text('Reset your password.', style: AppTextStyles.heading(size: 28)),
-                const SizedBox(height: 10),
-                Text("Enter your email and we'll send you a link to reset it.", style: AppTextStyles.body()),
-                const SizedBox(height: 28),
-                Text('EMAIL', style: AppTextStyles.label()),
+                const SizedBox(height: 16),
+                Text(codeStep ? 'Enter the code.' : 'Reset your password.', style: AppTextStyles.heading(size: 28)),
                 const SizedBox(height: 8),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  validator: Validators.email,
-                  decoration: const InputDecoration(hintText: 'you@example.com'),
-                ),
-                const SizedBox(height: 28),
+                Text(_notice ?? "Enter your email and we'll send you a 6-digit code.", style: AppTextStyles.body()),
+                const SizedBox(height: 24),
+                if (!codeStep) _field(_email, 'EMAIL', 'email', 'you@example.com', keyboard: TextInputType.emailAddress, validator: Validators.email),
+                if (codeStep) ...[
+                  _field(_code, 'CODE', 'code', '6-digit code', keyboard: TextInputType.number, validator: (v) => RegExp(r'^\d{6}$').hasMatch((v ?? '').trim()) ? null : 'Enter the 6-digit code from the email.'),
+                  _field(_password, 'NEW PASSWORD', 'new_password', 'At least 8 characters', secret: true, validator: Validators.password),
+                  _field(_confirm, 'CONFIRM PASSWORD', 'confirm', 'Repeat it', secret: true, validator: (v) => v == _password.text ? null : "Passwords don't match"),
+                ],
+                const SizedBox(height: 8),
                 PrimaryButton(
-                  label: 'Send reset link',
+                  label: codeStep ? 'Change password' : 'Send code',
                   icon: null,
-                  loading: _sending,
-                  onPressed: () async {
-                    if (!_formKey.currentState!.validate()) return;
-                    setState(() => _sending = true);
-                    // NOTE: demo/placeholder only. A real implementation
-                    // sends this over HTTPS to a backend endpoint that
-                    // issues a short-lived, single-use reset token via
-                    // email — never resets a password directly from
-                    // client-side input.
-                    await Future.delayed(const Duration(milliseconds: 600));
-                    if (!mounted) return;
-                    setState(() {
-                      _sending = false;
-                      _sent = true;
-                    });
+                  loading: _busy,
+                  onPressed: () {
+                    if (_formKey.currentState!.validate()) codeStep ? _reset() : _send();
                   },
                 ),
-                const SizedBox(height: 24),
+                if (codeStep) TextButton(onPressed: _busy ? null : _send, child: const Text('Send a new code', style: TextStyle(color: AppColors.textDark))),
               ],
             ),
           ),
