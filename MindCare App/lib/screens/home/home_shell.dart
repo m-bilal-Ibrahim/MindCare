@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/checkin_provider.dart';
+import '../../providers/notifications_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/therapy_provider.dart';
 
 import '../../widgets/motion/motion.dart';
 import '../../widgets/common/bottom_nav_bar.dart';
@@ -19,6 +25,19 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Name and photo for the greeting, also after a resumed session.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ProfileProvider>().ensureLoaded();
+      context.read<CheckinProvider>().load();
+      context.read<TherapyProvider>().load();
+      context.read<NotificationsProvider>().load();
+    });
+  }
 
   static const _tabs = [HomeScreen(), BrowseTherapistsScreen(), PulseScreen(), CirclesScreen(), ProfileScreen()];
 

@@ -4,13 +4,16 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
+import '../../core/services/api_client.dart';
+import '../../models/profile_data.dart' show Gender;
+import '../../providers/therapy_provider.dart';
 import '../../models/account_data.dart';
-import '../../providers/account_provider.dart';
 import '../../providers/aida_chat_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../providers/motivation_provider.dart';
 import '../../providers/premium_provider.dart';
 import '../../providers/circles_provider.dart';
+import '../../providers/checkin_provider.dart';
 import '../../providers/notifications_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
@@ -25,7 +28,9 @@ import '../profile/mental_health_history_screen.dart';
 import '../profile/personal_details_screen.dart';
 import '../profile/profile_privacy_screen.dart';
 import '../care/aida_personality_screen.dart';
-import '../care/past_sessions_screen.dart';
+import '../care/schedule_screen.dart';
+import '../care/your_program_screen.dart';
+import '../messaging/messages_screen.dart';
 import '../care/therapist_detail_screen.dart';
 import '../payments/payments_screen.dart';
 import '../premium/journal_screen.dart';
@@ -62,6 +67,9 @@ class ProfileScreen extends StatelessWidget {
       context.read<ProfileProvider>().reset();
       context.read<CirclesProvider>().reset();
       context.read<NotificationsProvider>().reset();
+      context.read<CheckinProvider>().reset();
+      context.read<JournalProvider>().reset();
+      context.read<TherapyProvider>().reset();
       context.read<AidaChatProvider>().reset();
       context.read<CarePlanProvider>().reset();
       await context.read<UserSessionProvider>().signOut();
@@ -72,10 +80,8 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AccountProvider>();
     final session = context.watch<UserSessionProvider>();
     final displayName = session.fullName ?? 'You';
-    final therapist = provider.therapistProfile;
     final me = context.watch<ProfileProvider>().profile.data;
 
     final profileItems = [
@@ -97,27 +103,23 @@ class ProfileScreen extends StatelessWidget {
       ProfileListItem(
         icon: Icons.terrain,
         title: 'Your therapist',
-        subtitle: therapist == null ? 'Not matched yet · find a therapist' : '${therapist.name} · ${therapist.since}',
+        subtitle: 'Profile, requests and booking',
       ),
       ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone)),
-      ProfileListItem(icon: Icons.bookmark_border, title: 'Past sessions & notes', trailing: '${provider.pastSessionsCount}'),
+      const ProfileListItem(icon: Icons.bookmark_border, title: 'My sessions', subtitle: 'Upcoming, past and payment'),
+      const ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'With your psychologist'),
+      const ProfileListItem(icon: Icons.event_note_outlined, title: 'My care plan', subtitle: 'Tasks from your psychologist'),
+      const ProfileListItem(icon: Icons.menu_book_outlined, title: 'My journal', subtitle: 'Private to you'),
       const ProfileListItem(icon: Icons.spa_outlined, title: 'Wellness library', subtitle: 'Reading, breathing, routines'),
       const ProfileListItem(icon: Icons.favorite_border, title: 'Saved', subtitle: 'What you kept from the library', showDivider: false),
     ];
 
     final premium = context.watch<PremiumProvider>();
-    final journalCount = context.watch<JournalProvider>().entries.length;
     final premiumItems = [
       ProfileListItem(
         icon: Icons.workspace_premium_outlined,
         title: 'MindCare Premium',
         subtitle: premium.isPremium ? 'Active' : 'Coming soon',
-      ),
-      ProfileListItem(
-        icon: Icons.menu_book_outlined,
-        title: 'Patient Journal',
-        trailing: premium.isPremium ? '$journalCount' : null,
-        subtitle: premium.isPremium ? null : 'Premium',
       ),
       ProfileListItem(
         icon: Icons.directions_walk,
@@ -128,14 +130,13 @@ class ProfileScreen extends StatelessWidget {
     ];
     final premiumScreens = <Widget>[
       const PremiumScreen(),
-      const JournalScreen(),
       const OutingsScreen(),
     ];
 
     final accountItems = [
-      ProfileListItem(icon: Icons.watch_outlined, title: 'Wearables', subtitle: provider.wearableConnected ? 'MindBand · connected' : 'Not connected'),
-      const ProfileListItem(icon: Icons.shield_outlined, title: 'Privacy & data', subtitle: 'What your therapist sees'),
-      ProfileListItem(icon: Icons.notifications_none, title: 'Notifications', trailing: provider.notificationsOn ? 'On' : 'Off'),
+      const ProfileListItem(icon: Icons.watch_outlined, title: 'Wearables', subtitle: 'Not connected'),
+      const ProfileListItem(icon: Icons.shield_outlined, title: 'Privacy & data', subtitle: 'What you share'),
+      const ProfileListItem(icon: Icons.notifications_none, title: 'Reminders'),
       const ProfileListItem(icon: Icons.receipt_long_outlined, title: 'Payments', subtitle: 'Pay for sessions, receipts'),
     ];
 
@@ -167,18 +168,13 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const MobileFrame(child: RewardsScreen())),
                   ),
-                  child: ProfileHeader(
+                  child: _Header(
                     name: displayName,
                     gender: me?.gender,
                     photoUrl: me?.photoUrl,
                     onPhotoTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MobileFrame(child: PersonalDetailsScreen())),
                     ),
-                    joinedInfo: provider.joinedInfo,
-                    levelBadge: 'Level ${provider.levelNumber}',
-                    streak: provider.checkinStreak,
-                    sessions: provider.statsSessions,
-                    exercises: provider.statsExercises,
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -197,29 +193,17 @@ class ProfileScreen extends StatelessWidget {
                 ProfileListSection(
                   items: careItems,
                   onItemTap: (index) {
-                    switch (index) {
-                      case 0:
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => MobileFrame(child: TherapistDetailScreen())),
-                        );
-                        break;
-                      case 1:
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => MobileFrame(child: AidaPersonalityScreen())),
-                        );
-                        break;
-                      case 2:
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => MobileFrame(child: PastSessionsScreen())),
-                        );
-                        break;
-                      case 3:
-                      case 4:
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => MobileFrame(child: WellnessLibraryScreen(savedOnly: index == 4))),
-                        );
-                        break;
-                    }
+                    final screens = <Widget>[
+                      const TherapistDetailScreen(),
+                      const AidaPersonalityScreen(),
+                      const ScheduleScreen(),
+                      const MessagesScreen(),
+                      const YourProgramScreen(),
+                      const JournalScreen(),
+                      const WellnessLibraryScreen(),
+                      const WellnessLibraryScreen(savedOnly: true),
+                    ];
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screens[index])));
                   },
                 ),
                 const SizedBox(height: 22),
@@ -294,4 +278,54 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The profile header with streak, level and sessions from the backend.
+class _Header extends StatefulWidget {
+  const _Header({required this.name, required this.gender, required this.photoUrl, required this.onPhotoTap});
+
+  final String name;
+  final Gender? gender;
+  final String? photoUrl;
+  final VoidCallback onPhotoTap;
+
+  @override
+  State<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends State<_Header> {
+  Map<String, dynamic> _rewards = const {};
+  int _sessions = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rewards = await ApiClient.instance.get('/rewards/me/') as Map<String, dynamic>;
+      final sessions = rowsOf(await ApiClient.instance.get('/appointments/sessions/', query: {'page_size': '50'}));
+      if (!mounted) return;
+      setState(() {
+        _rewards = rewards;
+        _sessions = sessions.where((s) => s['status'] == 'completed').length;
+      });
+    } catch (_) {
+      // Decoration only; the screens behind each tile report errors.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ProfileHeader(
+        name: widget.name,
+        gender: widget.gender,
+        photoUrl: widget.photoUrl,
+        onPhotoTap: widget.onPhotoTap,
+        levelBadge: 'Level ${_rewards['level'] ?? 1}',
+        streak: _rewards['current_streak'] as int? ?? 0,
+        sessions: _sessions,
+        points: _rewards['xp'] as int? ?? 0,
+      );
 }

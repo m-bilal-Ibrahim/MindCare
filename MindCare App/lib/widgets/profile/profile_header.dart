@@ -21,7 +21,7 @@ class ProfileHeader extends StatelessWidget {
     required this.levelBadge,
     required this.streak,
     required this.sessions,
-    required this.exercises,
+    required this.points,
   });
 
   final String name;
@@ -32,7 +32,7 @@ class ProfileHeader extends StatelessWidget {
   final String levelBadge;
   final int streak;
   final int sessions;
-  final int exercises;
+  final int points;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +88,7 @@ class ProfileHeader extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _StatPill(icon: Icons.self_improvement, color: AppColors.progressActive, value: exercises, label: 'exercises'),
+              child: _StatPill(icon: Icons.self_improvement, color: AppColors.progressActive, value: points, label: 'points'),
             ),
           ],
         ),
