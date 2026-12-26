@@ -123,3 +123,27 @@ def events_for_psychologist(*, psychologist_user, now=None):
         .order_by("-created_at", "-id")
     )
     return events, relationship_by_patient
+
+
+def admin_helplines(*, is_active=None, country=None, search=""):
+    qs = Helpline.objects.select_related("country")
+    if is_active is not None:
+        qs = qs.filter(is_active=is_active)
+    if country:
+        qs = qs.filter(country__code=country)
+    if search:
+        qs = qs.filter(Q(name__icontains=search) | Q(number__icontains=search))
+    return qs
+
+
+def admin_hospitals(*, is_active=None, country=None, city=None, search=""):
+    qs = Hospital.objects.select_related("city__country")
+    if is_active is not None:
+        qs = qs.filter(is_active=is_active)
+    if country:
+        qs = qs.filter(city__country__code=country)
+    if city:
+        qs = qs.filter(city_id=city)
+    if search:
+        qs = qs.filter(Q(name__icontains=search) | Q(city__name__icontains=search))
+    return qs

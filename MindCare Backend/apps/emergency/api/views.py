@@ -2,7 +2,11 @@
 serialize. Pressing SOS has no throttle and never answers with an error."""
 
 from django.http import Http404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -13,6 +17,10 @@ from rest_framework.views import APIView
 from apps.accounts.api.admin_views import AdminAPIView
 from apps.emergency import selectors, services
 from apps.emergency.api.serializers import (
+    AdminDirectoryQuerySerializer,
+    AdminHelplineSerializer,
+    AdminHospitalQuerySerializer,
+    AdminHospitalSerializer,
     AdminSOSDetailSerializer,
     AdminSOSListItemSerializer,
     AdminSOSQuerySerializer,
@@ -26,6 +34,7 @@ from apps.emergency.api.serializers import (
     SOSRequestSerializer,
     SOSResponseSerializer,
 )
+from apps.emergency.models import Helpline, Hospital
 from apps.patients.selectors import get_patient_display_identity
 from core.exceptions import DomainValidationError
 from core.pagination import StandardPagination
@@ -296,3 +305,111 @@ class AdminSOSCloseView(AdminAPIView):
         except DomainValidationError as exc:
             raise _domain(exc) from exc
         return Response(AdminSOSListItemSerializer(event).data)
+
+
+class _DirectoryView(AdminAPIView):
+    """List/create, and read/edit/deactivate, for one directory model."""
+
+    model = None
+    serializer = None
+    query_serializer = None
+    selector = None
+
+    def _save(self, request, *, pk=None):
+        instance = None if pk is None else self._get(pk)
+        body = self.serializer(instance, data=request.data, partial=pk is not None)
+        body.is_valid(raise_exception=True)
+        try:
+            entry = services.save_directory_entry(
+                actor=request.user,
+                model=self.model,
+                data=body.validated_data,
+                pk=pk,
+                ip=_ip(request),
+            )
+        except services.NotFound as exc:
+            raise Http404 from exc
+        return self.serializer(entry).data
+
+    def _get(self, pk):
+        entry = self.selector().filter(pk=pk).first()
+        if entry is None:
+            raise Http404
+        return entry
+
+
+class _DirectoryListView(_DirectoryView):
+    def get(self, request):
+        query = self.query_serializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(
+            self.selector(**query.validated_data), request, view=self
+        )
+        return paginator.get_paginated_response(self.serializer(page, many=True).data)
+
+    def post(self, request):
+        return Response(self._save(request), status=status.HTTP_201_CREATED)
+
+
+class _DirectoryDetailView(_DirectoryView):
+    def get(self, request, pk):
+        return Response(self.serializer(self._get(pk)).data)
+
+    def patch(self, request, pk):
+        return Response(self._save(request, pk=pk))
+
+    def delete(self, request, pk):
+        try:
+            services.deactivate_directory_entry(
+                actor=request.user, model=self.model, pk=pk, ip=_ip(request)
+            )
+        except services.NotFound as exc:
+            raise Http404 from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _directory_views(model, serializer, query_serializer, selector, what):
+    attrs = {
+        "model": model,
+        "serializer": serializer,
+        "query_serializer": query_serializer,
+        "selector": staticmethod(selector),
+    }
+    list_view = type(f"Admin{model.__name__}ListView", (_DirectoryListView,), attrs)
+    detail_view = type(
+        f"Admin{model.__name__}DetailView", (_DirectoryDetailView,), attrs
+    )
+    extend_schema_view(
+        get=extend_schema(
+            parameters=[query_serializer],
+            responses={200: serializer(many=True)},
+            description=f"Every {what}, active or not, paginated. Admins only.",
+        ),
+        post=extend_schema(request=serializer, responses={201: serializer}),
+    )(list_view)
+    extend_schema_view(
+        get=extend_schema(responses={200: serializer}),
+        patch=extend_schema(request=serializer, responses={200: serializer}),
+        delete=extend_schema(
+            responses={204: None},
+            description=f"Deactivate the {what}: hidden from patients, kept.",
+        ),
+    )(detail_view)
+    return list_view, detail_view
+
+
+AdminHelplineListView, AdminHelplineDetailView = _directory_views(
+    Helpline,
+    AdminHelplineSerializer,
+    AdminDirectoryQuerySerializer,
+    selectors.admin_helplines,
+    "helpline",
+)
+AdminHospitalListView, AdminHospitalDetailView = _directory_views(
+    Hospital,
+    AdminHospitalSerializer,
+    AdminHospitalQuerySerializer,
+    selectors.admin_hospitals,
+    "hospital",
+)

@@ -54,6 +54,9 @@ class AuditResource(models.TextChoices):
     CHAT_CONVERSATION = "chat_conversation", "Chat conversation"
     CHAT_MESSAGE = "chat_message", "Chat message"
     CHAT_SAFETY_FLAG = "chat_safety_flag", "Chat safety flag"
+    # SOS directory (admin edits)
+    HELPLINE = "helpline", "Helpline"
+    HOSPITAL = "hospital", "Hospital"
 
 
 class AppendOnlyQuerySet(models.QuerySet):
