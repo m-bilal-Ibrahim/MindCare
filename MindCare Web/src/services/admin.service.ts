@@ -1,21 +1,18 @@
 // ============================================================
-// MindCare — Admin console API: psychologist approvals
-// Contract: MindCare Web/docs/admin-approvals-api-contract.md
-// (backend Phase 2.5). Until those endpoints are deployed the list
-// call answers 404, which the page shows as APPROVAL_API_MISSING.
+// MindCare — Admin console API: approvals, overview, users,
+// psychologist directory and admin accounts.
+// MindCare Backend/docs/handoff/admin-panel.md, admin-panel-2.md.
 // ============================================================
 
-import { API_BASE_URL } from '../constants';
-import { apiFetch } from './api.service';
+import { apiFetch, flattenFieldErrors } from './api.service';
 import type { ApiResponse } from '../types';
 import type { CodeName } from './psychologist.service';
 
-export const APPROVAL_API_MISSING =
-  'The approval endpoints aren’t on the backend yet. Until they are deployed, approve accounts in Django admin.';
-export const NOT_ADMIN_MESSAGE = 'This account doesn’t have permission to review applications.';
-
-/** Django admin, pre-filtered to pending psychologists — the interim approval path. */
-export const DJANGO_ADMIN_PENDING_URL = `${API_BASE_URL.replace(/\/api\/v1\/?$/, '')}/admin/accounts/user/?approval_status__exact=pending&role__exact=psychologist`;
+/** 400s as the backend words them, without the field key in front. */
+function explain<T>(res: ApiResponse<T>): ApiResponse<T> {
+  if (res.status === 400 && res.errorBody) return { ...res, error: Object.values(flattenFieldErrors(res.errorBody)).join(' ') };
+  return res;
+}
 
 export interface PendingPsychologist {
   id: number;
@@ -59,7 +56,6 @@ export async function openCredentialDocument(documentId: number) {
     `/accounts/admin/documents/${documentId}/`
   );
   if (res.status === 404) return { ...res, data: null, error: 'This document wasn’t found.' };
-  if (res.status === 403) return { ...res, error: NOT_ADMIN_MESSAGE };
   return res;
 }
 
@@ -72,25 +68,10 @@ export const REJECT_REASONS = [
 
 export type RejectReason = (typeof REJECT_REASONS)[number]['value'];
 
-function explain<T>(res: ApiResponse<T>): ApiResponse<T> {
-  if (res.status === 403) return { ...res, error: NOT_ADMIN_MESSAGE };
-  return res;
-}
-
-/** GET /accounts/admin/pending/?role=psychologist — oldest first. Accepts a plain or paginated list. */
-export async function getPendingPsychologists(): Promise<ApiResponse<PendingPsychologist[]>> {
-  const res = explain(
-    await apiFetch<PendingPsychologist[] | { results: PendingPsychologist[] }>('/accounts/admin/pending/?role=psychologist')
-  );
-  if (res.status === 404) return { ...res, data: null, error: APPROVAL_API_MISSING };
-  if (!res.data) return { ...res, data: null };
-  return { ...res, data: Array.isArray(res.data) ? res.data : res.data.results ?? [] };
-}
+/** GET /accounts/admin/pending/?role=psychologist — oldest first. */
+export const getPendingPsychologists = () => apiFetch<PendingPsychologist[]>('/accounts/admin/pending/?role=psychologist');
 
 // ——— NGO applications (same approve / reject endpoints as psychologists) ———
-
-/** Django admin, pre-filtered to pending NGOs. */
-export const DJANGO_ADMIN_PENDING_NGO_URL = DJANGO_ADMIN_PENDING_URL.replace('role__exact=psychologist', 'role__exact=ngo');
 
 export interface PendingNgo {
   id: number;
@@ -126,12 +107,7 @@ export const NGO_REJECT_REASONS = [
 ] as const;
 
 /** GET /accounts/admin/pending/?role=ngo — oldest first. */
-export async function getPendingNgos(): Promise<ApiResponse<PendingNgo[]>> {
-  const res = explain(await apiFetch<PendingNgo[] | { results: PendingNgo[] }>('/accounts/admin/pending/?role=ngo'));
-  if (res.status === 404) return { ...res, data: null, error: APPROVAL_API_MISSING };
-  if (!res.data) return { ...res, data: null };
-  return { ...res, data: Array.isArray(res.data) ? res.data : res.data.results ?? [] };
-}
+export const getPendingNgos = () => apiFetch<PendingNgo[]>('/accounts/admin/pending/?role=ngo');
 
 /** POST /accounts/admin/{id}/approve/ */
 export async function approveAccount(userId: number) {
@@ -151,15 +127,8 @@ export async function rejectAccount(userId: number, reason: RejectReason | null)
 }
 
 // ============================================================
-// Overview + Users (backend PR #42, `apps/accounts/api/admin_*`).
-// Until those endpoints are deployed they answer 404, shown as
-// ADMIN_API_MISSING.
+// Overview + Users
 // ============================================================
-
-export const ADMIN_API_MISSING =
-  'This part of the admin console isn’t on the backend yet. It will show real data as soon as the backend update is deployed.';
-
-const ACCOUNT_NOT_FOUND = 'This account wasn’t found. It may have been removed — refresh the list.';
 
 export type AccountRole = 'patient' | 'psychologist' | 'ngo';
 export type AccountStatus = 'active' | 'pending' | 'rejected' | 'deactivated';
@@ -177,7 +146,16 @@ export interface AdminOverview {
   pending_approvals: { psychologist: number; ngo: number };
   relationships: Record<string, number>;
   open_reports: number;
+  open_sos_count: number;
   weekly_signups: { week_start: string; patient: number; psychologist: number; ngo: number }[];
+  recent_account_actions: {
+    id: number;
+    role: AccountRole;
+    display_name: string;
+    is_real_name: boolean;
+    action: 'deactivated' | 'rejected';
+    at: string;
+  }[];
 }
 
 export interface AdminUserRow {
@@ -232,15 +210,17 @@ export const DEACTIVATE_REASONS = [
 
 export type DeactivateReason = (typeof DEACTIVATE_REASONS)[number]['value'];
 
-function adminExplain<T>(res: ApiResponse<T>, notFound: string = ADMIN_API_MISSING): ApiResponse<T> {
-  if (res.status === 404) return { ...res, data: null, error: notFound };
-  if (res.status === 403) return { ...res, error: 'This account doesn’t have admin access.' };
-  return res;
+const ACCOUNT_NOT_FOUND = 'This account wasn’t found. It may have been removed — refresh the list.';
+
+/** A 404 here means the account is gone; other errors keep the backend's message. */
+function adminExplain<T>(res: ApiResponse<T>): ApiResponse<T> {
+  if (res.status === 404) return { ...res, data: null, error: ACCOUNT_NOT_FOUND };
+  return explain(res);
 }
 
 /** GET /accounts/admin/overview/ — counts only, no names or health data. */
 export async function getAdminOverview() {
-  return adminExplain(await apiFetch<AdminOverview>('/accounts/admin/overview/'));
+  return apiFetch<AdminOverview>('/accounts/admin/overview/');
 }
 
 function usersParams(q: AdminUsersQuery) {
@@ -256,7 +236,7 @@ function usersParams(q: AdminUsersQuery) {
 
 /** GET /accounts/admin/users/ — newest first, 20 per page. Patients are found by pseudonym only. */
 export async function listAdminUsers(q: AdminUsersQuery) {
-  return adminExplain(await apiFetch<Page<AdminUserRow>>(`/accounts/admin/users/${usersParams(q)}`));
+  return apiFetch<Page<AdminUserRow>>(`/accounts/admin/users/${usersParams(q)}`);
 }
 
 /** Every row matching the filters (50 per request), for Export. */
@@ -273,7 +253,7 @@ export async function listAllAdminUsers(q: Omit<AdminUsersQuery, 'page' | 'pageS
 
 /** GET /accounts/admin/users/{id}/ — opening a private patient reveals them; the backend audits it. */
 export async function getAdminUser(userId: number) {
-  return adminExplain(await apiFetch<AdminUserDetail>(`/accounts/admin/users/${userId}/`), ACCOUNT_NOT_FOUND);
+  return adminExplain(await apiFetch<AdminUserDetail>(`/accounts/admin/users/${userId}/`));
 }
 
 /** POST /accounts/admin/users/{id}/deactivate/ — ends their care relationships. */
@@ -282,8 +262,7 @@ export async function deactivateUser(userId: number, reason: DeactivateReason | 
     await apiFetch<{ id: number; approval_status: string; is_active: boolean }>(`/accounts/admin/users/${userId}/deactivate/`, {
       method: 'POST',
       body: JSON.stringify(reason ? { reason } : {}),
-    }),
-    ACCOUNT_NOT_FOUND
+    })
   );
 }
 
@@ -292,8 +271,7 @@ export async function reactivateUser(userId: number) {
   return adminExplain(
     await apiFetch<{ id: number; approval_status: string; is_active: boolean }>(`/accounts/admin/users/${userId}/reactivate/`, {
       method: 'POST',
-    }),
-    ACCOUNT_NOT_FOUND
+    })
   );
 }
 
@@ -358,3 +336,33 @@ export const demoteSelf = () => adminAction('/accounts/admin/admins/me/demote/')
 export const deactivateAdmin = (id: number) => adminAction(`/accounts/admin/admins/${id}/deactivate/`);
 /** POST /accounts/admin/admins/{id}/reactivate/ */
 export const reactivateAdmin = (id: number) => adminAction(`/accounts/admin/admins/${id}/reactivate/`);
+
+// ——— Psychologist directory (counts only, never which patients) ———
+
+export interface AdminPsychologist {
+  id: number;
+  full_name: string;
+  email: string;
+  approval_status: 'approved' | 'pending' | 'rejected';
+  is_active: boolean;
+  is_accepting_patients: boolean;
+  not_accepting_reason: string | null;
+  current_patient_count: number;
+  pending_request_count: number;
+  last_active: 'today' | 'this_week' | 'this_month' | 'over_a_month' | 'never';
+  /** country code */
+  country: string | null;
+  city: string | null;
+  years_of_experience: number | null;
+  created_at: string;
+}
+
+/** GET /accounts/admin/psychologists/ — by name, 20 per page. */
+export function listAdminPsychologists(q: { status?: AccountStatus; accepting?: boolean; search?: string; page?: number }) {
+  const p = new URLSearchParams();
+  if (q.status) p.set('status', q.status);
+  if (q.accepting !== undefined) p.set('accepting', String(q.accepting));
+  if (q.search?.trim()) p.set('search', q.search.trim());
+  if (q.page && q.page > 1) p.set('page', String(q.page));
+  return apiFetch<Page<AdminPsychologist>>(`/accounts/admin/psychologists/?${p}`);
+}

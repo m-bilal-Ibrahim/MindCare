@@ -14,9 +14,6 @@ import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import { FileText } from 'lucide-react'; // documents list
 import {
-  APPROVAL_API_MISSING,
-  DJANGO_ADMIN_PENDING_NGO_URL,
-  DJANGO_ADMIN_PENDING_URL,
   NGO_REJECT_REASONS,
   REJECT_REASONS,
   approveAccount,
@@ -142,7 +139,6 @@ interface QueueConfig<T extends QueueItem> {
   subtitleOf: (item: T) => string;
   avatarColor: string;
   emptyHint: string;
-  djangoUrl: string;
   rejectReasons: readonly { value: string; label: string }[];
   approveLabel: string;
   approveBody: string;
@@ -156,7 +152,6 @@ const PSYCHOLOGISTS: QueueConfig<PendingPsychologist> = {
   subtitleOf: (p) => p.email,
   avatarColor: 'bg-blue-950',
   emptyHint: 'New psychologist sign-ups appear here.',
-  djangoUrl: DJANGO_ADMIN_PENDING_URL,
   rejectReasons: REJECT_REASONS,
   approveLabel: 'Approve psychologist',
   approveBody:
@@ -199,7 +194,6 @@ const NGOS: QueueConfig<PendingNgo> = {
   subtitleOf: (n) => n.email,
   avatarColor: 'bg-emerald-700',
   emptyHint: 'New NGO sign-ups appear here.',
-  djangoUrl: DJANGO_ADMIN_PENDING_NGO_URL,
   rejectReasons: NGO_REJECT_REASONS,
   approveLabel: 'Approve NGO',
   approveBody: 'Their NGO account becomes active. Only approve after checking their registration with the registering authority.',
@@ -310,25 +304,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
       )}
 
       {error ? (
-        <div className="space-y-4">
-          <ErrorPanel
-            message={error}
-            title={error === APPROVAL_API_MISSING ? 'Not available yet' : undefined}
-            onRetry={error === APPROVAL_API_MISSING ? undefined : load}
-          />
-          {error === APPROVAL_API_MISSING && (
-            <div className="text-center">
-              <a
-                href={config.djangoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800"
-              >
-                Open Django admin <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            </div>
-          )}
-        </div>
+        <ErrorPanel message={error} onRetry={load} />
       ) : !items ? (
         <LoadingPanel label="Loading applications…" />
       ) : items.length === 0 ? (

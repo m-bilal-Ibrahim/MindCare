@@ -174,6 +174,37 @@ export const removeCase = (id: number) => apiFetch<unknown>(`${M}/content-cases/
 export const removeAndBan = (id: number, days: BanDays, reason: ContentReason) =>
   apiFetch<unknown>(`${M}/content-cases/${id}/remove-and-ban/`, post({ days, reason }));
 
+// User reports and complaints (6.3, docs/handoff/admin-panel.md §4)
+export type ReportStatus = 'open' | 'dismissed' | 'actioned';
+export interface ReportParty {
+  id: number;
+  role: string;
+  display_name: string;
+  is_real_name: boolean;
+}
+export interface UserReport {
+  id: number;
+  reason: string;
+  status: ReportStatus;
+  created_at: string;
+  resolved_at: string | null;
+  reporter: ReportParty;
+  reported_user: ReportParty;
+  has_description: boolean;
+}
+export interface UserReportDetail extends UserReport {
+  description: string;
+  relationship_id: number;
+  resolved_by_id: number | null;
+  reported_user_is_active: boolean;
+}
+/** status=open comes oldest first. */
+export const listReports = (status: ReportStatus | '') => list<UserReport>(`${M}/reports/${qs({ status })}`);
+/** Opening a report reveals both people (audited). */
+export const getReport = (id: number) => apiFetch<UserReportDetail>(`${M}/reports/${id}/`);
+export const dismissReport = (id: number) => apiFetch<UserReport>(`${M}/reports/${id}/dismiss/`, post());
+export const upholdReport = (id: number) => apiFetch<UserReport>(`${M}/reports/${id}/uphold/`, post());
+
 // Bans
 export const listBans = () => list<CommunityBan>(`${M}/community-bans/`);
 export const liftBan = (id: number) => apiFetch<unknown>(`${M}/community-bans/${id}/lift/`, post());

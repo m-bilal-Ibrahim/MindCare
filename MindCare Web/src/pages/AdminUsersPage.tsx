@@ -16,7 +16,6 @@ import Sheet from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import {
-  ADMIN_API_MISSING,
   DEACTIVATE_REASONS,
   deactivateUser,
   getAdminOverview,
@@ -140,10 +139,14 @@ const AdminUsersPage: React.FC = () => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   // ?user=ID&name=… from Moderation ("Who is this?"): confirm, then open that account (audited reveal).
+  // With &as=psychologist (from Therapists) there's nothing private to reveal, so it opens straight away.
   useEffect(() => {
     const id = Number(params.get('user'));
     if (!id) return;
-    setRevealFor({ id, role: 'patient', display_name: params.get('name') || `User #${id}`, is_real_name: false, email: null, approval_status: 'approved', is_active: true, created_at: '', last_login: null });
+    const role = params.get('as') === 'psychologist' ? 'psychologist' : 'patient';
+    const row: AdminUserRow = { id, role, display_name: params.get('name') || `User #${id}`, is_real_name: role !== 'patient', email: null, approval_status: 'approved', is_active: true, created_at: '', last_login: null };
+    if (role === 'patient') setRevealFor(row);
+    else openDetail(row);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -242,7 +245,6 @@ const AdminUsersPage: React.FC = () => {
   const total = data?.count ?? 0;
   const from = total ? (page - 1) * PAGE_SIZE + 1 : 0;
   const to = Math.min(page * PAGE_SIZE, total);
-  const notReady = error === ADMIN_API_MISSING;
 
   return (
     <AdminLayout
@@ -348,7 +350,7 @@ const AdminUsersPage: React.FC = () => {
       </div>
 
       {error ? (
-        <ErrorPanel message={error} title={notReady ? 'Not available yet' : undefined} onRetry={notReady ? undefined : load} />
+        <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
         <LoadingPanel label="Loading users…" />
       ) : data.results.length === 0 ? (
@@ -481,8 +483,8 @@ const AdminUsersPage: React.FC = () => {
         title="Open a private patient?"
         body={
           <>
-            <span className="font-semibold">{revealFor?.display_name}</span> keeps their profile private. Opening their account
-            shows their real name and email, and this is recorded in the access log.
+            Opening <span className="font-semibold">{revealFor?.display_name}</span>’s account shows their real name and email. If their
+            profile is private, this is recorded in the access log.
           </>
         }
         confirmLabel="Open account"
@@ -550,7 +552,7 @@ const UserDetailSheet: React.FC<{
         <h2 id="user-detail-title" className="text-2xl font-black text-gray-900 mb-1 pr-8">
           {d?.identity.display_name ?? detail?.row.display_name}
         </h2>
-        {detail && <p className="text-sm text-gray-500 mb-5">{ROLE_LABELS[detail.row.role]}</p>}
+        {detail && <p className="text-sm text-gray-500 mb-5">{ROLE_LABELS[d?.role ?? detail.row.role]}</p>}
 
         {detail?.error ? (
           <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">

@@ -9,13 +9,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SkeletonLines } from '../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
-import { SOS_ROUTING_TREE, ADMIN_ROUTES } from '../constants/adminConsole';
+import { ADMIN_ROUTES } from '../constants/adminConsole';
 import {
-  ADMIN_API_MISSING,
   getAdminUser,
   getPendingNgos,
   listAllAdminUsers,
@@ -83,25 +82,7 @@ const NgoPartnersPage: React.FC = () => {
   const count = partners?.length ?? 0;
 
   return (
-    <AdminLayout
-      breadcrumb={['Trust & safety', 'NGO partners']}
-      headerAction={
-        <div className="flex gap-2 shrink-0">
-          <button
-            type="button"
-            className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors"
-          >
-            SOS routing rules
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 transition-colors"
-          >
-            <Plus size={15} aria-hidden="true" /> Add partner
-          </button>
-        </div>
-      }
-    >
+    <AdminLayout breadcrumb={['Trust & safety', 'NGO partners']}>
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         NGO <span className="italic font-serif font-normal">partners.</span>
       </h1>
@@ -112,7 +93,7 @@ const NgoPartnersPage: React.FC = () => {
 
       {error ? (
         <div className="mb-6">
-          <ErrorPanel message={error} title={error === ADMIN_API_MISSING ? 'Not available yet' : undefined} onRetry={error === ADMIN_API_MISSING ? undefined : load} />
+          <ErrorPanel message={error} onRetry={load} />
         </div>
       ) : !partners ? (
         <div className="mb-6">
@@ -150,52 +131,14 @@ const NgoPartnersPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <p className="text-xs text-gray-500 break-all">{contact}</p>
-                  <div className="flex gap-2 shrink-0">
-                    <button
-                      type="button"
-                      className="border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400"
-                    >
-                      Coverage map
-                    </button>
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800"
-                    >
-                      <Pencil size={11} aria-hidden="true" /> Edit
-                    </button>
-                  </div>
-                </div>
+                <p className="text-xs text-gray-500 break-all">{contact}</p>
               </div>
             );
           })}
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase">SOS routing tree · current</p>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400"
-            >
-              <Pencil size={11} aria-hidden="true" /> Edit tree
-            </button>
-          </div>
-          <h2 className="text-2xl font-black text-gray-900 mb-5">How we hand people off</h2>
-
-          <ul className="space-y-4">
-            {SOS_ROUTING_TREE.map((step) => (
-              <li key={step.id} className="flex items-start gap-3" style={{ paddingLeft: step.indent * 24 }}>
-                <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${step.tone === 'critical' ? 'bg-red-500' : 'bg-gray-400'}`} />
-                <p className="text-sm text-gray-800">{step.label}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-
+      <div className="max-w-xl">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Partner onboarding</p>
           {waitingError ? (

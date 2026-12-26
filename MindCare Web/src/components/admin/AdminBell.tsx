@@ -60,7 +60,8 @@ const AdminBell: React.FC = () => {
           count: overview.pending_approvals.ngo,
           to: `${ADMIN_ROUTES.VERIFICATIONS}?type=ngo`,
         },
-        { label: 'Open reports', count: overview.open_reports, to: ADMIN_ROUTES.MODERATION },
+        { label: 'Open SOS alerts', count: overview.open_sos_count, to: ADMIN_ROUTES.SAFETY },
+        { label: 'Open reports', count: overview.open_reports, to: `${ADMIN_ROUTES.MODERATION}?tab=reports` },
       ]
     : [];
   const total = items.reduce((n, i) => n + i.count, 0);
