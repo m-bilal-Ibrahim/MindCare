@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('the Me header reads "0 days" and shows a character without a photo', (tester) async {
     await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(body: ProfileHeader(name: 'Ayesha Khan', gender: Gender.female, levelBadge: 'Level 1', streak: 0, sessions: 0, exercises: 0)),
+      home: Scaffold(body: ProfileHeader(name: 'Ayesha Khan', gender: Gender.female, levelBadge: 'Level 1', streak: 0, sessions: 0, points: 0)),
     ));
     await tester.pumpAndSettle();
     expect(find.text('0 days'), findsOneWidget);

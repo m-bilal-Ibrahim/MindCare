@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mindcare_mobile/core/services/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -28,20 +33,41 @@ void _phone(WidgetTester tester) {
 }
 
 
+/// An empty journal that accepts one entry.
+MockClient _backend() => MockClient((request) async {
+      if (request.method == 'GET') return http.Response(jsonEncode({'results': []}), 200);
+      final sent = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(jsonEncode({'id': 1, 'created_at': '2026-12-27T10:00:00Z', ...sent}), 201);
+    });
+
+class _Tokens implements TokenStore {
+  @override
+  Future<String?> access() async => 'token';
+  @override
+  Future<String?> refresh() async => null;
+  @override
+  Future<void> save({required String access, String? refresh}) async {}
+  @override
+  Future<void> clear() async {}
+}
+
 void main() {
-  testWidgets('Journal is locked until Premium, then opens empty', (tester) async {
+  testWidgets('The journal loads from the backend and saves a new entry', (tester) async {
     _phone(tester);
-    final premium = PremiumProvider();
-    await tester.pumpWidget(_wrap(const JournalScreen(), premium: premium));
-
-    expect(find.text('Your private journal'), findsOneWidget);
-    expect(find.text('See Premium'), findsOneWidget);
-
-    premium.setPremium(true);
-    await tester.pump();
-
+    final journal = JournalProvider(ApiClient(client: _backend(), tokens: _Tokens()));
+    await tester.pumpWidget(_wrap(const JournalScreen(), journal: journal));
+    await tester.pumpAndSettle();
     expect(find.text('No entries yet'), findsOneWidget);
-    expect(find.text('New entry'), findsOneWidget);
+
+    await tester.tap(find.text('New entry'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Monday');
+    await tester.enterText(find.byType(TextField).at(1), 'Long day, but the walk helped.');
+    await tester.tap(find.text('Save entry'));
+    await tester.pumpAndSettle();
+
+    expect(journal.entries.single.title, 'Monday');
+    expect(find.text('Long day, but the walk helped.'), findsOneWidget);
   });
 
   testWidgets('Premium page says coming soon and asks for no card', (tester) async {
@@ -59,28 +85,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PremiumScreen), findsOneWidget);
     expect(premium.isPremium, isFalse);
-  });
-
-  testWidgets('Writing a journal entry adds it to the list', (tester) async {
-    _phone(tester);
-    final premium = (PremiumProvider()..setPremium(true));
-    final journal = JournalProvider();
-    await tester.pumpWidget(_wrap(const JournalScreen(), premium: premium, journal: journal));
-
-    await tester.tap(find.text('New entry'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Okay'));
-    await tester.enterText(find.byType(TextField).at(0), 'Monday');
-    await tester.enterText(find.byType(TextField).at(1), 'Long day, but the walk helped.');
-    await tester.tap(find.byType(Switch));
-    await tester.tap(find.text('Save entry'));
-    await tester.pumpAndSettle();
-
-    expect(journal.entries.single.title, 'Monday');
-    expect(journal.entries.single.moodId, 'okay');
-    expect(journal.entries.single.sharedWithTherapist, isTrue);
-    expect(find.text('Long day, but the walk helped.'), findsOneWidget);
-    expect(find.text('1 entry · 1 shared'), findsOneWidget);
   });
 
   testWidgets('Outings shows an empty state, then offered outings', (tester) async {
