@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/app_feedback.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -217,6 +218,14 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
       if (d.source != null) ...[
         const SizedBox(height: 16),
         Text('Source: ${d.source}', style: AppTextStyles.body(size: 12, color: AppColors.textLabel)),
+      ],
+      if (item.kind?.name != 'article') ...[
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.check),
+          label: const Text('I did this'),
+          onPressed: () => runAction(context, () => ApiClient.instance.post('/rewards/me/wellness/${item.id}/done/', const {}), success: 'Nice work. Saved to your progress.'),
+        ),
       ],
       if (d.disclaimer.isNotEmpty) ...[
         const SizedBox(height: 24),

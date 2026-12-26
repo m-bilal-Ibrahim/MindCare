@@ -7,7 +7,13 @@ import '../../providers/notifications_provider.dart';
 import '../../widgets/circles/circle_tag_card.dart' show CircleRowsSkeleton;
 import '../../widgets/notifications/notification_tile.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
+import '../care/browse_therapists_screen.dart';
+import '../care/schedule_screen.dart';
+import '../care/therapist_detail_screen.dart';
 import '../care/your_program_screen.dart';
+import '../home/progress_screen.dart';
+import '../home/rewards_screen.dart';
+import '../messaging/messages_screen.dart';
 import '../circles/activity_detail_screen.dart';
 import '../circles/creator_application_screen.dart';
 import '../circles/post_detail_screen.dart';
@@ -39,8 +45,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'community_post' when id != null => PostDetailScreen(postId: id),
       'community_activity' when id != null => ActivityDetailScreen(id: id),
       'community_application' => const CreatorApplicationScreen(),
+      'session' => const ScheduleScreen(),
+      'conversation' when id != null => ConversationScreen(id: id),
+      'care_relationship' when item.type == 'care_accepted' => const TherapistDetailScreen(),
+      'care_relationship' => const BrowseTherapistsScreen(),
+      'care_plan' => YourProgramScreen(planId: id),
+      'progress_summary' => const ProgressScreen(),
+      _ when item.type == 'level_up' || item.type == 'badge_earned' => const RewardsScreen(),
       _ => null,
     };
+    // Today's check-in lives on Home, underneath this screen.
+    if (item.targetType == 'check_in') Navigator.of(context).popUntil((route) => route.isFirst);
     if (screen != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screen)));
   }
 
