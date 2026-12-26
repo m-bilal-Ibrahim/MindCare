@@ -45,6 +45,7 @@ export const ADMIN_NAV_TRUST_SAFETY: AdminNavItem[] = [
 export const ADMIN_NAV_PLATFORM: AdminNavItem[] = [
   { id: 'billing', label: 'Payments', route: ADMIN_ROUTES.BILLING, icon: 'file' },
   { id: 'content', label: 'Content', route: ADMIN_ROUTES.CONTENT, icon: 'file' },
+  { id: 'settings', label: 'Settings', route: ADMIN_ROUTES.SETTINGS, icon: 'sun' },
   { id: 'cities', label: 'Cities', route: ADMIN_ROUTES.CITIES, icon: 'sun' },
 ];
 

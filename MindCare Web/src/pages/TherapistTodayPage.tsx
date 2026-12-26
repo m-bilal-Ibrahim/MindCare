@@ -4,9 +4,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Video, FileText, ArrowRight, Plus } from 'lucide-react';
+import { Video, FileText, Check, Pencil, ArrowRight, Plus } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
+import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import { useTherapistAuth } from '../utils/authGuard';
 import { CONSOLE_ROUTES, buildPatientDetailRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
@@ -23,6 +24,8 @@ interface HomeData {
   alerts: PsychologistAlert[];
   unread: number;
   videoLink: string;
+  /** Held sessions in the last 7 days; "20+" when the first page is full of them. */
+  week: string;
 }
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -44,7 +47,7 @@ const TherapistTodayPage: React.FC = () => {
   const load = useCallback(async () => {
     setError(null);
     setData(null);
-    const [patients, upcoming, requests, inbox, alerts, unread, settings] = await Promise.all([
+    const [patients, upcoming, requests, inbox, alerts, unread, settings, past] = await Promise.all([
       getPatients(),
       listSessions('upcoming'),
       listSessions('requests'),
@@ -52,10 +55,16 @@ const TherapistTodayPage: React.FC = () => {
       getMyAlerts(),
       getUnreadCount(),
       getSettings(),
+      listSessions('past'),
     ]);
-    const failed = [patients, upcoming, requests, inbox, alerts, unread, settings].find((r) => r.error);
+    const failed = [patients, upcoming, requests, inbox, alerts, unread, settings, past].find((r) => r.error);
     if (failed) return setError(failed.error);
+    const weekAgo = Date.now() - 7 * 86_400_000;
+    const held = past.data!.filter(
+      (x) => (x.status === 'completed' || x.status === 'confirmed') && new Date(x.starts_at).getTime() >= weekAgo
+    ).length;
     setData({
+      week: held >= 20 ? '20+' : String(held),
       patients: patients.data!.length,
       upcoming: [...upcoming.data!].sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
       // 'proposed' is waiting on the patient, not on us.
@@ -151,7 +160,16 @@ const TherapistTodayPage: React.FC = () => {
                       >
                         {i === 0 ? `● Next · ${relativeTime(s.starts_at)}` : 'Confirmed'}
                       </span>
-                      {data.videoLink && (
+                      {!data.videoLink ? (
+                        <button
+                          type="button"
+                          disabled
+                          title="Add a video link in your booking settings"
+                          className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg shrink-0 disabled:opacity-40"
+                        >
+                          <Video size={13} aria-hidden="true" /> Meet
+                        </button>
+                      ) : (
                         <a
                           href={data.videoLink}
                           target="_blank"
@@ -173,8 +191,22 @@ const TherapistTodayPage: React.FC = () => {
               )}
             </div>
 
-            {/* Right column: SOS alerts + new requests */}
+            {/* Right column: needs review, SOS alerts, requests, AI suggestions */}
             <div className="space-y-6">
+              {/* No sensor backend yet. */}
+              <div className="bg-orange-50 border border-orange-200 rounded-2xl p-6">
+                <p className="text-xs font-semibold tracking-widest text-orange-600 uppercase mb-1">Needs review</p>
+                <NotAvailable note="Sensor flags will appear here." />
+                <div className="flex gap-2">
+                  <button type="button" disabled title="Not available yet" className="bg-gray-900 text-white text-xs font-semibold px-4 py-2 rounded-lg disabled:opacity-40">
+                    Open file
+                  </button>
+                  <button type="button" disabled title="Not available yet" className="bg-white border border-gray-200 text-gray-700 text-xs font-semibold px-4 py-2 rounded-lg disabled:opacity-40">
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+
               <div
                 className={`rounded-2xl p-6 border ${
                   data.alerts.length ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-100 shadow-sm'
@@ -221,22 +253,53 @@ const TherapistTodayPage: React.FC = () => {
                   Review requests <ArrowRight size={13} aria-hidden="true" />
                 </Link>
               </div>
+
+              {/* AI drafts are per patient; there is no cross-patient list. */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-1">AI suggestions</p>
+                <h3 className="text-sm font-bold text-gray-900">To review</h3>
+                <NotAvailable note="Open a patient's AI draft from their file." />
+                <div className="flex justify-end gap-1.5">
+                  <button type="button" disabled title="Not available yet" aria-label="Approve suggestion" className="w-7 h-7 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40">
+                    <Check size={13} />
+                  </button>
+                  <button type="button" disabled title="Not available yet" aria-label="Edit suggestion" className="w-7 h-7 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40">
+                    <Pencil size={13} />
+                  </button>
+                </div>
+                <button type="button" disabled title="Not available yet" className="text-sm text-gray-500 mt-4 flex items-center gap-1 disabled:opacity-40">
+                  Review all <ArrowRight size={13} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Stat cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {[
-              { label: 'Patients', value: data.patients, to: CONSOLE_ROUTES.PATIENTS },
-              { label: 'Upcoming sessions', value: data.upcoming.length, to: CONSOLE_ROUTES.SCHEDULE },
-              { label: 'Pending requests', value: pending, to: CONSOLE_ROUTES.REQUESTS },
-              { label: 'Unread messages', value: data.unread, to: CONSOLE_ROUTES.MESSAGES },
-            ].map((stat) => (
-              <Link key={stat.label} to={stat.to} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 hover:border-gray-300">
-                <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-3">{stat.label}</p>
-                <p className="text-3xl font-black text-gray-900">{stat.value}</p>
-              </Link>
-            ))}
+              { label: 'Active patients', value: String(data.patients), note: 'in your care', to: CONSOLE_ROUTES.PATIENTS },
+              { label: 'On trial', value: '—', note: 'Not available yet', to: null },
+              { label: 'Sessions · 7d', value: data.week, note: `${data.upcoming.length} upcoming`, to: CONSOLE_ROUTES.SCHEDULE },
+              { label: 'Avg mood · cohort', value: '—', note: 'Not available yet', to: null },
+            ].map((stat) => {
+              const body = (
+                <>
+                  <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-3">{stat.label}</p>
+                  <p className="text-3xl font-black text-gray-900">{stat.value}</p>
+                  <p className="text-xs text-gray-500 mt-1">{stat.note}</p>
+                </>
+              );
+              const box = 'bg-white rounded-2xl shadow-sm border border-gray-100 p-6';
+              return stat.to ? (
+                <Link key={stat.label} to={stat.to} className={`${box} hover:border-gray-300`}>
+                  {body}
+                </Link>
+              ) : (
+                <div key={stat.label} className={box}>
+                  {body}
+                </div>
+              );
+            })}
           </div>
         </>
       )}

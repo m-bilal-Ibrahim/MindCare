@@ -12,6 +12,7 @@ const NEXT_STEPS = [
   { title: 'You finish all 4 steps', meta: 'Identity, credentials, practice and review' },
   { title: 'An admin checks your documents', meta: 'Licence and degree' },
   { title: 'You get an email', meta: 'Once your application is approved or rejected' },
+  { title: 'You sign in', meta: 'Set your session fee and weekly hours' },
 ];
 
 const TherapistRegisterPage: React.FC = () => (
@@ -66,6 +67,14 @@ const TherapistRegisterPage: React.FC = () => (
               </li>
             ))}
           </ol>
+        </div>
+
+        <div className="bg-gray-900 rounded-2xl p-6">
+          <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-4">Why therapists join</p>
+          <p className="text-3xl font-black text-white mb-3">Your own practice</p>
+          <p className="text-sm text-gray-400 leading-relaxed">
+            You set your own session price and choose when patients can book you.
+          </p>
         </div>
       </aside>
     </main>

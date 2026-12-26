@@ -1,17 +1,22 @@
 // ============================================================
 // MindCare — Admin Console: Overview
-// Everything comes from GET /accounts/admin/overview/ (counts
-// only, no names or health data).
+// Counts from GET /accounts/admin/overview/; the queue preview,
+// SOS and moderation cards read their own admin lists. Panels
+// with no endpoint say "Not available yet".
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
+import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AlertTriangle, ArrowRight, Bell as BellIcon, Download } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
+import Avatar from '../components/common/Avatar';
+import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { getAdminOverview, type AdminOverview } from '../services/admin.service';
+import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview } from '../services/admin.service';
+import { listCases } from '../services/community.service';
+import { listSosAlerts, type SosAlert } from '../services/sos.service';
 
 const card = 'bg-white rounded-2xl shadow-sm border border-gray-100';
 const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 uppercase';
@@ -27,15 +32,94 @@ const Stat: React.FC<{ label: string; value: number; meta: string; to: string }>
   </Link>
 );
 
+/** Headline stat card with a sparkline; `value` undefined means there is no number to show. */
+const TrendStat: React.FC<{ label: string; value?: number; meta: string; trend?: number[]; color?: string }> = ({
+  label,
+  value,
+  meta,
+  trend,
+  color = '#1a1a1a',
+}) => (
+  <div className={`${card} p-5`}>
+    <p className={`${eyebrow} mb-2`}>{label}</p>
+    <p className="text-2xl font-black text-gray-900 mb-0.5">{value?.toLocaleString() ?? '—'}</p>
+    <p className="text-xs text-gray-500 mb-2">{meta}</p>
+    <div style={{ height: 32 }}>
+      {trend && trend.length > 1 && (
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={trend.map((v, i) => ({ i, v }))} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+            <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.5} fill={color} fillOpacity={0.12} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  </div>
+);
+
+const DAY = 86_400_000;
+
+/** Alerts raised in the last 30 days (the list is newest first). null = couldn't load. */
+async function recentSos(): Promise<SosAlert[] | null> {
+  const since = Date.now() - 30 * DAY;
+  const rows: SosAlert[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const res = await listSosAlerts('', page);
+    if (!res.data) return null;
+    const recent = res.data.results.filter((a) => Date.parse(a.created_at) >= since);
+    rows.push(...recent);
+    if (!res.data.next || recent.length < res.data.results.length) break;
+  }
+  return rows;
+}
+
+interface QueueRow {
+  id: number;
+  name: string;
+  meta: string;
+  createdAt: string;
+  color: string;
+}
+
+const initialsOf = (name: string) =>
+  name
+    .replace(/^dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || '?';
+
+type GrowthRange = '90d' | '1y' | 'All';
+
 const AdminOverviewPage: React.FC = () => {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // undefined = loading, null = couldn't load
+  const [queue, setQueue] = useState<QueueRow[] | null | undefined>(undefined);
+  const [alerts, setAlerts] = useState<SosAlert[] | null | undefined>(undefined);
+  const [openCases, setOpenCases] = useState<number | null | undefined>(undefined);
 
   const load = useCallback(async () => {
     setError(null);
     const res = await getAdminOverview();
-    if (res.data) setData(res.data);
-    else setError(res.error ?? 'Couldn’t load the overview.');
+    if (!res.data) {
+      setError(res.error ?? 'Couldn’t load the overview.');
+      return;
+    }
+    setData(res.data);
+    Promise.all([getPendingPsychologists(), getPendingNgos()]).then(([p, n]) => {
+      if (!p.data || !n.data) return setQueue(null);
+      setQueue(
+        [
+          ...p.data.map((x) => ({ id: x.id, name: x.full_name, meta: 'Psychologist application', createdAt: x.created_at, color: 'bg-blue-950' })),
+          ...n.data.map((x) => ({ id: x.id, name: x.ngo_profile?.organization_name || x.full_name, meta: 'NGO application', createdAt: x.created_at, color: 'bg-emerald-700' })),
+        ]
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          .slice(0, 4)
+      );
+    });
+    recentSos().then(setAlerts);
+    listCases('open').then((c) => setOpenCases(c.data ? c.data.length : null));
   }, []);
 
   useEffect(() => {
@@ -46,13 +130,48 @@ const AdminOverviewPage: React.FC = () => {
   const sos = data?.open_sos_count ?? 0;
   const waiting = data ? data.pending_approvals.psychologist + data.pending_approvals.ngo : 0;
   const statuses = Object.entries(data?.relationships ?? {});
+  const [range] = useState<GrowthRange>('90d');
+  const weeks = data?.weekly_signups ?? [];
+  // listCases returns at most 50.
+  const casesLabel = openCases == null ? '—' : openCases >= 50 ? '50+' : String(openCases);
+  const last24h = (alerts ?? []).filter((a) => Date.parse(a.created_at) >= Date.now() - DAY);
+  const followUps = last24h.filter((a) => a.followed_up_at);
+  const avgFollowUp = followUps.length
+    ? Math.round(followUps.reduce((t, a) => t + Date.parse(a.followed_up_at as string) - Date.parse(a.created_at), 0) / followUps.length / 60_000)
+    : null;
+  const cardNote = (v: unknown) => (v === undefined ? 'Loading…' : 'Couldn’t load.');
 
   return (
-    <AdminLayout breadcrumb={['Operations', 'Overview']}>
+    <AdminLayout
+      breadcrumb={['Operations', 'Overview']}
+      headerAction={
+        <div className="flex gap-2 shrink-0">
+          <button
+            type="button"
+            disabled
+            title="Not available yet"
+            className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Download size={15} aria-hidden="true" /> Weekly report
+          </button>
+          <Link
+            to={ADMIN_ROUTES.SAFETY}
+            className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 transition-colors"
+          >
+            <BellIcon size={15} aria-hidden="true" /> View all alerts
+          </Link>
+        </div>
+      }
+    >
       <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-2">{today}</p>
-      <h1 className="text-4xl font-black text-gray-900 mb-6">
+      <h1 className="text-4xl font-black text-gray-900 mb-2">
         Platform <span className="italic font-serif font-normal">today.</span>
       </h1>
+      <p className="text-gray-600 mb-8">
+        {data
+          ? `${data.pending_approvals.psychologist} therapist credentials waiting · ${casesLabel} moderation items · ${sos} active SOS.`
+          : ' '}
+      </p>
 
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
@@ -75,6 +194,29 @@ const AdminOverviewPage: React.FC = () => {
             </span>
           </Link>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+            <TrendStat
+              label="Active users"
+              value={data.users.patient.active + data.users.psychologist.active + data.users.ngo.active}
+              meta="active accounts · line: weekly sign-ups"
+              trend={weeks.map((w) => w.patient + w.psychologist + w.ngo)}
+              color="#15803d"
+            />
+            <TrendStat
+              label="Therapists"
+              value={data.users.psychologist.total}
+              meta={`${data.pending_approvals.psychologist} verifying`}
+              trend={weeks.map((w) => w.psychologist)}
+            />
+            <TrendStat label="Sessions · 7d" meta="Not available yet" />
+            <TrendStat
+              label="SOS · 30d"
+              value={alerts?.length}
+              meta={alerts ? `${sos} open now` : cardNote(alerts)}
+              color="#dc2626"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
             <Stat label="Patients" value={data.users.patient.total} meta={`${data.users.patient.active} active`} to={`${ADMIN_ROUTES.USERS}?role=patient`} />
             <Stat label="Psychologists" value={data.users.psychologist.total} meta={`${data.users.psychologist.active} active`} to={ADMIN_ROUTES.THERAPISTS} />
@@ -90,8 +232,26 @@ const AdminOverviewPage: React.FC = () => {
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
             <div className={`xl:col-span-2 ${card} p-6`}>
-              <p className={`${eyebrow} mb-1`}>Sign-ups · last 12 weeks</p>
-              <h2 className="text-xl font-bold text-gray-900 mb-4">New accounts per week</h2>
+              <div className="flex items-center justify-between mb-1">
+                <p className={eyebrow}>Growth · 90 days</p>
+                <div className="flex gap-1">
+                  {(['90d', '1y', 'All'] as GrowthRange[]).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={r !== '90d'}
+                      title={r !== '90d' ? 'Not available yet' : undefined}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+                        range === r ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <h2 className="text-xl font-bold text-gray-900 mb-1">Users, sessions, retention</h2>
+              <p className="text-xs text-gray-500 mb-4">New accounts per week, last 12 weeks · sessions: Not available yet</p>
               {data.weekly_signups.length === 0 ? (
                 <p className="text-sm text-gray-500">No sign-ups yet.</p>
               ) : (
@@ -115,8 +275,71 @@ const AdminOverviewPage: React.FC = () => {
                   </div>
                 </>
               )}
+              <p className="text-sm text-gray-700 text-right mt-3">
+                Retention W4: <span className="font-bold text-gray-900">—</span> <span className="text-xs text-gray-400">Not available yet</span>
+              </p>
             </div>
 
+            <div className={`${card} p-6`}>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-xs font-semibold tracking-widest text-orange-600 uppercase">Needs you</p>
+                <span className="text-xs font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full">{waiting} waiting</span>
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">Verification queue</h3>
+              {!queue ? (
+                <p className="text-sm text-gray-500">{cardNote(queue)}</p>
+              ) : queue.length === 0 ? (
+                <p className="text-sm text-gray-500">Nothing waiting.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100">
+                  {queue.map((item) => (
+                    <li key={item.id} className="py-3 flex items-center gap-3">
+                      <Avatar initials={initialsOf(item.name)} color={item.color} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-gray-900 text-sm truncate">{item.name}</p>
+                        <p className="text-xs text-gray-500 truncate">{item.meta}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-700">Review</span>
+                        <p className="text-[11px] text-gray-400 mt-1">{relativeTime(item.createdAt)}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to={ADMIN_ROUTES.VERIFICATIONS} className="text-sm text-gray-500 hover:text-gray-900 mt-4 flex items-center gap-1">
+                Open queue <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <Link to={ADMIN_ROUTES.SAFETY} className={`${card} p-6 block hover:border-gray-300`}>
+              <p className={`${eyebrow} mb-1`}>Safety · Live</p>
+              <h3 className="text-lg font-bold text-gray-900 mb-3">Last 24h</h3>
+              <p className="text-sm text-gray-600">
+                {!alerts
+                  ? cardNote(alerts)
+                  : `${last24h.length} SOS raised · ${last24h.filter((a) => a.status === 'closed').length} closed${
+                      avgFollowUp === null ? '' : ` · avg ${avgFollowUp} min to follow-up`
+                    }`}
+              </p>
+            </Link>
+            <Link to={ADMIN_ROUTES.MODERATION} className={`${card} p-6 block hover:border-gray-300`}>
+              <p className={`${eyebrow} mb-1`}>Moderation queue</p>
+              <h3 className="text-lg font-bold text-gray-900 mb-3">{casesLabel} items open</h3>
+              <p className="text-sm text-gray-600">
+                {openCases == null ? cardNote(openCases) : 'Reported posts, comments, activities and communities.'}
+              </p>
+            </Link>
+            <div className={`${card} p-6`}>
+              <p className={`${eyebrow} mb-1`}>Community · Top circles</p>
+              <h3 className="text-lg font-bold text-gray-900 mb-3">What&apos;s alive this week</h3>
+              <NotAvailable className="!py-0 !text-left" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className={`${card} p-6`}>
               <p className={`${eyebrow} mb-1`}>Care relationships</p>
               <h2 className="text-lg font-bold text-gray-900 mb-4">By status</h2>
@@ -133,9 +356,8 @@ const AdminOverviewPage: React.FC = () => {
                 </ul>
               )}
             </div>
-          </div>
 
-          <div className={`${card} p-6`}>
+          <div className={`xl:col-span-2 ${card} p-6`}>
             <p className={`${eyebrow} mb-1`}>Last 30 days</p>
             <h2 className="text-lg font-bold text-gray-900 mb-3">Accounts deactivated or rejected</h2>
             {data.recent_account_actions.length === 0 ? (
@@ -154,6 +376,7 @@ const AdminOverviewPage: React.FC = () => {
                 ))}
               </ul>
             )}
+          </div>
           </div>
         </>
       )}

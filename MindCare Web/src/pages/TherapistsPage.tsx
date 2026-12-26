@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Search } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
@@ -60,6 +60,41 @@ const initialsOf = (name: string) =>
 const countries = new Intl.DisplayNames(['en'], { type: 'region' });
 const placeOf = (t: AdminPsychologist) => [t.city, t.country && countries.of(t.country)].filter(Boolean).join(', ');
 
+function downloadCsv(rows: AdminPsychologist[]) {
+  // Quote every cell; a leading = + - @ would run as a formula in Excel.
+  const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+  const header = ['Name', 'Email', 'Location', 'Years of experience', 'Patients', 'Open requests', 'Accepting', 'Last active', 'Status'];
+  const lines = rows.map((t) =>
+    [
+      t.full_name,
+      t.email,
+      placeOf(t),
+      String(t.years_of_experience ?? ''),
+      String(t.current_patient_count),
+      String(t.pending_request_count),
+      t.is_accepting_patients ? 'Yes' : 'No',
+      LAST_ACTIVE[t.last_active] ?? t.last_active,
+      statusOf(t),
+    ]
+      .map(cell)
+      .join(',')
+  );
+  const blob = new Blob(['\uFEFF' + [header.map(cell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mindcare-therapists-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const StatCard: React.FC<{ label: string; value?: number; meta: string; tone?: string }> = ({ label, value, meta, tone }) => (
+  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-2">{label}</p>
+    <p className={`text-3xl font-black ${tone ?? 'text-gray-900'}`}>{value?.toLocaleString() ?? '—'}</p>
+    <p className="text-xs text-gray-500 mt-1">{meta}</p>
+  </div>
+);
+
 const TherapistsPage: React.FC = () => {
   const [status, setStatus] = useState<AccountStatus | ''>('');
   const [accepting, setAccepting] = useState<'' | 'true' | 'false'>('');
@@ -91,11 +126,59 @@ const TherapistsPage: React.FC = () => {
     getAdminOverview().then((res) => res.data && setOverview(res.data));
   }, []);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  // Every row matching the current filters, one page at a time.
+  const handleExport = async () => {
+    setExporting(true);
+    setExportError(null);
+    const rows: AdminPsychologist[] = [];
+    for (let n = 1; n <= 200; n++) {
+      const res = await listAdminPsychologists({
+        status: status || undefined,
+        accepting: accepting ? accepting === 'true' : undefined,
+        search: query,
+        page: n,
+      });
+      if (!res.data) {
+        setExportError(res.error ?? 'Couldn’t export psychologists.');
+        setExporting(false);
+        return;
+      }
+      rows.push(...res.data.results);
+      if (!res.data.next) break;
+    }
+    downloadCsv(rows);
+    setExporting(false);
+  };
+
   const counts = overview?.users.psychologist;
   const countFor = (s: AccountStatus | '') => counts?.[s || 'total'];
 
   return (
-    <AdminLayout breadcrumb={['Operations', 'Therapists']}>
+    <AdminLayout
+      breadcrumb={['Operations', 'Therapists']}
+      headerAction={
+        <div className="flex gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors disabled:opacity-40"
+          >
+            <Download size={15} aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export'}
+          </button>
+          <button
+            type="button"
+            disabled
+            title="Not available yet"
+            className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Plus size={15} aria-hidden="true" /> Invite therapist
+          </button>
+        </div>
+      }
+    >
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         The <span className="italic font-serif font-normal">people</span> doing the work.
       </h1>
@@ -104,6 +187,19 @@ const TherapistsPage: React.FC = () => {
           ? `${counts.active} active · ${counts.pending} pending approval · ${counts.deactivated} deactivated`
           : 'Every psychologist account, by name.'}
       </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Active therapists" value={counts?.active} meta="active accounts" />
+        <StatCard label="Avg patients / Tx" meta="Not available yet" />
+        <StatCard label="Avg rating" meta="Not available yet" tone="text-amber-600" />
+        <StatCard label="Avg compliance" meta="Not available yet" />
+      </div>
+
+      {exportError && (
+        <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">
+          {exportError}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 mb-4" role="tablist" aria-label="Account status">
         {STATUS_TABS.map((t) => (
@@ -122,6 +218,17 @@ const TherapistsPage: React.FC = () => {
           >
             {t.label}
             {countFor(t.value) !== undefined && ` · ${countFor(t.value)}`}
+          </button>
+        ))}
+        {['Paused', 'Flagged'].map((label) => (
+          <button
+            key={label}
+            type="button"
+            disabled
+            title="Not available yet"
+            className="text-sm font-semibold px-4 py-2 rounded-full bg-white border border-gray-200 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {label}
           </button>
         ))}
       </div>
@@ -180,9 +287,12 @@ const TherapistsPage: React.FC = () => {
               <thead>
                 <tr className="text-left text-xs font-semibold tracking-widest text-gray-500 uppercase border-b border-gray-100">
                   <th className="px-6 py-4">Therapist</th>
-                  <th className="px-6 py-4">Location</th>
+                  <th className="px-6 py-4">Specialty</th>
+                  <th className="px-6 py-4">City</th>
                   <th className="px-6 py-4">Experience</th>
                   <th className="px-6 py-4">Patients</th>
+                  <th className="px-6 py-4">Rating</th>
+                  <th className="px-6 py-4">Compliance</th>
                   <th className="px-6 py-4">Accepting</th>
                   <th className="px-6 py-4">Last active</th>
                   <th className="px-6 py-4">Status</th>
@@ -205,12 +315,15 @@ const TherapistsPage: React.FC = () => {
                           </div>
                         </div>
                       </td>
+                      <td className="px-6 py-4 text-gray-300" title="Not available yet">—</td>
                       <td className="px-6 py-4 text-gray-700">{placeOf(t) || '—'}</td>
                       <td className="px-6 py-4 text-gray-700">{t.years_of_experience != null ? `${t.years_of_experience} yrs` : '—'}</td>
                       <td className="px-6 py-4 text-gray-700">
                         {t.current_patient_count}
                         {t.pending_request_count > 0 && <span className="block text-xs text-gray-500">{t.pending_request_count} requests</span>}
                       </td>
+                      <td className="px-6 py-4 text-gray-300" title="Not available yet">—</td>
+                      <td className="px-6 py-4 text-gray-300" title="Not available yet">—</td>
                       <td className="px-6 py-4 text-gray-700">
                         {t.is_accepting_patients ? 'Yes' : 'No'}
                         {!t.is_accepting_patients && t.not_accepting_reason && (
@@ -224,9 +337,11 @@ const TherapistsPage: React.FC = () => {
                       <td className="px-6 py-4 text-right">
                         <Link
                           to={`${ADMIN_ROUTES.USERS}?user=${t.id}&as=psychologist&name=${encodeURIComponent(t.full_name)}`}
-                          className="text-xs font-semibold text-gray-700 underline hover:text-gray-900"
+                          aria-label={`More actions for ${t.full_name}`}
+                          title="Open account"
+                          className="w-8 h-8 rounded-lg border border-gray-200 inline-flex items-center justify-center text-gray-500 hover:border-gray-400"
                         >
-                          Open
+                          <MoreHorizontal size={15} aria-hidden="true" />
                         </Link>
                       </td>
                     </tr>

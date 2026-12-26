@@ -6,9 +6,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Video, MessageSquare, Plus } from 'lucide-react';
+import { Video, MessageSquare, Plus, X, Zap, Code } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
+import NotAvailable from '../components/common/NotAvailable';
+import ConfirmSheet from '../components/therapist/ConfirmSheet';
+import { discardDraft, listDrafts, type DraftSummary } from '../services/aiDraft.service';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import {
   CONSOLE_ROUTES,
@@ -43,11 +46,21 @@ const statCard = 'bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+const TABS = ['Overview', 'Sensors', 'Care plan', 'Notes', 'Sessions', 'Reports', 'Billing', 'AI draft'] as const;
+type Tab = (typeof TABS)[number];
+
 const PatientDetailPage: React.FC = () => {
   const { patientId } = useParams<{ patientId: string }>();
   const rel = Number(patientId);
   const navigate = useNavigate();
   const [days, setDays] = useState<7 | 30 | 90>(30);
+  const [activeTab, setActiveTab] = useState<Tab>('Overview');
+  // Drafts load on their own, so an AI failure never blanks the patient file.
+  const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
+  const [toDiscard, setToDiscard] = useState<number | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [discardError, setDiscardError] = useState<string | null>(null);
   const [data, setData] = useState<FileData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,6 +96,23 @@ const PatientDetailPage: React.FC = () => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    setDrafts(null);
+    setDraftsError(null);
+    if (!Number.isInteger(rel) || rel < 1) return;
+    listDrafts(rel).then((res) => (res.data ? setDrafts(res.data) : setDraftsError(res.error ?? 'Couldn’t load drafts.')));
+  }, [rel]);
+
+  const discard = async () => {
+    if (toDiscard === null) return;
+    setDiscarding(true);
+    const res = await discardDraft(rel, toDiscard);
+    setDiscarding(false);
+    if (res.status !== 204) return setDiscardError(res.error ?? 'Couldn’t discard the draft.');
+    setDrafts((prev) => prev?.filter((d) => d.id !== toDiscard) ?? null);
+    setToDiscard(null);
+  };
+
   if (!data) {
     return (
       <TherapistLayout breadcrumb={['Practice', 'Patients']}>
@@ -113,13 +143,35 @@ const PatientDetailPage: React.FC = () => {
   const completed = sessions.filter((s) => s.status === 'completed').length;
   const place = [patient.city?.name, patient.country?.name].filter(Boolean).join(', ');
 
-  const links = [
-    { label: 'Overview', to: null },
-    { label: 'Notes', to: buildPatientNotesRoute(rel) },
-    { label: 'Care plan', to: buildCarePlanRoute(String(rel)) },
-    { label: 'Reports', to: buildWeeklyReportRoute(String(rel)) },
-    { label: 'AI draft', to: buildAiDraftRoute(rel) },
-  ];
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+  const thisMonth = sessions.filter((s) => s.status === 'completed' && new Date(s.starts_at).getTime() >= monthStart).length;
+  const pending = drafts?.filter((d) => d.status === 'draft') ?? [];
+
+  const openTab = (tab: Tab) => {
+    if (tab === 'Care plan') return navigate(buildCarePlanRoute(String(rel)));
+    if (tab === 'Notes') return navigate(buildPatientNotesRoute(rel));
+    if (tab === 'Reports') return navigate(buildWeeklyReportRoute(String(rel)));
+    if (tab === 'AI draft') return navigate(buildAiDraftRoute(rel));
+    setActiveTab(tab);
+  };
+
+  const sessionRows = (rows: BookingSession[], billing = false) =>
+    rows.length === 0 ? (
+      <p className="text-sm text-gray-400">No sessions yet.</p>
+    ) : (
+      <ul className="divide-y divide-gray-100">
+        {rows.map((s) => (
+          <li key={s.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+            <span className="text-gray-900">{dateTime(s.starts_at)}</span>
+            <span className="text-xs font-semibold text-gray-500 capitalize">
+              {billing
+                ? `${s.fee_pkr != null ? `Rs ${s.fee_pkr.toLocaleString()}` : '—'} · ${s.payment_status?.replace(/_/g, ' ') ?? '—'}`
+                : s.status.replace('_', ' ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
 
   return (
     <TherapistLayout
@@ -133,7 +185,16 @@ const PatientDetailPage: React.FC = () => {
           >
             <MessageSquare size={15} aria-hidden="true" /> Message
           </Link>
-          {next && (
+          {!next ? (
+            <button
+              type="button"
+              disabled
+              title="No confirmed session coming up"
+              className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40"
+            >
+              <Video size={15} aria-hidden="true" /> Start session
+            </button>
+          ) : (
             <Link
               to={`${CONSOLE_ROUTES.IN_SESSION}?session=${next.id}`}
               className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 transition-colors"
@@ -158,6 +219,8 @@ const PatientDetailPage: React.FC = () => {
               {patient.preferred_language && <span>{patient.preferred_language.name}</span>}
               {patient.phone_number && <span>{patient.phone_number}</span>}
               {patient.accepted_at && <span>In your care since {formatDate(patient.accepted_at)}</span>}
+              <span>Billing plan: Not available yet</span>
+              <span>Medication: {history.current_medication || 'not recorded'}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {history.concerns.map((c) => (
@@ -178,7 +241,7 @@ const PatientDetailPage: React.FC = () => {
           <div className={statCard}>
             <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Sessions</p>
             <p className="text-2xl font-black text-gray-900">{completed}</p>
-            <p className="text-xs text-gray-500">completed</p>
+            <p className="text-xs text-gray-500">completed · {thisMonth} this month</p>
           </div>
           <div className={statCard}>
             <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Avg mood</p>
@@ -190,20 +253,36 @@ const PatientDetailPage: React.FC = () => {
 
       {/* Tabs */}
       <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
-        {links.map((tab) => (
+        {TABS.map((tab) => (
           <button
-            key={tab.label}
+            key={tab}
             type="button"
-            onClick={() => tab.to && navigate(tab.to)}
+            onClick={() => openTab(tab)}
             className={`pb-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
-              !tab.to ? 'text-gray-900 border-gray-900' : 'text-gray-400 border-transparent hover:text-gray-600'
+              activeTab === tab ? 'text-gray-900 border-gray-900' : 'text-gray-400 border-transparent hover:text-gray-600'
             }`}
           >
-            {tab.label}
+            {tab}
           </button>
         ))}
       </div>
 
+      {activeTab === 'Sensors' ? (
+        <div className={card}>
+          <p className={kicker}>Sensors</p>
+          <NotAvailable className="!py-12" />
+        </div>
+      ) : activeTab === 'Sessions' ? (
+        <div className={card}>
+          <p className={`${kicker} mb-4`}>Sessions</p>
+          {sessionRows(sessions)}
+        </div>
+      ) : activeTab === 'Billing' ? (
+        <div className={card}>
+          <p className={`${kicker} mb-4`}>Billing · session fees</p>
+          {sessionRows(sessions, true)}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-6">
           <div className={card}>
@@ -222,6 +301,14 @@ const PatientDetailPage: React.FC = () => {
                     {range}d
                   </button>
                 ))}
+                <button
+                  type="button"
+                  disabled
+                  title="Not available yet"
+                  className="text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 disabled:opacity-40"
+                >
+                  1y
+                </button>
               </div>
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-4">
@@ -310,21 +397,109 @@ const PatientDetailPage: React.FC = () => {
 
           <div className={card}>
             <p className={`${kicker} mb-4`}>Sessions</p>
-            {sessions.length === 0 ? (
-              <p className="text-sm text-gray-400">No sessions yet.</p>
-            ) : (
-              <ul className="divide-y divide-gray-100">
-                {sessions.slice(0, 6).map((s) => (
-                  <li key={s.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                    <span className="text-gray-900">{dateTime(s.starts_at)}</span>
-                    <span className="text-xs font-semibold text-gray-500 capitalize">{s.status.replace('_', ' ')}</span>
-                  </li>
+            {sessionRows(sessions.slice(0, 6))}
+          </div>
+
+          {/* No wearables API yet. */}
+          <div className="bg-gray-950 rounded-2xl p-6 text-white">
+            <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-1">MindBand · Live</p>
+            <h3 className="text-lg font-bold mb-5">Body, this week</h3>
+            <div className="grid grid-cols-2 gap-5">
+              {['Heart rate', 'Breathing', 'Sweat · EDA', 'Sleep'].map((label) => (
+                <div key={label}>
+                  <p className="text-[11px] font-semibold tracking-widest text-gray-400 uppercase mb-1">{label}</p>
+                  <p className="text-2xl font-black mb-1">—</p>
+                  <p className="text-xs text-gray-400">Not available yet</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={card}>
+            <div className="flex items-center justify-between mb-1">
+              <p className={`${kicker} flex items-center gap-1.5`}>
+                <Code size={13} aria-hidden="true" /> Aida · Recommendations
+              </p>
+              <span className="text-xs font-semibold bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full">
+                {drafts ? pending.length : '—'} pending
+              </span>
+            </div>
+            <h3 className="text-lg font-bold text-gray-900 mb-4">Generate · review · amend</h3>
+
+            <div className="border border-gray-200 rounded-xl p-4 mb-3">
+              <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-1.5">
+                <Code size={13} aria-hidden="true" /> Ask Aida for {patient.full_name.split(' ')[0]}
+              </p>
+              <div className="flex flex-wrap gap-2 mb-3">
+                {['Sleep', 'Anxiety', 'Diet', 'Reflect', 'Movement'].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    disabled
+                    title="Not available yet"
+                    className="text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 disabled:opacity-60"
+                  >
+                    {tag}
+                  </button>
                 ))}
-              </ul>
+              </div>
+              <div className="flex items-center justify-between gap-3 bg-gray-50 rounded-lg px-3 py-2.5">
+                <p className="text-xs text-gray-600 leading-snug">Drafts are made from the assessment form.</p>
+                <Link
+                  to={buildAiDraftRoute(rel)}
+                  className="inline-flex items-center gap-1 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800 shrink-0"
+                >
+                  <Zap size={12} aria-hidden="true" /> Generate
+                </Link>
+              </div>
+            </div>
+
+            {draftsError ? (
+              <p role="alert" className="text-xs text-red-600">{draftsError}</p>
+            ) : !drafts ? (
+              <p className="text-sm text-gray-400">Loading drafts…</p>
+            ) : pending.length === 0 ? (
+              <p className="text-sm text-gray-400">No draft waiting for review.</p>
+            ) : (
+              pending.map((d) => (
+                <div key={d.id} className="border border-orange-200 bg-orange-50/60 rounded-xl p-4 relative mb-3">
+                  <button
+                    type="button"
+                    aria-label="Discard draft"
+                    onClick={() => {
+                      setDiscardError(null);
+                      setToDiscard(d.id);
+                    }}
+                    className="absolute top-3 right-3 text-gray-400 hover:text-gray-700"
+                  >
+                    <X size={14} />
+                  </button>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-[11px] font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">Pending</span>
+                    <span className="text-xs text-gray-500">{formatDate(d.created_at)}</span>
+                  </div>
+                  <Link to={buildAiDraftRoute(rel)} className="block text-sm font-semibold text-gray-900 pr-6 hover:underline">
+                    {[d.predicted_class, d.estimated_severity_tier].filter(Boolean).join(' · ') || 'Draft recommendations'}
+                  </Link>
+                </div>
+              ))
             )}
           </div>
         </div>
       </div>
+      )}
+
+      <ConfirmSheet
+        open={toDiscard !== null}
+        title="Discard this draft?"
+        body="The draft is removed. The patient never saw it."
+        confirmLabel="Discard"
+        tone="danger"
+        busy={discarding}
+        error={discardError}
+        onConfirm={discard}
+        onClose={() => !discarding && setToDiscard(null)}
+      />
     </TherapistLayout>
   );
 };

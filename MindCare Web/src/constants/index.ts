@@ -254,19 +254,6 @@ export const THERAPIST_FEATURES: TherapistFeature[] = [
   },
 ];
 
-export const THERAPIST_STATS: Stat[] = [
-  { value: '72%', label: 'Take-home split' },
-  { value: 'Rs 164k', label: 'Avg monthly · active therapists' },
-  { value: '2–3 days', label: 'Verification turnaround' },
-];
-
-export const THERAPIST_TESTIMONIAL = {
-  quote: 'I have my Sundays back. The notes thing alone was worth the switch.',
-  name: 'Dr. Sana',
-  meta: '2 yrs on MindCare',
-  initials: 'SY',
-};
-
 // ——— Therapist registration ———
 export const THERAPIST_ONBOARDING_STEPS: { id: string; label: string }[] = [
   { id: 'identity', label: 'Identity' },

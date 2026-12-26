@@ -15,6 +15,13 @@ import { SessionEndedNotice } from '../components/console/SessionStatus';
 import { useAuth, homeForRole } from '../utils/auth';
 import type { TherapistLoginPayload } from '../types';
 
+// Nothing about a therapist's own work is readable before they sign in.
+const WAITING_ITEMS = [
+  { title: 'Session notes', color: 'bg-rose-400' },
+  { title: 'Care plan changes', color: 'bg-emerald-700' },
+  { title: 'New patient requests', color: 'bg-amber-600' },
+];
+
 const TherapistLoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { signIn } = useAuth();
@@ -174,6 +181,16 @@ const TherapistLoginPage: React.FC = () => {
               </p>
             )}
 
+            <div className="flex items-center gap-3 py-1">
+              <span className="flex-1 h-px bg-gray-200" />
+              <span className="text-xs text-gray-400">or</span>
+              <span className="flex-1 h-px bg-gray-200" />
+            </div>
+
+            <Button type="button" variant="secondary" size="md" fullWidth disabled title="Not available yet">
+              Google
+            </Button>
+
             <div className="bg-[#EFE9DF] rounded-xl px-4 py-4 text-sm text-gray-600">
               <span className="font-semibold text-gray-900">New to MindCare?</span> If you&apos;re a
               licensed clinician,{' '}
@@ -196,7 +213,7 @@ const TherapistLoginPage: React.FC = () => {
       </div>
 
       {/* Right — about panel */}
-      <div className="hidden lg:flex flex-col justify-center bg-gray-900 px-16 py-16 relative overflow-hidden">
+      <div className="hidden lg:flex flex-col justify-between bg-gray-900 px-16 py-16 relative overflow-hidden">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-orange-600/20 rounded-full blur-3xl" aria-hidden="true" />
 
         <div className="relative">
@@ -205,6 +222,29 @@ const TherapistLoginPage: React.FC = () => {
             Your patients, sessions and notes in one place.
           </p>
           <p className="text-gray-400">For licensed clinicians approved by the MindCare team.</p>
+        </div>
+
+        <div className="relative">
+          <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-4">
+            Waiting for you
+          </p>
+          <div className="space-y-3">
+            {WAITING_ITEMS.map((item) => (
+              <div
+                key={item.title}
+                className="bg-gray-800/60 border border-gray-700/60 rounded-xl px-5 py-4 flex items-center justify-between"
+              >
+                <div className="flex items-center gap-4">
+                  <span className={`w-3 h-3 rounded-full ${item.color}`} aria-hidden="true" />
+                  <div>
+                    <p className="text-white text-sm font-semibold">{item.title}</p>
+                    <p className="text-xs text-gray-400">Sign in to see</p>
+                  </div>
+                </div>
+                <ArrowRight size={16} className="text-gray-500" aria-hidden="true" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

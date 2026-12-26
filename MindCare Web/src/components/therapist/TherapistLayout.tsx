@@ -3,6 +3,7 @@
 // ============================================================
 
 import React, { type ReactNode } from 'react';
+import { Search } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import TherapistSidebar from './TherapistSidebar';
 import { SignedInChip } from '../console/SessionStatus';
@@ -31,8 +32,27 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
             ))}
           </nav>
 
+          {/* No search endpoint yet. */}
+          <form role="search" onSubmit={(e) => e.preventDefault()} className="flex-1 min-w-[11rem] max-w-md xl:ml-4">
+            <label htmlFor="console-search" className="sr-only">
+              Search patients, sessions, notes
+            </label>
+            <div className="relative">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+              <input
+                id="console-search"
+                type="search"
+                disabled
+                title="Not available yet"
+                placeholder="Search patients, sessions, notes…"
+                className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+            </div>
+          </form>
+
+          <NotificationBell />
+
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            <NotificationBell />
             <SignedInChip />
             {headerAction}
           </div>

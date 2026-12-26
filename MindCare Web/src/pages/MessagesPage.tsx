@@ -5,12 +5,13 @@
 // ============================================================
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Send } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Code, FileText, Link2, MoreHorizontal, Send, Video } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import Avatar from '../components/common/Avatar';
+import NotAvailable from '../components/common/NotAvailable';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 import { usePolling } from '../hooks/usePolling';
 import { flattenFieldErrors } from '../services/api.service';
@@ -45,6 +46,7 @@ const merge = (old: Message[], next: Message[]) =>
 // ——— Open conversation (remounted per conversation id) ———
 
 const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> = ({ id, onRead, onSent }) => {
+  const navigate = useNavigate();
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [nextBefore, setNextBefore] = useState<number | null>(null);
@@ -151,7 +153,37 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     <>
       <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-100">
         <Avatar initials={initials(name)} />
-        <p className="font-bold text-gray-900 truncate">{name}</p>
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-gray-900 truncate">{name}</p>
+          <p className="text-xs text-gray-500">Online status · Not available yet</p>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          {/* The conversation has no relationship id, so the patient file can't be linked from here. */}
+          <button
+            type="button"
+            disabled
+            title="Not available yet"
+            className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40"
+          >
+            <FileText size={13} aria-hidden="true" /> Notes
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(CONSOLE_ROUTES.IN_SESSION)}
+            className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800"
+          >
+            <Video size={13} aria-hidden="true" /> Start session
+          </button>
+          <button
+            type="button"
+            disabled
+            title="Not available yet"
+            aria-label="More options"
+            className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40"
+          >
+            <MoreHorizontal size={14} />
+          </button>
+        </div>
       </div>
 
       <div ref={scroller} className="flex-1 min-h-[16rem] overflow-y-auto px-6 py-6 space-y-4">
@@ -200,6 +232,21 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
             </React.Fragment>
           );
         })}
+
+        <div className="bg-[#EFE9DF] border border-gray-200 rounded-2xl p-4 max-w-md">
+          <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
+            <Code size={12} aria-hidden="true" /> Aida draft reply
+          </p>
+          <NotAvailable className="!py-3" />
+          <div className="flex gap-2">
+            <button type="button" disabled title="Not available yet" className="bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40">
+              Use
+            </button>
+            <button type="button" disabled title="Not available yet" className="bg-white border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40">
+              Tweak
+            </button>
+          </div>
+        </div>
       </div>
 
       <form onSubmit={submit} className="border-t border-gray-100 p-4">
@@ -232,8 +279,15 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
             )}
             <div className="flex items-center justify-between">
               <p className="text-xs text-gray-400">
-                {draft.length}/{MESSAGE_MAX}
+                {draft.length}/{MESSAGE_MAX} · Typing indicator not available yet
               </p>
+              <div className="flex items-center gap-2">
+              <button type="button" disabled title="Not available yet" aria-label="Attach video" className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40">
+                <Video size={14} />
+              </button>
+              <button type="button" disabled title="Not available yet" aria-label="Attach link" className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40">
+                <Link2 size={14} />
+              </button>
               <button
                 type="submit"
                 disabled={!draft.trim() || sending}
@@ -241,6 +295,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
               >
                 <Send size={14} aria-hidden="true" /> {sending ? 'Sending…' : 'Send'}
               </button>
+              </div>
             </div>
           </>
         ) : (
@@ -337,7 +392,7 @@ const MessagesPage: React.FC = () => {
                       <p className="font-bold text-gray-900 truncate">{c.other_party.name}</p>
                       <span className="text-xs text-gray-400 shrink-0">{relativeTime(c.last_message_at)}</span>
                     </div>
-                    {!c.can_send && <p className="text-sm text-gray-500">Read-only</p>}
+                    <p className="text-sm text-gray-500 truncate">{c.can_send ? 'Preview not available yet' : 'Read-only'}</p>
                   </div>
                   {c.unread_count > 0 && (
                     <span className="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">

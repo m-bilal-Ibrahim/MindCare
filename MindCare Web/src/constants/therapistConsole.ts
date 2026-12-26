@@ -17,6 +17,7 @@ export const CONSOLE_ROUTES = {
   CARE_PLAN: '/therapist/care-plans/:patientId',
   MESSAGES: '/therapist/messages',
   WEEKLY_REPORT: '/therapist/reports/:patientId',
+  CIRCLES: '/therapist/circles',
   ALERTS: '/therapist/alerts',
   PROFILE: '/therapist/profile',
   PATIENT_NOTES: '/therapist/patients/:rel/notes',
@@ -42,6 +43,7 @@ export const THERAPIST_NAV_PRACTICE: TherapistNavItem[] = [
 export const THERAPIST_NAV_CARE: TherapistNavItem[] = [
   { id: 'alerts', label: 'SOS alerts', route: CONSOLE_ROUTES.ALERTS, icon: 'alert' },
   { id: 'ai-assessment', label: 'AI assessment', route: CONSOLE_ROUTES.AI_ASSESSMENT, icon: 'sparkles' },
+  { id: 'circles', label: 'Circles', route: CONSOLE_ROUTES.CIRCLES, icon: 'circle-users' },
   { id: 'care-plans', label: 'Care plans', route: CONSOLE_ROUTES.PATIENTS, icon: 'clipboard' }, // plans are per patient: open one from Patients
   { id: 'reports', label: 'Reports', route: CONSOLE_ROUTES.PATIENTS, icon: 'file' }, // reports are per patient: open one from Patients
 ];
