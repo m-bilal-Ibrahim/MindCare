@@ -3,6 +3,10 @@
 from django.urls import path
 
 from apps.emergency.api.views import (
+    AdminHelplineDetailView,
+    AdminHelplineListView,
+    AdminHospitalDetailView,
+    AdminHospitalListView,
     AdminSOSCloseView,
     AdminSOSDetailView,
     AdminSOSFollowUpView,
@@ -33,6 +37,18 @@ urlpatterns = [
         name="psychologist-alerts",
     ),
     # Admins
+    path("admin/helplines/", AdminHelplineListView.as_view(), name="admin-helplines"),
+    path(
+        "admin/helplines/<int:pk>/",
+        AdminHelplineDetailView.as_view(),
+        name="admin-helpline",
+    ),
+    path("admin/hospitals/", AdminHospitalListView.as_view(), name="admin-hospitals"),
+    path(
+        "admin/hospitals/<int:pk>/",
+        AdminHospitalDetailView.as_view(),
+        name="admin-hospital",
+    ),
     path("admin/sos/", AdminSOSListView.as_view(), name="admin-sos"),
     path(
         "admin/sos/<int:event_id>/",

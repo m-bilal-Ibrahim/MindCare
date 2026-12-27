@@ -1,40 +1,145 @@
 // ============================================================
 // MindCare — Admin Console: Overview
+// Counts from GET /accounts/admin/overview/; the queue preview,
+// SOS and moderation cards read their own admin lists. Panels
+// with no endpoint say "Not available yet".
 // ============================================================
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AreaChart, Area, Line, ComposedChart, ResponsiveContainer, XAxis, Tooltip } from 'recharts';
-import { Download, Bell as BellIcon, ArrowRight } from 'lucide-react';
+import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AlertTriangle, ArrowRight, Bell as BellIcon, Download } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
-import {
-  PLATFORM_STATS,
-  GROWTH_CHART_DATA,
-  RETENTION_WEEK4,
-  VERIFICATION_QUEUE_PREVIEW,
-  VERIFICATION_QUEUE_SUMMARY,
-  SAFETY_LAST_24H,
-  MODERATION_QUEUE_OPEN,
-  COMMUNITY_TOP_CIRCLES,
-  ADMIN_ROUTES,
-} from '../constants/adminConsole';
+import NotAvailable from '../components/common/NotAvailable';
+import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { ADMIN_ROUTES } from '../constants/adminConsole';
+import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview } from '../services/admin.service';
+import { listCases } from '../services/community.service';
+import { listSosAlerts, type SosAlert } from '../services/sos.service';
 
-const STATUS_TONE_STYLES: Record<string, string> = {
-  default: 'bg-gray-100 text-gray-700',
-  new: 'bg-amber-100 text-amber-700',
-  flag: 'bg-red-100 text-red-700',
-  wait: 'bg-gray-100 text-gray-500',
-};
+const card = 'bg-white rounded-2xl shadow-sm border border-gray-100';
+const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 uppercase';
+
+const weekLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const Stat: React.FC<{ label: string; value: number; meta: string; to: string }> = ({ label, value, meta, to }) => (
+  <Link to={to} className={`${card} p-5 block hover:border-gray-300`}>
+    <p className={`${eyebrow} mb-2`}>{label}</p>
+    <p className="text-3xl font-black text-gray-900">{value.toLocaleString()}</p>
+    <p className="text-xs text-gray-500 mt-1">{meta}</p>
+  </Link>
+);
+
+/** Headline stat card with a sparkline; `value` undefined means there is no number to show. */
+const TrendStat: React.FC<{ label: string; value?: number; meta: string; trend?: number[]; color?: string }> = ({
+  label,
+  value,
+  meta,
+  trend,
+  color = '#1a1a1a',
+}) => (
+  <div className={`${card} p-5`}>
+    <p className={`${eyebrow} mb-2`}>{label}</p>
+    <p className="text-2xl font-black text-gray-900 mb-0.5">{value?.toLocaleString() ?? '—'}</p>
+    <p className="text-xs text-gray-500 mb-2">{meta}</p>
+    <div style={{ height: 32 }}>
+      {trend && trend.length > 1 && (
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={trend.map((v, i) => ({ i, v }))} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+            <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.5} fill={color} fillOpacity={0.12} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  </div>
+);
+
+const DAY = 86_400_000;
+
+/** Alerts raised in the last 30 days (the list is newest first). null = couldn't load. */
+async function recentSos(): Promise<SosAlert[] | null> {
+  const since = Date.now() - 30 * DAY;
+  const rows: SosAlert[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const res = await listSosAlerts('', page);
+    if (!res.data) return null;
+    const recent = res.data.results.filter((a) => Date.parse(a.created_at) >= since);
+    rows.push(...recent);
+    if (!res.data.next || recent.length < res.data.results.length) break;
+  }
+  return rows;
+}
+
+interface QueueRow {
+  id: number;
+  name: string;
+  meta: string;
+  createdAt: string;
+  color: string;
+}
+
+const initialsOf = (name: string) =>
+  name
+    .replace(/^dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || '?';
 
 type GrowthRange = '90d' | '1y' | 'All';
 
 const AdminOverviewPage: React.FC = () => {
-  const [range, setRange] = useState<GrowthRange>('90d');
-  const totalWaiting =
-    VERIFICATION_QUEUE_SUMMARY.therapists + VERIFICATION_QUEUE_SUMMARY.ngoPartners + VERIFICATION_QUEUE_SUMMARY.hospitalPartners;
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // undefined = loading, null = couldn't load
+  const [queue, setQueue] = useState<QueueRow[] | null | undefined>(undefined);
+  const [alerts, setAlerts] = useState<SosAlert[] | null | undefined>(undefined);
+  const [openCases, setOpenCases] = useState<number | null | undefined>(undefined);
+
+  const load = useCallback(async () => {
+    setError(null);
+    const res = await getAdminOverview();
+    if (!res.data) {
+      setError(res.error ?? 'Couldn’t load the overview.');
+      return;
+    }
+    setData(res.data);
+    Promise.all([getPendingPsychologists(), getPendingNgos()]).then(([p, n]) => {
+      if (!p.data || !n.data) return setQueue(null);
+      setQueue(
+        [
+          ...p.data.map((x) => ({ id: x.id, name: x.full_name, meta: 'Psychologist application', createdAt: x.created_at, color: 'bg-blue-950' })),
+          ...n.data.map((x) => ({ id: x.id, name: x.ngo_profile?.organization_name || x.full_name, meta: 'NGO application', createdAt: x.created_at, color: 'bg-emerald-700' })),
+        ]
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          .slice(0, 4)
+      );
+    });
+    recentSos().then(setAlerts);
+    listCases('open').then((c) => setOpenCases(c.data ? c.data.length : null));
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const sos = data?.open_sos_count ?? 0;
+  const waiting = data ? data.pending_approvals.psychologist + data.pending_approvals.ngo : 0;
+  const statuses = Object.entries(data?.relationships ?? {});
+  const [range] = useState<GrowthRange>('90d');
+  const weeks = data?.weekly_signups ?? [];
+  // listCases returns at most 50.
+  const casesLabel = openCases == null ? '—' : openCases >= 50 ? '50+' : String(openCases);
+  const last24h = (alerts ?? []).filter((a) => Date.parse(a.created_at) >= Date.now() - DAY);
+  const followUps = last24h.filter((a) => a.followed_up_at);
+  const avgFollowUp = followUps.length
+    ? Math.round(followUps.reduce((t, a) => t + Date.parse(a.followed_up_at as string) - Date.parse(a.created_at), 0) / followUps.length / 60_000)
+    : null;
+  const cardNote = (v: unknown) => (v === undefined ? 'Loading…' : 'Couldn’t load.');
 
   return (
     <AdminLayout
@@ -43,16 +148,18 @@ const AdminOverviewPage: React.FC = () => {
         <div className="flex gap-2 shrink-0">
           <button
             type="button"
-            className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors"
+            disabled
+            title="Not available yet"
+            className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Download size={15} aria-hidden="true" /> Weekly report
           </button>
-          <button
-            type="button"
+          <Link
+            to={ADMIN_ROUTES.SAFETY}
             className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 transition-colors"
           >
             <BellIcon size={15} aria-hidden="true" /> View all alerts
-          </button>
+          </Link>
         </div>
       }
     >
@@ -61,158 +168,218 @@ const AdminOverviewPage: React.FC = () => {
         Platform <span className="italic font-serif font-normal">today.</span>
       </h1>
       <p className="text-gray-600 mb-8">
-        All systems nominal. {VERIFICATION_QUEUE_SUMMARY.therapists} therapist credentials waiting ·{' '}
-        {MODERATION_QUEUE_OPEN} moderation items · 0 active SOS.
+        {data
+          ? `${data.pending_approvals.psychologist} therapist credentials waiting · ${casesLabel} moderation items · ${sos} active SOS.`
+          : ' '}
       </p>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
-        {PLATFORM_STATS.map((stat) => {
-          const chartData = stat.trend.map((v, i) => ({ i, v }));
-          const strokeColor =
-            stat.trendColor === 'green' ? '#15803d' : stat.trendColor === 'red' ? '#dc2626' : stat.trendColor === 'gold' ? '#b45309' : '#1a1a1a';
-          return (
-            <div key={stat.label} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-              <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-2">{stat.label}</p>
-              <p className="text-2xl font-black text-gray-900 mb-0.5">
-                {stat.value} {stat.delta && <span className="text-sm font-semibold text-gray-400">{stat.delta}</span>}
-              </p>
-              <p className="text-xs text-gray-500 mb-2">{stat.meta}</p>
-              <div style={{ height: 32 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-                    <defs>
-                      <linearGradient id={`grad-${stat.label}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={strokeColor} stopOpacity={0.2} />
-                        <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <Area type="monotone" dataKey="v" stroke={strokeColor} strokeWidth={1.5} fill={`url(#grad-${stat.label})`} isAnimationActive={false} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-        {/* Growth chart */}
-        <div className="xl:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Growth · 90 days</p>
-            <div className="flex gap-1">
-              {(['90d', '1y', 'All'] as GrowthRange[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRange(r)}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
-                    range === r ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Users, sessions, retention</h2>
-
-          <div style={{ height: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={GROWTH_CHART_DATA} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
-                <defs>
-                  <linearGradient id="growthGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#166534" stopOpacity={0.15} />
-                    <stop offset="100%" stopColor="#166534" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} interval={5} />
-                <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
-                <Area type="monotone" dataKey="activeUsers" stroke="#166534" strokeWidth={2} fill="url(#growthGradient)" isAnimationActive={false} name="Active users (k)" />
-                <Line type="monotone" dataKey="sessions" stroke="#f97316" strokeWidth={2} strokeDasharray="4 3" dot={false} isAnimationActive={false} name="Sessions (×100)" />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="flex items-center justify-between mt-3">
-            <div className="flex items-center gap-4 text-xs text-gray-500">
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-emerald-700" /> Active users (k)
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-orange-500" style={{ borderTop: '1.5px dashed' }} /> Sessions (×100)
-              </span>
-            </div>
-            <p className="text-sm text-gray-700">
-              Retention W4: <span className="font-bold text-gray-900">{RETENTION_WEEK4}</span>
-            </p>
-          </div>
-        </div>
-
-        {/* Needs you */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-xs font-semibold tracking-widest text-orange-600 uppercase">Needs you</p>
-            <span className="text-xs font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full">
-              {totalWaiting} waiting
-            </span>
-          </div>
-          <h3 className="text-lg font-bold text-gray-900 mb-4">Verification queue</h3>
-
-          <ul className="divide-y divide-gray-100">
-            {VERIFICATION_QUEUE_PREVIEW.map((item) => (
-              <li key={item.id} className="py-3 flex items-center gap-3">
-                <Avatar initials={item.initials} color={item.avatarColor} size="sm" />
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-gray-900 text-sm truncate">{item.name}</p>
-                  <p className="text-xs text-gray-500 truncate">{item.meta}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${STATUS_TONE_STYLES[item.statusTone]}`}>
-                    {item.statusTag}
-                  </span>
-                  <p className="text-[11px] text-gray-400 mt-1">{item.timeAgo}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-
+      {error ? (
+        <ErrorPanel message={error} onRetry={load} />
+      ) : !data ? (
+        <LoadingPanel label="Loading the overview…" />
+      ) : (
+        <>
           <Link
-            to={ADMIN_ROUTES.VERIFICATIONS}
-            className="text-sm text-gray-500 hover:text-gray-900 mt-4 flex items-center gap-1"
+            to={ADMIN_ROUTES.SAFETY}
+            className={`flex items-center justify-between gap-3 rounded-2xl border p-5 mb-6 ${
+              sos ? 'bg-red-50 border-red-200 text-red-800' : 'bg-white border-gray-100 text-gray-700'
+            }`}
           >
-            Open queue <ArrowRight size={13} aria-hidden="true" />
+            <span className="flex items-center gap-3 font-semibold">
+              <AlertTriangle size={18} aria-hidden="true" />
+              {sos ? `${sos} SOS alert${sos === 1 ? '' : 's'} open` : 'No open SOS alerts'}
+            </span>
+            <span className="flex items-center gap-1 text-sm">
+              Safety <ArrowRight size={14} aria-hidden="true" />
+            </span>
           </Link>
-        </div>
-      </div>
 
-      {/* Bottom row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-1">Safety · Live</p>
-          <h3 className="text-lg font-bold text-gray-900 mb-3">Last 24h</h3>
-          <p className="text-sm text-gray-600">
-            {SAFETY_LAST_24H.resolved} SOS resolved · avg {SAFETY_LAST_24H.avgResponseMin} min response
-          </p>
-        </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-1">Moderation queue</p>
-          <h3 className="text-lg font-bold text-gray-900 mb-3">{MODERATION_QUEUE_OPEN} items open</h3>
-          <p className="text-sm text-gray-600">Community posts flagged for medical-advice risk or abuse.</p>
-        </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-1">Community · Top circles</p>
-          <h3 className="text-lg font-bold text-gray-900 mb-3">What&apos;s alive this week</h3>
-          <div className="flex flex-wrap gap-2">
-            {COMMUNITY_TOP_CIRCLES.map((c) => (
-              <span key={c} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">
-                {c}
-              </span>
-            ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+            <TrendStat
+              label="Active users"
+              value={data.users.patient.active + data.users.psychologist.active + data.users.ngo.active}
+              meta="active accounts · line: weekly sign-ups"
+              trend={weeks.map((w) => w.patient + w.psychologist + w.ngo)}
+              color="#15803d"
+            />
+            <TrendStat
+              label="Therapists"
+              value={data.users.psychologist.total}
+              meta={`${data.pending_approvals.psychologist} verifying`}
+              trend={weeks.map((w) => w.psychologist)}
+            />
+            <TrendStat label="Sessions · 7d" meta="Not available yet" />
+            <TrendStat
+              label="SOS · 30d"
+              value={alerts?.length}
+              meta={alerts ? `${sos} open now` : cardNote(alerts)}
+              color="#dc2626"
+            />
           </div>
-        </div>
-      </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
+            <Stat label="Patients" value={data.users.patient.total} meta={`${data.users.patient.active} active`} to={`${ADMIN_ROUTES.USERS}?role=patient`} />
+            <Stat label="Psychologists" value={data.users.psychologist.total} meta={`${data.users.psychologist.active} active`} to={ADMIN_ROUTES.THERAPISTS} />
+            <Stat label="NGOs" value={data.users.ngo.total} meta={`${data.users.ngo.active} active`} to={ADMIN_ROUTES.NGO_PARTNERS} />
+            <Stat
+              label="Waiting for approval"
+              value={waiting}
+              meta={`${data.pending_approvals.psychologist} psychologists · ${data.pending_approvals.ngo} NGOs`}
+              to={ADMIN_ROUTES.VERIFICATIONS}
+            />
+            <Stat label="Open reports" value={data.open_reports} meta="user complaints" to={`${ADMIN_ROUTES.MODERATION}?tab=reports`} />
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+            <div className={`xl:col-span-2 ${card} p-6`}>
+              <div className="flex items-center justify-between mb-1">
+                <p className={eyebrow}>Growth · 90 days</p>
+                <div className="flex gap-1">
+                  {(['90d', '1y', 'All'] as GrowthRange[]).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={r !== '90d'}
+                      title={r !== '90d' ? 'Not available yet' : undefined}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+                        range === r ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <h2 className="text-xl font-bold text-gray-900 mb-1">Users, sessions, retention</h2>
+              <p className="text-xs text-gray-500 mb-4">New accounts per week, last 12 weeks · sessions: Not available yet</p>
+              {data.weekly_signups.length === 0 ? (
+                <p className="text-sm text-gray-500">No sign-ups yet.</p>
+              ) : (
+                <>
+                  <div style={{ height: 220 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={data.weekly_signups.map((w) => ({ ...w, label: weekLabel(w.week_start) }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
+                        <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
+                        <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                        <Bar dataKey="patient" stackId="s" fill="#166534" name="Patients" maxBarSize={32} isAnimationActive={false} />
+                        <Bar dataKey="psychologist" stackId="s" fill="#f97316" name="Psychologists" maxBarSize={32} isAnimationActive={false} />
+                        <Bar dataKey="ngo" stackId="s" fill="#7c3aed" name="NGOs" maxBarSize={32} isAnimationActive={false} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex flex-wrap gap-4 mt-3 text-xs text-gray-500">
+                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#166534]" /> Patients</span>
+                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#f97316]" /> Psychologists</span>
+                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#7c3aed]" /> NGOs</span>
+                  </div>
+                </>
+              )}
+              <p className="text-sm text-gray-700 text-right mt-3">
+                Retention W4: <span className="font-bold text-gray-900">—</span> <span className="text-xs text-gray-400">Not available yet</span>
+              </p>
+            </div>
+
+            <div className={`${card} p-6`}>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-xs font-semibold tracking-widest text-orange-600 uppercase">Needs you</p>
+                <span className="text-xs font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full">{waiting} waiting</span>
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">Verification queue</h3>
+              {!queue ? (
+                <p className="text-sm text-gray-500">{cardNote(queue)}</p>
+              ) : queue.length === 0 ? (
+                <p className="text-sm text-gray-500">Nothing waiting.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100">
+                  {queue.map((item) => (
+                    <li key={item.id} className="py-3 flex items-center gap-3">
+                      <Avatar initials={initialsOf(item.name)} color={item.color} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-gray-900 text-sm truncate">{item.name}</p>
+                        <p className="text-xs text-gray-500 truncate">{item.meta}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-700">Review</span>
+                        <p className="text-[11px] text-gray-400 mt-1">{relativeTime(item.createdAt)}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to={ADMIN_ROUTES.VERIFICATIONS} className="text-sm text-gray-500 hover:text-gray-900 mt-4 flex items-center gap-1">
+                Open queue <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <Link to={ADMIN_ROUTES.SAFETY} className={`${card} p-6 block hover:border-gray-300`}>
+              <p className={`${eyebrow} mb-1`}>Safety · Live</p>
+              <h3 className="text-lg font-bold text-gray-900 mb-3">Last 24h</h3>
+              <p className="text-sm text-gray-600">
+                {!alerts
+                  ? cardNote(alerts)
+                  : `${last24h.length} SOS raised · ${last24h.filter((a) => a.status === 'closed').length} closed${
+                      avgFollowUp === null ? '' : ` · avg ${avgFollowUp} min to follow-up`
+                    }`}
+              </p>
+            </Link>
+            <Link to={ADMIN_ROUTES.MODERATION} className={`${card} p-6 block hover:border-gray-300`}>
+              <p className={`${eyebrow} mb-1`}>Moderation queue</p>
+              <h3 className="text-lg font-bold text-gray-900 mb-3">{casesLabel} items open</h3>
+              <p className="text-sm text-gray-600">
+                {openCases == null ? cardNote(openCases) : 'Reported posts, comments, activities and communities.'}
+              </p>
+            </Link>
+            <div className={`${card} p-6`}>
+              <p className={`${eyebrow} mb-1`}>Community · Top circles</p>
+              <h3 className="text-lg font-bold text-gray-900 mb-3">What&apos;s alive this week</h3>
+              <NotAvailable className="!py-0 !text-left" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div className={`${card} p-6`}>
+              <p className={`${eyebrow} mb-1`}>Care relationships</p>
+              <h2 className="text-lg font-bold text-gray-900 mb-4">By status</h2>
+              {statuses.length === 0 ? (
+                <p className="text-sm text-gray-500">None yet.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100">
+                  {statuses.map(([status, count]) => (
+                    <li key={status} className="py-2.5 flex items-center justify-between text-sm">
+                      <span className="text-gray-700">{capitalize(status)}</span>
+                      <span className="font-bold text-gray-900">{count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+          <div className={`xl:col-span-2 ${card} p-6`}>
+            <p className={`${eyebrow} mb-1`}>Last 30 days</p>
+            <h2 className="text-lg font-bold text-gray-900 mb-3">Accounts deactivated or rejected</h2>
+            {data.recent_account_actions.length === 0 ? (
+              <p className="text-sm text-gray-500">None.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {data.recent_account_actions.map((a) => (
+                  <li key={`${a.id}-${a.action}-${a.at}`} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="text-gray-900 font-semibold">
+                      {a.display_name} <span className="font-normal text-gray-500">· {a.role}</span>
+                    </span>
+                    <span className="text-gray-500">
+                      {capitalize(a.action)} {relativeTime(a.at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          </div>
+        </>
+      )}
     </AdminLayout>
   );
 };

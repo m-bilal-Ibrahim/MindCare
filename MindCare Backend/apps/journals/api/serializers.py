@@ -17,6 +17,7 @@ from core.serializers import (
     NormalizedCharField,
     RejectUnknownFieldsMixin,
     free_text_field,
+    whole_number_field,
 )
 from core.validators import FreeTextValidator, normalize_single_line
 
@@ -151,6 +152,7 @@ class JournalEntryWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializ
         error_messages={"required": "Write something in your entry."},
     )
     tags = _tags_field(required=False)
+    mood = whole_number_field("Mood", 1, 5, required=False, allow_null=True)
     check_in = serializers.IntegerField(
         min_value=1,
         required=False,
@@ -172,6 +174,7 @@ class JournalEntrySerializer(serializers.ModelSerializer):
         child=serializers.ChoiceField(choices=EmotionTag.choices), source="tag_list"
     )
     check_in = serializers.IntegerField(source="check_in_id", allow_null=True)
+    mood = serializers.IntegerField(source="mood_value", allow_null=True)
 
     class Meta:
         model = JournalEntry
@@ -181,6 +184,7 @@ class JournalEntrySerializer(serializers.ModelSerializer):
             "title",
             "body",
             "tags",
+            "mood",
             "check_in",
             "created_at",
             "updated_at",

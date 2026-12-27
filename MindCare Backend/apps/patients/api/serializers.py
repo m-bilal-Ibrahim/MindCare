@@ -3,7 +3,9 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.patients.selectors import list_display_identity
 from apps.patients.models import (
+    DeletionStatus,
     MentalHealthHistory,
     PatientProfile,
     YesNo,
@@ -18,6 +20,8 @@ from apps.reference.models import Country, Language, Specialization
 from core.choices import Gender
 from core.serializers import (
     RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
+    StrictTrueField,
     free_text_field,
     person_name_field,
     phone_field,
@@ -227,3 +231,49 @@ class MentalHealthHistorySerializer(serializers.Serializer):
             "is_empty": history.is_empty,
             "updated_at": history.updated_at,
         }
+
+
+class PasswordConfirmSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128
+    )
+
+    def validate_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Your password is incorrect.")
+        return value
+
+
+class DeletionRequestSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=DeletionStatus.choices)
+    created_at = serializers.DateTimeField()
+    handled_at = serializers.DateTimeField(allow_null=True)
+
+
+class MyDeletionRequestSerializer(serializers.Serializer):
+    request = DeletionRequestSerializer(allow_null=True)
+
+
+class AdminDeletionRequestSerializer(DeletionRequestSerializer):
+    user_id = serializers.IntegerField(source="patient.user_id")
+    patient = serializers.SerializerMethodField()
+
+    def get_patient(self, obj) -> dict:
+        return list_display_identity(patient_profile=obj.patient)
+
+
+class AdminDeletionQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=DeletionStatus.choices, required=False, default=DeletionStatus.OPEN
+    )
+
+
+class CompleteDeletionSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    confirm = StrictTrueField(
+        help_text="Must be true: anonymising cannot be undone.",
+        error_messages={
+            "invalid": "Confirm that this can't be undone.",
+            "required": "Confirm that this can't be undone.",
+        },
+    )

@@ -21,6 +21,7 @@ from apps.patients.selectors import get_patient_display_identity
 from apps.payments.selectors import SessionPaymentStatus, session_payment_status
 from core.serializers import (
     RejectUnknownFieldsMixin,
+    free_text_field,
     https_url_field,
     whole_number_field,
 )
@@ -141,6 +142,7 @@ _SESSION_FIELDS = [
     "cancelled_at",
     "cancelled_by",
     "is_late_cancellation",
+    "cancel_note",
     "created_at",
 ]
 
@@ -241,3 +243,7 @@ class PsychologistSessionQuerySerializer(serializers.Serializer):
     view = serializers.ChoiceField(
         choices=PSYCHOLOGIST_VIEWS, required=False, default="upcoming"
     )
+
+
+class CancelSessionSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    note = free_text_field("Note", 2, 500, required=False, allow_blank=True)

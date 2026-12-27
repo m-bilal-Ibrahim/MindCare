@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.appointments import selectors, services
 from apps.appointments.api.serializers import (
+    CancelSessionSerializer,
     BookingSettingsSerializer,
     BookingSettingsWriteSerializer,
     DayOffSerializer,
@@ -340,16 +341,41 @@ class AcceptProposalView(PatientView):
 
 class PatientCancelSessionView(PatientView):
     @extend_schema(
-        request=None,
+        request=CancelSessionSerializer,
         responses={200: PatientSessionSerializer, **ERRORS},
         description="Free up to 24 h before a confirmed session; later it is "
-        "recorded as a late cancellation.",
+        "recorded as a late cancellation. `note` (optional) is shown to the "
+        "psychologist.",
     )
     def post(self, request, session_id):
+        body = CancelSessionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         session = _run(
             services.patient_cancel_session,
             patient_user=request.user,
+            note=body.validated_data.get("note", ""),
             session_id=session_id,
+            ip=_ip(request),
+        )
+        return Response(PatientSessionSerializer(session).data)
+
+
+class RescheduleSessionView(PatientView):
+    @extend_schema(
+        request=StartsAtSerializer,
+        responses={200: PatientSessionSerializer, **ERRORS},
+        description="Ask for another free time. The session goes back to "
+        "`requested` until the psychologist confirms. Not for a confirmed "
+        "session less than 24 h away, or one with a payment.",
+    )
+    def post(self, request, session_id):
+        body = StartsAtSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        session = _run(
+            services.reschedule_session,
+            patient_user=request.user,
+            session_id=session_id,
+            starts_at=body.validated_data["starts_at"],
             ip=_ip(request),
         )
         return Response(PatientSessionSerializer(session).data)

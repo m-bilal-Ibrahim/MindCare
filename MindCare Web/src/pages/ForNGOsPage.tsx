@@ -15,8 +15,8 @@ const ForNGOsPage: React.FC = () => {
       <Navbar />
 
       <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
-        {/* Left — pitch + register form */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-16 pb-24">
+        {/* Left — pitch + current partners (stays in view while the form scrolls) */}
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:top-16 lg:self-start">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               For NGO Partners
@@ -33,7 +33,7 @@ const ForNGOsPage: React.FC = () => {
             </p>
           </Reveal>
 
-          <RevealGroup className="flex flex-wrap gap-x-12 gap-y-6 mb-12" stagger={0.08}>
+          <RevealGroup className="flex flex-wrap gap-x-12 gap-y-6 mb-10" stagger={0.08}>
             {NGO_STATS.map((stat) => (
               <RevealItem key={stat.label}>
                 <p className="text-3xl font-black text-gray-900">{stat.value}</p>
@@ -42,32 +42,19 @@ const ForNGOsPage: React.FC = () => {
             ))}
           </RevealGroup>
 
-          <Reveal delay={0.1}>
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 max-w-2xl">
-            <h2 className="text-xs font-bold tracking-widest text-gray-900 uppercase mb-5">
-              Register your NGO
-            </h2>
-
-            <NgoRegisterForm />
-          </div>
-          </Reveal>
-        </div>
-
-        {/* Right — current partners (dark panel) */}
-        <div className="bg-gray-900 px-4 sm:px-6 lg:px-16 pt-16 pb-24 min-h-[600px]">
           <Reveal>
-            <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-8">
+            <p className="text-xs font-semibold tracking-widest text-orange-700 uppercase mb-3">
               Current Partners
             </p>
           </Reveal>
 
           {NGO_PARTNERS.length === 0 && (
-            <p className="text-gray-400 text-sm">No partner NGOs are listed yet.</p>
+            <p className="text-gray-700 text-sm">No partner NGOs are listed yet.</p>
           )}
           <RevealGroup className="space-y-4" stagger={0.1}>
             {NGO_PARTNERS.map((partner) => (
               <RevealItem key={partner.id}>
-                <div className="bg-gray-800/60 border border-gray-700/60 rounded-2xl p-5 flex items-center justify-between">
+                <div className="bg-gray-900 rounded-2xl p-5 flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <Avatar initials={partner.initials} color={partner.color} size="lg" />
                     <div>
@@ -85,10 +72,23 @@ const ForNGOsPage: React.FC = () => {
           </RevealGroup>
 
           <Reveal delay={0.15}>
-            <p className="text-sm text-gray-400 leading-relaxed mt-10">
+            <p className="text-sm text-gray-600 leading-relaxed mt-3 max-w-xl">
               Partners receive a closed-loop case report after every routed handoff. No PII unless
               you&apos;ve been added to the case lead.
             </p>
+          </Reveal>
+        </div>
+
+        {/* Right — register form (dark panel) */}
+        <div className="bg-gray-900 px-4 sm:px-6 lg:px-16 pt-10 pb-10">
+          <Reveal delay={0.1}>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+            <h2 className="text-xs font-bold tracking-widest text-gray-900 uppercase mb-5">
+              Register your NGO
+            </h2>
+
+            <NgoRegisterForm />
+            </div>
           </Reveal>
         </div>
       </main>

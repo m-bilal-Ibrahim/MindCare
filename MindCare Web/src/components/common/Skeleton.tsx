@@ -47,19 +47,3 @@ export const SkeletonCard: React.FC = () => (
     </div>
   </div>
 );
-
-/** Whole-page placeholder while a page's code loads. */
-export const PageSkeleton: React.FC = () => (
-  <div role="status" className="min-h-screen bg-[#F5F0E8] px-4 sm:px-8 py-8">
-    <span className="sr-only">Loading page…</span>
-    <div className="max-w-7xl mx-auto">
-      <Skeleton className="h-8 w-40 mb-14" />
-      <Skeleton className="h-12 w-3/5 mb-4" />
-      <Skeleton className="h-4 w-2/5 mb-10" />
-      <div className="grid gap-6 md:grid-cols-2">
-        <SkeletonCard />
-        <SkeletonCard />
-      </div>
-    </div>
-  </div>
-);

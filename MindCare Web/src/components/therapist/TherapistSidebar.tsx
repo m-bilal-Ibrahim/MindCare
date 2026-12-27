@@ -15,6 +15,7 @@ import {
   FileText,
   Sun,
   Sparkles,
+  AlertTriangle,
   type LucideIcon,
 } from 'lucide-react';
 import ConsoleSidebar from '../console/ConsoleSidebar';
@@ -38,6 +39,7 @@ const ICON_MAP: Record<TherapistNavItem['icon'], LucideIcon> = {
   file: FileText,
   sun: Sun,
   sparkles: Sparkles,
+  alert: AlertTriangle,
 };
 
 const TherapistSidebar: React.FC = () => {
@@ -58,7 +60,7 @@ const TherapistSidebar: React.FC = () => {
         { title: 'Account', items: THERAPIST_NAV_ACCOUNT },
       ]}
       icons={ICON_MAP}
-      user={therapist && { name: therapist.name, initials: therapist.initials, detail: `Clinical psych · ${therapist.license}` }}
+      user={therapist && { name: therapist.name, initials: therapist.initials, detail: 'Psychologist' }}
       onSignOut={handleSignOut}
     />
   );

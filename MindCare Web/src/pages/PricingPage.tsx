@@ -16,7 +16,7 @@ const PricingPage: React.FC = () => {
     <div className="min-h-screen mc-page-glow flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 pt-32 pb-16 text-center w-full">
+      <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-10 w-full grid lg:grid-cols-2 gap-8 lg:gap-16 items-center text-center lg:text-left">
         <Reveal>
           <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
             Honest pricing · Cancel any time
@@ -26,13 +26,13 @@ const PricingPage: React.FC = () => {
             One price. <span className="italic font-serif font-normal">No surprises.</span>
           </h1>
 
-          <p className="text-gray-500 text-lg mb-16">
+          <p className="text-gray-500 text-lg">
             Trial 7 days
           </p>
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-10 text-left max-w-md mx-auto mb-16">
+          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-10 text-left w-full max-w-md lg:max-w-none mx-auto">
             <p className="text-xs font-semibold tracking-widest text-orange-600 uppercase mb-2">{PRICING_PLAN.name}</p>
             <div className="flex items-baseline gap-1 mb-1">
               <span className="text-5xl font-black text-gray-900">{PRICING_PLAN.price}</span>

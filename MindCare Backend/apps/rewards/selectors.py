@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.journals.selectors import patient_today
 from apps.payments.models import PaymentStatus
+from apps.recommendations.models import TaskCompletion
 from apps.rewards.catalogue import (
     BADGE_RULES,
     DAILY_CAP,
@@ -125,6 +126,9 @@ def summary(patient_profile, *, now=None):
         "daily_cap_left": max(DAILY_CAP - capped_today, 0),
         "badges_earned": BadgeAward.objects.filter(patient=patient_profile).count(),
         "badges_total": len(BADGE_RULES),
+        "exercises_completed": TaskCompletion.objects.filter(
+            task__goal__plan__patient=patient_profile
+        ).count(),
         "vouchers_available": sum(
             1
             for v in vouchers(patient_profile, now=now)

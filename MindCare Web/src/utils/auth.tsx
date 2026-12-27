@@ -19,6 +19,7 @@ import {
   logoutRequest,
   refreshTokens,
 } from '../services/api.service';
+import { getMyProfile } from '../services/psychologist.service';
 import {
   clearTokens,
   decodeClaims,
@@ -38,7 +39,7 @@ export interface Session {
   userId: string;
   role: Role;
   email: string;
-  /** Display name — the backend token has no name, so derived from the email */
+  /** Display name. The token has no name: a psychologist's comes from their profile, otherwise it is derived from the email. */
   name: string;
   initials: string;
   /** Signed in with a temporary password: must choose a new one before anything else. */
@@ -80,6 +81,11 @@ function nameFromEmail(email: string) {
   const name = words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') || email;
   const initials = (words.length > 1 ? words[0][0] + words[1][0] : local.slice(0, 2)).toUpperCase();
   return { name, initials };
+}
+
+function initialsOf(fullName: string) {
+  const words = fullName.replace(/^dr\.?\s+/i, '').split(/\s+/).filter(Boolean);
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 }
 
 /** Build the session from stored tokens, if the refresh token is still valid. */
@@ -172,6 +178,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => window.removeEventListener(PASSWORD_CHANGE_REQUIRED_EVENT, onRequired);
   }, []);
 
+  const [profile, setProfile] = useState<{ userId: string; name: string } | null>(null);
+  const psychologistId = session?.role === 'psychologist' && !session.mustChangePassword ? session.userId : null;
+  useEffect(() => {
+    if (!psychologistId) return;
+    getMyProfile().then((res) => {
+      if (res.data?.full_name) setProfile({ userId: psychologistId, name: res.data.full_name });
+    });
+  }, [psychologistId]);
+  const shown = session && profile?.userId === session.userId ? { ...session, name: profile.name, initials: initialsOf(profile.name) } : session;
+
   const passwordChanged = useCallback((access: string, refresh: string) => {
     saveTokens(access, refresh); // same store as the current session
     setMustChangePassword(false);
@@ -184,5 +200,5 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setSession(null);
   }, []);
 
-  return <AuthContext.Provider value={{ session, sessionEnded, signIn, signOut, passwordChanged }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session: shown, sessionEnded, signIn, signOut, passwordChanged }}>{children}</AuthContext.Provider>;
 };

@@ -6,6 +6,15 @@
     <title>MindCare — A quieter mind is the work of a year</title>
     <meta name="description" content="MindCare pairs you with a verified therapist, supports you between sessions with an AI co-pilot, and walks the year with you." />
     <meta name="theme-color" content="#F5F0E8" />
+    <!-- The homepage opening is dark: start dark too, so no light flash comes before it.
+         Same rule as shouldPlayIntro(); IntroLoader removes the class. -->
+    <style>html.mc-intro, html.mc-intro body { background-color: #111827 !important; }</style>
+    <script>
+      try {
+        if (location.pathname === '/' && !sessionStorage.getItem('mc_intro_seen') && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          document.documentElement.classList.add('mc-intro');
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/png" href="/mindcare-mark.png" />
     <link rel="apple-touch-icon" href="/mindcare-mark.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

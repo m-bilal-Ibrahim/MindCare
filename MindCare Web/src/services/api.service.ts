@@ -1,6 +1,6 @@
 // ============================================================
 // MindCare — API Service Layer
-// All HTTP calls live here. Swap dummy data for real endpoints.
+// All HTTP calls live here.
 // ============================================================
 
 import { API_BASE_URL } from '../constants';

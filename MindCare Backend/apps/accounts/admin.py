@@ -16,14 +16,27 @@ Deactivating or rejecting a user here ends their care relationships (moving a
 psychologist back to pending only pauses them).
 """
 
+from django import forms
 from django.contrib import admin
 from django.contrib import messages as messages_module
 
 from apps.accounts.models import ApprovalStatus, User
+from core.email_domains import check_email_domain
+
+
+class UserAdminForm(forms.ModelForm):
+    """A changed email gets the sign-up checks too (no throwaway or dead domain)."""
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].lower()
+        if "email" in self.changed_data:
+            check_email_domain(email)
+        return email
 
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
+    form = UserAdminForm
     list_display = [
         "email",
         "full_name",

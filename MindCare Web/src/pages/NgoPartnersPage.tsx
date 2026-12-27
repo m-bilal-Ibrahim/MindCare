@@ -12,10 +12,10 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil, Plus, ShieldCheck } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
+import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
-import { SOS_ROUTING_TREE, ADMIN_ROUTES } from '../constants/adminConsole';
+import { ADMIN_ROUTES } from '../constants/adminConsole';
 import {
-  ADMIN_API_MISSING,
   getAdminUser,
   getPendingNgos,
   listAllAdminUsers,
@@ -89,13 +89,17 @@ const NgoPartnersPage: React.FC = () => {
         <div className="flex gap-2 shrink-0">
           <button
             type="button"
-            className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors"
+            disabled
+            title="Not available yet"
+            className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
           >
             SOS routing rules
           </button>
           <button
             type="button"
-            className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 transition-colors"
+            disabled
+            title="Not available yet"
+            className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Plus size={15} aria-hidden="true" /> Add partner
           </button>
@@ -105,14 +109,14 @@ const NgoPartnersPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         NGO <span className="italic font-serif font-normal">partners.</span>
       </h1>
-      <p className="text-gray-500 mb-8 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         When the platform can&apos;t be enough — these are the lines we hand people to.
         {partners && ` ${count} active ${count === 1 ? 'partner' : 'partners'}.`}
       </p>
 
       {error ? (
         <div className="mb-6">
-          <ErrorPanel message={error} title={error === ADMIN_API_MISSING ? 'Not available yet' : undefined} onRetry={error === ADMIN_API_MISSING ? undefined : load} />
+          <ErrorPanel message={error} onRetry={load} />
         </div>
       ) : !partners ? (
         <div className="mb-6">
@@ -124,7 +128,7 @@ const NgoPartnersPage: React.FC = () => {
           <p className="text-sm text-gray-500">NGOs appear here once an admin approves their application in Verifications.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))] mb-6">
           {partners.map(({ row, profile }, i) => {
             const name = profile?.organization_name || row.display_name;
             const typeLine = [profile?.representative_name, placeOf(profile)].filter(Boolean).join(' · ');
@@ -155,13 +159,17 @@ const NgoPartnersPage: React.FC = () => {
                   <div className="flex gap-2 shrink-0">
                     <button
                       type="button"
-                      className="border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400"
+                      disabled
+                      title="Not available yet"
+                      className="border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Coverage map
                     </button>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800"
+                      disabled
+                      title="Not available yet"
+                      className="inline-flex items-center gap-1 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Pencil size={11} aria-hidden="true" /> Edit
                     </button>
@@ -179,21 +187,15 @@ const NgoPartnersPage: React.FC = () => {
             <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase">SOS routing tree · current</p>
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400"
+              disabled
+              title="Not available yet"
+              className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Pencil size={11} aria-hidden="true" /> Edit tree
             </button>
           </div>
           <h2 className="text-2xl font-black text-gray-900 mb-5">How we hand people off</h2>
-
-          <ul className="space-y-4">
-            {SOS_ROUTING_TREE.map((step) => (
-              <li key={step.id} className="flex items-start gap-3" style={{ paddingLeft: step.indent * 24 }}>
-                <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${step.tone === 'critical' ? 'bg-red-500' : 'bg-gray-400'}`} />
-                <p className="text-sm text-gray-800">{step.label}</p>
-              </li>
-            ))}
-          </ul>
+          <NotAvailable />
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">

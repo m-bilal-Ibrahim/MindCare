@@ -211,6 +211,8 @@ export interface AnxietyPrediction {
   uncertainty_flag: boolean;
   /** Why the flag is set: model_p_high, severe_sleep, abnormal_vital_signs. Drafts saved before 2026-11 lack it. */
   review_reasons?: string[];
+  /** What the model and the safety rules reacted to, in order. Not causes. Drafts saved before 2026-12-27 lack it. */
+  key_factors?: { feature: string; text: string; source: 'safety_rule' | 'model' }[];
   warnings: string[];
   estimated_caffeine_mg: number;
   estimated_stress_level: number;
@@ -274,9 +276,49 @@ export interface MyPsychologistProfile {
   timezone: string;
   gender: string | null;
   bio: string;
+  /** Signed link that expires after a few minutes. */
+  photo_url: string | null;
+  documents: CredentialDocument[];
+}
+
+export interface CredentialDocument {
+  id: number;
+  kind: 'license' | 'degree' | 'other';
+  file_type: string;
+  size: number;
+  uploaded_at: string;
+}
+
+/** What PATCH /psychologists/me/ can change. Licence fields are locked after registration. */
+export interface ProfileUpdate {
+  specializations: string[];
+  years_of_experience: number;
+  languages: string[];
+  country: string;
+  city: string;
+  timezone: string;
+  gender: string | null;
+  bio: string;
 }
 
 /** GET /psychologists/me/ — works for pending psychologists too. */
 export function getMyProfile() {
   return apiFetch<MyPsychologistProfile>('/psychologists/me/');
+}
+
+/** PATCH /psychologists/me/ */
+export function updateMyProfile(changes: Partial<ProfileUpdate>) {
+  return apiFetch<MyPsychologistProfile>('/psychologists/me/', { method: 'PATCH', body: JSON.stringify(changes) });
+}
+
+/** PUT /psychologists/me/photo/ — multipart, field "photo" (JPG, PNG or WEBP, 5 MB). */
+export function setMyPhoto(file: File) {
+  const body = new FormData();
+  body.append('photo', file);
+  return apiFetch<MyPsychologistProfile>('/psychologists/me/photo/', { method: 'PUT', body });
+}
+
+/** DELETE /psychologists/me/photo/ */
+export function removeMyPhoto() {
+  return apiFetch<MyPsychologistProfile>('/psychologists/me/photo/', { method: 'DELETE' });
 }

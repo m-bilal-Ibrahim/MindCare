@@ -1,9 +1,11 @@
 """API-layer tests for ngo."""
 
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import Role
+from apps.ngo.models import NGOProfile
 from apps.ngo.services import create_ngo_profile
 from core.testing import make_user, ngo_profile_data, ngo_profile_payload
 
@@ -24,6 +26,17 @@ class NGOMeAPITests(APITestCase):
             r.data["service_areas"],
             [{"country": {"code": "PK", "name": "Pakistan"}, "city": None}],
         )
+
+    @override_settings(EMAIL_DOMAIN_CHECK=True)
+    def test_patch_checks_the_official_email_only_when_it_changes(self):
+        old = "contact@mailinator.com"  # stored before the check existed
+        NGOProfile.objects.filter(user=self.user).update(official_email=old)
+
+        def patch(email):
+            return self.client.patch(ME_URL, {"official_email": email}, format="json")
+
+        self.assertEqual(patch(old).status_code, 200)
+        self.assertEqual(patch("other@mailinator.com").status_code, 400)
 
     def test_patch_replaces_service_areas(self):
         r = self.client.patch(

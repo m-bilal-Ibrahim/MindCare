@@ -83,7 +83,7 @@ const TherapistRequestsPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Care <span className="italic font-serif font-normal">requests.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Patients who asked you to be their psychologist. You see a pseudonym until you accept; requests expire after 3
         days.
       </p>
@@ -120,8 +120,8 @@ const TherapistRequestsPage: React.FC = () => {
           <p className="text-sm text-gray-500">No pending requests right now.</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <p className="text-sm font-semibold text-gray-700">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
+          <p className="col-span-full text-sm font-semibold text-gray-700">
             {items.length} pending {items.length === 1 ? 'request' : 'requests'}
           </p>
           {items.map((req) => {

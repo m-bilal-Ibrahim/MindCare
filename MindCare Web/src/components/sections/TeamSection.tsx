@@ -6,6 +6,7 @@
 // ============================================================
 
 import React from 'react';
+import { imgSkeleton } from '../common/Skeleton';
 import { motion } from 'framer-motion';
 import { User } from 'lucide-react';
 import { TEAM_MEMBERS } from '../../constants';
@@ -59,12 +60,13 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
           },
         }}
       >
-        <div className="w-full h-full rounded-full overflow-hidden">
+        <div className={`w-full h-full rounded-full overflow-hidden ${member.photoUrl ? 'mc-skeleton' : ''}`}>
           {member.photoUrl ? (
             <motion.img
               src={member.photoUrl}
               alt={member.name}
               loading="lazy"
+              {...imgSkeleton}
               className="w-full h-full object-cover"
               variants={{
                 hidden: { scale: 1.3 },
@@ -93,12 +95,12 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
 );
 
 const TeamSection: React.FC = () => (
-  <section className="py-24" aria-labelledby="team-heading">
+  <section className="py-12" aria-labelledby="team-heading">
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
       <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-4">
         Built by
       </p>
-      <h2 id="team-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-16"><RiseText>
+      <h2 id="team-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-10"><RiseText>
         The people <em style={{ fontFamily: "'Playfair Display', serif" }}>behind it.</em>
       </RiseText></h2>
 

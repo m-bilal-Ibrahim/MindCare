@@ -54,6 +54,8 @@ Environment variables:
 | `STRIPE_SECRET_KEY` | Stripe API | Stripe **test** key, starts `sk_test_` (others are refused) | only for Stripe |
 | `STRIPE_WEBHOOK_SECRET` | verifies Stripe events | `whsec_…` of the webhook at `https://mindcare-ajri.onrender.com/api/v1/payments/stripe/webhook/` (events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`) | only for Stripe |
 | `REQUIRE_CREDENTIAL_DOCS` | require psychologist files at signup | `true` only once the Web sends them | optional |
+| `REQUIRE_SIGNUP_EMAIL_CODE` | email code at sign-up | default `true` (needs a working email provider). `false` switches it off | optional |
+| `EMAIL_DOMAIN_CHECK` | refuse disposable and mail-less email domains | default `true` | optional |
 | `CORS_EXTRA_ALLOWED_ORIGINS` | extra browser origins | e.g. `http://localhost:5000` for a demo; remove afterwards | optional |
 
 Not used by the current code, so leave unset: `ZOOM_API_KEY`, `ZOOM_API_SECRET`,

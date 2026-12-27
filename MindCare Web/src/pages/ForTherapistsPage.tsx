@@ -9,7 +9,7 @@ import Navbar from '../components/layout/Navbar';
 import Button from '../components/common/Button';
 import Avatar from '../components/common/Avatar';
 import Reveal, { RevealGroup, RevealItem } from '../components/motion/Reveal';
-import { ROUTES, THERAPIST_FEATURES, THERAPIST_STATS, THERAPIST_TESTIMONIAL } from '../constants';
+import { ROUTES, THERAPIST_FEATURES } from '../constants';
 import type { TherapistFeature } from '../types';
 
 const ICON_MAP: Record<TherapistFeature['icon'], LucideIcon> = {
@@ -19,6 +19,12 @@ const ICON_MAP: Record<TherapistFeature['icon'], LucideIcon> = {
   heart: Heart,
   shield: Shield,
 };
+
+const HIGHLIGHTS = [
+  { value: 'Your fee', label: 'You set your session price' },
+  { value: 'Your hours', label: 'You choose when patients can book' },
+  { value: 'Verified', label: 'An admin checks licence and degree' },
+];
 
 const ForTherapistsPage: React.FC = () => {
   return (
@@ -30,8 +36,8 @@ const ForTherapistsPage: React.FC = () => {
       />
 
       <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
-        {/* Left — pitch */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-24 pb-24">
+        {/* Left — pitch (stays in view while the list scrolls) */}
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:top-16 lg:self-start">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               For Therapists
@@ -49,7 +55,7 @@ const ForTherapistsPage: React.FC = () => {
               office.
             </p>
 
-            <div className="flex flex-wrap gap-4 mb-14">
+            <div className="flex flex-wrap gap-4 mb-10">
               <Link to={ROUTES.THERAPIST_REGISTER}>
                 <Button variant="primary" size="lg">
                   Apply to practice →
@@ -69,7 +75,7 @@ const ForTherapistsPage: React.FC = () => {
           </Reveal>
 
           <RevealGroup className="flex flex-wrap gap-x-12 gap-y-6" stagger={0.08}>
-            {THERAPIST_STATS.map((stat) => (
+            {HIGHLIGHTS.map((stat) => (
               <RevealItem key={stat.label}>
                 <p className="text-3xl font-black text-gray-900">{stat.value}</p>
                 <p className="text-sm text-gray-500">{stat.label}</p>
@@ -79,7 +85,7 @@ const ForTherapistsPage: React.FC = () => {
         </div>
 
         {/* Right — feature list */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-24 pb-24 bg-[#EFE9DF]">
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF]">
           <RevealGroup className="space-y-4" stagger={0.1}>
             {THERAPIST_FEATURES.map((feature) => {
               const Icon = ICON_MAP[feature.icon];
@@ -100,15 +106,13 @@ const ForTherapistsPage: React.FC = () => {
               );
             })}
 
-            {/* Testimonial */}
+            {/* Closing note */}
             <RevealItem>
               <div className="bg-gray-900 rounded-2xl p-6 flex items-start gap-4 mt-6">
-                <Avatar initials={THERAPIST_TESTIMONIAL.initials} color="bg-rose-400" />
+                <Avatar initials="MC" color="bg-rose-400" />
                 <p className="text-white text-sm leading-relaxed">
-                  &ldquo;{THERAPIST_TESTIMONIAL.quote}&rdquo;{' '}
-                  <span className="text-gray-400">
-                    — {THERAPIST_TESTIMONIAL.name}, {THERAPIST_TESTIMONIAL.meta}
-                  </span>
+                  MindCare is for licensed clinicians.{' '}
+                  <span className="text-gray-400">Every application is reviewed by an admin before sign-in.</span>
                 </p>
               </div>
             </RevealItem>

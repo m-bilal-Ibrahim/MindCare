@@ -91,7 +91,7 @@ const AdminLoginPage: React.FC = () => {
                 type="email"
                 value={form.email}
                 onChange={handleChange}
-                placeholder="ayesha.sultan@mindcare.pk"
+                placeholder="you@example.com"
                 autoComplete="email"
                 maxLength={MAX_LENGTHS.email}
                 className="w-full px-4 py-3.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-900 bg-white"

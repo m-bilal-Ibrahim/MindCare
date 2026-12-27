@@ -23,12 +23,12 @@ const ICON_MAP: Record<FeatureIcon, LucideIcon> = {
 const FeaturesSection: React.FC = () => (
   <section
     id="features"
-    className="py-24"
+    className="py-12"
     aria-labelledby="features-heading"
   >
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="grid lg:grid-cols-2 gap-6 mb-16 items-end">
+      <div className="grid lg:grid-cols-2 gap-6 mb-8 items-end">
         <div>
           <Reveal>
             <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-4">

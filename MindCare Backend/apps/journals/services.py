@@ -131,7 +131,7 @@ def delete_check_in(*, patient_profile, check_in_id, ip=None):
 
 TOO_MANY_ENTRIES = f"You can write at most {MAX_ENTRIES_PER_DAY} journal entries a day."
 BAD_CHECK_IN = "Choose your mood check-in from the same day as this entry."
-ENTRY_FIELDS = ("title", "body", "tags", "check_in")
+ENTRY_FIELDS = ("title", "body", "tags", "mood", "check_in")
 
 
 def _entry_audit(patient_profile, action, entry_id, ip):
@@ -161,7 +161,15 @@ def _tags_value(tags):
 
 
 def create_entry(
-    *, patient_profile, body, title="", tags=(), check_in=None, ip=None, now=None
+    *,
+    patient_profile,
+    body,
+    title="",
+    tags=(),
+    mood=None,
+    check_in=None,
+    ip=None,
+    now=None,
 ):
     today = patient_today(patient_profile, now=now)
     with transaction.atomic():
@@ -182,6 +190,7 @@ def create_entry(
             title=title or "",
             body=body,
             tags=_tags_value(tags),
+            mood=str(mood or ""),
             check_in=_check_in_for(patient_profile, check_in, today),
         )
         _entry_audit(patient_profile, AuditAction.CREATE, entry.pk, ip)
@@ -214,6 +223,8 @@ def update_entry(*, patient_profile, entry_id, ip=None, **changes):
             value = changes[field]
             if field == "tags":
                 value = _tags_value(value)
+            elif field == "mood":
+                value = str(value or "")
             elif field == "title":
                 value = value or ""
             elif field == "check_in":

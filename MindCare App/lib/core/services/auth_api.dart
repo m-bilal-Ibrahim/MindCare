@@ -56,10 +56,10 @@ class AuthApi {
     });
   }
 
-  /// Emails a 6-digit sign-up code (contract: MindCare Web/docs/
-  /// signup-email-code-api-contract.md). Returns the seconds before another
-  /// code may be asked for, or null when the backend doesn't offer email
-  /// codes yet (404): sign-up then goes ahead without one.
+  /// Emails a 6-digit sign-up code (MindCare Backend/docs/handoff/
+  /// email-verification.md). Returns the seconds before another code may be
+  /// asked for, or null when the server has the code switched off (404):
+  /// sign-up then goes ahead without one.
   Future<int?> sendSignupCode(String email) async {
     try {
       final body = await _post('/accounts/register/email-code/', {'email': email, 'role': 'patient'});

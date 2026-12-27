@@ -126,6 +126,23 @@ class AssignedPatientTests(APITestCase):
         self.assertEqual(data["full_name"], "Bilal Hassan")
         self.assertIsInstance(data["age"], int)
 
+    def test_search_own_patients_by_name(self):
+        other = make_psychologist()
+        _accept(make_patient(full_name="Bilal Elsewhere"), other)
+        _accept(make_patient(full_name="Ayesha Khan"), self.psych)
+
+        def names(query):
+            response = self.client.get(f"{BASE}/patients/{query}")
+            self.assertEqual(response.status_code, 200, response.data)
+            return [row["full_name"] for row in response.data]
+
+        self.assertEqual(names("?search=%20bil%20"), ["Bilal Hassan"])
+        self.assertEqual(names("?search=zzz"), [])
+        self.assertEqual(len(names("?search=")), 2)
+        for query in ("?search=" + "a" * 121, "?q=bil"):
+            response = self.client.get(f"{BASE}/patients/{query}")
+            self.assertEqual(response.status_code, 400, query)
+
     def test_end_requires_reason_and_rejects_patient_unresponsive(self):
         url = f"{BASE}/patients/{self.rel.pk}/end/"
         r = self.client.post(url, {}, format="json")

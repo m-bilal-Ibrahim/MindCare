@@ -9,9 +9,10 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
+import UserReportsTab from '../components/admin/UserReportsTab';
 import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
@@ -50,9 +51,10 @@ import {
 } from '../services/community.service';
 import { validateFreeText } from '../utils/validation';
 
-type Tab = 'cases' | 'applications' | 'bans' | 'communities';
+type Tab = 'reports' | 'cases' | 'applications' | 'bans' | 'communities';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'cases', label: 'Content cases' },
+  { value: 'reports', label: 'User reports' },
   { value: 'applications', label: 'Creator applications' },
   { value: 'bans', label: 'Bans' },
   { value: 'communities', label: 'Communities' },
@@ -757,15 +759,17 @@ const CommunitiesTab: React.FC = () => {
 // ——— Page ———
 
 const ModerationPage: React.FC = () => {
-  const [tab, setTab] = useState<Tab>('cases');
+  // ?tab=reports opens the user reports (linked from Overview and the bell).
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'reports' ? 'reports' : 'cases');
 
   return (
     <AdminLayout breadcrumb={['Operations', 'Moderation']}>
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Community <span className="italic font-serif font-normal">moderation.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
-        Reported posts, comments, activities and communities, creator applications, bans and communities. Posts appear immediately, so reports are how problems reach you.
+      <p className="text-gray-500 mb-4 max-w-5xl">
+        Reported posts, comments, activities and communities, complaints about users, creator applications, bans and communities. Posts appear immediately, so reports are how problems reach you.
       </p>
 
       <div role="tablist" aria-label="Moderation" className="flex flex-wrap gap-2 mb-6">
@@ -785,6 +789,7 @@ const ModerationPage: React.FC = () => {
 
       <div role="tabpanel">
         {tab === 'cases' && <CasesTab />}
+        {tab === 'reports' && <UserReportsTab />}
         {tab === 'applications' && <ApplicationsTab />}
         {tab === 'bans' && <BansTab />}
         {tab === 'communities' && <CommunitiesTab />}

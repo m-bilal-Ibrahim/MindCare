@@ -23,6 +23,8 @@ from django.utils import timezone
 from apps.audit.models import AuditAction, AuditResource
 from apps.audit.services import record_access
 from apps.emergency.models import (
+    Helpline,
+    Hospital,
     EmergencyContact,
     LocationSource,
     SOSEvent,
@@ -366,3 +368,48 @@ def close_event(*, admin, event_id, outcome):
         event.closed_at = timezone.now()
         event.save(update_fields=["status", "outcome", "closed_by", "closed_at"])
     return event
+
+
+# --- Admin: helplines and hospitals (docs/decisions.md, 2026-12-27) ----------
+
+_DIRECTORY_RESOURCES = {
+    Helpline: AuditResource.HELPLINE,
+    Hospital: AuditResource.HOSPITAL,
+}
+
+
+def _audit_directory(*, actor, action, entry, ip):
+    record_access(
+        actor=actor,
+        action=action,
+        resource_type=_DIRECTORY_RESOURCES[type(entry)],
+        resource_id=entry.pk,
+        ip=ip,
+    )
+
+
+@transaction.atomic
+def save_directory_entry(*, actor, model, data, pk=None, ip=None):
+    """Create (no `pk`) or edit a helpline or hospital. Model rules run on save."""
+    if pk is None:
+        entry, action = model(), AuditAction.CREATE
+    else:
+        entry = model.objects.select_for_update().filter(pk=pk).first()
+        if entry is None:
+            raise NotFound
+        action = AuditAction.UPDATE
+    for field, value in data.items():
+        setattr(entry, field, value)
+    entry.save()
+    _audit_directory(actor=actor, action=action, entry=entry, ip=ip)
+    return entry
+
+
+@transaction.atomic
+def deactivate_directory_entry(*, actor, model, pk, ip=None):
+    """Hidden from patients, never deleted: it can be switched back on."""
+    entry = model.objects.select_for_update().filter(pk=pk).first()
+    if entry is None:
+        raise NotFound
+    model.objects.filter(pk=pk).update(is_active=False)
+    _audit_directory(actor=actor, action=AuditAction.DELETE, entry=entry, ip=ip)

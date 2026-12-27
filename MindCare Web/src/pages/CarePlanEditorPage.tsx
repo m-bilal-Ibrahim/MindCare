@@ -23,6 +23,7 @@ import {
   getCompletions,
   getPlan,
   getVersions,
+  listWellnessItems,
   updateGoal,
   updateTask,
   type Adherence,
@@ -37,6 +38,7 @@ import {
   type PlanVersion,
   type TaskFrequency,
   type TaskInput,
+  type WellnessItem,
 } from '../services/carePlan.service';
 
 const CATEGORIES: Record<GoalCategory, string> = {
@@ -190,7 +192,15 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
     instructions: task?.instructions ?? '',
     start_date: task?.start_date ?? '',
     end_date: task?.end_date ?? '',
+    content: task?.content?.id.toString() ?? '',
   });
+  const [library, setLibrary] = useState<WellnessItem[] | null>(null);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  useEffect(() => {
+    listWellnessItems().then((r) => (r.data ? setLibrary(r.data) : setLibraryError(r.error ?? 'Couldn’t load the wellness library.')));
+  }, []);
+  // The linked item may have been hidden since: keep it selectable, and don't re-send it.
+  const hiddenLink = task?.content && library && !library.some((i) => i.id === task.content!.id) ? task.content : null;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -207,6 +217,8 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
       end_date: form.end_date || null,
     };
     if (task || form.instructions) body.instructions = form.instructions;
+    // Only send the link when it changed: the server refuses ids that are no longer published.
+    if (form.content !== (task?.content?.id.toString() ?? '')) body.content = form.content ? Number(form.content) : null;
     setBusy(true);
     const errs = await onSave(body);
     setBusy(false);
@@ -265,6 +277,21 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
         <span className={label}>Instructions (optional)</span>
         <textarea rows={3} value={form.instructions} onChange={set('instructions')} maxLength={1000} className={input} />
         <ErrorText msg={errors.instructions} />
+      </label>
+      <label className="block">
+        <span className={label}>Wellness library item (optional)</span>
+        <select value={form.content} onChange={set('content')} disabled={!library} className={input}>
+          <option value="">{library ? 'No linked item' : libraryError ? 'Library unavailable' : 'Loading library…'}</option>
+          {hiddenLink && <option value={hiddenLink.id}>{hiddenLink.title ?? hiddenLink.message ?? 'Linked item'}</option>}
+          {library?.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.title} · {i.kind}
+              {i.duration_minutes ? ` · ${i.duration_minutes} min` : ''}
+            </option>
+          ))}
+        </select>
+        {library?.length === 0 && <span className="block text-xs text-gray-500 mt-1.5">Nothing is published in the wellness library yet.</span>}
+        <ErrorText msg={libraryError ?? errors.content} />
       </label>
       <ErrorText msg={errors._ ?? errors.non_field_errors} />
       <div className="flex gap-3">
@@ -703,7 +730,7 @@ const CarePlanEditorPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         {patient ? patient.full_name : 'Care'} <span className="italic font-serif font-normal">care plan.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Goals and tasks the patient follows in the MindCare app. Every change is saved as a new version and the patient gets a “care plan updated” notification.
         Nothing is deleted: drop a goal or archive a task instead.
       </p>

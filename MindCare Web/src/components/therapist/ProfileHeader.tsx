@@ -1,43 +1,42 @@
 // ============================================================
-// MindCare — Profile header from the live backend (GET /psychologists/me/)
+// MindCare — Profile header (GET /psychologists/me/) with photo
+// upload and removal (PUT / DELETE /psychologists/me/photo/).
 // ============================================================
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Skeleton } from '../common/Skeleton';
+import React, { useRef, useState } from 'react';
 import Avatar from '../common/Avatar';
-import { ErrorPanel, WakingHint } from './ApiStates';
-import { getMyProfile, type MyPsychologistProfile } from '../../services/psychologist.service';
+import { flattenFieldErrors } from '../../services/api.service';
+import { removeMyPhoto, setMyPhoto, type MyPsychologistProfile } from '../../services/psychologist.service';
 
 const TAG_COLORS = ['bg-rose-100 text-rose-700', 'bg-violet-100 text-violet-700', 'bg-emerald-100 text-emerald-700', 'bg-sky-100 text-sky-700'];
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
-const ProfileHeader: React.FC = () => {
-  const [profile, setProfile] = useState<MyPsychologistProfile | null>(null);
+interface Props {
+  profile: MyPsychologistProfile;
+  onChange: (profile: MyPsychologistProfile) => void;
+}
+
+const ProfileHeader: React.FC<Props> = ({ profile, onChange }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const apply = async (request: () => ReturnType<typeof removeMyPhoto>) => {
+    setBusy(true);
     setError(null);
-    const res = await getMyProfile();
-    if (res.data) setProfile(res.data);
-    else setError(res.error ?? 'Couldn’t load your profile.');
-  }, []);
+    const res = await request();
+    setBusy(false);
+    if (res.data) onChange(res.data);
+    else setError(flattenFieldErrors(res.errorBody).photo ?? res.error ?? 'Couldn’t update your photo.');
+  };
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!profile) {
-    return (
-      <div className="flex items-center gap-5" aria-live="polite">
-        <Skeleton className="w-14 h-14 rounded-full" />
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-          <WakingHint active />
-        </div>
-      </div>
-    );
-  }
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) return setError('Photo must be one of: JPG, PNG, WEBP.');
+    if (file.size > PHOTO_MAX_BYTES) return setError('Photo must be 5 MB or smaller.');
+    apply(() => setMyPhoto(file));
+  };
 
   const initials =
     profile.full_name
@@ -58,7 +57,42 @@ const ProfileHeader: React.FC = () => {
 
   return (
     <div className="flex items-start gap-5">
-      <Avatar initials={initials} color="bg-blue-950" size="lg" />
+      <div className="shrink-0 flex flex-col items-center gap-2">
+        {profile.photo_url ? (
+          <img src={profile.photo_url} alt="Your profile photo" className="w-14 h-14 rounded-full object-cover" />
+        ) : (
+          <Avatar initials={initials} color="bg-blue-950" size="lg" />
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept={PHOTO_TYPES.join(',')}
+          className="sr-only"
+          aria-label="Profile photo"
+          onChange={(e) => {
+            upload(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+          className="text-xs font-semibold text-gray-600 underline underline-offset-2 disabled:opacity-50"
+        >
+          {busy ? 'Saving…' : profile.photo_url ? 'Change photo' : 'Add photo'}
+        </button>
+        {profile.photo_url && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => apply(removeMyPhoto)}
+            className="text-xs text-gray-500 hover:text-gray-900 disabled:opacity-50"
+          >
+            Remove
+          </button>
+        )}
+      </div>
       <div className="min-w-0">
         <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-1">
           {profile.qualifications || 'Psychologist'}
@@ -79,6 +113,11 @@ const ProfileHeader: React.FC = () => {
           </div>
         )}
         {profile.bio && <p className="text-sm text-gray-600 mt-4 max-w-2xl">{profile.bio}</p>}
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );
