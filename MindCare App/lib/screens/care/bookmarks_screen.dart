@@ -68,7 +68,7 @@ class BookmarksScreen extends StatelessWidget {
                               ),
                               SizedBox(height: 6),
                               Text(
-                                'Tap the bookmark icon on any track to save it here.',
+                                'Saving audio tracks is not available yet.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Colors.white38,

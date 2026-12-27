@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:mindcare_mobile/models/checkin_data.dart';
-import 'package:mindcare_mobile/providers/account_provider.dart';
 import 'package:mindcare_mobile/providers/checkin_provider.dart';
 import 'package:mindcare_mobile/providers/community_provider.dart';
 import 'package:mindcare_mobile/providers/notifications_provider.dart';
@@ -24,7 +23,6 @@ Widget _wrap(Widget child, {CheckinProvider? checkin}) => MultiProvider(
         ChangeNotifierProvider(create: (_) => TherapyProvider()),
         ChangeNotifierProvider(create: (_) => ProgramProvider()),
         ChangeNotifierProvider(create: (_) => CommunityProvider()),
-        ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => NotificationsProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => ProfileProvider()),

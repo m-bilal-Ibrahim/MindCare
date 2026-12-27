@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../../core/services/share_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
 import '../../providers/account_provider.dart';
+import '../../widgets/common/async_view.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/rewards/badge_tile.dart';
 import '../../widgets/rewards/earn_today_tile.dart';
@@ -17,7 +19,16 @@ class RewardsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AsyncView<void>(
+      load: () => context.read<AccountProvider>().loadRewards(),
+      builder: (context, _, __) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final provider = context.watch<AccountProvider>();
+
+    Future<void> setEnabled(bool on) async => runAction(context, () => provider.setRewardsEnabled(on));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -53,6 +64,14 @@ class RewardsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
+                if (!provider.rewardsEnabled)
+                  MessageView(
+                    text: 'Progress and rewards are switched off.',
+                    icon: Icons.emoji_events_outlined,
+                    actionLabel: 'Show my progress',
+                    onAction: () => setEnabled(true),
+                  )
+                else ...[
                 LevelProgressCard(
                   levelNumber: provider.levelNumber,
                   currentPoints: provider.currentPoints,
@@ -62,7 +81,7 @@ class RewardsScreen extends StatelessWidget {
                 StreakStatsRow(
                   streak: provider.checkinStreak,
                   sessions: provider.statsSessions,
-                  exercises: provider.statsExercises,
+                  exercises: null,
                   journals: provider.statsJournals,
                 ),
                 const SizedBox(height: 22),
@@ -99,6 +118,19 @@ class RewardsScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 // Ticked off automatically when the activity really happens.
                 ...provider.earnTasks.map((task) => EarnTodayTile(task: task)),
+                const SizedBox(height: 22),
+                Text('VOUCHERS', style: AppTextStyles.label()),
+                const SizedBox(height: 8),
+                if (provider.vouchers.isEmpty) Text('Discount vouchers unlock as you level up.', style: AppTextStyles.body(size: 13)),
+                for (final v in provider.vouchers)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.local_offer_outlined),
+                    title: Text('${v['percent']}% off a session'),
+                    subtitle: Text('${v['state']}'.replaceAll('_', ' ') + (provider.paymentsAvailable ? '' : ' · usable once payments are on')),
+                  ),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show my progress'), value: true, onChanged: setEnabled),
+                ],
               ],
             ),
             const Positioned(right: 0, bottom: 24, child: SosButton()),

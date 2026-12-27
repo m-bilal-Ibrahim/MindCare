@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/care/therapist_card.dart';
+import '../../widgets/common/async_view.dart';
 import '../../widgets/common/sos_button.dart';
 import 'plan_trial_screen.dart';
+import 'therapist_detail_screen.dart';
 
 class BrowseTherapistsScreen extends StatelessWidget {
   const BrowseTherapistsScreen({super.key});
@@ -35,10 +38,9 @@ class BrowseTherapistsScreen extends StatelessWidget {
                     _SheetOption(
                       icon: Icons.star_outline,
                       label: 'Highest rated first',
-                      selected: therapy.sortMode == 'rating',
                       onTap: () {
-                        therapy.setSortMode('rating');
                         Navigator.of(sheetContext).pop();
+                        showMessage(context, 'Ratings are not available yet.');
                       },
                     ),
                     _SheetOption(
@@ -53,10 +55,9 @@ class BrowseTherapistsScreen extends StatelessWidget {
                     _SheetOption(
                       icon: Icons.eco_outlined,
                       label: '7-day trial available',
-                      selected: therapy.sortMode == 'trial',
                       onTap: () {
-                        therapy.setSortMode('trial');
                         Navigator.of(sheetContext).pop();
+                        showMessage(context, 'Free trials are not available yet.');
                       },
                     ),
                     if (therapy.sortMode != 'default') ...[
@@ -83,7 +84,16 @@ class BrowseTherapistsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AsyncView<void>(
+      load: () => context.read<TherapyProvider>().loadDirectory(),
+      builder: (context, _, __) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final provider = context.watch<TherapyProvider>();
+    final mine = provider.current;
+    final pending = provider.pendingCare;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -180,6 +190,17 @@ class BrowseTherapistsScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
+                if (mine != null || pending != null)
+                  Card(
+                    color: const Color(0xFFDCEAE2),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    child: ListTile(
+                      title: Text(mine?.name ?? '${(pending!['psychologist'] as Map)['full_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(mine != null ? 'Your psychologist' : 'Request sent. Waiting for an answer.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: TherapistDetailScreen()))),
+                    ),
+                  ),
                 if (provider.therapists.isEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
@@ -231,16 +252,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
   }
 
   String _sortLabel(TherapyProvider provider) {
-    switch (provider.sortMode) {
-      case 'rating':
-        return 'Sorted by rating';
-      case 'price_low':
-        return 'Sorted by price';
-      case 'trial':
-        return 'Trial available only';
-      default:
-        return '';
-    }
+    return provider.sortMode == 'price_low' ? 'Sorted by price' : '';
   }
 }
 

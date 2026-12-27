@@ -3,12 +3,20 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
+import '../../widgets/common/async_view.dart';
 
 class PastSessionsScreen extends StatelessWidget {
   const PastSessionsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return AsyncView<void>(
+      load: () => context.read<AccountProvider>().loadPastSessions(),
+      builder: (context, _, __) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final provider = context.watch<AccountProvider>();
 
     return Scaffold(
@@ -93,15 +101,11 @@ class PastSessionsScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Icon(
-                          session.hasSharedNotes ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                          size: 14,
-                          color: AppColors.textMuted,
-                        ),
+                        const Icon(Icons.notes, size: 14, color: AppColors.textMuted),
                         const SizedBox(width: 6),
-                        Text(
-                          session.hasSharedNotes ? 'Shared with your therapist' : 'Private — not shared',
-                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                        const Text(
+                          'Session notes: not available yet',
+                          style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),

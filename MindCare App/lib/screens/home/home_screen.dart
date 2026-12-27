@@ -16,7 +16,6 @@ import '../../widgets/home/vitals_card.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/profile_widgets.dart';
 import '../care/breathing_player_screen.dart';
-import '../care/browse_therapists_screen.dart';
 import '../care/motivation_screen.dart';
 import '../care/schedule_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -44,14 +43,7 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _openSchedule(BuildContext context) {
-    final therapy = context.read<TherapyProvider>();
-    if (therapy.selectedTherapist != null) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ScheduleScreen())));
-    } else {
-      // No therapist chosen yet — send them to pick one first, rather
-      // than opening a Schedule screen with nothing to show.
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: BrowseTherapistsScreen())));
-    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ScheduleScreen())));
   }
 
   @override

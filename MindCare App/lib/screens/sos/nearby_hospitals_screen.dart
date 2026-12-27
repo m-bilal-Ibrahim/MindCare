@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/api_client.dart';
+import '../../core/services/chat_api.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../providers/community_provider.dart';
+import '../../models/hospital_data.dart';
+import '../../widgets/common/async_view.dart';
 import '../../widgets/sos/hospital_tile.dart';
 
 class NearbyHospitalsScreen extends StatelessWidget {
@@ -22,10 +24,13 @@ class NearbyHospitalsScreen extends StatelessWidget {
     }
   }
 
+  static Future<List<Hospital>> _load() async {
+    final body = await ApiClient.instance.get('/emergency/resources/') as Map<String, dynamic>;
+    return [for (final h in EmergencyResources.fromJson(body).hospitals) Hospital(name: h.name, address: h.detail, phoneNumber: h.number)];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hospitals = context.watch<CommunityProvider>().nearbyHospitals;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -51,14 +56,20 @@ class NearbyHospitalsScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Help, close by.', style: AppTextStyles.heading(size: 26)),
             const SizedBox(height: 6),
-            Text(
-              hospitals.isEmpty
-                  ? "We don't have hospitals for your area yet."
-                  : '${hospitals.length} ${hospitals.length == 1 ? 'hospital' : 'hospitals'} near you, closest first.',
-              style: AppTextStyles.body(),
-            ),
+            Text('Hospitals MindCare lists for your area. Distances are not available yet.', style: AppTextStyles.body()),
             const SizedBox(height: 20),
-            if (hospitals.isEmpty)
+            AsyncView<List<Hospital>>(
+              load: _load,
+              builder: (context, hospitals, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hospitals.isEmpty) Text("We don't have hospitals for your area yet.", style: AppTextStyles.body(size: 13)),
+                  for (final hospital in hospitals) HospitalTile(hospital: hospital, onCall: () => _callHospital(context, hospital.phoneNumber)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            // The verified emergency number is always offered.
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
@@ -85,12 +96,6 @@ class NearbyHospitalsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            ...hospitals.map((hospital) {
-              return HospitalTile(
-                hospital: hospital,
-                onCall: () => _callHospital(context, hospital.phoneNumber),
-              );
-            }),
           ],
         ),
       ),

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import '../core/services/api_client.dart';
 import '../core/theme/app_colors.dart';
+import '../core/utils/app_feedback.dart';
 import '../models/checkin_data.dart';
 
 class CheckinProvider extends ChangeNotifier {
+  CheckinProvider([ApiClient? api]) : _api = api ?? ApiClient.instance;
+
+  final ApiClient _api;
 
   // ----- Daily mood (Home) -----
   static const List<DailyMoodOption> dailyMoods = [
@@ -14,10 +19,101 @@ class CheckinProvider extends ChangeNotifier {
   ];
 
   String? selectedDailyMoodId;
+  int? _todayId;
+  bool _savingMood = false;
 
-  void selectDailyMood(String id) {
-    selectedDailyMoodId = selectedDailyMoodId == id ? null : id;
+  /// Why check-ins couldn't be loaded, if they couldn't.
+  String? error;
+
+  /// The backend's mood is 1 (very low) to 5 (great); [dailyMoods] is listed
+  /// best first.
+  static int moodValue(String id) => 5 - dailyMoods.indexWhere((m) => m.id == id);
+  static String _moodId(int value) => dailyMoods[(5 - value).clamp(0, 4)].id;
+
+  /// Saves today's check-in (edits it if there is one). Returns null when it
+  /// worked, otherwise the backend's message.
+  Future<String?> selectDailyMood(String id) async {
+    if (_savingMood || selectedDailyMoodId == id) return null;
+    final before = selectedDailyMoodId;
+    _savingMood = true;
+    selectedDailyMoodId = id;
     notifyListeners();
+    try {
+      final body = {'mood': moodValue(id)};
+      final saved = (_todayId == null
+          ? await _api.post('/journals/check-ins/', body)
+          : await _api.patch('/journals/check-ins/$_todayId/', body)) as Map<String, dynamic>;
+      _todayId = saved['id'] as int?;
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      selectedDailyMoodId = before;
+      return e.fieldErrors.isEmpty ? e.message : e.fieldErrors.values.first;
+    } finally {
+      _savingMood = false;
+      notifyListeners();
+    }
+  }
+
+  int? get todayCheckInId => _todayId;
+
+  /// Today's check-in, the streak and the mood history.
+  Future<void> load() async {
+    try {
+      final today = await _api.get('/journals/check-ins/today/') as Map<String, dynamic>;
+      final checkIn = today['check_in'];
+      _todayId = checkIn is Map<String, dynamic> ? checkIn['id'] as int? : null;
+      selectedDailyMoodId = checkIn is Map<String, dynamic> ? _moodId(checkIn['mood'] as int) : null;
+      final insights = await _api.get('/journals/check-ins/insights/') as Map<String, dynamic>;
+      final history = <({DateTime day, int mood})>[];
+      // 50 a page, newest first: eight pages covers the one-year range.
+      for (var page = 1; page <= 8; page++) {
+        final body = await _api.get('/journals/check-ins/', query: {'page': '$page', 'page_size': '50'}) as Map<String, dynamic>;
+        for (final r in rowsOf(body)) {
+          history.add((day: DateTime.parse(r['local_date'] as String), mood: r['mood'] as int));
+        }
+        if (body['next'] == null) break;
+      }
+      _applyProgress(insights, history.reversed.toList());
+      error = null;
+    } on ApiException catch (e) {
+      error = e.message;
+    }
+    notifyListeners();
+  }
+
+  void _applyProgress(Map<String, dynamic> insights, List<({DateTime day, int mood})> history) {
+    final month = (insights['windows'] as Map<String, dynamic>)['30'] as Map<String, dynamic>;
+    final now = DateTime.now();
+    final series = <String, List<double>>{};
+    for (final range in const {'30d': 30, '90d': 90, '1y': 365}.entries) {
+      final from = now.subtract(Duration(days: range.value));
+      series[range.key] = [for (final h in history) if (h.day.isAfter(from)) (h.mood - 1) / 4];
+    }
+    final tags = (month['top_tags'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
+    setProgress(
+      streak: insights['streak'] as int? ?? 0,
+      average: (month['average_mood'] as num?)?.toDouble(),
+      series: series,
+      labels: const {'30d': ['30 days ago', 'Today'], '90d': ['90 days ago', 'Today'], '1y': ['1 year ago', 'Today']},
+      newInsights: [
+        if (tags.isNotEmpty)
+          ProgressInsight(
+            icon: Icons.favorite_border,
+            iconBackground: AppColors.dailyOkay,
+            title: 'What you felt most',
+            description: 'In the last 30 days: ${tags.map((t) => t['tag']).join(', ')}.',
+          ),
+      ],
+    );
+  }
+
+  /// Forget everything on sign-out.
+  void reset() {
+    selectedDailyMoodId = null;
+    _todayId = null;
+    error = null;
+    setProgress(streak: 0);
   }
 
   // ----- Vitals -----

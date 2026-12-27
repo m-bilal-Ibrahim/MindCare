@@ -1,3 +1,4 @@
+import '../services/api_client.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
@@ -16,4 +17,28 @@ void showComingSoon(BuildContext context, String feature) {
       content: Text('$feature — coming soon', style: const TextStyle(color: Colors.white)),
     ),
   );
+}
+void showMessage(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Runs a backend write. Shows [success] or the backend's message, and
+/// returns whether it worked. 401 is handled app-wide.
+Future<bool> runAction(BuildContext context, Future<void> Function() action, {String? success}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await action();
+  } on ApiException catch (e) {
+    final field = e.fieldErrors.isEmpty ? null : e.fieldErrors.values.first;
+    messenger.showSnackBar(SnackBar(content: Text(field ?? e.message)));
+    return false;
+  }
+  if (success != null) messenger.showSnackBar(SnackBar(content: Text(success)));
+  return true;
+}
+
+/// The rows of a list response, paginated or not.
+List<Map<String, dynamic>> rowsOf(Object? body) {
+  final list = body is Map<String, dynamic> ? body['results'] : body;
+  return list is List ? list.whereType<Map<String, dynamic>>().toList() : const [];
 }

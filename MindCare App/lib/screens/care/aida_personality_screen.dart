@@ -2,9 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../providers/account_provider.dart';
+import '../../models/account_data.dart';
 import '../../providers/aida_chat_provider.dart';
 import '../../widgets/common/primary_button.dart';
+
+const _options = const [
+  AidaPersonalityOption(
+    name: 'Gentle',
+    tagline: 'Soft, patient, never rushes you',
+    description: 'Aida checks in slowly, uses warm language, and gives you space before offering suggestions. Good if directness feels like pressure.',
+    icon: Icons.spa_outlined,
+    color: Color(0xFF7CA891),
+  ),
+  AidaPersonalityOption(
+    name: 'Direct',
+    tagline: 'Clear, to the point, practical',
+    description: 'Aida gets straight to what might help, with fewer check-in questions and more concrete next steps. Good if you prefer efficiency.',
+    icon: Icons.bolt_outlined,
+    color: Color(0xFFCB8B57),
+  ),
+  AidaPersonalityOption(
+    name: 'Playful',
+    tagline: 'Light, a little humor, still caring',
+    description: 'Aida keeps things a little lighter when appropriate, without minimizing what you\'re going through. Good if heaviness feels like too much some days.',
+    icon: Icons.emoji_emotions_outlined,
+    color: Color(0xFFB85E4E),
+  ),
+  AidaPersonalityOption(
+    name: 'Analytical',
+    tagline: 'Structured, explains the \'why\'',
+    description: 'Aida walks through the reasoning behind suggestions — what\'s happening physiologically, why an exercise helps. Good if understanding the mechanism helps you engage.',
+    icon: Icons.insights_outlined,
+    color: Color(0xFF6B6FC7),
+  ),
+];
 
 class AidaPersonalityScreen extends StatefulWidget {
   const AidaPersonalityScreen({super.key});
@@ -37,7 +68,6 @@ class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AccountProvider>();
     final current = AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone);
     final hasChanged = _selected != null && _selected != current;
 
@@ -71,7 +101,7 @@ class _AidaPersonalityScreenState extends State<AidaPersonalityScreen> {
                   const SizedBox(height: 8),
                   Text('You can change this anytime. It only changes tone, never the care itself.', style: AppTextStyles.body()),
                   const SizedBox(height: 20),
-                  ...provider.aidaPersonalityOptions.map((option) {
+                  ..._options.map((option) {
                     final isSelected = _selected == option.name;
                     return GestureDetector(
                       onTap: () => setState(() => _selected = option.name),

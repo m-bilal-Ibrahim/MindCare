@@ -204,7 +204,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_horiz));
     await tester.pumpAndSettle();
     expect(find.text('Share with someone'), findsOneWidget);
-    expect(find.textContaining('Request a change'), findsNothing);
+    expect(find.textContaining('Request a change'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.byType(CareTaskTile), findsNWidgets(3));

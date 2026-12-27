@@ -28,6 +28,9 @@ class AuthApi {
 
   final http.Client _client;
 
+  /// Set by [login]: the backend wants a new password before anything else.
+  bool mustChangePassword = false;
+
   /// Creates a patient account. Returns normally on 201; the backend issues
   /// no tokens here, so call [login] next.
   ///
@@ -53,10 +56,10 @@ class AuthApi {
     });
   }
 
-  /// Emails a 6-digit sign-up code (contract: MindCare Web/docs/
-  /// signup-email-code-api-contract.md). Returns the seconds before another
-  /// code may be asked for, or null when the backend doesn't offer email
-  /// codes yet (404): sign-up then goes ahead without one.
+  /// Emails a 6-digit sign-up code (MindCare Backend/docs/handoff/
+  /// email-verification.md). Returns the seconds before another code may be
+  /// asked for, or null when the server has the code switched off (404):
+  /// sign-up then goes ahead without one.
   Future<int?> sendSignupCode(String email) async {
     try {
       final body = await _post('/accounts/register/email-code/', {'email': email, 'role': 'patient'});
@@ -103,7 +106,21 @@ class AuthApi {
     final storage = SecureStorageService.instance;
     await storage.saveAuthToken(access);
     await storage.saveRefreshToken(refresh);
+    mustChangePassword = body['must_change_password'] == true;
     return role;
+  }
+
+  /// Emails a 6-digit reset code. The answer is the same whether or not the
+  /// account exists; returns the backend's text to show.
+  Future<String> requestPasswordReset(String email) async {
+    final body = await _post('/accounts/password/reset/', {'email': email});
+    return body['detail'] as String? ?? "If an account exists for that email, we've sent a 6-digit code to it.";
+  }
+
+  Future<void> confirmPasswordReset({required String email, required String code, required String newPassword}) async {
+    await _post('/accounts/password/reset/confirm/', {'email': email, 'code': code, 'new_password': newPassword});
+    // Every session was signed out, including any stored here.
+    await SecureStorageService.instance.clearAll();
   }
 
   /// Best-effort server-side logout: blacklists the refresh token so a
