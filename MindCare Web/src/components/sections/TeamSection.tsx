@@ -6,6 +6,7 @@
 // ============================================================
 
 import React from 'react';
+import { imgSkeleton } from '../common/Skeleton';
 import { motion } from 'framer-motion';
 import { User } from 'lucide-react';
 import { TEAM_MEMBERS } from '../../constants';
@@ -59,12 +60,13 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
           },
         }}
       >
-        <div className="w-full h-full rounded-full overflow-hidden">
+        <div className={`w-full h-full rounded-full overflow-hidden ${member.photoUrl ? 'mc-skeleton' : ''}`}>
           {member.photoUrl ? (
             <motion.img
               src={member.photoUrl}
               alt={member.name}
               loading="lazy"
+              {...imgSkeleton}
               className="w-full h-full object-cover"
               variants={{
                 hidden: { scale: 1.3 },

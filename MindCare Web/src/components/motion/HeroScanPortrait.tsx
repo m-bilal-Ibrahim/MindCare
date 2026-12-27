@@ -8,6 +8,7 @@
 // ============================================================
 
 import React, { useEffect, useRef, useState } from 'react';
+import { imgSkeleton } from '../common/Skeleton';
 import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -88,8 +89,8 @@ const HeroScanPortrait: React.FC<{ play?: boolean; delay?: number }> = ({ play =
         style={{ rotateX, rotateY }}
       >
         {/* Face */}
-        <motion.div className="absolute inset-[-3%]" style={layer} initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={{ duration: 2, ease: EASE }}>
-          <img src="/hero-face.jpg" alt="" className={imgClass} />
+        <motion.div className="mc-skeleton absolute inset-[-3%]" style={layer} initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={{ duration: 2, ease: EASE }}>
+          <img src="/hero-face.jpg" alt="" {...imgSkeleton} className={imgClass} />
         </motion.div>
 
         {/* Anatomy, shown only left of the line */}

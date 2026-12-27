@@ -9,6 +9,7 @@ import { Lock, Stethoscope } from 'lucide-react';
 import Button from '../common/Button';
 import { ROUTES } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
+import { SkeletonLines } from '../common/Skeleton';
 import AnimatedCounter from '../motion/AnimatedCounter';
 import HeroScanPortrait from '../motion/HeroScanPortrait';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
@@ -92,7 +93,7 @@ const MoodCard: React.FC = () => (
 const AvatarGroup: React.FC = () => {
   const colors = ['bg-orange-400', 'bg-emerald-400', 'bg-purple-400', 'bg-blue-400'];
   const labels = ['L', 'A', 'H', 'O'];
-  const { people_in_care, cities } = usePlatformStats();
+  const stats = usePlatformStats();
   return (
     <div className="flex items-center gap-2">
       <div className="flex -space-x-2">
@@ -106,14 +107,18 @@ const AvatarGroup: React.FC = () => {
           </div>
         ))}
       </div>
-      <div>
-        <p className="text-xs font-semibold text-gray-900">
-          <AnimatedCounter value={people_in_care.toLocaleString('en-US')} />
-        </p>
-        <p className="text-[10px] text-gray-500">
-          walking the path · {cities.toLocaleString('en-US')} {cities === 1 ? 'city' : 'cities'}
-        </p>
-      </div>
+      {stats ? (
+        <div>
+          <p className="text-xs font-semibold text-gray-900">
+            <AnimatedCounter value={stats.people_in_care.toLocaleString('en-US')} />
+          </p>
+          <p className="text-[10px] text-gray-500">
+            walking the path · {stats.cities.toLocaleString('en-US')} {stats.cities === 1 ? 'city' : 'cities'}
+          </p>
+        </div>
+      ) : (
+        <SkeletonLines lines={2} className="w-28" />
+      )}
     </div>
   );
 };
