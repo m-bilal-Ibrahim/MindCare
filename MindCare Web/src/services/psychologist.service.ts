@@ -211,6 +211,8 @@ export interface AnxietyPrediction {
   uncertainty_flag: boolean;
   /** Why the flag is set: model_p_high, severe_sleep, abnormal_vital_signs. Drafts saved before 2026-11 lack it. */
   review_reasons?: string[];
+  /** What the model and the safety rules reacted to, in order. Not causes. Drafts saved before 2026-12-27 lack it. */
+  key_factors?: { feature: string; text: string; source: 'safety_rule' | 'model' }[];
   warnings: string[];
   estimated_caffeine_mg: number;
   estimated_stress_level: number;

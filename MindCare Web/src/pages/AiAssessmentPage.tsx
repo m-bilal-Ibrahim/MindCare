@@ -137,13 +137,11 @@ function toPayload(form: FormState, withAge: boolean): AnxietyPredictionInput {
   return out as unknown as AnxietyPredictionInput;
 }
 
-const RISK_STYLES: Record<RiskClass, { card: string; bar: string; text: string }> = {
-  Low: { card: 'bg-emerald-50 border-emerald-200', bar: 'bg-emerald-500', text: 'text-emerald-800' },
-  Medium: { card: 'bg-amber-50 border-amber-200', bar: 'bg-amber-500', text: 'text-amber-800' },
-  High: { card: 'bg-red-50 border-red-200', bar: 'bg-red-500', text: 'text-red-800' },
+const RISK_STYLES: Record<RiskClass, { card: string; text: string }> = {
+  Low: { card: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-800' },
+  Medium: { card: 'bg-amber-50 border-amber-200', text: 'text-amber-800' },
+  High: { card: 'bg-red-50 border-red-200', text: 'text-red-800' },
 };
-
-const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
 const inputClass =
   'w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900';
@@ -479,9 +477,8 @@ const REVIEW_REASONS: Record<string, string> = {
 
 export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
   const style = RISK_STYLES[result.predicted_class];
-  const classes: RiskClass[] = ['Low', 'Medium', 'High'];
   const reviewReasons = (result.review_reasons ?? []).filter((r) => r in REVIEW_REASONS);
-  // The AI's safety rule raised or adjusted the class, so `confidence` can be close to 0%.
+  // The AI's safety rule raised or adjusted the class.
   const setBySleepRule = result.borderline_reasons.some((r) => r.startsWith('severe sleep safety rule'));
   return (
     <div className={`rounded-2xl border p-6 ${style.card}`}>
@@ -492,28 +489,29 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         </div>
       )}
       <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Predicted social anxiety level</p>
-      <p className={`text-5xl font-black mb-1 ${style.text}`}>{result.predicted_class}</p>
-      <p className="text-sm text-gray-700 mb-5">
-        {setBySleepRule ? `Model’s own probability of ${result.predicted_class}` : 'Confidence'}{' '}
-        <span className="font-bold">{pct(result.confidence)}</span>
-        {' · '}
-        <span className={result.confidence_label === 'borderline' ? 'font-semibold text-amber-700' : ''}>
-          {result.confidence_label === 'borderline' ? 'Borderline' : 'Confident'}
-        </span>
-      </p>
+      <div className="mb-5">
+        <p className={`text-5xl font-black mb-1 ${style.text}`}>{result.predicted_class}</p>
+        {result.confidence_label === 'borderline' && <p className="text-sm font-semibold text-amber-700">Borderline</p>}
 
-      <div className="space-y-2.5 mb-5">
-        {classes.map((c) => (
-          <div key={c}>
-            <div className="flex justify-between text-xs font-semibold text-gray-600 mb-1">
-              <span>{c}</span>
-              <span>{pct(result.probabilities[c])}</span>
-            </div>
-            <div className="h-2 rounded-full bg-white/80 overflow-hidden">
-              <div className={`h-full rounded-full ${RISK_STYLES[c].bar}`} style={{ width: pct(result.probabilities[c]) }} />
-            </div>
+        {result.key_factors && (
+          <div className="mt-4">
+            <h3 className="text-sm font-semibold text-gray-900 mb-1">What raised this result</h3>
+            {result.key_factors.length > 0 ? (
+              <ul className="list-disc pl-4 space-y-1 text-sm text-gray-700">
+                {result.key_factors.map((f) => (
+                  <li key={f.feature}>
+                    {f.text}
+                    {f.source === 'safety_rule' && ' (safety rule)'}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-700">
+                No single answer stood out. This does not mean the patient is safe.
+              </p>
+            )}
           </div>
-        ))}
+        )}
       </div>
 
       {result.uncertainty_flag && (
@@ -574,7 +572,7 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         )}
       </dl>
       <p className="text-xs text-gray-500 mt-4">
-        A “confident” result means the model is sure of its top class, not that the patient is safe.
+        A result without “Borderline” means the model is sure of its top class, not that the patient is safe.
       </p>
     </div>
   );
