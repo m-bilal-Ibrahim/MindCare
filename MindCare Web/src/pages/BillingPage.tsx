@@ -186,7 +186,7 @@ const BillingPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Session <span className="italic font-serif font-normal">payments.</span>
       </h1>
-      <p className="text-gray-500 mb-4 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Patients pay outside the app and upload a screenshot with the reference code, or pay on Stripe’s page (test mode). Waiting payments come first. Late
         cancellations of paid sessions aren’t refunded.
       </p>

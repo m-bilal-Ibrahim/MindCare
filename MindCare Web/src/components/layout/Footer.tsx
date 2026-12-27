@@ -34,9 +34,9 @@ const LEGAL_LINKS: FooterLink[] = [
 ];
 
 const Footer: React.FC = () => (
-  <footer className="bg-gray-900 text-gray-400 pt-16 pb-10" role="contentinfo">
+  <footer className="bg-gray-900 text-gray-400 pt-12 pb-6" role="contentinfo">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-6">
         {/* Brand */}
         <div className="md:col-span-1">
           <Logo className="text-white" onDark />

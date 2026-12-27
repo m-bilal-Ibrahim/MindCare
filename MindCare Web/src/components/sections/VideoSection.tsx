@@ -83,10 +83,10 @@ const VideoSection: React.FC = () => {
   };
 
   return (
-    <section id="watch" className="py-12 px-2 sm:px-4 scroll-mt-16" aria-labelledby="watch-heading">
-      <div className="rounded-[2rem] sm:rounded-[2.5rem] bg-[#0B0807] text-white overflow-hidden px-4 sm:px-8 lg:px-12 pt-12 sm:pt-16 pb-10 sm:pb-14">
+    <section id="watch" className="py-4 px-2 sm:px-4 scroll-mt-16" aria-labelledby="watch-heading">
+      <div className="rounded-[2rem] sm:rounded-[2.5rem] bg-[#0B0807] text-white overflow-hidden px-4 sm:px-8 lg:px-12 pt-8 sm:pt-10 pb-8 sm:pb-10">
         <div className="max-w-[90rem] mx-auto">
-          <div className="grid lg:grid-cols-2 gap-6 lg:gap-16 items-end mb-6 sm:mb-10">
+          <div className="grid lg:grid-cols-2 gap-6 lg:gap-16 items-end mb-5 sm:mb-7">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold mb-5">
                 <span className="w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden="true" />

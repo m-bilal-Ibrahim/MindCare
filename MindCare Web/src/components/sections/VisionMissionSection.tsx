@@ -23,7 +23,7 @@ const VisionMissionSection: React.FC = () => {
   const stats = usePlatformStats();
   return (
   <section
-    className="bg-gray-900 text-white py-24"
+    className="bg-gray-900 text-white py-14"
     aria-label="Vision, mission and our promise"
   >
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

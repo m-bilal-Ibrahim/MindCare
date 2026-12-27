@@ -95,12 +95,12 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
 );
 
 const TeamSection: React.FC = () => (
-  <section className="py-24" aria-labelledby="team-heading">
+  <section className="py-12" aria-labelledby="team-heading">
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
       <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-4">
         Built by
       </p>
-      <h2 id="team-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-16"><RiseText>
+      <h2 id="team-heading" className="text-4xl sm:text-5xl font-black text-gray-900 leading-tight mb-10"><RiseText>
         The people <em style={{ fontFamily: "'Playfair Display', serif" }}>behind it.</em>
       </RiseText></h2>
 

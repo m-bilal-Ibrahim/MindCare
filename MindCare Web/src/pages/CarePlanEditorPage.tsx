@@ -703,7 +703,7 @@ const CarePlanEditorPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         {patient ? patient.full_name : 'Care'} <span className="italic font-serif font-normal">care plan.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Goals and tasks the patient follows in the MindCare app. Every change is saved as a new version and the patient gets a “care plan updated” notification.
         Nothing is deleted: drop a goal or archive a task instead.
       </p>

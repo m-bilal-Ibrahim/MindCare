@@ -48,9 +48,9 @@ const CARDS: GalleryCard[] = [
 ];
 
 const PracticeGallerySection: React.FC = () => (
-  <section className="py-24" aria-labelledby="practice-heading">
+  <section className="py-12" aria-labelledby="practice-heading">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <RevealGroup className="mb-14 max-w-2xl">
+      <RevealGroup className="mb-8 max-w-2xl">
         <RevealItem>
           <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-4">
             What it actually looks like

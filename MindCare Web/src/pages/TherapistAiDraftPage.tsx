@@ -370,7 +370,7 @@ const TherapistAiDraftPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         {patient ? patient.full_name : 'Patient'} <span className="italic font-serif font-normal">AI draft.</span>
       </h1>
-      <p className="text-gray-500 mb-4 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Get AI suggestions for exercise, sleep and nutrition, review them, then approve them into the care plan or reject them.
       </p>
       <div className="flex items-start gap-3 bg-white/70 border border-gray-200 rounded-xl px-4 py-3 mb-8 max-w-3xl text-sm text-gray-600">

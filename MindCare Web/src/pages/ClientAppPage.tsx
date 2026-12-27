@@ -117,7 +117,7 @@ const ClientAppPage: React.FC = () => (
     {/* Split layout */}
     <main className="flex-1 grid lg:grid-cols-2">
       {/* Left — patients: get the app */}
-      <Reveal className="px-4 sm:px-14 py-12 lg:py-16 lg:sticky lg:top-0 lg:self-start" y={16}>
+      <Reveal className="px-4 sm:px-14 py-10 lg:sticky lg:top-0 lg:self-start" y={16}>
         <div className="max-w-xl mx-auto lg:mx-0">
           {/* On small screens the registration sits below — offer a shortcut */}
           <button
@@ -180,7 +180,7 @@ const ClientAppPage: React.FC = () => (
       </Reveal>
 
       {/* Right — psychologists: register */}
-      <section className="bg-[#EDEAE0] px-4 sm:px-10 py-12 lg:py-16 scroll-mt-4" aria-labelledby="apply-heading">
+      <section className="bg-[#EDEAE0] px-4 sm:px-10 py-10 scroll-mt-4" aria-labelledby="apply-heading">
         <div className="max-w-2xl mx-auto">
           <p className="text-[10px] font-black tracking-[0.25em] text-gray-500 uppercase mb-6">
             For psychologists · Apply to practice

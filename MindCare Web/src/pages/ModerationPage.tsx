@@ -764,7 +764,7 @@ const ModerationPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Community <span className="italic font-serif font-normal">moderation.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Reported posts, comments, activities and communities, creator applications, bans and communities. Posts appear immediately, so reports are how problems reach you.
       </p>
 
