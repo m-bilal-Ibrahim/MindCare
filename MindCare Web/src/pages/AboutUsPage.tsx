@@ -3,6 +3,7 @@
 // ============================================================
 
 import React from 'react';
+import { imgSkeleton } from '../components/common/Skeleton';
 import { motion } from 'framer-motion';
 import { User } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
@@ -91,9 +92,9 @@ const AboutUsPage: React.FC = () => {
             {TEAM_MEMBERS.map((member) => (
               <RevealItem key={member.id}>
                 <div className="flex items-center gap-4">
-                  <div className="relative w-16 h-16 shrink-0">
+                  <div className={`relative w-16 h-16 shrink-0 rounded-full ${member.photoUrl ? 'mc-skeleton' : ''}`}>
                   {member.photoUrl ? (
-                    <img src={member.photoUrl} alt={member.name} className="w-16 h-16 rounded-full object-cover" />
+                    <img src={member.photoUrl} alt={member.name} {...imgSkeleton} className="w-16 h-16 rounded-full object-cover" />
                   ) : (
                     <span className="w-16 h-16 rounded-full bg-gray-900 flex items-center justify-center shrink-0" aria-hidden="true">
                       <User size={16} className="text-white/80" strokeWidth={1.75} />

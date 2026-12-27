@@ -71,6 +71,7 @@ const IntroLoader: React.FC<IntroLoaderProps> = ({ onReveal }) => {
     } catch {
       /* storage blocked: the intro just plays again next time */
     }
+    document.documentElement.classList.remove('mc-intro'); // the cover is on screen now (see index.html)
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     let cancelled = false;
