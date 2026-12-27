@@ -55,6 +55,10 @@ import AiAssessmentPage from '../pages/AiAssessmentPage';
 import ChangePasswordPage from '../pages/ChangePasswordPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import AdminAdminsPage from '../pages/AdminAdminsPage';
+import TherapistAlertsPage from '../pages/TherapistAlertsPage';
+import AdminCitiesPage from '../pages/AdminCitiesPage';
+import AdminChatFlagsPage from '../pages/AdminChatFlagsPage';
+import AdminContentPage from '../pages/AdminContentPage';
 import TherapistNotesPage from '../pages/TherapistNotesPage';
 import TherapistAiDraftPage from '../pages/TherapistAiDraftPage';
 
@@ -95,6 +99,7 @@ const AppRouter: React.FC = () => (
           <Route path={CONSOLE_ROUTES.WEEKLY_REPORT} element={<RequireTherapistAuth><WeeklyReportPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.PROFILE} element={<RequireTherapistAuth><ProfilePage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.CIRCLES} element={<RequireTherapistAuth><CirclesPage /></RequireTherapistAuth>} />
+          <Route path={CONSOLE_ROUTES.ALERTS} element={<RequireTherapistAuth><TherapistAlertsPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.AI_ASSESSMENT} element={<RequireTherapistAuth><AiAssessmentPage /></RequireTherapistAuth>} />
 
           <Route path={ADMIN_ROUTES.SIGN_IN} element={<AdminLoginPage />} />
@@ -107,6 +112,9 @@ const AppRouter: React.FC = () => (
           <Route path={ADMIN_ROUTES.NGO_PARTNERS} element={<RequireAdminAuth><NgoPartnersPage /></RequireAdminAuth>} />
           <Route path={ADMIN_ROUTES.BILLING} element={<RequireAdminAuth><BillingPage /></RequireAdminAuth>} />
           <Route path={ADMIN_ROUTES.SETTINGS} element={<RequireAdminAuth><SettingsPage /></RequireAdminAuth>} />
+          <Route path={ADMIN_ROUTES.CITIES} element={<RequireAdminAuth><AdminCitiesPage /></RequireAdminAuth>} />
+          <Route path={ADMIN_ROUTES.CHAT_FLAGS} element={<RequireAdminAuth><AdminChatFlagsPage /></RequireAdminAuth>} />
+          <Route path={ADMIN_ROUTES.CONTENT} element={<RequireAdminAuth><AdminContentPage /></RequireAdminAuth>} />
           <Route path={ADMIN_ROUTES.ADMINS} element={<RequireAdminAuth><AdminAdminsPage /></RequireAdminAuth>} />
 
           <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />

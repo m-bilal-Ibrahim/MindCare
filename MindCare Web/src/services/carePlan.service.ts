@@ -84,6 +84,8 @@ export interface TaskInput {
   start_date?: string | null;
   end_date?: string | null;
   status?: TaskStatus;
+  /** Published wellness library item id; null removes the link. */
+  content?: number | null;
 }
 
 export interface Completion {
@@ -133,3 +135,22 @@ export const updateTask = (rel: number, taskId: number, body: TaskInput) =>
 export const getCompletions = (rel: number, days: AdherenceDays) =>
   apiFetch<Completion[]>(`${base(rel)}/completions/?days=${days}`);
 export const getVersions = (rel: number) => apiFetch<PlanVersion[]>(`${base(rel)}/versions/`);
+
+export interface WellnessItem {
+  id: number;
+  kind: string;
+  category: string;
+  title: string;
+  duration_minutes: number | null;
+}
+
+/** Every published wellness library item (GET /wellness/items/, 50 a page). */
+export async function listWellnessItems() {
+  const items: WellnessItem[] = [];
+  for (let page = 1; ; page++) {
+    const res = await apiFetch<{ next: string | null; results: WellnessItem[] }>(`/wellness/items/?page=${page}&page_size=50`);
+    if (!res.data) return { data: null, error: res.error };
+    items.push(...res.data.results);
+    if (!res.data.next) return { data: items, error: null };
+  }
+}

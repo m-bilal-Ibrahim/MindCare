@@ -14,6 +14,7 @@ import { ArrowRight, Eye, EyeOff, KeyRound } from 'lucide-react';
 import Logo from '../components/common/Logo';
 import Button from '../components/common/Button';
 import { ROUTES } from '../constants';
+import { WakingHint } from '../components/therapist/ApiStates';
 import { changePassword, flattenFieldErrors } from '../services/api.service';
 import { useAuth, homeForRole } from '../utils/auth';
 import { MAX_LENGTHS } from '../utils/validation';
@@ -218,6 +219,7 @@ const ChangePasswordPage: React.FC = () => {
                 <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
                   {forced ? 'Save and continue' : 'Change password'} <ArrowRight size={16} aria-hidden="true" />
                 </Button>
+                <WakingHint active={loading} />
 
                 {forced && (
                   <p className="text-center text-sm">

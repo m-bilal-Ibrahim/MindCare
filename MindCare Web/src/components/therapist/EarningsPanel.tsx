@@ -49,7 +49,7 @@ const EarningsPanel: React.FC = () => {
         <h2 id="earnings-title" className="font-bold text-gray-900">
           Payments for your sessions
         </h2>
-        <p className="text-xs text-gray-500 mt-0.5 mb-4">Patients pay by card on Stripe’s page (test mode). There are no payouts or commission in MindCare yet.</p>
+        <p className="text-xs text-gray-500 mt-0.5 mb-4">Patients pay in the MindCare app (manual transfer or Stripe test mode). There are no payouts or commission in MindCare yet.</p>
         {data.results.length === 0 ? (
           <p className="text-sm text-gray-500">No payments yet.</p>
         ) : (

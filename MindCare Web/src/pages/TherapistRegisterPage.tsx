@@ -6,7 +6,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import TherapistRegisterWizard from '../components/therapist/TherapistRegisterWizard';
-import { ROUTES, THERAPIST_WHAT_HAPPENS_NEXT, THERAPIST_STATS } from '../constants';
+import { ROUTES } from '../constants';
+
+const NEXT_STEPS = [
+  { title: 'You finish all 4 steps', meta: 'Identity, credentials, practice and review' },
+  { title: 'An admin checks your documents', meta: 'Licence and degree' },
+  { title: 'You get an email', meta: 'Once your application is approved or rejected' },
+  { title: 'You sign in', meta: 'Set your session fee and weekly hours' },
+];
 
 const TherapistRegisterPage: React.FC = () => (
   <div className="min-h-screen bg-[#F5F0E8]">
@@ -44,8 +51,8 @@ const TherapistRegisterPage: React.FC = () => (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <h3 className="text-xs font-bold tracking-widest text-gray-500 uppercase mb-5">What happens next</h3>
           <ol className="space-y-5">
-            {THERAPIST_WHAT_HAPPENS_NEXT.map((item, i) => (
-              <li key={item.id} className="flex gap-4">
+            {NEXT_STEPS.map((item, i) => (
+              <li key={item.title} className="flex gap-4">
                 <span
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     i === 0 ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500'
@@ -64,9 +71,9 @@ const TherapistRegisterPage: React.FC = () => (
 
         <div className="bg-gray-900 rounded-2xl p-6">
           <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-4">Why therapists join</p>
-          <p className="text-3xl font-black text-white mb-3">{THERAPIST_STATS[0].value} take-home</p>
+          <p className="text-3xl font-black text-white mb-3">Your own practice</p>
           <p className="text-sm text-gray-400 leading-relaxed">
-            One of the most generous splits anywhere. You set your own session price.
+            You set your own session price and choose when patients can book you.
           </p>
         </div>
       </aside>

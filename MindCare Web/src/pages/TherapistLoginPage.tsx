@@ -9,11 +9,18 @@ import Logo from '../components/common/Logo';
 import Button from '../components/common/Button';
 import { motion } from 'framer-motion';
 import AuthBand, { BandAccent } from '../components/motion/AuthBand';
-import { ROUTES, THERAPIST_LOGIN_TESTIMONIAL, THERAPIST_WAITING_ITEMS } from '../constants';
+import { ROUTES } from '../constants';
 import { validateEmail, validatePasswordForSignIn, MAX_LENGTHS } from '../utils/validation';
 import { SessionEndedNotice } from '../components/console/SessionStatus';
 import { useAuth, homeForRole } from '../utils/auth';
 import type { TherapistLoginPayload } from '../types';
+
+// Nothing about a therapist's own work is readable before they sign in.
+const WAITING_ITEMS = [
+  { title: 'Session notes', color: 'bg-rose-400' },
+  { title: 'Care plan changes', color: 'bg-emerald-700' },
+  { title: 'New patient requests', color: 'bg-amber-600' },
+];
 
 const TherapistLoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -90,7 +97,7 @@ const TherapistLoginPage: React.FC = () => {
             Welcome back, <BandAccent>therapist.</BandAccent>
           </AuthBand>
           <div className="p-6 sm:p-8">
-          <p className="text-gray-500 mb-8">3 patients are waiting for session notes.</p>
+          <p className="text-gray-500 mb-8">Sign in with the email you applied with.</p>
 
           <SessionEndedNotice />
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -105,7 +112,7 @@ const TherapistLoginPage: React.FC = () => {
                 inputMode="email"
                 value={form.identifier}
                 onChange={handleChange}
-                placeholder="tariq.mahmood@mindcare.pk"
+                placeholder="you@example.com"
                 autoComplete="email"
                 maxLength={MAX_LENGTHS.email}
                 spellCheck={false}
@@ -180,7 +187,7 @@ const TherapistLoginPage: React.FC = () => {
               <span className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <Button type="button" variant="secondary" size="md" fullWidth>
+            <Button type="button" variant="secondary" size="md" fullWidth disabled title="Not available yet">
               Google
             </Button>
 
@@ -190,9 +197,7 @@ const TherapistLoginPage: React.FC = () => {
               <Link to={ROUTES.THERAPIST_REGISTER} className="underline underline-offset-2 font-semibold text-gray-900">
                 apply to practice with us
               </Link>
-              .
-              <br />
-              Verification takes 2–3 working days.
+              . An admin checks your documents before you can sign in.
             </div>
 
             <p className="text-center text-xs text-gray-400 pt-2">
@@ -207,18 +212,16 @@ const TherapistLoginPage: React.FC = () => {
         </motion.div>
       </div>
 
-      {/* Right — testimonial panel */}
+      {/* Right — about panel */}
       <div className="hidden lg:flex flex-col justify-center gap-12 bg-gray-900 px-16 py-12 relative overflow-hidden">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-orange-600/20 rounded-full blur-3xl" aria-hidden="true" />
 
         <div className="relative">
-          <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-8">
-            {THERAPIST_LOGIN_TESTIMONIAL.label}
+          <p className="text-xs font-semibold tracking-widest text-orange-400 uppercase mb-8">Therapist console</p>
+          <p className="text-3xl xl:text-4xl font-black text-white leading-tight mb-6">
+            Your patients, sessions and notes in one place.
           </p>
-          <blockquote className="text-3xl xl:text-4xl font-black text-white leading-tight mb-6">
-            &ldquo;{THERAPIST_LOGIN_TESTIMONIAL.quote}&rdquo;
-          </blockquote>
-          <p className="text-gray-400">{THERAPIST_LOGIN_TESTIMONIAL.attribution}</p>
+          <p className="text-gray-400">For licensed clinicians approved by the MindCare team.</p>
         </div>
 
         <div className="relative">
@@ -226,16 +229,16 @@ const TherapistLoginPage: React.FC = () => {
             Waiting for you
           </p>
           <div className="space-y-3">
-            {THERAPIST_WAITING_ITEMS.map((item) => (
+            {WAITING_ITEMS.map((item) => (
               <div
-                key={item.id}
+                key={item.title}
                 className="bg-gray-800/60 border border-gray-700/60 rounded-xl px-5 py-4 flex items-center justify-between"
               >
                 <div className="flex items-center gap-4">
                   <span className={`w-3 h-3 rounded-full ${item.color}`} aria-hidden="true" />
                   <div>
                     <p className="text-white text-sm font-semibold">{item.title}</p>
-                    <p className="text-xs text-gray-400">{item.meta}</p>
+                    <p className="text-xs text-gray-400">Sign in to see</p>
                   </div>
                 </div>
                 <ArrowRight size={16} className="text-gray-500" aria-hidden="true" />

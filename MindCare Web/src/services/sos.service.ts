@@ -1,5 +1,5 @@
 // ============================================================
-// MindCare — SOS alerts (admin). Module 6.12,
+// MindCare — SOS alerts (psychologist and admin). Module 6.12,
 // MindCare Backend/docs/handoff/sos.md, "Admin".
 // The list shows private patients by pseudonym. Opening one alert reveals the
 // patient and their contact details, and is audited: open it only to follow up.
@@ -67,3 +67,14 @@ export const getSosAlert = (id: number) => apiFetch<SosAlertDetail>(`${base}/${i
 export const followUpSos = (id: number) => apiFetch<SosAlert>(`${base}/${id}/follow-up/`, { method: 'POST' });
 export const closeSos = (id: number, outcome: string) =>
   apiFetch<SosAlert>(`${base}/${id}/close/`, { method: 'POST', body: JSON.stringify({ outcome }) });
+
+/** A current patient's alert from the last 30 days, as their psychologist sees it. */
+export interface PatientSosAlert {
+  id: number;
+  created_at: string;
+  status: SosStatus;
+  relationship_id: number;
+  patient_name: string;
+}
+
+export const listPatientSosAlerts = () => apiFetch<PatientSosAlert[]>('/emergency/psychologist/alerts/');

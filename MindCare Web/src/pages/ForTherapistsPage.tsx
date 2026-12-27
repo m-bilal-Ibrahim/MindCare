@@ -9,7 +9,7 @@ import Navbar from '../components/layout/Navbar';
 import Button from '../components/common/Button';
 import Avatar from '../components/common/Avatar';
 import Reveal, { RevealGroup, RevealItem } from '../components/motion/Reveal';
-import { ROUTES, THERAPIST_FEATURES, THERAPIST_STATS, THERAPIST_TESTIMONIAL } from '../constants';
+import { ROUTES, THERAPIST_FEATURES } from '../constants';
 import type { TherapistFeature } from '../types';
 
 const ICON_MAP: Record<TherapistFeature['icon'], LucideIcon> = {
@@ -19,6 +19,12 @@ const ICON_MAP: Record<TherapistFeature['icon'], LucideIcon> = {
   heart: Heart,
   shield: Shield,
 };
+
+const HIGHLIGHTS = [
+  { value: 'Your fee', label: 'You set your session price' },
+  { value: 'Your hours', label: 'You choose when patients can book' },
+  { value: 'Verified', label: 'An admin checks licence and degree' },
+];
 
 const ForTherapistsPage: React.FC = () => {
   return (
@@ -69,7 +75,7 @@ const ForTherapistsPage: React.FC = () => {
           </Reveal>
 
           <RevealGroup className="flex flex-wrap gap-x-12 gap-y-6" stagger={0.08}>
-            {THERAPIST_STATS.map((stat) => (
+            {HIGHLIGHTS.map((stat) => (
               <RevealItem key={stat.label}>
                 <p className="text-3xl font-black text-gray-900">{stat.value}</p>
                 <p className="text-sm text-gray-500">{stat.label}</p>
@@ -100,15 +106,13 @@ const ForTherapistsPage: React.FC = () => {
               );
             })}
 
-            {/* Testimonial */}
+            {/* Closing note */}
             <RevealItem>
               <div className="bg-gray-900 rounded-2xl p-6 flex items-start gap-4 mt-6">
-                <Avatar initials={THERAPIST_TESTIMONIAL.initials} color="bg-rose-400" />
+                <Avatar initials="MC" color="bg-rose-400" />
                 <p className="text-white text-sm leading-relaxed">
-                  &ldquo;{THERAPIST_TESTIMONIAL.quote}&rdquo;{' '}
-                  <span className="text-gray-400">
-                    — {THERAPIST_TESTIMONIAL.name}, {THERAPIST_TESTIMONIAL.meta}
-                  </span>
+                  MindCare is for licensed clinicians.{' '}
+                  <span className="text-gray-400">Every application is reviewed by an admin before sign-in.</span>
                 </p>
               </div>
             </RevealItem>

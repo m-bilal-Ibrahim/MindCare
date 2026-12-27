@@ -55,7 +55,8 @@ const activeStore = (): Storage | null => stores().find((s) => {
 
 export function saveTokens(access: string, refresh: string, opts?: { remember?: boolean; email?: string }) {
   const all = stores();
-  const target = opts?.remember === undefined ? activeStore() ?? all[0] : opts.remember ? all[1] : all[0];
+  // Without opts this is a refresh of the current session: if it was signed out meanwhile, don't bring it back.
+  const target = opts?.remember === undefined ? activeStore() : opts.remember ? all[1] : all[0];
   if (!target) return;
   if (opts?.remember !== undefined) clearTokens(); // new sign-in: don't leave a copy in the other store
   try {
