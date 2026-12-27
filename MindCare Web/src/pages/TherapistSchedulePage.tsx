@@ -502,7 +502,7 @@ const TherapistSchedulePage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Your <span className="italic font-serif font-normal">schedule.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">Session requests from your patients, your upcoming and past sessions, and when patients can book you.</p>
+      <p className="text-gray-500 mb-4 max-w-5xl">Session requests from your patients, your upcoming and past sessions, and when patients can book you.</p>
 
       {banner && <Banner tone={banner.tone} text={banner.text} onClose={() => setBanner(null)} />}
 

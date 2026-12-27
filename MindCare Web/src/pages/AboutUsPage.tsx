@@ -19,8 +19,8 @@ const AboutUsPage: React.FC = () => {
       <Navbar />
 
       <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
-        {/* Left — story */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-24 pb-24">
+        {/* Left — story. Shorter than the right side: it stays in view while that one scrolls on */}
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:bottom-0 lg:self-end">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">About us</p>
 
@@ -30,7 +30,7 @@ const AboutUsPage: React.FC = () => {
               for care, and didn&apos;t always <span className="italic font-serif font-normal">find</span> it.
             </h1>
 
-            <p className="text-gray-600 text-lg leading-relaxed max-w-xl mb-12">{ABOUT_INTRO}</p>
+            <p className="text-gray-600 text-lg leading-relaxed max-w-xl mb-8">{ABOUT_INTRO}</p>
 
             <h2 className="text-xs font-bold tracking-widest text-gray-900 uppercase mb-6">Our path</h2>
           </Reveal>
@@ -67,14 +67,14 @@ const AboutUsPage: React.FC = () => {
         </div>
 
         {/* Right — values + team */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-24 pb-24 bg-[#EFE9DF] flex flex-col">
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF] flex flex-col">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               Values we&apos;re trying to hold
             </p>
           </Reveal>
 
-          <RevealGroup className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-14" stagger={0.08}>
+          <RevealGroup className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8" stagger={0.08}>
             {ABOUT_VALUES.map((value) => (
               <RevealItem key={value.id}>
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-full">
@@ -88,7 +88,7 @@ const AboutUsPage: React.FC = () => {
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">The team</p>
           </Reveal>
-          <RevealGroup className="space-y-5 mb-14" stagger={0.08}>
+          <RevealGroup className="space-y-5 mb-8" stagger={0.08}>
             {TEAM_MEMBERS.map((member) => (
               <RevealItem key={member.id}>
                 <div className="flex items-center gap-4">

@@ -146,7 +146,7 @@ const TherapistPatientsPage: React.FC = () => {
                 <p className="text-sm text-gray-500">Accepted requests show up here.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
                 {patients.map((p, i) => {
                   const facts = [p.age != null ? `${p.age} yrs` : null, capitalize(p.gender)].filter(Boolean).join(' · ');
                   const place = [p.city?.name, p.country?.name].filter(Boolean).join(', ');
@@ -197,7 +197,7 @@ const TherapistPatientsPage: React.FC = () => {
 
                       <div className="mt-auto pt-4 border-t border-gray-100">
                         <p className="text-xs text-gray-400 mb-3">Patient since {formatDate(p.accepted_at)}</p>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr))]">
                           <Link to={buildPatientNotesRoute(p.relationship_id)} className={ACTION}>
                             Notes
                           </Link>

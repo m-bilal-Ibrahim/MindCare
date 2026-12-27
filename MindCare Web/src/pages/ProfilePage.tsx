@@ -66,16 +66,13 @@ const ProfilePage: React.FC = () => {
 
   return (
     <TherapistLayout breadcrumb={['Account', 'Profile & availability']}>
-      <div className="mb-8">
+      <div className="grid gap-6 xl:grid-cols-2 items-start mb-6">
         <ProfileHeader />
-      </div>
-
-      <div className="mb-10 max-w-2xl">
         <AvailabilityCard />
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
+      <div className="flex gap-6 border-b border-gray-200 mb-6 overflow-x-auto">
         {PROFILE_TABS.map((tab) => (
           <button
             key={tab}

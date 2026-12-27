@@ -66,7 +66,7 @@ const AdminOverviewPage: React.FC = () => {
       </p>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         {PLATFORM_STATS.map((stat) => {
           const chartData = stat.trend.map((v, i) => ({ i, v }));
           const strokeColor =

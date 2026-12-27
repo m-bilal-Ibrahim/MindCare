@@ -427,7 +427,7 @@ const AiAssessmentPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Social anxiety <span className="italic font-serif font-normal">assessment.</span>
       </h1>
-      <p className="text-gray-500 mb-4 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Enter a patient’s answers to get the AI model’s social-anxiety estimate. It supports your judgement — it doesn’t
         replace it.
       </p>

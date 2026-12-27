@@ -410,7 +410,7 @@ const TherapistNotesPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         {patient ? patient.full_name : 'Therapy'} <span className="italic font-serif font-normal">notes.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Only you can see these notes. A note can be edited for 24 hours; after that it’s locked and you can add an addendum. Notes are never deleted.
       </p>
 

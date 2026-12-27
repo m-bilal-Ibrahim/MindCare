@@ -35,18 +35,18 @@ const StoriesPage: React.FC = () => {
     <div className="min-h-screen mc-page-glow">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12">
         <Reveal>
           <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
             Stories · Consented, real
           </p>
 
-          <h1 className="text-4xl sm:text-6xl font-black text-gray-900 leading-[1.05] mb-16 max-w-3xl">
+          <h1 className="text-4xl sm:text-6xl font-black text-gray-900 leading-[1.05] mb-8">
             Words from people <span className="italic font-serif font-normal">walking it.</span>
           </h1>
         </Reveal>
 
-        <RevealGroup className="grid grid-cols-1 sm:grid-cols-2 gap-6 lg:ml-auto lg:max-w-3xl" stagger={0.1}>
+        <RevealGroup className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]" stagger={0.1}>
           {stories.map((story) => (
             <StoryCardWrapper key={story.id} pending={story.pending}>
               <article className="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 flex flex-col justify-between min-h-[220px] sm:min-h-[260px] h-full">
@@ -81,7 +81,7 @@ const StoriesPage: React.FC = () => {
         </RevealGroup>
 
         <Reveal delay={0.1}>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mt-14 pt-8 border-t border-gray-200">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mt-10 pt-8 border-t border-gray-200">
             <p className="text-sm text-gray-500">Names changed in some · all stories shared with explicit consent.</p>
             <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto shrink-0">
               <Button variant="secondary" size="md" onClick={() => setShareOpen(true)}>

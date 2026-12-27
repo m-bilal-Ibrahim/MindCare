@@ -222,7 +222,7 @@ const SafetyPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         SOS <span className="italic font-serif font-normal">alerts.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Patients who pressed SOS in the app. Opening an alert shows the patient’s real name and contact details and is recorded in the access log, so open it only to
         follow up.
       </p>
