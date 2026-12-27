@@ -67,6 +67,7 @@ export interface AdminPayment extends Payment {
   rejection_reason: string;
   discount_pkr: number;
   patient_user_id: number;
+  patient: { display_name: string; is_real_name: boolean };
   psychologist: { id: number; full_name: string };
   has_proof: boolean;
   proof_uploaded_at: string | null;

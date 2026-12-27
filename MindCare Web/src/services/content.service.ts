@@ -5,9 +5,6 @@
 
 import { apiFetch } from './api.service';
 import type { Page } from './admin.service';
-import { API_BASE_URL } from '../constants';
-
-export const DJANGO_ADMIN_URL = `${API_BASE_URL.replace(/\/api\/v1\/?$/, '')}/admin/`;
 
 export type ContentBase = 'motivation/admin/quotes' | 'motivation/admin/duas' | 'motivation/admin/surahs' | 'wellness/admin/items';
 export type MediaKind = 'audio' | 'image';
