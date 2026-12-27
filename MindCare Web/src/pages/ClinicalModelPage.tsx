@@ -80,13 +80,13 @@ const ClinicalModelPage: React.FC = () => (
       secondary={{ label: 'Sign in', to: ROUTES.THERAPIST_LOGIN }}
     />
 
-    <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-32 pb-16">
+    <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-24 pb-10">
       <Reveal>
         <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">For therapists · Clinical model</p>
         <h1 className="text-4xl sm:text-6xl font-black text-gray-900 leading-[1.05] mb-6">
           How care works <span className="italic font-serif font-normal">on MindCare.</span>
         </h1>
-        <p className="text-gray-600 text-lg leading-relaxed max-w-2xl mb-14">
+        <p className="text-gray-600 text-lg leading-relaxed max-w-2xl mb-8">
           From a patient’s first request to ending care — what you see, what you decide, and where the AI fits in.
         </p>
       </Reveal>

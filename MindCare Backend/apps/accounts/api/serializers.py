@@ -23,6 +23,7 @@ from apps.psychologists.api.serializers import (
     PsychologistProfileOwnerSerializer,
     PsychologistRegistrationProfileSerializer,
 )
+from core.email_domains import check_email_domain
 from core.serializers import (
     RejectUnknownFieldsMixin,
     StrictTrueField,
@@ -67,6 +68,8 @@ class RegisterSerializer(serializers.Serializer):
     profile = serializers.DictField(
         help_text="Role-specific profile object; see API docs."
     )
+    # Checked by the view against the emailed code (when the server requires it).
+    email_code = serializers.CharField(required=False, allow_blank=True, max_length=20)
 
     def validate(self, attrs):
         # Django's password validators, with the user's own details so "too
@@ -84,6 +87,7 @@ class RegisterSerializer(serializers.Serializer):
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("A user with this email already exists.")
+        _check_domain(value)
         return value
 
     def validate_password(self, value):
@@ -93,6 +97,30 @@ class RegisterSerializer(serializers.Serializer):
         if messages:
             raise serializers.ValidationError(messages)
         return value
+
+
+def _check_domain(email):
+    try:
+        check_email_domain(email)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(exc.messages) from exc
+
+
+class SignupCodeRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    # Optional: the Web and App send it, nothing depends on it.
+    role = serializers.ChoiceField(
+        choices=[Role.PATIENT, Role.PSYCHOLOGIST, Role.NGO], required=False
+    )
+
+    def validate_email(self, value):
+        _check_domain(value)
+        return value
+
+
+class SignupCodeVerifySerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    code = serializers.CharField(max_length=20)
 
 
 def _password_problems(password, *, email=None, full_name=None):
@@ -128,6 +156,10 @@ def _register_request_serializer(role, profile_serializer_class):
             help_text="Must be the JSON boolean true."
         ),
         "profile": profile_serializer_class(),
+        "email_code": serializers.CharField(
+            required=False,
+            help_text="The 6-digit emailed code; required while the server asks for it.",
+        ),
     }
     return type(f"{role.title()}RegisterRequest", (serializers.Serializer,), fields)
 

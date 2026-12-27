@@ -83,11 +83,21 @@ def other_party(*, user, conversation):
     }
 
 
+def relationship_id_for(*, conversation):
+    """The current care relationship behind a conversation, or None once care
+    has ended (the psychologist's patient page is keyed by it)."""
+    rel = get_active_relationship(patient=conversation.patient)
+    if rel is None or rel.psychologist_id != conversation.psychologist_id:
+        return None
+    return rel.pk
+
+
 def conversation_summary(*, user, conversation, detail=False):
     """What the list shows. Never the text of any message."""
     data = {
         "id": conversation.pk,
         "other_party": other_party(user=user, conversation=conversation),
+        "relationship_id": relationship_id_for(conversation=conversation),
         "last_message_at": conversation.last_message_at,
         "unread_count": getattr(conversation, "unread", 0),
         "can_send": can_send(user=user, conversation=conversation),

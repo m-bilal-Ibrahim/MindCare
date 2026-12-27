@@ -107,6 +107,8 @@ class JournalEntry(ValidatedModelMixin, models.Model):
     )
     # Comma-separated EmotionTag slugs, encrypted (like the history concerns).
     tags = EncryptedTextField(blank=True, default="")
+    # Optional mood 1-5 for this entry, encrypted like the rest of the journal.
+    mood = EncryptedTextField(blank=True, default="")
     # Optional link to the mood check-in of the same local day.
     check_in = models.ForeignKey(
         MoodCheckIn,
@@ -128,6 +130,10 @@ class JournalEntry(ValidatedModelMixin, models.Model):
 
     def __str__(self):
         return f"Journal entry #{self.pk} ({self.local_date})"
+
+    @property
+    def mood_value(self):
+        return int(self.mood) if self.mood else None
 
     @property
     def tag_list(self):

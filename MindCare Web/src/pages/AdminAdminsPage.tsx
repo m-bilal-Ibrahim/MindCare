@@ -154,7 +154,7 @@ const AdminAdminsPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Admin <span className="italic font-serif font-normal">accounts.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         Who can sign in to this console. Only super-admins see this page.
       </p>
 

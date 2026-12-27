@@ -10,6 +10,7 @@ import Reveal from '../motion/Reveal';
 import AnimatedCounter from '../motion/AnimatedCounter';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
 import RiseText from '../motion/RiseText';
+import { Skeleton } from '../common/Skeleton';
 
 const promises = [
   'A real, verified human at the center of every plan.',
@@ -22,7 +23,7 @@ const VisionMissionSection: React.FC = () => {
   const stats = usePlatformStats();
   return (
   <section
-    className="bg-gray-900 text-white py-24"
+    className="bg-gray-900 text-white py-14"
     aria-label="Vision, mission and our promise"
   >
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -58,7 +59,11 @@ const VisionMissionSection: React.FC = () => {
             {HERO_STATS.map((s) => (
               <div key={s.label}>
                 <p className="text-2xl font-black text-white">
-                  <AnimatedCounter value={stats[s.key].toLocaleString('en-US')} />
+                  {stats ? (
+                    <AnimatedCounter value={stats[s.key].toLocaleString('en-US')} />
+                  ) : (
+                    <Skeleton className="h-8 w-14 opacity-20" />
+                  )}
                 </p>
                 <p className="text-xs text-gray-500 mt-1">{s.label}</p>
               </div>

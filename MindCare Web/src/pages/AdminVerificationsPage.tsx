@@ -444,7 +444,7 @@ const AdminVerificationsPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         {current.title} <span className="italic font-serif font-normal">verifications.</span>
       </h1>
-      <p className="text-gray-500 mb-6 max-w-2xl">{current.intro}</p>
+      <p className="text-gray-500 mb-4 max-w-5xl">{current.intro}</p>
 
       <div className="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Application type">
         {TABS.map((t) => (

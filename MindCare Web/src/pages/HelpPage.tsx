@@ -22,7 +22,7 @@ const HelpPage: React.FC = () => {
     <div className="min-h-screen mc-page-glow">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24 space-y-10">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12 space-y-8">
         {/* Intro + crisis support */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:items-end">
           <Reveal>

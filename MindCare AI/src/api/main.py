@@ -22,14 +22,16 @@ from typing import Literal
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.chat.assistant import ChatRequest, ChatResponse, ChatUnavailable, generate_reply, require_service_token
 from src.inference.confidence import apply_sleep_rule, confidence_label
 from src.inference.input_validation import ALL_FEATURES, InputValidationError, validate_patient
+from src.inference.key_factors import contributions_towards_high, key_factors
 from src.inference.stress_scale import PSS_FIELDS, PSS_ITEM_MAX, PSS_ITEM_MIN, estimate_stress_level
 from src.inference.template_advice import CAVEAT as SUMMARY_CAVEAT
 from src.inference.template_advice import TEMPLATE_VERSION, estimate_tier, render
@@ -226,6 +228,12 @@ class PatientFeatures(BaseModel):
     family_history_of_anxiety: YesNoValue = Field(alias="Family History of Anxiety")
 
 
+class KeyFactor(BaseModel):
+    feature: str
+    text: str
+    source: Literal["safety_rule", "model"]
+
+
 class PredictionResponse(BaseModel):
     predicted_class: Literal["Low", "Medium", "High"]
     probabilities: dict[str, float]
@@ -239,6 +247,8 @@ class PredictionResponse(BaseModel):
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
     borderline_between: list[str] | None
+    # What raised this result (src/inference/key_factors.py). Empty does not mean safe.
+    key_factors: list[KeyFactor]
     model_version: str
 
 
@@ -264,8 +274,13 @@ def _json_safe(value: object) -> object:
 async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """FastAPI's default 422, except that its echoed `input` is made JSON-safe first. Without this,
     a request with NaN or Infinity in an integer field (e.g. "Age": Infinity) is rejected by the
-    schema but then crashes with a 500 while writing that rejection."""
-    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
+    schema but then crashes with a 500 while writing that rejection.
+
+    For /chat the echo is left out: it would repeat the patient's message text."""
+    errors = exc.errors()
+    if request.url.path == "/chat":
+        errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(errors))})
 
 
 @app.get("/form", include_in_schema=False)
@@ -350,12 +365,14 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
         if predicted_class != model_class:
             warning += SLEEP_RAISED_WARNING.format(model_class=model_class, shown_class=predicted_class)
         warnings.append(warning)
+    safety_rule_features = ["Sleep Hours"] if severe_sleep else []
     abnormal_vitals = False
     for feature, (low, high) in (("Heart Rate (bpm)", HEART_RATE_ALARM_BPM),
                                  ("Breathing Rate (breaths/min)", BREATHING_RATE_ALARM_PER_MIN)):
         value = patient_dict[feature]
         if value < low or value > high:
             abnormal_vitals = True
+            safety_rule_features.append(feature)
             warnings.append(ABNORMAL_VITAL_WARNING.format(feature=feature, value=value, low=low, high=high))
     review_reasons: list[ReviewReason] = []
     if model_review_flag:
@@ -373,6 +390,11 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
         estimated_caffeine_mg=caffeine_mg,
         estimated_stress_level=stress_level,
         **confidence_fields,
+        key_factors=key_factors(
+            patient_dict,
+            contributions_towards_high(model, x, list(preprocessor.get_feature_names_out()), class_names),
+            safety_rule_features,
+        ),
         model_version=ml_artifacts["model_version"],
     )
 
@@ -412,6 +434,8 @@ class PatientSummaryResponse(BaseModel):
     confidence_label: Literal["confident", "borderline"]
     borderline_reasons: list[str]
     borderline_between: list[str] | None
+    # What raised this result (src/inference/key_factors.py). Empty does not mean safe.
+    key_factors: list[KeyFactor]
     model_version: str
     estimated_severity_tier: Literal["Minimal (1-2)", "Mild (3-4)", "Moderate (5-6)", "High (7-8)", "Severe (9-10)"]
     severity_tier_basis: SeverityTierBasis
@@ -446,3 +470,13 @@ def patient_summary(request: PatientSummaryRequest) -> PatientSummaryResponse:
         recommendation_bundle=RecommendationBundle(**bundle),
         template_version=TEMPLATE_VERSION,
     )
+
+
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(require_service_token)])
+def chat(request: ChatRequest) -> ChatResponse:
+    """Aida, the patient chat assistant, for the MindCare backend only (X-Service-Token). It never
+    uses the anxiety model or its predictions. See src/chat/assistant.py."""
+    try:
+        return generate_reply(request)
+    except ChatUnavailable:
+        raise HTTPException(status_code=503, detail="The chat assistant is unavailable.") from None

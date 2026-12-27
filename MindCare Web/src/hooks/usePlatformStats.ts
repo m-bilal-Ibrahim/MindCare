@@ -5,13 +5,14 @@
 // ============================================================
 
 import { useEffect, useState } from 'react';
-import { EMPTY_PLATFORM_STATS, getPlatformStats } from '../services/api.service';
+import { getPlatformStats } from '../services/api.service';
 import type { PlatformStats } from '../types';
 
 let cached: Promise<PlatformStats> | null = null;
 
-export function usePlatformStats(): PlatformStats {
-  const [stats, setStats] = useState<PlatformStats>(EMPTY_PLATFORM_STATS);
+/** null until the server has answered: show a skeleton, not a made-up 0. */
+export function usePlatformStats(): PlatformStats | null {
+  const [stats, setStats] = useState<PlatformStats | null>(null);
 
   useEffect(() => {
     let active = true;

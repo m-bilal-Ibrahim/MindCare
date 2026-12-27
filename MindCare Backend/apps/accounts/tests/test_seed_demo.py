@@ -9,6 +9,8 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.journals.models import JournalEntry
+from apps.patients.models import AccountDeletionRequest
 from apps.accounts import demo
 from apps.accounts.models import ApprovalStatus, Role, User
 from apps.communities import services as communities
@@ -170,6 +172,17 @@ class SeedDemoServiceTests(TestCase):
         self.assertTrue(User.objects.filter(pk=real_patient.user.pk).exists())
         self.assertTrue(User.objects.filter(pk=real_psych.user.pk).exists())
         self.assertEqual(list(CareRelationship.objects.all()), [kept])
+
+    def test_remove_copes_with_a_demo_deletion_request(self):
+        demo.seed_demo_accounts(password=PASSWORD)
+        user = User.objects.get(email=demo.DEMO_PATIENT_EMAILS[0])
+        AccountDeletionRequest.objects.create(patient=user.patient_profile)
+        demo.remove_demo_accounts()
+        self.assertFalse(AccountDeletionRequest.objects.exists())
+
+    def test_demo_journal_entries_have_a_mood(self):
+        demo.seed_demo_accounts(password=PASSWORD)
+        self.assertTrue(all(entry.mood_value for entry in JournalEntry.objects.all()))
 
     def test_remove_with_nothing_seeded_is_a_no_op(self):
         self.assertEqual(demo.remove_demo_accounts(), {"users": 0, "relationships": 0})

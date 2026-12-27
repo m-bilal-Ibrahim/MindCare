@@ -88,6 +88,25 @@ class User(ValidatedModelMixin, AbstractBaseUser, PermissionsMixin):
         return self.email
 
 
+class SignupEmailCode(models.Model):
+    """A one-time 6-digit code proving someone owns an address they are signing up
+    with (docs/decisions.md, 2026-12-27). Same rules as PasswordResetCode; there
+    is no user yet, so it is keyed by the address. Deleted after a day."""
+
+    email = models.EmailField(max_length=254)
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["email", "created_at"])]
+
+    def __str__(self):
+        return f"Sign-up code #{self.pk}"
+
+
 class PasswordResetCode(models.Model):
     """A one-time 6-digit reset code (docs/decisions.md, 2026-10-19). Only its
     hash is stored. Valid for 15 minutes and 5 wrong tries; a new request

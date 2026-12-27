@@ -39,6 +39,7 @@ def register_user(
     is_adult_confirmed,
     profile_data,
     credential_documents=None,
+    signup_code=None,
 ):
     """Create the user and their role profile in one transaction. For a
     psychologist, `credential_documents` (DocumentKind -> [CheckedUpload],
@@ -57,6 +58,8 @@ def register_user(
     stored_keys = []
     try:
         with transaction.atomic():
+            if signup_code is not None:
+                _use_signup_code(signup_code)
             user = User.objects.create_user(
                 email=email,
                 password=password,
@@ -534,6 +537,103 @@ def confirm_password_reset(*, email, code, new_password, ip=None):
         "password_reset", user_id=user.id, email=user.email, role=user.role, ip=ip
     )
     return user
+
+
+# --- Sign-up email code (docs/decisions.md, 2026-12-27) ------------------------
+# The password-reset rules, for an address that has no account yet.
+
+SIGNUP_CODE_RESEND_SECONDS = 60
+INVALID_SIGNUP_CODE = "That code is wrong or has expired."
+
+
+class InvalidSignupCode(Exception):
+    pass
+
+
+class TooManySignupCodes(Exception):
+    pass
+
+
+def request_signup_code(*, email):
+    """Email a code, at most 3 an hour per address. An address that already has
+    an account gets no email but is counted and answered the same way."""
+    import secrets
+    from datetime import timedelta
+
+    from django.contrib.auth.hashers import make_password
+
+    from apps.accounts.models import SignupEmailCode
+    from apps.notifications import emails
+    from apps.notifications.services import send_email_after_commit
+
+    email = email.lower()
+    current = now()
+    SignupEmailCode.objects.filter(created_at__lt=current - timedelta(days=1)).delete()
+    with transaction.atomic():
+        recent = SignupEmailCode.objects.filter(
+            email=email, created_at__gte=current - timedelta(hours=1)
+        ).count()
+        if recent >= RESET_MAX_REQUESTS_PER_HOUR:
+            raise TooManySignupCodes()
+        SignupEmailCode.objects.filter(email=email, closed_at__isnull=True).update(
+            closed_at=current
+        )
+        taken = User.objects.filter(email__iexact=email).exists()
+        code = f"{secrets.randbelow(10**6):06d}"
+        SignupEmailCode.objects.create(
+            email=email,
+            code_hash=make_password(code),
+            expires_at=current + timedelta(minutes=RESET_CODE_MINUTES),
+            closed_at=current if taken else None,
+        )
+        if not taken:
+            send_email_after_commit(
+                template="signup_code",
+                to=email,
+                message=emails.signup_code(code=code, minutes=RESET_CODE_MINUTES),
+            )
+
+
+def check_signup_code(*, email, code):
+    """The live code row if `code` matches it, without using it up. A wrong try
+    counts (the 5th kills the code). Call outside a transaction, so that the
+    count is kept."""
+    from django.contrib.auth.hashers import check_password
+
+    from apps.accounts.models import SignupEmailCode
+
+    current = now()
+    with transaction.atomic():
+        row = (
+            SignupEmailCode.objects.select_for_update()
+            .filter(
+                email=(email or "").lower(),
+                closed_at__isnull=True,
+                expires_at__gt=current,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        wrong = row is None or not check_password(code or "", row.code_hash)
+        if wrong and row is not None and code:
+            row.failed_attempts += 1
+            if row.failed_attempts >= RESET_MAX_FAILED_ATTEMPTS:
+                row.closed_at = current
+            row.save(update_fields=["failed_attempts", "closed_at"])
+    if wrong:
+        raise InvalidSignupCode()
+    return row
+
+
+def _use_signup_code(row):
+    """Inside the registration transaction: a refused registration keeps the code."""
+    from apps.accounts.models import SignupEmailCode
+
+    used = SignupEmailCode.objects.filter(pk=row.pk, closed_at__isnull=True).update(
+        closed_at=now()
+    )
+    if not used:
+        raise InvalidSignupCode()
 
 
 # --- Super-admin workflow (Phase 2, module 0) ---------------------------------

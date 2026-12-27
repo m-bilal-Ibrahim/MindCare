@@ -222,22 +222,21 @@ const ProfilePage: React.FC = () => {
 
   return (
     <TherapistLayout breadcrumb={['Account', 'Profile & availability']}>
-      <div className="mb-8">
-        {error ? (
-          <ErrorPanel message={error} onRetry={load} />
-        ) : profile ? (
-          <ProfileHeader profile={profile} onChange={setProfile} />
-        ) : (
-          <LoadingPanel label="Loading your profile…" />
-        )}
-      </div>
-
-      <div className="mb-10 max-w-2xl">
+      <div className="grid gap-6 xl:grid-cols-2 items-start mb-6">
+        <div>
+          {error ? (
+            <ErrorPanel message={error} onRetry={load} />
+          ) : profile ? (
+            <ProfileHeader profile={profile} onChange={setProfile} />
+          ) : (
+            <LoadingPanel label="Loading your profile…" />
+          )}
+        </div>
         <AvailabilityCard />
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
+      <div className="flex gap-6 border-b border-gray-200 mb-6 overflow-x-auto">
         {TABS.map((tab) => (
           <button
             key={tab}

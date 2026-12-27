@@ -36,8 +36,8 @@ const ForTherapistsPage: React.FC = () => {
       />
 
       <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
-        {/* Left — pitch */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-24 pb-24">
+        {/* Left — pitch (stays in view while the list scrolls) */}
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:top-16 lg:self-start">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               For Therapists
@@ -55,7 +55,7 @@ const ForTherapistsPage: React.FC = () => {
               office.
             </p>
 
-            <div className="flex flex-wrap gap-4 mb-14">
+            <div className="flex flex-wrap gap-4 mb-10">
               <Link to={ROUTES.THERAPIST_REGISTER}>
                 <Button variant="primary" size="lg">
                   Apply to practice →
@@ -85,7 +85,7 @@ const ForTherapistsPage: React.FC = () => {
         </div>
 
         {/* Right — feature list */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-24 pb-24 bg-[#EFE9DF]">
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF]">
           <RevealGroup className="space-y-4" stagger={0.1}>
             {THERAPIST_FEATURES.map((feature) => {
               const Icon = ICON_MAP[feature.icon];

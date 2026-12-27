@@ -213,7 +213,7 @@ const TherapistLoginPage: React.FC = () => {
       </div>
 
       {/* Right — about panel */}
-      <div className="hidden lg:flex flex-col justify-between bg-gray-900 px-16 py-16 relative overflow-hidden">
+      <div className="hidden lg:flex flex-col justify-center gap-12 bg-gray-900 px-16 py-12 relative overflow-hidden">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-orange-600/20 rounded-full blur-3xl" aria-hidden="true" />
 
         <div className="relative">

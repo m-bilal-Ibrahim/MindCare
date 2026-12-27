@@ -26,3 +26,8 @@ services:
       # pinned scikit-learn==1.9.1 / xgboost==3.4.1 pickles are built with).
       - key: PYTHON_VERSION
         value: 3.13.13
+      # Secrets for /chat. Set the values in the Render dashboard, never here.
+      - key: AI_SERVICE_TOKEN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

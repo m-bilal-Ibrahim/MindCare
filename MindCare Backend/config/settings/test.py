@@ -69,3 +69,8 @@ PAYMENTS_ENABLED = False
 MANUAL_PAYMENTS_ENABLED = False
 STRIPE_SECRET_KEY = ""
 STRIPE_WEBHOOK_SECRET = ""
+
+# No network in tests, and most sign-up tests aren't about the code. Both are
+# switched on where they are tested.
+EMAIL_DOMAIN_CHECK = False
+REQUIRE_SIGNUP_EMAIL_CODE = False

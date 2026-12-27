@@ -3,7 +3,10 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.patients.selectors import get_patient_display_identity
+from apps.patients.selectors import (
+    get_patient_display_identity,
+    list_display_identity,
+)
 from apps.payments.models import (
     ADMIN_REFUND_REASONS,
     CHARGED_STATUSES,
@@ -152,6 +155,9 @@ class PsychologistPaymentSerializer(_PaymentBase):
 
 class AdminPaymentSerializer(_PaymentBase):
     patient_user_id = serializers.IntegerField(source="patient.user_id")
+    patient = serializers.SerializerMethodField(
+        help_text="Real name only for a public profile, else the pseudonym."
+    )
     psychologist = serializers.SerializerMethodField()
     has_proof = serializers.SerializerMethodField()
 
@@ -161,12 +167,17 @@ class AdminPaymentSerializer(_PaymentBase):
             *_PaymentBase._FIELDS,
             "discount_pkr",
             "patient_user_id",
+            "patient",
             "psychologist",
             "has_proof",
             "proof_uploaded_at",
             "received_amount_pkr",
         ]
         read_only_fields = fields
+
+    @extend_schema_field(_IDENTITY_SCHEMA)
+    def get_patient(self, obj):
+        return list_display_identity(patient_profile=obj.patient)
 
     def get_has_proof(self, obj) -> bool:
         return bool(obj.proof_key)

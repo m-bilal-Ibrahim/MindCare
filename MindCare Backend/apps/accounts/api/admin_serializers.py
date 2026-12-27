@@ -14,6 +14,7 @@ from apps.patients.selectors import (
 from apps.psychologists.api.serializers import PsychologistProfileOwnerSerializer
 from core.serializers import (
     RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
     person_name_field,
     search_field,
 )
@@ -265,6 +266,26 @@ class _RecentAction(PartySerializer):
     at = serializers.DateTimeField()
 
 
+class OverviewQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serializer):
+    days = serializers.ChoiceField(
+        choices=[7, 30, 90], required=False, help_text="For `sessions_per_day`."
+    )
+    weeks = serializers.ChoiceField(
+        choices=[4, 12, 26, 52], required=False, help_text="For `weekly_signups`."
+    )
+
+
+class _SessionsOnDay(serializers.Serializer):
+    date = serializers.DateField()
+    sessions = serializers.IntegerField()
+
+
+class _TopCommunity(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    members = serializers.IntegerField()
+
+
 class OverviewSerializer(serializers.Serializer):
     users = _UsersByRole()
     pending_approvals = _PendingApprovals()
@@ -279,7 +300,13 @@ class OverviewSerializer(serializers.Serializer):
             "`GET /emergency/admin/sos/?status=open`)."
         )
     )
-    weekly_signups = _WeeklySignups(many=True, help_text="Last 12 weeks.")
+    weekly_signups = _WeeklySignups(
+        many=True, help_text="Last `weeks` weeks (default 12)."
+    )
+    sessions_per_day = _SessionsOnDay(
+        many=True, help_text="Booked sessions on each of the last `days` days."
+    )
+    top_communities = _TopCommunity(many=True, help_text="Up to 5 open circles.")
     recent_account_actions = serializers.SerializerMethodField(
         help_text=(
             "Accounts deactivated or rejected in the last 30 days, newest first "
@@ -368,7 +395,11 @@ class AdminPsychologistSerializer(serializers.Serializer):
     country = serializers.CharField(source="country.code")
     city = serializers.CharField(source="city.name")
     years_of_experience = serializers.IntegerField()
+    specializations = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(source="user.created_at")
+
+    def get_specializations(self, obj) -> list[str]:
+        return [item.name for item in obj.specializations.all()]
 
     def get_last_active(self, obj) -> str:
         from apps.relationships.selectors import last_active_band

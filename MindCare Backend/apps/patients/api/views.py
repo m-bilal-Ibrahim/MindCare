@@ -4,7 +4,7 @@ Views stay thin: parse the request, delegate to services.py (writes) or
 selectors.py (reads), then serialize the result. No business logic here.
 """
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import MultiPartParser
@@ -13,14 +13,22 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
-from apps.patients import selectors, services
+from apps.accounts.api.admin_views import AdminAPIView
+from apps.patients import privacy, selectors, services
 from apps.patients.api.serializers import (
+    AdminDeletionQuerySerializer,
+    AdminDeletionRequestSerializer,
+    CompleteDeletionSerializer,
+    DeletionRequestSerializer,
+    MyDeletionRequestSerializer,
+    PasswordConfirmSerializer,
     MentalHealthHistoryInputSerializer,
     MentalHealthHistorySerializer,
     PatientProfileOwnerSerializer,
     PatientProfileUpdateSerializer,
 )
 from core.exceptions import DomainValidationError
+from core.pagination import StandardPagination
 from core.permissions import IsPatient
 from core.serializers import PhotoUploadSerializer
 
@@ -138,3 +146,119 @@ class MyMentalHealthHistoryView(MyPatientProfileView):
             ip=request.META.get("REMOTE_ADDR"),
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DataExportThrottle(UserRateThrottle):
+    scope = "data_export"
+
+
+class _PatientPrivacyView(APIView):
+    permission_classes = [IsAuthenticated, IsPatient]
+
+    def _confirm_password(self, request):
+        body = PasswordConfirmSerializer(
+            data=request.data, context={"request": request}
+        )
+        body.is_valid(raise_exception=True)
+
+
+class DataExportView(_PatientPrivacyView):
+    throttle_classes = [DataExportThrottle]
+
+    @extend_schema(
+        request=PasswordConfirmSerializer,
+        responses={200: OpenApiResponse(description="A JSON file of your data.")},
+        description="Download your own data. Confirm your password. POST, so "
+        "that the password is never in a URL.",
+    )
+    def post(self, request):
+        self._confirm_password(request)
+        data = privacy.export_data(user=request.user, ip=_ip(request))
+        response = Response(data)
+        response["Content-Disposition"] = 'attachment; filename="mindcare-data.json"'
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+class MyDeletionRequestView(_PatientPrivacyView):
+    def get_throttles(self):
+        # Only POST checks a password.
+        return [DataExportThrottle()] if self.request.method == "POST" else []
+
+    @extend_schema(responses={200: MyDeletionRequestSerializer})
+    def get(self, request):
+        row = privacy.open_request(profile=request.user.patient_profile)
+        return Response(MyDeletionRequestSerializer({"request": row}).data)
+
+    @extend_schema(
+        request=PasswordConfirmSerializer,
+        responses={201: DeletionRequestSerializer},
+        description="Ask for your account to be deleted. An admin completes it.",
+    )
+    def post(self, request):
+        self._confirm_password(request)
+        try:
+            row = privacy.request_deletion(user=request.user, ip=_ip(request))
+        except DomainValidationError as exc:
+            raise ValidationError(exc.errors, code=exc.code) from exc
+        return Response(
+            DeletionRequestSerializer(row).data, status=status.HTTP_201_CREATED
+        )
+
+    @extend_schema(responses={204: None, 404: OpenApiResponse()})
+    def delete(self, request):
+        try:
+            privacy.withdraw_request(user=request.user, ip=_ip(request))
+        except privacy.NotFound as exc:
+            raise NotFound() from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminDeletionRequestsView(AdminAPIView):
+    @extend_schema(
+        parameters=[AdminDeletionQuerySerializer],
+        responses={200: AdminDeletionRequestSerializer(many=True)},
+        description="Account deletion requests, oldest first. Admins only.",
+    )
+    def get(self, request):
+        query = AdminDeletionQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(
+            privacy.requests_for_admin(**query.validated_data), request, view=self
+        )
+        return paginator.get_paginated_response(
+            AdminDeletionRequestSerializer(page, many=True).data
+        )
+
+
+class _DeletionDecisionView(AdminAPIView):
+    def _decide(self, request, request_id, action):
+        try:
+            row = action(admin=request.user, request_id=request_id, ip=_ip(request))
+        except privacy.NotFound as exc:
+            raise NotFound() from exc
+        except DomainValidationError as exc:
+            raise ValidationError(exc.errors, code=exc.code) from exc
+        return Response(AdminDeletionRequestSerializer(row).data)
+
+
+class CompleteDeletionView(_DeletionDecisionView):
+    @extend_schema(
+        request=CompleteDeletionSerializer,
+        responses={200: AdminDeletionRequestSerializer},
+        description="Anonymise the account. **Cannot be undone.**",
+    )
+    def post(self, request, request_id):
+        CompleteDeletionSerializer(data=request.data).is_valid(raise_exception=True)
+        return self._decide(request, request_id, privacy.complete_request)
+
+
+class DeclineDeletionView(_DeletionDecisionView):
+    @extend_schema(request=None, responses={200: AdminDeletionRequestSerializer})
+    def post(self, request, request_id):
+        return self._decide(request, request_id, privacy.decline_request)
+
+
+def _ip(request):
+    return request.META.get("REMOTE_ADDR")

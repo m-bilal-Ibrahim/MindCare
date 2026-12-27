@@ -27,12 +27,12 @@ const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
   <div className="min-h-screen mc-page-glow">
     <Navbar />
 
-    <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
+    <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12">
       <Reveal>
         <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">{eyebrow}</p>
         <h1 className="text-4xl sm:text-5xl font-black text-gray-900 leading-[1.1] mb-4">{title}</h1>
         <p className="text-gray-600 text-lg leading-relaxed max-w-2xl mb-2">{intro}</p>
-        <p className="text-xs text-gray-400 mb-14">Last updated · {lastUpdated}</p>
+        <p className="text-xs text-gray-400 mb-8">Last updated · {lastUpdated}</p>
       </Reveal>
 
       <div className="grid lg:grid-cols-[220px_1fr] gap-12">
@@ -53,7 +53,7 @@ const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
         </nav>
 
         {/* Sections */}
-        <div className="space-y-12">
+        <div className="space-y-8">
           {sections.map((section, i) => (
             <Reveal key={section.id} delay={Math.min(i * 0.05, 0.3)}>
               <section id={section.id} className="scroll-mt-28">

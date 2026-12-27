@@ -24,6 +24,7 @@ from apps.accounts.api.admin_serializers import (
     AdminUsersQuerySerializer,
     DeactivateSerializer,
     DocumentLinkSerializer,
+    OverviewQuerySerializer,
     OverviewSerializer,
     PendingAccountSerializer,
     PendingQuerySerializer,
@@ -158,9 +159,14 @@ class CredentialDocumentLinkView(AdminAPIView):
 
 
 class OverviewView(AdminAPIView):
-    @extend_schema(responses={200: OverviewSerializer})
+    @extend_schema(
+        parameters=[OverviewQuerySerializer], responses={200: OverviewSerializer}
+    )
     def get(self, request):
-        return Response(OverviewSerializer(selectors.platform_overview()).data)
+        query = OverviewQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        overview = selectors.platform_overview(**query.validated_data)
+        return Response(OverviewSerializer(overview).data)
 
 
 class AdminUsersView(AdminAPIView):

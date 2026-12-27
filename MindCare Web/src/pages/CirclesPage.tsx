@@ -39,7 +39,7 @@ const CirclesPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Where your <span className="italic font-serif font-normal">people</span> talk.
       </h1>
-      <p className="text-gray-500 mb-8 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         You show up here as a verified therapist — answers carry a green check. No medical advice in DMs.
       </p>
 

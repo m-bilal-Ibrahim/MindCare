@@ -10,11 +10,13 @@ docs/decisions.md, 2026-10-28:
 """
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from core.encryption import EncryptedSingleLineField, EncryptedTextField
 from core.fields import FreeTextField, OrganisationNameField, ServiceNumberField
 from core.models import ValidatedModelMixin
+from core.validators import FreeTextValidator
 
 
 class Helpline(ValidatedModelMixin, models.Model):
@@ -50,10 +52,34 @@ class Hospital(ValidatedModelMixin, models.Model):
     name = OrganisationNameField(max_length=150, label="Name")
     phone = ServiceNumberField(label="Phone")
     address = FreeTextField(label="Address", min_length=10, rule_max_length=300)
+    opening_hours = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        validators=[FreeTextValidator("Opening hours", 2, 100)],
+    )
+    latitude = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["name", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(latitude__isnull=True, longitude__isnull=True)
+                | models.Q(latitude__isnull=False, longitude__isnull=False),
+                name="hospital_coordinates_pair",
+                violation_error_message="Send both latitude and longitude, or neither.",
+            )
+        ]
 
     def __str__(self):
         return self.name

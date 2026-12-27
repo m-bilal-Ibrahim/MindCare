@@ -109,7 +109,7 @@ const NgoPartnersPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         NGO <span className="italic font-serif font-normal">partners.</span>
       </h1>
-      <p className="text-gray-500 mb-8 max-w-2xl">
+      <p className="text-gray-500 mb-4 max-w-5xl">
         When the platform can&apos;t be enough — these are the lines we hand people to.
         {partners && ` ${count} active ${count === 1 ? 'partner' : 'partners'}.`}
       </p>
@@ -128,7 +128,7 @@ const NgoPartnersPage: React.FC = () => {
           <p className="text-sm text-gray-500">NGOs appear here once an admin approves their application in Verifications.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))] mb-6">
           {partners.map(({ row, profile }, i) => {
             const name = profile?.organization_name || row.display_name;
             const typeLine = [profile?.representative_name, placeOf(profile)].filter(Boolean).join(' · ');

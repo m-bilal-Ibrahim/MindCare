@@ -228,7 +228,7 @@ const SettingsPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         Platform <span className="italic font-serif font-normal">settings.</span>
       </h1>
-      <p className="text-gray-500 mb-8 max-w-2xl">The knobs that affect every user, every therapist, every session.</p>
+      <p className="text-gray-500 mb-4 max-w-5xl">The knobs that affect every user, every therapist, every session.</p>
 
       <div className="grid grid-cols-1 xl:grid-cols-[240px_1fr] gap-6">
         {/* Tab rail */}

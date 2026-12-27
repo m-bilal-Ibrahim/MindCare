@@ -9,6 +9,7 @@ import { Lock, Stethoscope } from 'lucide-react';
 import Button from '../common/Button';
 import { ROUTES } from '../../constants';
 import { RevealGroup, RevealItem } from '../motion/Reveal';
+import { SkeletonLines } from '../common/Skeleton';
 import AnimatedCounter from '../motion/AnimatedCounter';
 import HeroScanPortrait from '../motion/HeroScanPortrait';
 import { usePlatformStats } from '../../hooks/usePlatformStats';
@@ -92,7 +93,7 @@ const MoodCard: React.FC = () => (
 const AvatarGroup: React.FC = () => {
   const colors = ['bg-orange-400', 'bg-emerald-400', 'bg-purple-400', 'bg-blue-400'];
   const labels = ['L', 'A', 'H', 'O'];
-  const { people_in_care, cities } = usePlatformStats();
+  const stats = usePlatformStats();
   return (
     <div className="flex items-center gap-2">
       <div className="flex -space-x-2">
@@ -106,21 +107,25 @@ const AvatarGroup: React.FC = () => {
           </div>
         ))}
       </div>
-      <div>
-        <p className="text-xs font-semibold text-gray-900">
-          <AnimatedCounter value={people_in_care.toLocaleString('en-US')} />
-        </p>
-        <p className="text-[10px] text-gray-500">
-          walking the path · {cities.toLocaleString('en-US')} {cities === 1 ? 'city' : 'cities'}
-        </p>
-      </div>
+      {stats ? (
+        <div>
+          <p className="text-xs font-semibold text-gray-900">
+            <AnimatedCounter value={stats.people_in_care.toLocaleString('en-US')} />
+          </p>
+          <p className="text-[10px] text-gray-500">
+            walking the path · {stats.cities.toLocaleString('en-US')} {stats.cities === 1 ? 'city' : 'cities'}
+          </p>
+        </div>
+      ) : (
+        <SkeletonLines lines={2} className="w-28" />
+      )}
     </div>
   );
 };
 
 // ——— Trust badges ———
 const TrustBadges: React.FC = () => (
-  <div className="flex flex-wrap gap-6 mt-6">
+  <div className="flex flex-wrap gap-6 mt-4">
     {[
       { icon: <Lock size={14} />, text: 'HIPAA-aligned' },
     ].map(({ icon, text }) => (
@@ -136,13 +141,13 @@ const TrustBadges: React.FC = () => (
 /** `play` false holds the portrait scan until the opening intro has uncovered the page. */
 const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = true, scanDelay }) => (
   <section
-    className="relative min-h-screen pt-24 pb-16 overflow-hidden"
+    className="relative pt-20 pb-10 overflow-hidden"
     aria-labelledby="hero-heading"
   >
     <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Eyebrow */}
       <RevealItem>
-        <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-8">
+        <p className="text-xs font-semibold tracking-[0.2em] text-gray-500 uppercase mb-5">
           Mental Care · Weekly · Since 2026
         </p>
       </RevealItem>
@@ -152,7 +157,7 @@ const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = 
         <RevealGroup stagger={0.12}>
           <motion.h1
             id="hero-heading"
-            className="text-[2.75rem] sm:text-6xl xl:text-7xl font-black text-gray-900 leading-[1.05] tracking-tight mb-8"
+            className="text-[2.75rem] sm:text-6xl xl:text-7xl font-black text-gray-900 leading-[1.05] tracking-tight mb-6"
             style={{ fontFamily: "'Inter', sans-serif" }}
             initial="hidden"
             animate="visible"
@@ -209,7 +214,7 @@ const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = 
           </motion.h1>
 
           <RevealItem>
-            <p className="text-gray-600 text-base sm:text-lg leading-relaxed max-w-md mb-10">
+            <p className="text-gray-600 text-base sm:text-lg leading-relaxed max-w-md mb-7">
               MindCare pairs you with a verified therapist, supports you between sessions
               with an AI co-pilot they shape, and walks the year with you. Body data,
               journaling, peer circles — held by humans, not just an app.
@@ -218,7 +223,7 @@ const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = 
 
           {/* CTA row */}
           <RevealItem>
-            <div className="flex flex-wrap items-center gap-4 mb-8">
+            <div className="flex flex-wrap items-center gap-4 mb-5">
               <Link to={ROUTES.CLIENT_APP}>
                 <Button size="lg" variant="primary" className="rounded-full font-bold">
                   Get started →
@@ -231,7 +236,7 @@ const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = 
                 <span className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
                   ▶
                 </span>
-                Watch · 14 seconds
+                Watch · 15 seconds
               </a>
               <AvatarGroup />
             </div>
@@ -247,7 +252,7 @@ const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = 
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="relative h-[440px] sm:h-[520px] lg:h-[580px]"
+          className="relative h-[440px] sm:h-[520px] lg:h-[clamp(440px,calc(100dvh-10rem),620px)]"
         >
           <HeroScanPortrait play={play} delay={scanDelay} />
           <AppointmentCard />
