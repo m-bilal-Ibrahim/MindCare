@@ -240,12 +240,10 @@ const TherapistRegisterWizard: React.FC = () => {
   const [code, setCode] = useState('');
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [verifiedFor, setVerifiedFor] = useState<string | null>(null);
-  // shortcut: until the backend offers the code endpoints (404), sign-up works without a code; remove once they're live.
-  const [codeUnavailable, setCodeUnavailable] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0);
-  const codeOpen = !codeUnavailable && codeSentTo === email && verifiedFor !== email;
-  const emailVerified = !codeUnavailable && verifiedFor === email;
+  const codeOpen = codeSentTo === email && verifiedFor !== email;
+  const emailVerified = verifiedFor === email;
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -257,11 +255,6 @@ const TherapistRegisterWizard: React.FC = () => {
     setCodeBusy(true);
     const res = await sendSignupEmailCode(email, 'psychologist');
     setCodeBusy(false);
-    if (res.status === 404) {
-      setCodeUnavailable(true);
-      goToStep('credentials');
-      return;
-    }
     if (!res.data && res.status !== 200) {
       const fe = flattenFieldErrors(res.errorBody);
       setErrors((prev) => ({ ...prev, email: fe.email ?? (fe._ || res.error || 'Couldn’t send the code. Please try again.') }));
@@ -281,11 +274,6 @@ const TherapistRegisterWizard: React.FC = () => {
     setCodeBusy(true);
     const res = await verifySignupEmailCode(email, value);
     setCodeBusy(false);
-    if (res.status === 404) {
-      setCodeUnavailable(true);
-      goToStep('credentials');
-      return;
-    }
     if (res.data?.verified) {
       setVerifiedFor(email);
       setErrors((prev) => ({ ...prev, email_code: undefined }));
@@ -301,7 +289,7 @@ const TherapistRegisterWizard: React.FC = () => {
     const found = Object.fromEntries(Object.entries(checkIdentity()).filter(([, v]) => v)) as Errors;
     setErrors((prev) => ({ ...prev, ...checkIdentity(), ...found }));
     if (Object.keys(found).length) return;
-    if (codeUnavailable || emailVerified) goToStep('credentials');
+    if (emailVerified) goToStep('credentials');
     else if (codeOpen) checkCode();
     else sendCode();
   };
@@ -379,7 +367,7 @@ const TherapistRegisterWizard: React.FC = () => {
       goToStep(firstBad);
       return;
     }
-    if (!codeUnavailable && !emailVerified) {
+    if (!emailVerified) {
       goToStep('identity');
       return;
     }

@@ -23,6 +23,8 @@ export interface BookingSession {
   cancelled_at: string | null;
   cancelled_by: 'patient' | 'psychologist' | 'system' | null;
   is_late_cancellation: boolean;
+  /** Why the patient (or you) cancelled; empty when no note was left. */
+  cancel_note?: string;
   created_at: string;
   relationship_id: number;
   patient: { display_name: string; is_real_name: boolean };
