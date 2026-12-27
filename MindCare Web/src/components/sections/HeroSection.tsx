@@ -231,7 +231,7 @@ const HeroSection: React.FC<{ play?: boolean; scanDelay?: number }> = ({ play = 
                 <span className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
                   ▶
                 </span>
-                Watch · 14 seconds
+                Watch · 15 seconds
               </a>
               <AvatarGroup />
             </div>
