@@ -6,9 +6,11 @@ selectors.py (reads), then serialize the result. No business logic here.
 
 import json
 
-from drf_spectacular.utils import extend_schema, inline_serializer
+from django.conf import settings
+from django.http import Http404
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
-from rest_framework.exceptions import ParseError, ValidationError
+from rest_framework.exceptions import ParseError, Throttled, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
@@ -30,6 +32,8 @@ from apps.accounts.api.serializers import (
     RegisterRequestDoc,
     RegisterResponseDoc,
     RegisterSerializer,
+    SignupCodeRequestSerializer,
+    SignupCodeVerifySerializer,
     registration_response_data,
     token_pair,
 )
@@ -68,6 +72,13 @@ class RegisterView(APIView):
         data = serializer.validated_data
         documents = _validated_documents(data["role"], files)
         try:
+            signup_code = (
+                services.check_signup_code(
+                    email=data["email"], code=data.get("email_code", "")
+                )
+                if settings.REQUIRE_SIGNUP_EMAIL_CODE
+                else None
+            )
             user = services.register_user(
                 email=data["email"],
                 password=data["password"],
@@ -76,7 +87,10 @@ class RegisterView(APIView):
                 is_adult_confirmed=data["is_adult_confirmed"],
                 profile_data=data["profile"],
                 credential_documents=documents,
+                signup_code=signup_code,
             )
+        except services.InvalidSignupCode as exc:
+            raise ValidationError({"email_code": [VERIFY_AGAIN]}) from exc
         except services.DuplicateEmailError as exc:
             raise ValidationError({"email": str(exc)}) from exc
         except DomainValidationError as exc:
@@ -89,6 +103,86 @@ class RegisterView(APIView):
         return Response(
             registration_response_data(user), status=status.HTTP_201_CREATED
         )
+
+
+VERIFY_AGAIN = "Verify your email again."
+
+
+class SignupCodeThrottle(AnonRateThrottle):
+    scope = "email_code"
+
+
+class SignupCodeVerifyThrottle(AnonRateThrottle):
+    scope = "email_code_verify"
+
+
+class _SignupCodeView(APIView):
+    """404 while the code is switched off: the Web then skips its code step."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def initial(self, request, *args, **kwargs):
+        if not settings.REQUIRE_SIGNUP_EMAIL_CODE:
+            raise Http404
+        super().initial(request, *args, **kwargs)
+
+
+class SignupCodeView(_SignupCodeView):
+    throttle_classes = [SignupCodeThrottle]
+
+    @extend_schema(
+        request=SignupCodeRequestSerializer,
+        responses={
+            200: inline_serializer(
+                "SignupCodeSent",
+                {
+                    "detail": serializers.CharField(),
+                    "resend_in": serializers.IntegerField(),
+                },
+            ),
+            400: OpenApiResponse(description="Invalid or refused email."),
+            404: OpenApiResponse(description="The code is switched off."),
+            429: OpenApiResponse(description="3 codes an hour per email."),
+        },
+    )
+    def post(self, request):
+        body = SignupCodeRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            services.request_signup_code(email=body.validated_data["email"])
+        except services.TooManySignupCodes as exc:
+            raise Throttled(wait=3600) from exc
+        return Response(
+            {
+                "detail": "We sent a code to your email.",
+                "resend_in": services.SIGNUP_CODE_RESEND_SECONDS,
+            }
+        )
+
+
+class SignupCodeVerifyView(_SignupCodeView):
+    throttle_classes = [SignupCodeVerifyThrottle]
+
+    @extend_schema(
+        request=SignupCodeVerifySerializer,
+        responses={
+            200: inline_serializer(
+                "SignupCodeVerified", {"verified": serializers.BooleanField()}
+            ),
+            400: OpenApiResponse(description="Wrong or expired code."),
+            404: OpenApiResponse(description="The code is switched off."),
+        },
+        description="Check a code without using it up.",
+    )
+    def post(self, request):
+        body = SignupCodeVerifySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            services.check_signup_code(**body.validated_data)
+        except services.InvalidSignupCode as exc:
+            raise ValidationError({"code": [services.INVALID_SIGNUP_CODE]}) from exc
+        return Response({"verified": True})
 
 
 MALFORMED_DATA_PART = "Send the registration details as JSON in the 'data' field."

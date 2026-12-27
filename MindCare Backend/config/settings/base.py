@@ -145,6 +145,11 @@ SIGNED_URL_EXPIRY_SECONDS = 300
 # (docs/decisions.md, 2026-10-11).
 REQUIRE_CREDENTIAL_DOCS = env.bool("REQUIRE_CREDENTIAL_DOCS", default=False)
 
+# Sign-up email checks (docs/decisions.md, 2026-12-27). The code is on by
+# default; set REQUIRE_SIGNUP_EMAIL_CODE=false if email sending fails.
+REQUIRE_SIGNUP_EMAIL_CODE = env.bool("REQUIRE_SIGNUP_EMAIL_CODE", default=True)
+EMAIL_DOMAIN_CHECK = env.bool("EMAIL_DOMAIN_CHECK", default=True)
+
 # Uploads: a private Supabase Storage bucket over its S3-compatible API
 # (django-storages). Keys are storage-only S3 access keys, not the service_role
 # key (docs/decisions.md, 2026-10-11). Files are reachable only via signed URLs.
@@ -195,6 +200,9 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "5/min",
         "register": "10/hour",
+        "email_code": "20/hour",
+        "data_export": "5/hour",
+        "email_code_verify": "60/hour",
         "reference": "120/min",
         "public_stats": "60/min",
         "directory": "60/min",
@@ -306,6 +314,7 @@ SPECTACULAR_SETTINGS = {
     # Several request bodies have a `reason` field with different choice sets;
     # name each enum explicitly so the schema has no naming collisions.
     "ENUM_NAME_OVERRIDES": {
+        "DeletionStatusEnum": "apps.patients.models.DeletionStatus",
         "DeclineReasonEnum": "apps.relationships.models.DeclineReason",
         "NotAcceptingReasonEnum": "apps.psychologists.models.NotAcceptingReason",
         "PsychologistEndReasonEnum": [

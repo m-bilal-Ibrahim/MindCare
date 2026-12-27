@@ -20,6 +20,7 @@ from django.db.models import Func, Q
 from django.utils import timezone
 
 from core.fields import HttpsUrlField
+from core.encryption import EncryptedFreeTextField
 from core.models import ValidatedModelMixin
 from core.validators import whole_number_message
 
@@ -188,6 +189,10 @@ class Session(models.Model):
     # A patient's cancellation of a confirmed session less than 24 h before it
     # starts. Recorded for 6.11 (fees); nothing is charged yet.
     is_late_cancellation = models.BooleanField(default=False)
+    # The patient's optional note to the psychologist when cancelling.
+    cancel_note = EncryptedFreeTextField(
+        label="Note", min_length=2, rule_max_length=500, blank=True, default=""
+    )
     outcome_marked_at = models.DateTimeField(null=True, blank=True)
     # Set at confirmation while online payments are on (6.11); sessions
     # confirmed before that are never charged.

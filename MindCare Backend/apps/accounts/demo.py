@@ -715,6 +715,7 @@ def _ensure_demo_journal():
             title=title,
             body=body,
             tags=",".join(sorted(tags)),
+            mood=str(4 - days_ago % 2),
             check_in=MoodCheckIn.objects.filter(
                 patient=profile, local_date=day
             ).first(),
@@ -1496,6 +1497,9 @@ def remove_demo_accounts():
     from apps.emergency.models import SOSEvent
 
     SOSEvent.objects.filter(patient__user__in=users).delete()  # PROTECT
+    from apps.patients.models import AccountDeletionRequest
+
+    AccountDeletionRequest.objects.filter(patient__user__in=users).delete()  # PROTECT
     from apps.clinical_notes.models import ProgressSummary, TherapyNote
 
     from apps.messaging.models import Conversation

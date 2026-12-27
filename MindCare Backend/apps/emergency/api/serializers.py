@@ -11,13 +11,21 @@ from apps.emergency.models import (
     SOSStatus,
 )
 from apps.emergency.services import CANCEL_WINDOW
+from apps.reference.models import City, Country
 from core.serializers import (
     RejectUnknownFieldsMixin,
+    RejectUnknownQueryKeysMixin,
     StrictTrueField,
+    free_text_field,
     number_field,
+    organisation_name_field,
     person_name_field,
     phone_field,
+    search_field,
+    service_number_field,
+    whole_number_field,
 )
+from core.validators import COUNTRY_CODE_VALIDATOR
 
 COORDINATES_PAIR = "Send both latitude and longitude, or neither."
 CONSENT_MESSAGE = "Confirm this person agreed to be your emergency contact."
@@ -42,6 +50,9 @@ class HospitalSerializer(serializers.Serializer):
     phone = serializers.CharField()
     address = serializers.CharField()
     city = serializers.CharField(source="city.name")
+    opening_hours = serializers.CharField()
+    latitude = serializers.FloatField(allow_null=True)
+    longitude = serializers.FloatField(allow_null=True)
 
 
 class ServiceAreaSerializer(serializers.Serializer):
@@ -249,3 +260,63 @@ class AdminSOSDetailSerializer(AdminSOSListItemSerializer):
 
 class CloseSOSSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     outcome = serializers.ChoiceField(choices=SOSOutcome.choices)
+
+
+# --- Admin: helplines and hospitals ------------------------------------------
+
+
+class AdminDirectoryQuerySerializer(
+    RejectUnknownQueryKeysMixin, serializers.Serializer
+):
+    is_active = serializers.BooleanField(required=False, allow_null=True, default=None)
+    country = serializers.CharField(
+        max_length=2, required=False, validators=[COUNTRY_CODE_VALIDATOR]
+    )
+    search = search_field(required=False, allow_blank=True)
+
+
+class AdminHospitalQuerySerializer(AdminDirectoryQuerySerializer):
+    city = serializers.IntegerField(min_value=1, required=False)
+
+
+class AdminHelplineSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    country = serializers.SlugRelatedField(
+        slug_field="code",
+        queryset=Country.objects.all(),
+        allow_null=True,
+        required=False,
+        help_text="Country code; null for a helpline that works anywhere.",
+    )
+    name = organisation_name_field("Name")
+    number = service_number_field("Number")
+    description = free_text_field(
+        "Description", 10, 300, required=False, allow_blank=True
+    )
+    is_active = serializers.BooleanField(required=False)
+    sort_order = whole_number_field("Sort order", 0, 32767, required=False)
+
+
+class AdminHospitalSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
+    city_name = serializers.CharField(source="city.name", read_only=True)
+    country = serializers.CharField(source="city.country.code", read_only=True)
+    name = organisation_name_field("Name")
+    phone = service_number_field("Phone")
+    address = free_text_field("Address", 10, 300)
+    opening_hours = free_text_field(
+        "Opening hours", 2, 100, required=False, allow_blank=True
+    )
+    latitude = number_field("Latitude", -90, 90, required=False, allow_null=True)
+    longitude = number_field("Longitude", -180, 180, required=False, allow_null=True)
+    is_active = serializers.BooleanField(required=False)
+
+    def validate(self, attrs):
+        pair = [
+            attrs.get(key, getattr(self.instance, key, None))
+            for key in ("latitude", "longitude")
+        ]
+        if (pair[0] is None) != (pair[1] is None):
+            raise serializers.ValidationError({"latitude": [COORDINATES_PAIR]})
+        return attrs

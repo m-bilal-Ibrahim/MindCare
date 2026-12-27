@@ -1,10 +1,12 @@
 """DRF serializers for the ngo API."""
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from apps.ngo.models import NGOProfile, NGOServiceArea
 from apps.reference.api.serializers import CitySerializer, CountrySerializer
 from apps.reference.models import Country
+from core.email_domains import check_email_domain
 from core.serializers import (
     RejectUnknownFieldsMixin,
     free_text_field,
@@ -55,6 +57,16 @@ class NGORegistrationProfileSerializer(
         "Description", 30, 2000, required=False, allow_blank=True
     )
     service_areas = ServiceAreaInputSerializer(many=True, allow_empty=False)
+
+    def validate_official_email(self, value):
+        # PATCH passes the profile: an address resent unchanged isn't re-checked.
+        if self.instance and value.lower() == self.instance.official_email.lower():
+            return value
+        try:
+            check_email_domain(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return value
 
 
 class ServiceAreaOutputSerializer(serializers.ModelSerializer):

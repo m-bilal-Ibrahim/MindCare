@@ -71,4 +71,9 @@ urlpatterns = [
         views.PatientCancelSessionView.as_view(),
         name="session-cancel",
     ),
+    path(
+        "sessions/<int:session_id>/reschedule/",
+        views.RescheduleSessionView.as_view(),
+        name="session-reschedule",
+    ),
 ]

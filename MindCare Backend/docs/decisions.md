@@ -2099,3 +2099,40 @@ matching only (renames stay invisible to learning).
   one. Real patients need an agreement with Groq or another provider first, and a new entry here.
 **Alternatives considered:** waiting for a signed agreement before shipping chat (the project could not
 show the feature); another free provider (2026-12-11 rejected Gemini's free tier).
+
+## 2026-12-27 - Integration gaps: sign-up email checks, reschedule, export and deletion
+**Decision:**
+- **Email domain checks** at sign-up (all roles) and wherever an email is set. There is no
+  email-change endpoint; the Django admin user form is checked too.
+  - Disposable domains: `core/data/disposable_email_domains.conf`, copied from
+    [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains)
+    (`disposable_email_blocklist.conf`, commit `5eb01f8b3f0a3b350f0a6100a70e99347e38e656`,
+    12,730 domains, licence **CC0 1.0**). Updated by copying the file again.
+  - MX then A record over DNS-over-HTTPS (`https://dns.google/resolve`, stdlib `urllib`, 2 s).
+    Only the domain is sent, never the address. Answers are cached in Redis (found 24 h, not
+    found 1 h). Any failure of the lookup or the cache **allows** the sign-up.
+  - `EMAIL_DOMAIN_CHECK` (default `true`) switches both off. `example.com` has a null MX, so it
+    is refused.
+- **Sign-up email code on by default** (`REQUIRE_SIGNUP_EMAIL_CODE`, default `true`). Set it to
+  `false` if the mail provider fails: both code endpoints then answer 404 and registration needs
+  no code. The Web and App skip the step on 404.
+- **Reschedule:** the patient picks another free slot and the session becomes a request again, for
+  the psychologist to confirm; the fee stays. Refused for a confirmed session under 24 h away
+  (it would dodge the late-cancellation rule) or with a payment (an unanswered request expires
+  without a refund): cancel and book again.
+- **Export:** the patient confirms their password and downloads JSON of what they can already see.
+  No therapy notes or AI drafts.
+- **Deletion:** a request an admin completes; completing **anonymises** and cannot be undone.
+  Removed: history, emergency contacts, journal, AI chats, favourites, notifications, photo,
+  creator application text, typed notes on check-ins, tasks and cancellations, SOS coordinates.
+  Community posts and comments are deleted (erased after 30 days); name, email, phone, birth date
+  and password are cleared; care ends and future sessions are cancelled and refunded.
+  Kept under the pseudonym: sessions, payments and their proofs, therapy notes, care plans,
+  messages with psychologists, SOS events, reports. **Needs legal review before launch.**
+- **Not built** (kept as "Not available yet"): ratings, notify-circle without SOS, psychologists
+  in communities, new notification settings, wearables, subscriptions, outings and listeners,
+  in-call chat, audio tracks, social sign-in, NGO routing, invites and compliance data, admin
+  settings tabs, retention and earnings figures. Journal, notes and sharing switches stay as
+  they are.
+**Alternatives considered:** a paid email-verification service; a DNS package (new dependency);
+blocking sign-up when the lookup fails; hard deletion (breaks the care and payment record).

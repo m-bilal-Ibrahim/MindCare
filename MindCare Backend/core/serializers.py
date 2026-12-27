@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.validators import (
+    ServiceNumberValidator,
     E164_VALIDATOR,
     FreeTextValidator,
     HttpsUrlValidator,
@@ -115,6 +116,10 @@ def phone_field(**kwargs):
     return NormalizedCharField(
         normaliser=normalize_phone, validators=[E164_VALIDATOR], **kwargs
     )
+
+
+def service_number_field(label, **kwargs):
+    return NormalizedCharField(validators=[ServiceNumberValidator(label)], **kwargs)
 
 
 def https_url_field(label, allowed_domains=None, **kwargs):

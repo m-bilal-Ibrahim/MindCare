@@ -238,3 +238,20 @@ def session_cancelled_by_psychologist(*, patient_name, psychologist_name, when):
         f"{psychologist_name} cancelled your session on {when}. You can book "
         f"another time in {PRODUCT}.",
     )
+
+
+def signup_code(*, code, minutes):
+    intro = f"Use this code to finish creating your {PRODUCT} account:"
+    expiry = (
+        f"It works for {minutes} minutes and only once. If you didn't ask for "
+        "this, ignore this email."
+    )
+    return _finish(
+        f"Your {PRODUCT} sign-up code",
+        [intro, code, expiry],
+        [
+            intro,
+            f'<strong style="font-size:24px;letter-spacing:4px">{code}</strong>',
+            expiry,
+        ],
+    )
