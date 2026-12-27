@@ -682,3 +682,48 @@ def test_responses_carry_versions(client: TestClient) -> None:
     assert prediction["model_version"] == summary["model_version"] == "11feature_v2_xgb-18087e13"
     assert summary["template_version"] == TEMPLATE_VERSION
     assert "template_version" not in prediction
+
+
+def _factors(client: TestClient, path: str, name: str, **changes) -> list[tuple[str, str]]:
+    body = client.post(path, json={**API_PATIENTS[name], **changes}).json()
+    return [(factor["feature"], factor["source"]) for factor in body["key_factors"]]
+
+
+@pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
+def test_key_factors_list_safety_rules_first_without_repeats(client: TestClient, path: str) -> None:
+    changes = {"Sleep Hours": 2, "Heart Rate (bpm)": 150}
+    factors = _factors(client, path, "clearly_high_risk", **changes)
+    assert factors[:2] == [("Sleep Hours", "safety_rule"), ("Heart Rate (bpm)", "safety_rule")]
+    assert ("Stress Level (1-10)", "model") in factors
+    assert len({feature for feature, _ in factors}) == len(factors)
+    assert sum(source == "model" for _, source in factors) <= 3
+
+
+def test_key_factors_empty_for_clearly_low_risk(client: TestClient) -> None:
+    assert _factors(client, "/predict", "clearly_low_risk") == []
+
+
+def test_key_factor_text_shows_the_patients_value(client: TestClient) -> None:
+    body = client.post("/predict", json={**API_PATIENTS["clearly_low_risk"], "Sleep Hours": 2.5}).json()
+    assert body["key_factors"] == [{"feature": "Sleep Hours", "text": "Sleep: 2.5 hours", "source": "safety_rule"}]
+
+
+def test_key_factor_contributions_add_up_to_the_model_output(client: TestClient) -> None:
+    """The grouped contributions plus the bias equal the model's own High-minus-Low margin."""
+    import numpy as np
+    import pandas as pd
+    import xgboost as xgb
+
+    from src.api.main import ml_artifacts
+    from src.inference.input_validation import ALL_FEATURES
+    from src.inference.key_factors import FACTOR_TEXT, contributions_towards_high
+
+    assert set(FACTOR_TEXT) == set(ALL_FEATURES)
+    patient = {**EXAMPLE_PATIENTS["ambiguous_moderate"], "Stress Level (1-10)": 6}
+    preprocessor, model, names = (ml_artifacts[k] for k in ("preprocessor", "model", "class_names"))
+    x = preprocessor.transform(pd.DataFrame([{f: patient[f] for f in ALL_FEATURES}]))
+    totals = contributions_towards_high(model, x, list(preprocessor.get_feature_names_out()), names)
+    low, high = names.index("Low"), names.index("High")
+    bias = model.get_booster().predict(xgb.DMatrix(x), pred_contribs=True)[0][:, -1]
+    p = model.predict_proba(x)[0]
+    assert sum(totals.values()) + bias[high] - bias[low] == pytest.approx(np.log(p[high] / p[low]), abs=1e-3)
