@@ -8,7 +8,6 @@ import '../../providers/account_provider.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import 'browse_therapists_screen.dart';
-import 'message_therapist_screen.dart';
 import 'reschedule_screen.dart';
 import 'schedule_screen.dart';
 
@@ -78,21 +77,8 @@ class TherapistDetailScreen extends StatelessWidget {
             const SizedBox(height: 24),
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => MobileFrame(child: MessageTherapistScreen(therapistName: therapist.name))),
-                    ),
-                    icon: const Icon(Icons.chat_bubble_outline, size: 16, color: AppColors.textDark),
-                    label: const Text('Message', style: TextStyle(color: AppColors.textDark)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
+                // "Message" returns once MessageTherapistScreen really sends
+                // (backend: /messaging/); until then it only pretended to.
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () {

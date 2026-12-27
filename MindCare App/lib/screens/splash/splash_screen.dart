@@ -6,7 +6,9 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../core/security/secure_storage_service.dart';
 import '../../main.dart';
+import '../home/home_shell.dart';
 import '../onboarding/welcome_screen.dart';
 
 // Same cream as the Welcome screen and the web front page, so the hand-off
@@ -76,12 +78,14 @@ class _SplashScreenState extends State<SplashScreen>
   late final _tagline = _interval(3.0, 3.8, Curves.easeOut);
 
   Timer? _handOffTimer;
+  bool _signedIn = false;
 
   @override
   void initState() {
     super.initState();
     _entry.forward();
     _SplashSound.play();
+    _checkSession();
 
     Future.delayed(const Duration(milliseconds: 3000), () {
       if (mounted) _breathe.repeat();
@@ -93,7 +97,7 @@ class _SplashScreenState extends State<SplashScreen>
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 700),
           pageBuilder: (_, __, ___) =>
-              const MobileFrame(child: WelcomeScreen()),
+              MobileFrame(child: _signedIn ? const HomeShell() : const WelcomeScreen()),
           transitionsBuilder: (_, animation, __, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -106,6 +110,16 @@ class _SplashScreenState extends State<SplashScreen>
         ),
       );
     });
+  }
+
+  /// A stored refresh token means the patient never logged out. Home checks
+  /// it with the server and sends them to sign in if it has ended.
+  Future<void> _checkSession() async {
+    try {
+      _signedIn = await SecureStorageService.instance.getRefreshToken() != null;
+    } catch (_) {
+      // Unreadable storage (e.g. a restored phone): sign in again.
+    }
   }
 
   Animation<double> _interval(double startSec, double endSec, Curve curve) {

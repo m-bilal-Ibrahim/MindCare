@@ -234,7 +234,8 @@ class ProfilePhoto extends StatelessWidget {
 }
 
 class ProfileErrorCard extends StatelessWidget {
-  const ProfileErrorCard({super.key, required this.message, required this.sessionExpired, required this.onRetry});
+  const ProfileErrorCard({super.key, required this.message, required this.sessionExpired, required this.onRetry, this.title = "Couldn't load your profile"});
+  final String title;
   final String message;
   final bool sessionExpired;
   final VoidCallback onRetry;
@@ -248,7 +249,7 @@ class ProfileErrorCard extends StatelessWidget {
         children: [
           Icon(sessionExpired ? Icons.lock_outline : Icons.cloud_off_outlined, color: AppColors.textMuted, size: 28),
           const SizedBox(height: 10),
-          Text(sessionExpired ? 'Please sign in again' : "Couldn't load your profile", style: AppTextStyles.heading(size: 20)),
+          Text(sessionExpired ? 'Please sign in again' : title, textAlign: TextAlign.center, style: AppTextStyles.heading(size: 20)),
           const SizedBox(height: 6),
           Text(message, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13)),
           const SizedBox(height: 14),

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../models/onboarding_data.dart';
+import '../../models/profile_data.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/step_progress_bar.dart';
 import '../../widgets/motion/motion.dart';
@@ -38,11 +42,26 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
 
   bool _submitting = false;
 
+  /// Saves the answers of steps 2 and 3 as the patient's mental health
+  /// history. A failed save doesn't hold them back; it is only said.
   Future<void> _finishSetup(OnboardingProvider provider) async {
     setState(() => _submitting = true);
-    await provider.finishSetup();
+    final profile = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    ApiException? error;
+    try {
+      final options = provider.data.concerns.isEmpty ? const <RefItem>[] : await profile.specializations();
+      final history = provider.data.toHistory(options);
+      if (history != null) error = await profile.saveHistory(history);
+    } on ApiException catch (e) {
+      error = e;
+    }
     if (!mounted) return;
+    if (error != null) {
+      messenger.showSnackBar(const SnackBar(content: Text("Your answers couldn't be saved. You can add them in Me → Mental health history.")));
+    }
     setState(() => _submitting = false);
+    provider.reset();
     Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
   }
 
@@ -87,8 +106,8 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
                     decoration: BoxDecoration(color: AppColors.progressTrack.withOpacity(0.5), borderRadius: BorderRadius.circular(18)),
                     child: Builder(
                       builder: (context) {
-                        const options = ['Never', 'Yes, once or twice', 'In therapy now'];
-                        final at = options.indexOf(provider.data.therapistHistory);
+                        const options = OnboardingData.therapyOptions;
+                        final at = options.indexWhere((o) => o == provider.data.therapistHistory);
                         return Stack(
                           children: [
                             if (at >= 0)
@@ -155,7 +174,7 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
                           ),
                         ),
                         Switch(
-                          value: provider.data.onMedication,
+                          value: provider.data.onMedication ?? false,
                           activeColor: AppColors.primaryDark,
                           onChanged: (value) => context.read<OnboardingProvider>().setOnMedication(value),
                         ),
@@ -194,10 +213,13 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
                               style: TextStyle(color: AppColors.infoBoxText, fontSize: 13, height: 1.4),
                               children: [
                                 TextSpan(
-                                  text: 'End-to-end private. ',
+                                  text: 'Private to you. ',
                                   style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
-                                TextSpan(text: 'Your answers are encrypted. Only the therapist you choose can see them.'),
+                                TextSpan(
+                                  text:
+                                      'Your answers here and on the last step are encrypted and kept as your mental health history. Only you and the psychologist you choose can read them. You can change or delete them any time.',
+                                ),
                               ],
                             ),
                           ),

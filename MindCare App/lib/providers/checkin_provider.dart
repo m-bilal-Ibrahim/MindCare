@@ -1,23 +1,94 @@
 import 'package:flutter/material.dart';
+import '../core/services/api_client.dart';
 import '../core/theme/app_colors.dart';
 import '../models/checkin_data.dart';
 
 class CheckinProvider extends ChangeNotifier {
+  CheckinProvider([ApiClient? api]) : _api = api ?? ApiClient.instance;
 
-  // ----- Daily mood (Home) -----
+  final ApiClient _api;
+
+  // ----- Daily mood (Home), saved as today's check-in in /journals/ -----
+
+  /// Best to worst: the backend's moods 5 to 1, with its wording, because the
+  /// psychologist reads the same word the patient chose.
   static const List<DailyMoodOption> dailyMoods = [
-    DailyMoodOption('bright', 'Bright', AppColors.dailyBright),
-    DailyMoodOption('okay', 'Okay', AppColors.dailyOkay),
-    DailyMoodOption('wobbly', 'Wobbly', AppColors.dailyWobbly),
-    DailyMoodOption('heavy', 'Heavy', AppColors.dailyHeavy),
-    DailyMoodOption('lost', 'Lost', AppColors.dailyLost),
+    DailyMoodOption('great', 'Great', AppColors.dailyBright),
+    DailyMoodOption('good', 'Good', AppColors.dailyOkay),
+    DailyMoodOption('okay', 'Okay', AppColors.dailyLost),
+    DailyMoodOption('low', 'Low', AppColors.dailyHeavy),
+    DailyMoodOption('very_low', 'Very low', AppColors.dailyWobbly),
   ];
 
-  String? selectedDailyMoodId;
+  static int _moodValue(String id) => 5 - dailyMoods.indexWhere((m) => m.id == id);
 
-  void selectDailyMood(String id) {
-    selectedDailyMoodId = selectedDailyMoodId == id ? null : id;
+  String? selectedDailyMoodId;
+  String? _savedMoodId;
+  bool _savingMood = false;
+
+  /// Bumped on sign-out, so an answer to the last patient's request is dropped.
+  int _session = 0;
+
+  bool get dailyMoodSaved => selectedDailyMoodId != null && selectedDailyMoodId == _savedMoodId;
+
+  Future<Map<String, dynamic>?> _todaysCheckIn() async =>
+      (await _api.get('/journals/check-ins/today/') as Map<String, dynamic>)['check_in'] as Map<String, dynamic>?;
+
+  /// Shows the mood already chosen today. Quiet on failure: the patient can
+  /// still pick one, and saving reports its own errors.
+  Future<void> loadDailyMood() async {
+    final session = _session;
+    try {
+      final today = await _todaysCheckIn();
+      if (session != _session || _savingMood) return;
+      final mood = today?['mood'] as int?;
+      selectedDailyMoodId = _savedMoodId = mood == null ? null : dailyMoods[5 - mood].id;
+      notifyListeners();
+    } on ApiException catch (_) {}
+  }
+
+  /// Saves today's mood, replacing an earlier choice. Returns null on success
+  /// or what to tell the patient; the last saved mood is then shown again.
+  Future<String?> selectDailyMood(String id) async {
+    selectedDailyMoodId = id;
     notifyListeners();
+    if (_savingMood) return null; // the running save picks up the new choice
+    _savingMood = true;
+    final session = _session;
+    try {
+      while (selectedDailyMoodId != _savedMoodId) {
+        final wanted = selectedDailyMoodId!;
+        final body = {'mood': _moodValue(wanted)};
+        // Asked each time: past midnight today's check-in is a new one.
+        final today = await _todaysCheckIn();
+        if (session != _session) return null;
+        if (today == null) {
+          await _api.post('/journals/check-ins/', body);
+        } else if (today['mood'] != body['mood']) {
+          await _api.patch('/journals/check-ins/${today['id']}/', body);
+        }
+        if (session != _session) return null;
+        _savedMoodId = wanted;
+      }
+      return null;
+    } on ApiException catch (e) {
+      if (session != _session) return null;
+      selectedDailyMoodId = _savedMoodId;
+      return e.message;
+    } finally {
+      if (session == _session) {
+        _savingMood = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Forgets the patient on sign-out.
+  void reset() {
+    _session++;
+    _savingMood = false;
+    selectedDailyMoodId = _savedMoodId = null;
+    clearReadings();
   }
 
   // ----- Vitals -----

@@ -126,7 +126,6 @@ class AccountProvider extends ChangeNotifier {
   }
 
   bool wearableConnected = false;
-  final bool notificationsOn = true;
 
   void setWearableConnected(bool connected) {
     wearableConnected = connected;

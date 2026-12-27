@@ -2,20 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/utils/app_feedback.dart';
+import '../../core/session_reset.dart';
 import '../../main.dart';
 import '../../models/account_data.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/aida_chat_provider.dart';
 import '../../providers/journal_provider.dart';
-import '../../providers/motivation_provider.dart';
 import '../../providers/premium_provider.dart';
-import '../../providers/circles_provider.dart';
-import '../../providers/notifications_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
-import '../../providers/care_plan_provider.dart';
-import '../../providers/wellness_provider.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/complete_profile_card.dart';
@@ -57,14 +52,7 @@ class ProfileScreen extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      context.read<MotivationProvider>().reset();
-      context.read<WellnessProvider>().reset();
-      context.read<ProfileProvider>().reset();
-      context.read<CirclesProvider>().reset();
-      context.read<NotificationsProvider>().reset();
-      context.read<AidaChatProvider>().reset();
-      context.read<CarePlanProvider>().reset();
-      await context.read<UserSessionProvider>().signOut();
+      await endSession(context);
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);
     }
@@ -136,7 +124,7 @@ class ProfileScreen extends StatelessWidget {
     final accountItems = [
       ProfileListItem(icon: Icons.watch_outlined, title: 'Wearables', subtitle: provider.wearableConnected ? 'MindBand · connected' : 'Not connected'),
       const ProfileListItem(icon: Icons.shield_outlined, title: 'Privacy & data', subtitle: 'What your therapist sees'),
-      ProfileListItem(icon: Icons.notifications_none, title: 'Notifications', trailing: provider.notificationsOn ? 'On' : 'Off'),
+      const ProfileListItem(icon: Icons.notifications_none, title: 'Notifications', subtitle: 'Your reminders'),
       const ProfileListItem(icon: Icons.receipt_long_outlined, title: 'Payments', subtitle: 'Pay for sessions, receipts'),
     ];
 

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/session_reset.dart';
+import '../../providers/checkin_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/common/bottom_nav_bar.dart';
 import '../../widgets/common/sos_button.dart';
@@ -29,6 +31,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   bool _waitedEnough = false;
+  bool _leaving = false;
   Timer? _limit;
 
   static const _tabs = [HomeScreen(), BrowseTherapistsScreen(), PulseScreen(), CirclesScreen(), ProfileScreen()];
@@ -38,8 +41,22 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _limit = Timer(HomeShell.maxSkeleton, () => setState(() => _waitedEnough = true));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<ProfileProvider>().ensureLoaded();
+      if (!mounted) return;
+      context.read<ProfileProvider>().ensureLoaded();
+      context.read<CheckinProvider>().loadDailyMood();
     });
+  }
+
+  /// The stored session ended (expired, or signed out on another device):
+  /// forget the patient's data and go to Welcome.
+  Future<void> _sessionEnded() async {
+    if (_leaving) return;
+    _leaving = true;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await endSession(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Your session has ended. Please sign in again.')));
+    navigator.pushNamedAndRemoveUntil('/welcome', (_) => false);
   }
 
   @override
@@ -51,6 +68,11 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileProvider>().profile;
+    if (profile.sessionExpired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _sessionEnded();
+      });
+    }
     final skeleton = !_waitedEnough && !profile.hasData && profile.error == null && _index != 3;
 
     return Scaffold(

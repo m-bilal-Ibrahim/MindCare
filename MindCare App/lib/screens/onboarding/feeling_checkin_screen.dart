@@ -87,11 +87,11 @@ class FeelingCheckinScreen extends StatelessWidget {
                       children: [
                         Text('RIGHT NOW, HOW STRONG IS IT?', style: AppTextStyles.label()),
                         Slider(
-                          value: provider.data.intensity,
+                          value: provider.data.intensity ?? 0.5,
                           onChanged: (value) => context.read<OnboardingProvider>().setIntensity(value),
                           // Calm green when gentle, warming to red as it gets heavier.
-                          activeColor: Color.lerp(AppColors.moodCalm, AppColors.moodStressed, provider.data.intensity),
-                          thumbColor: Color.lerp(AppColors.moodCalm, AppColors.moodStressed, provider.data.intensity),
+                          activeColor: Color.lerp(AppColors.moodCalm, AppColors.moodStressed, provider.data.intensity ?? 0.5),
+                          thumbColor: Color.lerp(AppColors.moodCalm, AppColors.moodStressed, provider.data.intensity ?? 0.5),
                           inactiveColor: AppColors.progressTrack,
                         ),
                         Row(

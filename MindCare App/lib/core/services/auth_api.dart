@@ -80,6 +80,17 @@ class AuthApi {
     }
   }
 
+  /// Emails a password-reset code and returns the backend's wording, which is
+  /// the same whether or not the email has an account.
+  Future<String> requestPasswordReset(String email) async {
+    final body = await _post('/accounts/password/reset/', {'email': email});
+    return body['detail'] as String? ?? "If an account exists for that email, we've sent a 6-digit code to it.";
+  }
+
+  /// Sets a new password with the emailed code. Every device is signed out.
+  Future<void> confirmPasswordReset({required String email, required String code, required String newPassword}) =>
+      _post('/accounts/password/reset/confirm/', {'email': email, 'code': code, 'new_password': newPassword});
+
   /// Signs in and stores the access/refresh tokens in secure storage.
   /// Returns the account's role from the access token.
   Future<String?> login({required String email, required String password}) async {
