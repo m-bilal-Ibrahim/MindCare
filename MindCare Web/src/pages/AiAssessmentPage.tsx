@@ -483,6 +483,8 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
   const reviewReasons = (result.review_reasons ?? []).filter((r) => r in REVIEW_REASONS);
   // The AI's safety rule raised or adjusted the class, so `confidence` can be close to 0%.
   const setBySleepRule = result.borderline_reasons.some((r) => r.startsWith('severe sleep safety rule'));
+  // The class shown isn't the model's own top one, so the bars would seem to contradict it.
+  const raised = classes.some((c) => result.probabilities[c] > result.probabilities[result.predicted_class]);
   return (
     <div className={`rounded-2xl border p-6 ${style.card}`}>
       {result.caveat && (
@@ -502,6 +504,9 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         </span>
       </p>
 
+      {raised && (
+        <h3 className="text-xs font-semibold text-gray-700 mb-2">Model’s own probabilities (before the safety rule)</h3>
+      )}
       <div className="space-y-2.5 mb-5">
         {classes.map((c) => (
           <div key={c}>
