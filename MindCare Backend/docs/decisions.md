@@ -2115,7 +2115,7 @@ show the feature); another free provider (2026-12-11 rejected Gemini's free tier
     is refused.
 - **Sign-up email code on by default** (`REQUIRE_SIGNUP_EMAIL_CODE`, default `true`). Set it to
   `false` if the mail provider fails: both code endpoints then answer 404 and registration needs
-  no code. The Web already skips the step on 404; **the App has no code step yet**.
+  no code. The Web and App skip the step on 404.
 - **Reschedule:** the patient picks another free slot and the session becomes a request again, for
   the psychologist to confirm; the fee stays. Refused for a confirmed session under 24 h away
   (it would dodge the late-cancellation rule) or with a payment (an unanswered request expires

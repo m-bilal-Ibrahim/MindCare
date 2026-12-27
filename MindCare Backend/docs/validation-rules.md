@@ -397,7 +397,7 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | Field | Where | Label | Rule | Required | Messages |
 |---|---|---|---|---|---|
 | `email` | register (all roles), sign-up code, NGO `official_email`, Django admin user form | Email | Email, and the domain must accept mail and not be a disposable one. A failed lookup allows | yes | `This email domain can't receive mail`, `Temporary email addresses aren't allowed` |
-| `email`, `role` | `accounts/register/email-code/` | Email / — | Email / Choice (`patient`, `psychologist`) | yes | 3 per address per hour (429) |
+| `email`, `role` | `accounts/register/email-code/` | Email / — | Email / Choice (`patient`, `psychologist`, `ngo`) | `email` only | 3 per address per hour (429) |
 | `code` | `accounts/register/email-code/verify/` | — | Exactly 6 digits, 15 minutes, 5 wrong tries | yes | `That code is wrong or has expired.` |
 | `email_code` | `accounts/register/` while the code is on | — | As above | yes | `Verify your email again.` |
 | Hospital `opening_hours` | admin hospitals API, Django admin | Opening hours | 2-100 characters | no | |

@@ -6,11 +6,7 @@ All paths are under `/api/v1/`. Field rules and messages: `docs/validation-rules
 
 | What | Endpoint |
 |---|---|
-| Sign-up code | `POST accounts/register/email-code/` `{email, role}` -> `{detail, resend_in}`; `POST .../verify/` `{email, code}`; then `accounts/register/` with `email_code`. **404 = switched off, skip the step** |
-| Email refusals | 400 on `email`: show the message as is |
-
-**The App has no code step yet, so App sign-up fails with `Verify your email again.` until it
-adds one or the backend sets `REQUIRE_SIGNUP_EMAIL_CODE=false`.**
+| Sign-up code and email refusals | see `docs/handoff/email-verification.md` |
 
 ## App (patient)
 

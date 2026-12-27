@@ -59,6 +59,9 @@ class NGORegistrationProfileSerializer(
     service_areas = ServiceAreaInputSerializer(many=True, allow_empty=False)
 
     def validate_official_email(self, value):
+        # PATCH passes the profile: an address resent unchanged isn't re-checked.
+        if self.instance and value.lower() == self.instance.official_email.lower():
+            return value
         try:
             check_email_domain(value)
         except DjangoValidationError as exc:

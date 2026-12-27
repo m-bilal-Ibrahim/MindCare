@@ -16,7 +16,11 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import SignupEmailCode, User
 from core.email_domains import CANT_RECEIVE, DISPOSABLE, check_email_domain
-from core.testing import make_patient
+from core.testing import (
+    make_patient,
+    post_register,
+    register_payload,
+)
 
 SEND = "/api/v1/accounts/register/email-code/"
 VERIFY = SEND + "verify/"
@@ -130,6 +134,41 @@ class SignupCodeTests(APITestCase):
         done = self.register(email_code=code)
         self.assertEqual(done.status_code, 201, done.data)
         self.assertEqual(self.verify(code).status_code, 400)  # used up now
+
+    def test_the_address_alone_is_enough_to_send(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            sent = self.client.post(SEND, {"email": "new@example.com"}, format="json")
+        self.assertEqual(sent.status_code, 200, sent.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_every_role_needs_the_code_json_and_multipart(self):
+        for role, multipart in (
+            ("psychologist", False),
+            ("psychologist", True),
+            ("ngo", False),
+        ):
+            with self.subTest(role=role, multipart=multipart):
+                cache.clear()
+                email = f"{role}-{int(multipart)}@example.com"
+                payload = register_payload(role=role, email=email)
+                if role == "psychologist":
+                    payload["profile"]["license_number"] = f"PMC-{int(multipart)}001"
+
+                def post():
+                    if multipart:
+                        return post_register(self.client, payload)
+                    return self.client.post(REGISTER, payload, format="json")
+
+                refused = post()
+                self.assertEqual(
+                    refused.data.get("email_code"),
+                    ["Verify your email again."],
+                    refused.data,
+                )
+                self.send(email, role)
+                payload["email_code"] = self.code()
+                done = post()
+                self.assertEqual(done.status_code, 201, done.data)
 
     def test_register_without_or_with_a_wrong_code(self):
         for overrides in ({}, {"email_code": "123456"}):

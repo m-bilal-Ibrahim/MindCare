@@ -108,7 +108,10 @@ def _check_domain(email):
 
 class SignupCodeRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    role = serializers.ChoiceField(choices=[Role.PATIENT, Role.PSYCHOLOGIST, Role.NGO])
+    # Optional: the Web and App send it, nothing depends on it.
+    role = serializers.ChoiceField(
+        choices=[Role.PATIENT, Role.PSYCHOLOGIST, Role.NGO], required=False
+    )
 
     def validate_email(self, value):
         _check_domain(value)

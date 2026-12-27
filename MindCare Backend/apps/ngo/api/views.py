@@ -38,7 +38,9 @@ class MyNGOProfileView(APIView):
     )
     def patch(self, request):
         profile = self._profile(request)
-        serializer = NGORegistrationProfileSerializer(data=request.data, partial=True)
+        serializer = NGORegistrationProfileSerializer(
+            profile, data=request.data, partial=True
+        )
         serializer.is_valid(raise_exception=True)
         try:
             services.update_ngo_profile(profile=profile, **serializer.validated_data)

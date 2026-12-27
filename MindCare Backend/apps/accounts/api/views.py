@@ -141,7 +141,7 @@ class SignupCodeView(_SignupCodeView):
                     "resend_in": serializers.IntegerField(),
                 },
             ),
-            400: OpenApiResponse(description="Invalid email or role."),
+            400: OpenApiResponse(description="Invalid or refused email."),
             404: OpenApiResponse(description="The code is switched off."),
             429: OpenApiResponse(description="3 codes an hour per email."),
         },
