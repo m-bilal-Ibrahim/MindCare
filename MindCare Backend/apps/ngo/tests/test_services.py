@@ -7,10 +7,12 @@ gets a test here before the feature is considered done.
 from django.test import TestCase
 
 from apps.accounts.models import Role
+from apps.ngo import selectors
 from apps.ngo.models import NGOProfile
 from apps.ngo.services import (
     CredentialFieldLockedError,
     DuplicateNGORegistrationError,
+    admin_fill_ngo_details,
     create_ngo_profile,
     update_ngo_profile,
 )
@@ -142,7 +144,10 @@ class CreateNGOProfileTests(TestCase):
         with self.assertRaises(DuplicateNGORegistrationError):
             _create(
                 registration_number="SECP-7",
-                service_areas=[{"country": gb, "city": "Brand New Town"}],
+                service_areas=[
+                    {"country": Country.objects.get(code="PK"), "city": None},
+                    {"country": gb, "city": "Brand New Town"},
+                ],
             )
         self.assertFalse(City.objects.filter(name__iexact="Brand New Town").exists())
 
@@ -276,3 +281,63 @@ class UpdateNGOProfileTests(TestCase):
         self.assertIn("official_email", ctx.exception.errors)
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.official_email, "contact@helpinghands.example")
+
+
+class ContactPhoneAndCoverageTests(TestCase):
+    def _coverage(self, **coverage):
+        return _create(service_areas=None, coverage=coverage)
+
+    def test_local_mobile_and_landline_are_stored_as_e164(self):
+        for raw, stored in (
+            ("0300 1234567", "+923001234567"),
+            ("042-35761999", "+924235761999"),
+            ("021 111 123 456", "+9221111123456"),
+        ):
+            with self.subTest(raw):
+                profile = _create(
+                    registration_number=f"REG-{stored[-6:]}",
+                    contact_phone=raw,
+                )
+                self.assertEqual(profile.contact_phone, stored)
+
+    def test_bad_contact_phones_are_refused(self):
+        for raw in ("12345", "+447911123456", "03abc", "<b>0300</b>", "1122"):
+            with self.subTest(raw), self.assertRaises(DomainValidationError) as ctx:
+                _create(contact_phone=raw)
+            self.assertIn("contact_phone", ctx.exception.errors)
+
+    def test_contact_phone_is_required(self):
+        with self.assertRaises(DomainValidationError) as ctx:
+            _create(official_phone="+447911123456")
+        self.assertIn("contact_phone", ctx.exception.errors)
+
+    def test_coverage_of_provinces_and_cities(self):
+        quetta = City.objects.get(name="Quetta")
+        profile = self._coverage(provinces=["sindh"], cities=[quetta.pk])
+        areas = profile.service_areas.all()
+        self.assertEqual([a.province.code for a in areas if a.province], ["sindh"])
+        self.assertEqual([a.city for a in areas if a.city], [quetta])
+
+    def test_invalid_coverage_is_refused(self):
+        for coverage in (
+            {},
+            {"nationwide": True, "provinces": ["punjab"]},
+            {"provinces": ["narnia"]},
+            {"cities": [999999]},
+        ):
+            with self.subTest(coverage), self.assertRaises(DomainValidationError):
+                self._coverage(**coverage)
+
+    def test_admin_fills_a_missing_phone_and_coverage(self):
+        profile = _create()
+        NGOProfile.objects.filter(pk=profile.pk).update(contact_phone="")
+        profile.service_areas.all().delete()
+        self.assertEqual(list(selectors.admin_ngo_profiles(missing=True)), [profile])
+        admin = make_user(role=Role.ADMIN)
+        admin_fill_ngo_details(
+            admin=admin,
+            user_id=profile.user_id,
+            contact_phone="03001234567",
+            coverage={"nationwide": True},
+        )
+        self.assertFalse(selectors.admin_ngo_profiles(missing=True).exists())

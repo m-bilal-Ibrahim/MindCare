@@ -430,3 +430,26 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | (one open request) | `patients/me/deletion-request/` | — | — | — | `You've already asked us to delete your account.` |
 | `confirm` | `patients/admin/deletion-requests/{id}/complete/` | — | Must be true | yes | `Confirm that this can't be undone.` |
 | `status` | `patients/admin/deletion-requests/` (query) | — | `open` (default), `completed`, `declined`, `withdrawn` | no | |
+
+### Workflow pack (2026-12-29)
+
+| Field | Where | Label | Rule | Required | Messages |
+|---|---|---|---|---|---|
+| `contact_phone` | NGO register, `ngo/me/`, `ngo/admin/ngos/{id}/` | Contact phone | Pakistani mobile (`+92 3…`) or landline (`+92 2…`, `+92 4-9…`); local `0…` form accepted; stored E.164 | register: yes (or a Pakistani `official_phone`) | `Enter a Pakistani mobile or landline number (e.g. 03001234567 or 0421234567).` |
+| `coverage.nationwide` | as above | — | true/false; true excludes provinces and cities | one of the three | `Nationwide coverage can't list provinces or cities.`, `Choose nationwide, at least one province or at least one city.` |
+| `coverage.provinces` | as above | — | Province codes from `reference/provinces/`, at most 20 | | `Choose provinces from the list.` |
+| `coverage.cities` | as above | — | Ids of verified Pakistani cities, at most 200 | | `Choose cities from the list.` |
+| `official_phone` | NGO register | Official phone | Phone (now optional; defaults to `contact_phone`) | no | |
+| `service_areas` | NGO register | — | Older form of coverage; not together with `coverage` | no | `Send either coverage or service_areas, not both.` |
+| `missing` | `ngo/admin/ngos/` (query) | — | true/false | no | |
+| Province `name`, `code` | Django admin | Name | Organisation name 2-100; slug | yes | |
+| City `latitude`, `longitude` | Django admin | — | -90 to 90 / -180 to 180 | no | |
+| `token` | `accounts/admin/activate/` | — | Text, at most 128 | yes | `This link is invalid or has expired. Ask a super-admin to send a new one.` |
+| `new_password` | `accounts/admin/activate/` | — | Password | yes | |
+| `name` | `contact/` | Name | Person name, at most 60 | yes | |
+| `email` | `contact/` | Email | Email | yes | |
+| `topic` | `contact/` | — | Choice (`General question`, `Therapy & sessions`, `Partnerships`, `Press`, `Feedback`) | yes | |
+| `message` | `contact/` | Message | Free text 10-1000, encrypted | yes | |
+| `website` | `contact/` | — | Honeypot, at most 200; anything in it is discarded | no | |
+| `reward_notifications`, `community_notifications`, `aida_check_ins`, `product_updates` | `notifications/preferences/` (PATCH) | — | true/false | no | |
+| share / unshare | `journals/entries/{id}/share/` (POST, DELETE) | — | empty body | — | `You need a current psychologist to share an entry.` |

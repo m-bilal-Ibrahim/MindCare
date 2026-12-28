@@ -14,11 +14,13 @@ from core.validators import (
     HttpsUrlValidator,
     IdentifierValidator,
     OrganisationNameValidator,
+    PK_PHONE_VALIDATOR,
     PersonNameValidator,
     normalize_cnic,
     normalize_identifier,
     normalize_multiline_text,
     normalize_phone,
+    normalize_pk_phone,
     normalize_single_line,
     number_message,
     whole_number_message,
@@ -123,6 +125,12 @@ def cnic_field(**kwargs):
 def phone_field(**kwargs):
     return NormalizedCharField(
         normaliser=normalize_phone, validators=[E164_VALIDATOR], **kwargs
+    )
+
+
+def pk_phone_field(**kwargs):
+    return NormalizedCharField(
+        normaliser=normalize_pk_phone, validators=[PK_PHONE_VALIDATOR], **kwargs
     )
 
 

@@ -6,6 +6,7 @@ from apps.reference.api.views import (
     CityListView,
     CountryListView,
     LanguageListView,
+    ProvinceListView,
     SpecializationListView,
 )
 
@@ -21,6 +22,7 @@ app_name = "reference"
 urlpatterns = [
     path("countries/", CountryListView.as_view(), name="countries"),
     path("cities/", CityListView.as_view(), name="cities"),
+    path("provinces/", ProvinceListView.as_view(), name="provinces"),
     path("languages/", LanguageListView.as_view(), name="languages"),
     path("specializations/", SpecializationListView.as_view(), name="specializations"),
     # Admin city verification (admin-panel-2): admins only.

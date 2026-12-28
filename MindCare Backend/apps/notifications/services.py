@@ -25,9 +25,10 @@ from integrations.email_client.client import EmailNotSent, send_email
 logger = logging.getLogger("mindcare.email")
 
 
-def _deliver(*, template, to, subject, text, html):
+def _deliver(*, template, to, subject, text, html, reply_to=None):
     try:
-        send_email(to=to, subject=subject, text=text, html=html)
+        extra = {"reply_to": reply_to} if reply_to else {}
+        send_email(to=to, subject=subject, text=text, html=html, **extra)
     except EmailNotSent as exc:
         logger.warning(
             json.dumps(
@@ -50,7 +51,7 @@ def _deliver(*, template, to, subject, text, html):
     return True
 
 
-def send_email_after_commit(*, template, to, message):
+def send_email_after_commit(*, template, to, message, reply_to=None):
     """Queue one email. `message` is (subject, text, html) from
     apps.notifications.emails. Outside a transaction it is sent at once (still in
     the background)."""
@@ -63,6 +64,7 @@ def send_email_after_commit(*, template, to, message):
             "subject": subject,
             "text": text,
             "html": html,
+            "reply_to": reply_to,
         }
         if settings.EMAIL_SEND_IN_BACKGROUND:
             threading.Thread(target=_deliver, kwargs=kwargs, daemon=True).start()
@@ -95,12 +97,35 @@ def purge_old_notifications(*, now=None):
     return deleted
 
 
+def _without_muted(user_ids, type):
+    """Drop the users who switched this kind of notification off."""
+    from apps.notifications.models import NotificationType, ReminderPreference
+
+    switch = {
+        NotificationType.LEVEL_UP: "reward_notifications",
+        NotificationType.BADGE_EARNED: "reward_notifications",
+        NotificationType.COMMUNITY_COMMENT: "community_notifications",
+        NotificationType.COMMUNITY_APPLICATION_APPROVED: "community_notifications",
+        NotificationType.COMMUNITY_APPLICATION_REJECTED: "community_notifications",
+        NotificationType.COMMUNITY_APPROVAL_REVOKED: "community_notifications",
+    }.get(type)
+    if switch is None:
+        return user_ids
+    muted = set(
+        ReminderPreference.objects.filter(
+            user_id__in=user_ids, **{switch: False}
+        ).values_list("user_id", flat=True)
+    )
+    return [uid for uid in user_ids if uid not in muted]
+
+
 def _create(user_ids, type, target_id, when):
     from apps.notifications.models import Notification
     from apps.notifications.templates import render
 
     title, body, target_type = render(type, when=when)
     user_ids = list(dict.fromkeys(uid for uid in user_ids if uid))
+    user_ids = _without_muted(user_ids, type)
     if not user_ids:
         return
     purge_old_notifications()
@@ -184,8 +209,8 @@ def mark_all_read(*, user):
 
 
 def update_reminder_preferences(*, user, **changes):
-    """Set any of check_in_reminders, care_plan_reminders and
-    session_reminder_emails (booleans). Creates the row on first change."""
+    """Set any of the ReminderPreference switches (booleans). Creates the row on
+    first change."""
     from apps.notifications.models import ReminderPreference
 
     with transaction.atomic():

@@ -1,0 +1,207 @@
+{
+ "country": "PK",
+ "provinces": [
+  {
+   "code": "punjab",
+   "name": "Punjab",
+   "cities": [
+    {
+     "name": "Lahore",
+     "latitude": 31.5204,
+     "longitude": 74.3587
+    },
+    {
+     "name": "Faisalabad",
+     "latitude": 31.4504,
+     "longitude": 73.135
+    },
+    {
+     "name": "Rawalpindi",
+     "latitude": 33.5651,
+     "longitude": 73.0169
+    },
+    {
+     "name": "Gujranwala",
+     "latitude": 32.1877,
+     "longitude": 74.1945
+    },
+    {
+     "name": "Multan",
+     "latitude": 30.1575,
+     "longitude": 71.5249
+    },
+    {
+     "name": "Bahawalpur",
+     "latitude": 29.3544,
+     "longitude": 71.6911
+    },
+    {
+     "name": "Sargodha",
+     "latitude": 32.074,
+     "longitude": 72.6861
+    },
+    {
+     "name": "Sialkot",
+     "latitude": 32.4945,
+     "longitude": 74.5229
+    },
+    {
+     "name": "Sheikhupura",
+     "latitude": 31.7167,
+     "longitude": 73.985
+    },
+    {
+     "name": "Rahim Yar Khan",
+     "latitude": 28.4212,
+     "longitude": 70.2989
+    },
+    {
+     "name": "Jhang",
+     "latitude": 31.2681,
+     "longitude": 72.3181
+    },
+    {
+     "name": "Dera Ghazi Khan",
+     "latitude": 30.0489,
+     "longitude": 70.6455
+    },
+    {
+     "name": "Gujrat",
+     "latitude": 32.5731,
+     "longitude": 74.0789
+    },
+    {
+     "name": "Sahiwal",
+     "latitude": 30.6706,
+     "longitude": 73.1064
+    },
+    {
+     "name": "Wah Cantonment",
+     "latitude": 33.7715,
+     "longitude": 72.751
+    },
+    {
+     "name": "Kasur",
+     "latitude": 31.1187,
+     "longitude": 74.4467
+    },
+    {
+     "name": "Okara",
+     "latitude": 30.8081,
+     "longitude": 73.4458
+    },
+    {
+     "name": "Chiniot",
+     "latitude": 31.72,
+     "longitude": 72.9784
+    }
+   ]
+  },
+  {
+   "code": "sindh",
+   "name": "Sindh",
+   "cities": [
+    {
+     "name": "Karachi",
+     "latitude": 24.8607,
+     "longitude": 67.0011
+    },
+    {
+     "name": "Hyderabad",
+     "latitude": 25.396,
+     "longitude": 68.3578
+    },
+    {
+     "name": "Sukkur",
+     "latitude": 27.7052,
+     "longitude": 68.8574
+    },
+    {
+     "name": "Larkana",
+     "latitude": 27.559,
+     "longitude": 68.212
+    },
+    {
+     "name": "Nawabshah",
+     "latitude": 26.2442,
+     "longitude": 68.41
+    }
+   ]
+  },
+  {
+   "code": "khyber-pakhtunkhwa",
+   "name": "Khyber Pakhtunkhwa",
+   "cities": [
+    {
+     "name": "Peshawar",
+     "latitude": 34.0151,
+     "longitude": 71.5249
+    },
+    {
+     "name": "Mardan",
+     "latitude": 34.1989,
+     "longitude": 72.0231
+    },
+    {
+     "name": "Mingora",
+     "latitude": 34.7717,
+     "longitude": 72.3602
+    },
+    {
+     "name": "Abbottabad",
+     "latitude": 34.1463,
+     "longitude": 73.2117
+    }
+   ]
+  },
+  {
+   "code": "balochistan",
+   "name": "Balochistan",
+   "cities": [
+    {
+     "name": "Quetta",
+     "latitude": 30.1798,
+     "longitude": 66.975
+    }
+   ]
+  },
+  {
+   "code": "islamabad",
+   "name": "Islamabad Capital Territory",
+   "cities": [
+    {
+     "name": "Islamabad",
+     "latitude": 33.6844,
+     "longitude": 73.0479
+    }
+   ]
+  },
+  {
+   "code": "gilgit-baltistan",
+   "name": "Gilgit-Baltistan",
+   "cities": [
+    {
+     "name": "Gilgit",
+     "latitude": 35.9208,
+     "longitude": 74.3144
+    }
+   ]
+  },
+  {
+   "code": "azad-kashmir",
+   "name": "Azad Jammu and Kashmir",
+   "cities": [
+    {
+     "name": "Muzaffarabad",
+     "latitude": 34.37,
+     "longitude": 73.4711
+    },
+    {
+     "name": "Mirpur",
+     "latitude": 33.1478,
+     "longitude": 73.7519
+    }
+   ]
+  }
+ ]
+}

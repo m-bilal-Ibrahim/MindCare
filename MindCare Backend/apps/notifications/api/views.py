@@ -103,8 +103,11 @@ class ReminderPreferenceView(NotificationView):
         description=(
             "Your reminder switches (all on by default). check_in_reminders and "
             "care_plan_reminders apply to patients; session_reminder_emails to "
-            "patients and psychologists. In-app session and care-request "
-            "reminders can't be turned off."
+            "patients and psychologists; reward_notifications and "
+            "community_notifications to level, badge and community ones. "
+            "aida_check_ins and product_updates are stored only (nothing sends "
+            "them yet). In-app session and care-request reminders, and cancelled "
+            "community activities, can't be turned off."
         ),
     )
     def get(self, request):

@@ -129,7 +129,22 @@ def recent_account_actions(*, now=None):
 
 def admin_accounts():
     """Every admin account for the super-admin's Admins page, oldest first."""
-    return User.objects.filter(role=Role.ADMIN).order_by("created_at", "id")
+    return (
+        User.objects.filter(role=Role.ADMIN)
+        .prefetch_related("admin_invites")
+        .order_by("created_at", "id")
+    )
+
+
+def invite_status(user):
+    """None for an admin with a password of their own; otherwise "pending",
+    "expired" or "revoked"."""
+    invites = list(user.admin_invites.all())  # newest first
+    if not invites or any(i.used_at for i in invites):
+        return None
+    if invites[0].revoked_at:
+        return "revoked"
+    return "expired" if invites[0].expires_at <= timezone.now() else "pending"
 
 
 def admin_psychologists(*, accepting=None, status=None, search=None, now=None):

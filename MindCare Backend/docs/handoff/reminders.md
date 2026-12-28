@@ -55,3 +55,14 @@ over) is skipped. A reminder is never sent twice.
   429.
 - **Web, Settings:** one switch, "Email me a reminder the day before a session".
 - **Both:** route the four new `type`s from the bell as in the table.
+
+## More switches on `notifications/preferences/` (2026-12-29)
+
+All default `true`; PATCH any subset.
+
+| Field | Effect when off |
+|---|---|
+| `reward_notifications` | no level-up or badge notifications |
+| `community_notifications` | no comment or creator-application notifications. A cancelled activity is still sent; admin queue notifications are unaffected |
+| `aida_check_ins` | **none yet** (stored only; Aida doesn't send check-ins) |
+| `product_updates` | **none yet** (stored only; no product emails or notices exist) |

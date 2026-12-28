@@ -24,7 +24,13 @@ class NGOMeAPITests(APITestCase):
         self.assertEqual(r.data["registration_number"], "SECP-0001")
         self.assertEqual(
             r.data["service_areas"],
-            [{"country": {"code": "PK", "name": "Pakistan"}, "city": None}],
+            [
+                {
+                    "country": {"code": "PK", "name": "Pakistan"},
+                    "city": None,
+                    "province": None,
+                }
+            ],
         )
 
     @override_settings(EMAIL_DOMAIN_CHECK=True)

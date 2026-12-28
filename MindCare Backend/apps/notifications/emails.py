@@ -255,3 +255,29 @@ def signup_code(*, code, minutes):
             expiry,
         ],
     )
+
+
+def admin_invite(*, full_name, link, hours):
+    greeting = f"Hi {full_name},"
+    intro = f"You've been invited to help run {PRODUCT} as an admin."
+    action = f"Set your password with this link within {hours} hours:"
+    note = "The link works once. If you weren't expecting this, ignore this email."
+    safe_link = escape(link)
+    return _finish(
+        f"Set up your {PRODUCT} admin account",
+        [greeting, intro, action, link, note],
+        [
+            escape(greeting),
+            intro,
+            action,
+            f'<a href="{safe_link}">Set your password</a>',
+            note,
+        ],
+    )
+
+
+def contact_message(*, name, email, topic, text):
+    """To SUPPORT_EMAIL; reply-to is the sender, so no sign-off is added."""
+    lines = [f"Topic: {topic}", f"From: {name} <{email}>", text]
+    html_lines = [escape(line).replace("\n", "<br>") for line in lines]
+    return f"Contact form: {topic}", "\n\n".join(lines), _html(html_lines)

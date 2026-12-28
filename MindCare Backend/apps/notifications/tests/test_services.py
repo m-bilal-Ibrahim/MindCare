@@ -9,7 +9,7 @@ from io import StringIO
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import transaction
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -377,3 +377,36 @@ class ApiTests(APITestCase):
         out = StringIO()
         call_command("purge_notifications", stdout=out)
         self.assertIn("Deleted 1", out.getvalue())
+
+
+class PreferenceSwitchTests(TestCase):
+    """reward_notifications / community_notifications mute their own types."""
+
+    def send(self, user, kind):
+        with self.captureOnCommitCallbacks(execute=True):
+            services.notify(recipients=[user], type=kind, target_id=1)
+        return Notification.objects.filter(recipient=user, type=kind).exists()
+
+    def test_defaults_are_on(self):
+        user = make_patient().user
+        row = services.update_reminder_preferences(user=user)
+        for field in (
+            "reward_notifications",
+            "community_notifications",
+            "aida_check_ins",
+            "product_updates",
+        ):
+            self.assertTrue(getattr(row, field), field)
+        self.assertTrue(self.send(user, NotificationType.LEVEL_UP))
+
+    def test_switching_off_mutes_only_that_kind(self):
+        user = make_patient().user
+        services.update_reminder_preferences(user=user, reward_notifications=False)
+        self.assertFalse(self.send(user, NotificationType.BADGE_EARNED))
+        self.assertTrue(self.send(user, NotificationType.COMMUNITY_COMMENT))
+
+        other = make_patient().user
+        services.update_reminder_preferences(user=other, community_notifications=False)
+        self.assertFalse(self.send(other, NotificationType.COMMUNITY_COMMENT))
+        self.assertTrue(self.send(other, NotificationType.LEVEL_UP))
+        self.assertTrue(self.send(other, NotificationType.COMMUNITY_ACTIVITY_CANCELLED))

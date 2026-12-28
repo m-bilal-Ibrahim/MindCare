@@ -12,7 +12,7 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-12-11 (6.7 AI chat assistance, backend, branch `claude/ai-chat-0c5710`). Before that: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Last updated: 2026-12-29 (workflow pack, backend: NGO phone and coverage, SOS by location, admin invites, contact form, notification switches, journal sharing; branch `backend/ngo-sos-invites-contact-journal`). Before that: 2026-12-11 (6.7 AI chat assistance, backend, branch `claude/ai-chat-0c5710`). Before that: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
 Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
@@ -144,6 +144,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Item | Status | Notes |
 |---|---|---|
+| Workflow pack (2026-12-29) | backend done | NGO contact phone + coverage with admin fill-in (`docs/handoff/ngo-signup.md`); SOS resources by location and one NGO phone (`sos.md`); admin invite links (`admin-panel-2.md`, **the Web needs `/activate-admin`**); `POST contact/` (`contact.md`); four notification switches (`reminders.md`); per-entry journal sharing with the current psychologist (`care-plan-journal.md`). Messaging online / typing / attachments: later. Web and App screens are the partners' |
 | Integration gaps (2026-12-27) | backend done | Helpline and hospital admin API, sign-up email code and domain checks, reschedule, data export and deletion request, patient search, smaller fields; screens: `docs/handoff/integration-gaps.md` |
 | Patient journal (project-vision §11) | backend done (2026-11-19) | Private entries (title, body, feeling tags, optional same-day check-in link), all encrypted; patient only, never the psychologist or admins; edit any time, hard delete, writes audited; 20 a day; fixed safety notice; no scanning. App screens are the partner's: `docs/handoff/care-plan-journal.md` |
 | Secure messaging (patient ↔ psychologist) | backend done (2026-11-19) | One encrypted text conversation per pair; participants only (others 404, admins never); read-only for the patient after care ends, former psychologist loses access; delete within 5 min; 30 messages / 10 min; `new_message` notification without content; polling. Web and App screens are the partner's: `docs/handoff/messaging.md` |

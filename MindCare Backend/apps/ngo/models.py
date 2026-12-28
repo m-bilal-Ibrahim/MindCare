@@ -15,6 +15,7 @@ from core.fields import (
     HttpsUrlField,
     IdentifierField,
     OrganisationNameField,
+    PakistaniPhoneField,
     PhoneField,
 )
 from core.models import ValidatedModelMixin
@@ -51,6 +52,11 @@ class NGOProfile(ValidatedModelMixin, models.Model):
     timezone = models.CharField(max_length=64, validators=[validate_iana_timezone])
     # Admin-only for now; Phase 13 decides who else sees them.
     official_phone = PhoneField(max_length=20)
+    # The one number patients see (the SOS call badge). Blank only for NGOs that
+    # registered before it existed; an admin fills those in.
+    contact_phone = PakistaniPhoneField(
+        max_length=20, blank=True, default="", verbose_name="Contact phone"
+    )
     official_email = models.EmailField()
     website = HttpsUrlField(max_length=200, label="Website", blank=True, default="")
     description = FreeTextField(
@@ -77,7 +83,8 @@ class NGOProfile(ValidatedModelMixin, models.Model):
 
 
 class NGOServiceArea(models.Model):
-    """A country, optionally narrowed to one city. city=NULL means nationwide."""
+    """One part of an NGO's coverage: a city, a province, or (both NULL) the
+    whole country."""
 
     ngo = models.ForeignKey(
         NGOProfile, on_delete=models.CASCADE, related_name="service_areas"
@@ -92,13 +99,29 @@ class NGOServiceArea(models.Model):
         blank=True,
         related_name="+",
     )
+    province = models.ForeignKey(
+        "reference.Province",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=Q(city__isnull=True) | Q(province__isnull=True),
+                name="ngo_service_area_city_or_province",
+            ),
             models.UniqueConstraint(
                 fields=["ngo", "country"],
-                condition=Q(city__isnull=True),
+                condition=Q(city__isnull=True, province__isnull=True),
                 name="ngo_service_area_unique_nationwide",
+            ),
+            models.UniqueConstraint(
+                fields=["ngo", "province"],
+                condition=Q(province__isnull=False),
+                name="ngo_service_area_unique_province",
             ),
             models.UniqueConstraint(
                 fields=["ngo", "country", "city"],
@@ -108,4 +131,4 @@ class NGOServiceArea(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.city or 'All of'} {self.country}"
+        return f"{self.city or self.province or 'All of'} {self.country}"

@@ -159,6 +159,14 @@ class ReminderPreference(models.Model):
     care_plan_reminders = models.BooleanField(default=True)
     # Patients and psychologists: the email copy of the 24-hour session reminder.
     session_reminder_emails = models.BooleanField(default=True)
+    # Patients only: level-up and badge notifications (6.13).
+    reward_notifications = models.BooleanField(default=True)
+    # Comment and creator-application notifications (6.8). A cancelled activity
+    # is always sent, so nobody turns up to it.
+    community_notifications = models.BooleanField(default=True)
+    # Switches only for now: nothing sends either of these yet.
+    aida_check_ins = models.BooleanField(default=True)
+    product_updates = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):

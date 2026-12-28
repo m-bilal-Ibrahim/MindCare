@@ -40,6 +40,10 @@ class ReminderPreferenceSerializer(RejectUnknownFieldsMixin, serializers.Seriali
     check_in_reminders = serializers.BooleanField(required=False)
     care_plan_reminders = serializers.BooleanField(required=False)
     session_reminder_emails = serializers.BooleanField(required=False)
+    reward_notifications = serializers.BooleanField(required=False)
+    community_notifications = serializers.BooleanField(required=False)
+    aida_check_ins = serializers.BooleanField(required=False)
+    product_updates = serializers.BooleanField(required=False)
 
 
 class UnreadCountSerializer(serializers.Serializer):

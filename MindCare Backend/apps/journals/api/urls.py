@@ -8,7 +8,9 @@ from apps.journals.api.views import (
     InsightsView,
     JournalEntriesView,
     JournalEntryDetailView,
+    JournalEntryShareView,
     PsychologistMoodsView,
+    PsychologistSharedEntriesView,
     TodayView,
 )
 
@@ -24,12 +26,22 @@ urlpatterns = [
         CheckInDetailView.as_view(),
         name="check-in-detail",
     ),
-    # Patients: the private journal (no psychologist or admin route exists)
+    # Patients: the private journal (psychologists see only shared entries)
     path("entries/", JournalEntriesView.as_view(), name="entries"),
     path(
         "entries/<int:entry_id>/",
         JournalEntryDetailView.as_view(),
         name="entry-detail",
+    ),
+    path(
+        "entries/<int:entry_id>/share/",
+        JournalEntryShareView.as_view(),
+        name="entry-share",
+    ),
+    path(
+        "psychologist/patients/<int:relationship_id>/entries/",
+        PsychologistSharedEntriesView.as_view(),
+        name="psychologist-shared-entries",
     ),
     # Psychologists: a current patient's moods (by relationship id)
     path(

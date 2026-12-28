@@ -91,10 +91,17 @@ class PatientEndVsPsychologistEndRaceTests(ReferenceDataTransactionTestCase):
 
 class ReseedReferenceDataTests(TestCase):
     def test_reseeds_empty_tables_and_is_a_no_op_otherwise(self):
-        from apps.reference.models import City, Country, Language, Specialization
+        from apps.reference.models import (
+            City,
+            Country,
+            Language,
+            Province,
+            Specialization,
+        )
 
         # Mirror a post-flush state: the seed recreates all four tables.
         City.objects.all().delete()
+        Province.objects.all().delete()
         Country.objects.all().delete()
         Language.objects.all().delete()
         Specialization.objects.all().delete()

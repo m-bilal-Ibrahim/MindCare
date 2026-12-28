@@ -649,3 +649,22 @@ Paths are under `/api/v1/`.
 | `apps/appointments/selectors.py` | `patient_next_sessions(), psychologist_sessions_on()` | Sessions for the dashboards | dashboard | MindCare Web, MindCare App |
 | `apps/relationships/selectors.py` | `assigned_patient_ids(), active_relationships()` | Batch ownership checks (no N+1) | session, SOS and conversation lists | MindCare Web, MindCare App |
 | `apps/messaging/selectors.py` | `conversation_summaries()` | Conversation list in a fixed number of queries | `GET messaging/conversations/` | MindCare Web, MindCare App |
+
+
+## Workflow pack (2026-12-29)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/reference/selectors.py` | `list_provinces()` | Provinces for NGO coverage | `GET reference/provinces/` | MindCare Web |
+| `apps/ngo/services.py` | `create_ngo_profile()`, `update_ngo_profile()` | Now take `contact_phone` and `coverage` | register; `PATCH ngo/me/` | MindCare Web |
+| `apps/ngo/services.py` | `admin_fill_ngo_details()` | Admin fills phone and coverage | `PATCH ngo/admin/ngos/{id}/` | MindCare Web |
+| `apps/ngo/selectors.py` | `missing_details()`, `admin_ngo_profiles()`, `admin_ngo_profile()` | NGOs with details to fill | `GET ngo/admin/ngos/`, `{id}/` | MindCare Web |
+| `apps/emergency/selectors.py` | `nearest_city()`, `hospitals_for()`, `ngos_for()`, `helplines_for()`, `emergency_resources()` | SOS resources by location | `POST emergency/sos/`, `GET emergency/resources/`, chat SOS | MindCare App |
+| `apps/accounts/services.py` | `create_admin_account()`, `resend_admin_invite()`, `revoke_admin_invite()` | Emailed admin invites | `accounts/admin/admins/`, `{id}/invite/resend/`, `/revoke/` | MindCare Web |
+| `apps/accounts/services.py` | `activate_admin_account()`, `has_unaccepted_invite()` | Set a password from the link | `POST accounts/admin/activate/` | MindCare Web |
+| `apps/accounts/selectors.py` | `invite_status()` | pending / expired / revoked | admin list | MindCare Web |
+| `apps/contact/services.py` | `submit_contact_message()` | Store and email a contact message | `POST contact/` | MindCare Web |
+| `apps/notifications/services.py` | `update_reminder_preferences()`, `_without_muted()` | Four new switches; mute rewards / community | `notifications/preferences/` | MindCare Web, MindCare App |
+| `apps/journals/services.py` | `share_entry()`, `unshare_entry()` | Patient shares or takes back one entry | `POST/DELETE journals/entries/{id}/share/` | MindCare App |
+| `apps/journals/services.py` | `read_shared_entries()` | Audited read by the current psychologist | `GET journals/psychologist/patients/{id}/entries/` | MindCare Web |
+| `apps/journals/selectors.py` | `with_shared_at()`, `shared_entries_for()` | Share state and shared entries | entry and shared-entry lists | MindCare Web, MindCare App |

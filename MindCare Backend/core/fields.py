@@ -16,10 +16,12 @@ from core.validators import (
     IdentifierValidator,
     OrganisationNameValidator,
     PersonNameValidator,
+    PK_PHONE_VALIDATOR,
     ServiceNumberValidator,
     normalize_identifier,
     normalize_multiline_text,
     normalize_phone,
+    normalize_pk_phone,
     normalize_single_line,
 )
 
@@ -120,6 +122,23 @@ class PhoneField(_NormalisingMixin, models.CharField):
         super().__init__(*args, **kwargs)
         if E164_VALIDATOR not in self.validators:
             self.validators.append(E164_VALIDATOR)
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs.pop("validators", None)
+        return name, path, args, kwargs
+
+
+class PakistaniPhoneField(_NormalisingMixin, models.CharField):
+    """A Pakistani mobile or landline, stored in E.164."""
+
+    normaliser = staticmethod(normalize_pk_phone)
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("max_length", 20)
+        super().__init__(*args, **kwargs)
+        if PK_PHONE_VALIDATOR not in self.validators:
+            self.validators.append(PK_PHONE_VALIDATOR)
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()

@@ -160,3 +160,17 @@ exams", "Feel calmer in group settings") and 3 tasks (two daily, one 4× a week)
 10 days ago, with completions on several of the last 6 days (two with notes). Hina also
 has 2 private journal entries (3 days ago and yesterday). Added once; re-running skips
 them.
+
+## Sharing a journal entry (2026-12-29)
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/api/v1/journals/entries/{id}/share/` | patient | share this entry with the current psychologist (400 without one) |
+| DELETE | `/api/v1/journals/entries/{id}/share/` | patient | take it back, at once |
+| GET | `/api/v1/journals/psychologist/patients/{relationship_id}/entries/` | current psychologist | shared entries only, paginated, read only |
+
+- Entries gain `shared_at` (null when not shared with the current psychologist).
+- Access ends when care ends and doesn't come back if care restarts; share again.
+- Edits to a shared entry are visible to the psychologist. Every read is audited.
+- **App:** a share / unshare control with a confirmation on each entry, and the updated
+  `safety_notice`. **Web:** a "Shared journal entries" list on the patient page.

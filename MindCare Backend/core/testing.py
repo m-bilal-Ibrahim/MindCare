@@ -222,8 +222,12 @@ def reseed_reference_data():
     verify = importlib.import_module(
         "apps.reference.migrations.0003_city_is_verified_and_turkiye"
     )
+    provinces = importlib.import_module(
+        "apps.reference.migrations.0006_seed_pakistan_provinces"
+    )
     seed.seed(apps, None)
     verify.verify_seeded_cities_and_rename_turkiye(apps, None)
+    provinces.seed(apps, None)
 
 
 class ReferenceDataTransactionTestCase(TransactionTestCase):

@@ -2225,3 +2225,36 @@ Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
 **Alternatives considered:** Django's default Argon2 cost (memory); paginating by default
 (breaks both frontends); gzip everywhere (BREACH); suppressing the queue counts too
 (hides SOS alerts); counting records, not patients, for k (one patient could fill a group).
+
+## 2026-12-29 - Workflow pack: NGO coverage, SOS by location, admin invites, contact form, switches, journal sharing
+**NGO sign-up.** One required `contact_phone` (Pakistani mobile or landline, E.164) and
+coverage: nationwide, or provinces and / or cities from our reference data. Provinces are
+new reference data (7 for Pakistan); the 32 seeded cities got a province and an
+approximate centre. The live Web form keeps working: the phone falls back to a Pakistani
+`official_phone` and coverage to `service_areas`, which must include Pakistan (before,
+a foreign-only list was accepted). Existing NGOs aren't backfilled; admins see them as
+`missing` and fill them in.
+**SOS by location.** This replaces 2026-10-28 Q14 (coordinates not used). Coordinates
+are matched to the nearest known city within 200 km using our own table; nothing goes to
+a geocoder. Unknown location or a country with no helplines falls back to Pakistan's.
+NGOs match city, then province, then nationwide, and show one phone
+(`contact_phone`, else `official_phone`). This makes an NGO's contact phone visible to
+patients. SOS itself is still never blocked.
+**Admin invites.** A new admin gets an emailed single-use link (48 h; SHA-256 stored;
+token in the URL fragment) and sets their own password; no temporary password. A never
+used account can be resent or revoked, can't be promoted or reset its password (so it
+can never count as a usable super-admin). Older temporary-password admins keep the
+change-password gate. Audited (`admin_invite` rows and admin log events).
+**Contact form.** New `apps/contact`, as the Web's contract says. Message text is
+encrypted; name and email aren't. Honeypot field `website`. Nothing typed is logged.
+**Notification switches.** `reward_notifications` and `community_notifications` mute
+their in-app notifications; a cancelled community activity is always sent, so nobody
+travels to it. `aida_check_ins` and `product_updates` are stored only.
+**Journal sharing. This changes "strictly private" (2026-11-19, Q20):** the patient may
+opt in one entry at a time (any number of entries, each by choice) to their CURRENT
+psychologist, and take it back. The share is tied to that care relationship, so it ends
+with care and a later relationship (even with the same psychologist) doesn't revive it.
+Read only; the psychologist sees later edits; every entry read is audited, fail closed.
+Admins still have no access.
+**Messaging.** The conversation list stays without message text. Online status, typing
+and attachments are later work.

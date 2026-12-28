@@ -10,16 +10,23 @@ docs/decisions.md, 2026-10-28:
 """
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.audit.models import AuditAction, AuditResource
 from apps.audit.services import record_access
-from apps.journals.models import MAX_ENTRIES_PER_DAY, JournalEntry, MoodCheckIn
+from apps.journals.models import (
+    MAX_ENTRIES_PER_DAY,
+    JournalEntry,
+    JournalShare,
+    MoodCheckIn,
+)
 from apps.rewards import services as rewards
 from apps.rewards.catalogue import PointEvent
 from apps.journals.selectors import (
     insights,
     mood_history_for_psychologist,
     patient_today,
+    shared_entries_for,
 )
 from core.exceptions import DomainValidationError
 
@@ -260,3 +267,64 @@ def read_moods_for_psychologist(*, psychologist_user, relationship_id, days, ip=
         summary = insights(patient_profile=profile)
         _audit(psychologist_user, AuditAction.VIEW, "", profile.user_id, ip)
     return rows, summary
+
+
+NO_CURRENT_PSYCHOLOGIST = "You need a current psychologist to share an entry."
+
+
+def _revoke_live_shares(entry):
+    return JournalShare.objects.filter(entry=entry, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+
+
+def share_entry(*, patient_profile, entry_id, ip=None):
+    """Let the CURRENT psychologist read this one entry. Sharing twice is fine."""
+    from apps.relationships.selectors import get_active_relationship
+
+    with transaction.atomic():
+        entry = _own_entry(patient_profile, entry_id)
+        relationship = get_active_relationship(patient=patient_profile)
+        if relationship is None:
+            raise DomainValidationError({"non_field_errors": [NO_CURRENT_PSYCHOLOGIST]})
+        live = JournalShare.objects.filter(entry=entry, revoked_at__isnull=True)
+        if not live.filter(relationship=relationship).exists():
+            _revoke_live_shares(entry)  # one left over from earlier care
+            JournalShare.objects.create(entry=entry, relationship=relationship)
+            _entry_audit(patient_profile, AuditAction.UPDATE, entry.pk, ip)
+    return entry
+
+
+def unshare_entry(*, patient_profile, entry_id, ip=None):
+    """Take access back at once. Fine if it wasn't shared."""
+    with transaction.atomic():
+        entry = _own_entry(patient_profile, entry_id)
+        if _revoke_live_shares(entry):
+            _entry_audit(patient_profile, AuditAction.UPDATE, entry.pk, ip)
+    return entry
+
+
+def read_shared_entries(*, psychologist_user, relationship_id, paginate, ip=None):
+    """One page of the entries a CURRENT patient shared. Every entry returned is
+    audited in the same transaction (fail closed). `paginate` takes the queryset
+    and returns the page."""
+    from apps.relationships.selectors import psychologist_patient
+
+    relationship = psychologist_patient(
+        psychologist_user=psychologist_user, relationship_id=relationship_id
+    )
+    if relationship is None:
+        raise NotYourPatient()
+    with transaction.atomic():
+        page = list(paginate(shared_entries_for(relationship=relationship)))
+        # An empty page is still a look at the patient's journal: one row.
+        for entry_id in [entry.pk for entry in page] or [""]:
+            record_access(
+                actor=psychologist_user,
+                action=AuditAction.VIEW,
+                resource_type=AuditResource.JOURNAL_ENTRY,
+                resource_id=entry_id,
+                patient_user_id=relationship.patient.user_id,
+                ip=ip,
+            )
+    return page

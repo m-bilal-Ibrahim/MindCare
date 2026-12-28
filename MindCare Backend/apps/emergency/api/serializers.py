@@ -57,6 +57,9 @@ class HospitalSerializer(serializers.Serializer):
 
 class ServiceAreaSerializer(serializers.Serializer):
     country = serializers.CharField(source="country.name")
+    province = serializers.CharField(
+        source="province.name", allow_null=True, default=None
+    )
     city = serializers.CharField(source="city.name", allow_null=True, default=None)
 
 
@@ -65,9 +68,19 @@ class NGOResourceSerializer(serializers.Serializer):
     admin-only (Q17)."""
 
     organization_name = serializers.CharField(source="ngo.organization_name")
-    official_phone = serializers.CharField(source="ngo.official_phone")
+    phone = serializers.SerializerMethodField(help_text="The number to call.")
+    official_phone = serializers.SerializerMethodField(
+        help_text="Same as phone; kept for older clients."
+    )
+    match = serializers.ChoiceField(choices=["city", "province", "nationwide"])
     website = serializers.CharField(source="ngo.website")
     service_area = serializers.SerializerMethodField()
+
+    def get_phone(self, obj) -> str:
+        return obj.ngo.contact_phone or obj.ngo.official_phone
+
+    def get_official_phone(self, obj) -> str:
+        return self.get_phone(obj)
 
     def get_service_area(self, obj) -> ServiceAreaSerializer:
         return ServiceAreaSerializer(obj).data

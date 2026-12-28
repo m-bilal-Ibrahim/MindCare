@@ -128,3 +128,27 @@ class PasswordResetCode(models.Model):
 
     def __str__(self):
         return f"Reset code #{self.pk}"
+
+
+class AdminInvite(models.Model):
+    """An emailed link a new admin uses to set their own password
+    (docs/decisions.md, 2026-12-29). Only the SHA-256 of the token is stored.
+    One use, 48 hours; resending or revoking closes the older ones."""
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="admin_invites"
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Admin invite #{self.pk}"

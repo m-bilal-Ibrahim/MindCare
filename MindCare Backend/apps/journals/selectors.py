@@ -102,8 +102,8 @@ def insights(*, patient_profile, now=None):
 
 
 def journal_entries_for(*, patient_profile, date_from=None, date_to=None, tag=None):
-    """The patient's own entries, newest first. Only the patient ever calls
-    this (there is no psychologist or admin path). Dates filter in the
+    """The patient's own entries, newest first. Only the patient calls this
+    (a psychologist reads shared_entries_for). Dates filter in the
     database; the tag is encrypted, so it filters the decrypted rows here."""
     from apps.journals.models import JournalEntry
 
@@ -122,6 +122,46 @@ def journal_entry(*, patient_profile, entry_id):
     from apps.journals.models import JournalEntry
 
     return JournalEntry.objects.filter(pk=entry_id, patient=patient_profile).first()
+
+
+def with_shared_at(*, patient_profile, entries):
+    """Set `shared_at` on each entry: when it was shared with the CURRENT
+    psychologist, or None."""
+    from apps.journals.models import JournalShare
+    from apps.relationships.selectors import get_active_relationship
+
+    entries = list(entries)
+    relationship = get_active_relationship(patient=patient_profile)
+    shared = {}
+    if relationship is not None and entries:
+        shared = dict(
+            JournalShare.objects.filter(
+                entry__in=entries,
+                relationship=relationship,
+                revoked_at__isnull=True,
+            ).values_list("entry_id", "shared_at")
+        )
+    for entry in entries:
+        entry.shared_at = shared.get(entry.pk)
+    return entries
+
+
+def shared_entries_for(*, relationship):
+    """The entries shared under this relationship and not revoked, newest first,
+    each with `shared_at`."""
+    from django.db.models import F
+
+    from apps.journals.models import JournalEntry
+
+    return (
+        JournalEntry.objects.filter(
+            patient=relationship.patient,
+            shares__relationship=relationship,
+            shares__revoked_at__isnull=True,
+        )
+        .annotate(shared_at=F("shares__shared_at"))
+        .order_by("-local_date", "-created_at", "-id")
+    )
 
 
 def mood_history_for_psychologist(*, patient_profile, days, now=None):

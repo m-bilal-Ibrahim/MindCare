@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from apps.reference.models import City, Country, Language, Specialization
+from apps.reference.models import City, Country, Language, Province, Specialization
 
 
 class CountrySerializer(serializers.ModelSerializer):
@@ -17,6 +17,18 @@ class CitySerializer(serializers.ModelSerializer):
     class Meta:
         model = City
         fields = ["id", "name", "country"]
+
+
+class ProvinceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Province
+        fields = ["code", "name"]
+
+
+class ProvinceQuerySerializer(serializers.Serializer):
+    """Query parameters of GET /reference/provinces/."""
+
+    country = serializers.RegexField(r"^[A-Za-z]{2}$", required=False, default="PK")
 
 
 class CityQuerySerializer(serializers.Serializer):

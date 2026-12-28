@@ -8,7 +8,9 @@ from django.contrib.auth import authenticate
 from django.db import IntegrityError, transaction
 from django.utils.timezone import now
 
-from apps.accounts.models import ApprovalStatus, Role, User
+from apps.accounts.models import AdminInvite, ApprovalStatus, Role, User
+from apps.audit.models import AuditAction, AuditResource
+from apps.audit.services import record_access
 from apps.ngo.services import create_ngo_profile
 from apps.patients.services import create_patient_profile
 from apps.psychologists.models import PsychologistProfile
@@ -435,11 +437,24 @@ class InvalidResetCode(Exception):
 
 def _resettable_user(email):
     """Any active account in any role, pending ones included; never a
-    deactivated or rejected one."""
-    return (
+    deactivated or rejected one, nor an admin who hasn't used their invite (the
+    invite link is the only way in)."""
+    user = (
         User.objects.filter(email__iexact=(email or "").strip(), is_active=True)
         .exclude(approval_status=ApprovalStatus.REJECTED)
         .first()
+    )
+    if user is None or has_unaccepted_invite(user):
+        return None
+    return user
+
+
+def has_unaccepted_invite(user):
+    """Invited as an admin and never set a password."""
+    return (
+        user.role == Role.ADMIN
+        and user.admin_invites.exists()
+        and not user.admin_invites.filter(used_at__isnull=False).exists()
     )
 
 
@@ -684,6 +699,7 @@ ADMIN_GROUP_PERMISSIONS = {
     "reference": {
         "city": ("add", "change", "view"),
         "country": ("view",),
+        "province": ("view",),
         "language": ("add", "change", "view"),
         "specialization": ("add", "change", "view"),
     },
@@ -726,42 +742,179 @@ def _require_super_admin(actor):
         raise NotSuperAdmin()
 
 
-def generate_temporary_password():
+ADMIN_INVITE_HOURS = 48
+INVALID_INVITE = (
+    "This link is invalid or has expired. Ask a super-admin to send a new one."
+)
+ALREADY_ACTIVATED = "This admin has already set their password."
+
+
+class InvalidInvite(Exception):
+    """Unknown, used, expired or revoked link: one answer for all of them."""
+
+
+def _token_hash(token):
+    import hashlib
+
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _audit_invite(actor, action, user, ip):
+    record_access(
+        actor=actor,
+        action=action,
+        resource_type=AuditResource.ADMIN_INVITE,
+        resource_id=user.pk,
+        ip=ip,
+    )
+
+
+def _log_admin_after_commit(event, actor_id, target_id):
+    transaction.on_commit(
+        lambda: log_admin_event(
+            event=event, actor_id=actor_id, target_user_id=target_id
+        )
+    )
+
+
+def _send_invite(*, actor, user):
+    """Close any live link, create a new one and email it. Call in a
+    transaction."""
     import secrets
+    from datetime import timedelta
 
-    # 16 URL-safe characters (~96 bits). Shown once; must be changed at first use.
-    return secrets.token_urlsafe(12)
+    from django.conf import settings
+
+    from apps.notifications import emails
+    from apps.notifications.services import send_email_after_commit
+
+    current = now()
+    AdminInvite.objects.filter(
+        user=user, used_at__isnull=True, revoked_at__isnull=True
+    ).update(revoked_at=current)
+    token = secrets.token_urlsafe(32)
+    AdminInvite.objects.create(
+        user=user,
+        token_hash=_token_hash(token),
+        created_by=actor,
+        expires_at=current + timedelta(hours=ADMIN_INVITE_HOURS),
+    )
+    # A fragment, not a query string: it never reaches a server's access log.
+    link = f"{settings.ADMIN_ACTIVATION_URL}#token={token}"
+    send_email_after_commit(
+        template="admin_invite",
+        to=user.email,
+        message=emails.admin_invite(
+            full_name=user.full_name, link=link, hours=ADMIN_INVITE_HOURS
+        ),
+    )
 
 
-def create_admin_account(*, actor, email, full_name):
-    """A super-admin creates an ordinary admin with a one-time temporary
-    password. Returns (user, temporary_password). The password is never stored
-    or logged in plain text."""
+def create_admin_account(*, actor, email, full_name, ip=None):
+    """A super-admin invites an ordinary admin, who sets their own password from
+    the emailed link. The account has no usable password until then."""
     _require_super_admin(actor)
     email = email.lower()
-    password = generate_temporary_password()
     try:
         with transaction.atomic():
             user = User.objects.create_user(
                 email=email,
-                password=password,
+                password=None,
                 full_name=full_name,
                 role=Role.ADMIN,
                 approval_status=ApprovalStatus.APPROVED,
                 is_staff=True,
-                must_change_password=True,
             )
             user.groups.add(ensure_admin_group())
-            transaction.on_commit(
-                lambda: log_admin_event(
-                    event="admin_created", actor_id=actor.pk, target_user_id=user.pk
-                )
-            )
+            _send_invite(actor=actor, user=user)
+            _audit_invite(actor, AuditAction.CREATE, user, ip)
+            _log_admin_after_commit("admin_created", actor.pk, user.pk)
     except IntegrityError as exc:
         if User.objects.filter(email__iexact=email).exists():
             raise DuplicateEmailError("A user with this email already exists.") from exc
         raise
-    return user, password
+    return user
+
+
+def _unaccepted_invitee(user_id):
+    user = _lock_user(user_id, roles={Role.ADMIN})
+    if not has_unaccepted_invite(user):
+        raise DomainValidationError({"invite": [ALREADY_ACTIVATED]})
+    return user
+
+
+def resend_admin_invite(*, actor, user_id, ip=None):
+    """A new link for an admin who never used theirs. Also restores a revoked
+    one."""
+    _require_super_admin(actor)
+    with transaction.atomic():
+        user = _unaccepted_invitee(user_id)
+        if not user.is_active:
+            user.is_active = True
+            user.deactivated_at = None
+            user.save(update_fields=["is_active", "deactivated_at", "updated_at"])
+        _send_invite(actor=actor, user=user)
+        _audit_invite(actor, AuditAction.UPDATE, user, ip)
+        _log_admin_after_commit("admin_invite_resent", actor.pk, user.pk)
+    return user
+
+
+def revoke_admin_invite(*, actor, user_id, ip=None):
+    """Kill the link and turn the never-used account off."""
+    _require_super_admin(actor)
+    with transaction.atomic():
+        user = _unaccepted_invitee(user_id)
+        if not user.is_active:
+            raise DomainValidationError(
+                {"invite": ["This invite has already been revoked."]}
+            )
+        current = now()
+        AdminInvite.objects.filter(
+            user=user, used_at__isnull=True, revoked_at__isnull=True
+        ).update(revoked_at=current)
+        user.is_active = False
+        user.deactivated_at = current
+        user.save(update_fields=["is_active", "deactivated_at", "updated_at"])
+        _audit_invite(actor, AuditAction.DELETE, user, ip)
+        _log_admin_after_commit("admin_invite_revoked", actor.pk, user.pk)
+    return user
+
+
+def activate_admin_account(*, token, new_password, ip=None):
+    """Use the emailed link to set a password. One use; a password that breaks
+    the rules doesn't use the link up."""
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError as DjangoValidationError
+
+    with transaction.atomic():
+        invite = (
+            AdminInvite.objects.select_for_update()
+            .filter(token_hash=_token_hash(token))
+            .first()
+        )
+        current = now()
+        if (
+            invite is None
+            or invite.used_at
+            or invite.revoked_at
+            or invite.expires_at <= current
+        ):
+            raise InvalidInvite()
+        user = User.objects.select_for_update().get(pk=invite.user_id)
+        if not user.is_active or user.role != Role.ADMIN:
+            raise InvalidInvite()
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            raise DomainValidationError({"new_password": exc.messages}) from exc
+        user.set_password(new_password)
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password", "updated_at"])
+        invite.used_at = current
+        invite.save(update_fields=["used_at"])
+        _audit_invite(user, AuditAction.UPDATE, user, ip)
+        _log_admin_after_commit("admin_activated", user.pk, user.pk)
+    return user
 
 
 def promote_admin(*, actor, user_id):
@@ -776,6 +929,10 @@ def promote_admin(*, actor, user_id):
         if not user.is_active:
             raise DomainValidationError(
                 {"is_active": ["Reactivate this admin before promoting them."]}
+            )
+        if has_unaccepted_invite(user):
+            raise DomainValidationError(
+                {"invite": ["This admin hasn't set their password yet."]}
             )
         user.is_super_admin = True
         user.is_superuser = True
@@ -851,6 +1008,9 @@ def deactivate_admin(*, actor, user_id):
         user.is_active = False
         user.deactivated_at = now()
         user.save(update_fields=["is_active", "deactivated_at", "updated_at"])
+        user.admin_invites.filter(used_at__isnull=True, revoked_at__isnull=True).update(
+            revoked_at=now()
+        )
         sign_out_everywhere(user=user)
         transaction.on_commit(
             lambda: log_admin_event(
@@ -867,6 +1027,10 @@ def reactivate_admin(*, actor, user_id):
         if user.is_active:
             raise DomainValidationError(
                 {"is_active": ["This admin is already active."]}
+            )
+        if has_unaccepted_invite(user):
+            raise DomainValidationError(
+                {"invite": ["Send this admin a new invite instead."]}
             )
         user.is_active = True
         user.deactivated_at = None

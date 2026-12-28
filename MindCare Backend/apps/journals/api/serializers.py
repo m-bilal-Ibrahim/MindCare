@@ -132,8 +132,8 @@ class PsychologistMoodQuerySerializer(serializers.Serializer):
 
 DATE_ORDER = "The start date must be on or before the end date."
 JOURNAL_SAFETY_NOTICE = (
-    "Your journal is private: nobody else, not even your psychologist, can read "
-    "it, and nobody is alerted by what you write. If you are in danger or might "
+    "Your journal is private. Your current psychologist can read only the entries "
+    "you choose to share, and nobody is alerted by what you write. If you are in danger or might "
     "harm yourself, press the SOS button or call your local emergency number now."
 )
 
@@ -175,6 +175,13 @@ class JournalEntrySerializer(serializers.ModelSerializer):
     )
     check_in = serializers.IntegerField(source="check_in_id", allow_null=True)
     mood = serializers.IntegerField(source="mood_value", allow_null=True)
+    shared_at = serializers.SerializerMethodField(
+        help_text="When you shared this with your current psychologist, or null."
+    )
+
+    def get_shared_at(self, obj) -> str | None:
+        value = getattr(obj, "shared_at", None)
+        return serializers.DateTimeField().to_representation(value) if value else None
 
     class Meta:
         model = JournalEntry
@@ -186,7 +193,25 @@ class JournalEntrySerializer(serializers.ModelSerializer):
             "tags",
             "mood",
             "check_in",
+            "shared_at",
             "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class SharedJournalEntrySerializer(JournalEntrySerializer):
+    """What the psychologist sees of an entry the patient shared."""
+
+    class Meta(JournalEntrySerializer.Meta):
+        fields = [
+            "id",
+            "local_date",
+            "title",
+            "body",
+            "tags",
+            "mood",
+            "shared_at",
             "updated_at",
         ]
         read_only_fields = fields

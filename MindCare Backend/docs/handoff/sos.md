@@ -81,3 +81,16 @@ current patients only, last 30 days. Link to the patient page by `relationship_i
 4. Optional: a weekly Render cron job running `python manage.py purge_sos_locations`
    (every SOS also purges, so this is only a backstop).
 5. Emails need the module 1 email variables on Render (already set).
+
+## Location and NGO call badge (2026-12-29)
+
+- `POST /emergency/sos/` (and the chat SOS) now use `latitude` / `longitude` when sent:
+  mapped to the nearest city we know (within 200 km, no outside geocoder), else the
+  profile city / province. `GET /emergency/resources/` uses the profile only.
+- Hospitals: with coordinates, up to 10 within 100 km, nearest first; otherwise the
+  city's, else the province's.
+- Helplines: the country's and any-country ones; with no country, or none listed for it,
+  Pakistan's.
+- Each NGO now has **`phone`** (show it as the call badge) and **`match`** (`city`,
+  `province`, `nationwide`), ordered that way; `service_area` gains `province`.
+  `official_phone` is kept with the same value.
