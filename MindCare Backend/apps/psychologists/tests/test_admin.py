@@ -49,14 +49,15 @@ class PsychologistProfileAdminTests(TestCase):
 
     def test_credential_edits_are_normalized(self):
         data = admin_change_form_data(self.client.get(self.url))
-        data["license_number"] = "pmdc-12345 "
-        data["license_issuing_authority"] = "  Pakistan   Medical  Commission "
+        data["license_number"] = "ahp-12345 "
+        data["license_issuing_authority"] = "  Allied   Health  Professionals Council "
         response = self.client.post(self.url, data)
         self.assertEqual(response.status_code, 302, getattr(response, "context", None))
         self.profile.refresh_from_db()
-        self.assertEqual(self.profile.license_number, "PMDC-12345")
+        self.assertEqual(self.profile.license_number, "AHP-12345")
         self.assertEqual(
-            self.profile.license_issuing_authority, "Pakistan Medical Commission"
+            self.profile.license_issuing_authority,
+            "Allied Health Professionals Council",
         )
         # A full-object PATCH echoing the stored credentials is not "changed".
         api = APIClient()

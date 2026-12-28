@@ -26,8 +26,8 @@ def _create(**overrides):
 
 class CreatePsychologistProfileTests(TestCase):
     def test_creates_profile_with_m2m_and_normalized_license(self):
-        profile = _create(license_number="  pmdc-777 ")
-        self.assertEqual(profile.license_number, "PMDC-777")
+        profile = _create(license_number="  ahp-777 ")
+        self.assertEqual(profile.license_number, "AHP-777")
         self.assertEqual(
             profile.city, City.objects.get(country__code="PK", name="Lahore")
         )
@@ -35,9 +35,9 @@ class CreatePsychologistProfileTests(TestCase):
         self.assertEqual(profile.languages.count(), 2)
 
     def test_duplicate_license_same_country_rejected_after_normalization(self):
-        _create(license_number="PMDC-1")
+        _create(license_number="AHP-1")
         with self.assertRaises(DuplicateLicenseError) as ctx:
-            _create(license_number=" pmdc-1")
+            _create(license_number=" ahp-1")
         self.assertEqual(
             ctx.exception.errors,
             {"license_number": ["This license is already registered."]},
@@ -131,16 +131,16 @@ class UpdatePsychologistProfileTests(TestCase):
     def test_changed_credential_rejected(self):
         with self.assertRaises(CredentialFieldLockedError) as ctx:
             update_psychologist_profile(
-                profile=self.profile, license_number="PMDC-99999"
+                profile=self.profile, license_number="AHP-99999"
             )
         self.assertEqual(ctx.exception.code, "credential_field_locked")
         self.assertIn("license_number", ctx.exception.errors)
         self.profile.refresh_from_db()
-        self.assertEqual(self.profile.license_number, "PMDC-12345")
+        self.assertEqual(self.profile.license_number, "AHP-12345")
 
     def test_unchanged_credentials_accepted_on_full_object_patch(self):
         data = psychologist_profile_data(
-            license_number=" pmdc-12345 ", bio="Updated bio about my clinical practice."
+            license_number=" ahp-12345 ", bio="Updated bio about my clinical practice."
         )
         update_psychologist_profile(profile=self.profile, **data)
         self.profile.refresh_from_db()

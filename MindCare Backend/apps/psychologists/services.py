@@ -13,8 +13,10 @@ from apps.psychologists.models import (
     MAX_YEARS_OF_EXPERIENCE,
     MIN_YEARS_OF_EXPERIENCE,
     YEARS_OF_EXPERIENCE_MESSAGE,
+    PsychologistCnic,
     PsychologistProfile,
 )
+from apps.psychologists import verification
 from apps.reference.services import (
     ensure_active_choices,
     resolve_city,
@@ -25,6 +27,7 @@ from core.files import JPEG, PDF, PNG
 from core.exceptions import DomainValidationError
 from integrations.storage_client import client as storage
 from core.validators import (
+    format_cnic,
     normalize_display_text,
     normalize_identifier,
     run_validator,
@@ -64,7 +67,7 @@ class CredentialFieldLockedError(DomainValidationError):
 
 
 def _normalize_credential(field, value):
-    if field == "license_number":
+    if field in ("license_number", "ahpc_registration_number"):
         return normalize_identifier(value)
     if field == "license_issuing_authority":
         return normalize_display_text(value)
@@ -106,6 +109,8 @@ def create_psychologist_profile(
     timezone,
     gender=None,
     bio="",
+    ahpc_registration_number="",
+    cnic="",
 ):
     if user.role != Role.PSYCHOLOGIST:
         raise ValueError(
@@ -140,9 +145,14 @@ def create_psychologist_profile(
                 timezone=timezone,
                 gender=gender,
                 bio=bio or "",
+                # A number someone else already used is accepted here and flagged
+                # to the reviewing admin; the applicant isn't told.
+                ahpc_registration_number=normalize_identifier(ahpc_registration_number),
             )
             profile.specializations.set(specializations)
             profile.languages.set(languages)
+            if cnic:
+                PsychologistCnic.objects.create(profile=profile, number=cnic)
     except IntegrityError as exc:
         if PsychologistProfile.objects.filter(
             license_issuing_country=license_issuing_country,
@@ -274,6 +284,81 @@ def open_credential_document(*, admin, document_id, ip=None):
         expires = settings.SIGNED_URL_EXPIRY_SECONDS
         url = storage.signed_url(document.storage_key, expires=expires)
     return document, url, expires
+
+
+# --- AHPC verification and CNIC (docs/decisions.md, 2026-12-28) --------------
+
+
+class CnicNotFound(Exception):
+    """No psychologist with that id, or their CNIC was never sent or is wiped."""
+
+
+def record_approval_decision(*, admin, profile, approved, attestation, reason=None):
+    """Record what was verified and wipe the CNIC. Call inside the transaction of
+    the approval decision, so a refusal undoes the decision too."""
+    from django.conf import settings
+    from django.utils.timezone import now
+
+    from apps.audit.models import AuditAction, AuditResource
+    from apps.audit.services import record_access
+
+    profile.verification_method = ""
+    profile.verified_by = None
+    profile.verified_at = None
+    profile.registration_expiry_date = None
+    profile.verification_failure_reason = "" if approved else (reason or "")
+    asked = attestation.checked_on_portal or attestation.expiry_date is not None
+    if approved and (asked or settings.REQUIRE_AHPC_VERIFICATION):
+        result = verification.get_provider().verify(
+            profile=profile, attestation=attestation
+        )
+        profile.verification_method = result.method
+        profile.verified_by = admin
+        profile.verified_at = now()
+        profile.registration_expiry_date = result.expiry_date
+    try:
+        with transaction.atomic():
+            profile.save(
+                update_fields=[
+                    "verification_method",
+                    "verified_by",
+                    "verified_at",
+                    "registration_expiry_date",
+                    "verification_failure_reason",
+                    "updated_at",
+                ]
+            )
+    except IntegrityError as exc:  # two approvals of one number at once
+        raise DomainValidationError(
+            {"ahpc_registration_number": [verification.NUMBER_TAKEN]}
+        ) from exc
+    PsychologistCnic.objects.filter(profile=profile).delete()
+    record_access(
+        actor=admin,
+        action=AuditAction.UPDATE,
+        resource_type=AuditResource.PSYCHOLOGIST_VERIFICATION,
+        resource_id=profile.pk,
+    )
+
+
+def reveal_cnic(*, admin, user_id, ip=None):
+    """The CNIC of an applicant under review. Audit row first, in the same
+    transaction (fail closed)."""
+    from apps.audit.models import AuditAction, AuditResource
+    from apps.audit.services import record_access
+
+    with transaction.atomic():
+        record = PsychologistCnic.objects.filter(profile__user_id=user_id).first()
+        if record is None:
+            raise CnicNotFound()
+        record_access(
+            actor=admin,
+            action=AuditAction.VIEW,
+            resource_type=AuditResource.PSYCHOLOGIST_CNIC,
+            resource_id=record.profile_id,
+            ip=ip,
+        )
+        return format_cnic(record.number)
 
 
 # --- Profile photo (6.1, Q16) -------------------------------------------------

@@ -65,8 +65,8 @@ class AdminTestCase(APITestCase):
 
 class PendingListTests(AdminTestCase):
     def test_lists_pending_psychologists_oldest_first_with_profile_and_documents(self):
-        first = self.register_applicant(license_number="PMDC-1")
-        second = self.register_applicant(license_number="PMDC-2")
+        first = self.register_applicant(license_number="AHP-1")
+        second = self.register_applicant(license_number="AHP-2")
         make_psychologist()  # approved: not listed
         r = self.client.get(PENDING, {"role": "psychologist"})
         self.assertEqual(r.status_code, status.HTTP_200_OK)
@@ -91,7 +91,7 @@ class PendingListTests(AdminTestCase):
         self.assertEqual(row["approval_status"], "pending")
         self.assertIsNone(row["ngo_profile"])
         profile = row["psychologist_profile"]
-        self.assertEqual(profile["license_number"], "PMDC-1")
+        self.assertEqual(profile["license_number"], "AHP-1")
         self.assertEqual(profile["license_issuing_country"]["code"], "PK")
         self.assertEqual(
             sorted(d["kind"] for d in profile["documents"]), ["degree", "license"]

@@ -611,3 +611,13 @@ Paths are under `/api/v1/`.
 | `apps/patients/privacy.py` | `requests_for_admin()`, `complete_request()`, `decline_request()` | Admin decision; completing anonymises | `patients/admin/deletion-requests/` | MindCare Web |
 | `apps/relationships/selectors.py` | `psychologist_patients(search=)` | Search own patients by name | `GET relationships/patients/?search=` | MindCare Web |
 | `apps/messaging/selectors.py` | `relationship_id_for()` | Link a conversation to the patient page | `GET messaging/conversations/` | MindCare Web |
+
+## AHPC verification (2026-12-28)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/psychologists/verification.py` | `VerificationProvider`, `ManualAdminProvider`, `get_provider()` | How a registration is verified; manual admin check now, an AHPC API later | — | — |
+| `apps/psychologists/models.py` | `PsychologistCnic` | Encrypted CNIC / NICOP, deleted at the decision | — | — |
+| `apps/psychologists/services.py` | `record_approval_decision()` | Verification record, CNIC wipe, audit row | `POST accounts/admin/{id}/approve/`, `/reject/` | MindCare Web |
+| `apps/psychologists/services.py` | `reveal_cnic()` | Audited CNIC reveal | `GET accounts/admin/{id}/cnic/` | MindCare Web |
+| `apps/psychologists/selectors.py` | `ahpc_number_is_duplicate()`, `has_cnic()` | Review-screen flags | `GET accounts/admin/pending/`, `admin/users/{id}/` | MindCare Web |

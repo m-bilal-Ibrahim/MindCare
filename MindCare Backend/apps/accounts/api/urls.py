@@ -24,6 +24,7 @@ from apps.accounts.api.admin_views import (
     AdminUserDetailView,
     AdminUsersView,
     ApproveAccountView,
+    CnicRevealView,
     CredentialDocumentLinkView,
     DeactivateUserView,
     OverviewView,
@@ -67,6 +68,7 @@ urlpatterns = [
         CredentialDocumentLinkView.as_view(),
         name="admin-document",
     ),
+    path("admin/<int:user_id>/cnic/", CnicRevealView.as_view(), name="admin-cnic"),
     path("admin/overview/", OverviewView.as_view(), name="admin-overview"),
     path("admin/users/", AdminUsersView.as_view(), name="admin-users"),
     path(

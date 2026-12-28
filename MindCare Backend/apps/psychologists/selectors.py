@@ -8,7 +8,7 @@ belongs here, not just in permission classes.
 from django.db.models import F
 
 from apps.accounts.models import ApprovalStatus, Role
-from apps.psychologists.models import PsychologistProfile
+from apps.psychologists.models import PsychologistCnic, PsychologistProfile
 
 
 def get_psychologist_profile_for_user(*, user):
@@ -20,6 +20,22 @@ def get_psychologist_profile_for_user(*, user):
         .filter(user=user)
         .first()
     )
+
+
+def ahpc_number_is_duplicate(profile):
+    """Another account (any status) has the same AHPC number: shown to the
+    reviewing admin."""
+    number = profile.ahpc_registration_number
+    return bool(number) and (
+        PsychologistProfile.objects.filter(ahpc_registration_number=number)
+        .exclude(pk=profile.pk)
+        .exists()
+    )
+
+
+def has_cnic(profile):
+    """Without loading (and so decrypting) it."""
+    return PsychologistCnic.objects.filter(profile=profile).exists()
 
 
 def visible_psychologists():

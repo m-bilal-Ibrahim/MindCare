@@ -80,7 +80,7 @@ class EncryptedSingleLineField(EncryptedTextField):
     """Third-party contact details (a name, phone or email) validated in plain
     form with the usual rule for `kind`, then stored encrypted."""
 
-    KINDS = ("person_name", "phone", "email")
+    KINDS = ("person_name", "phone", "email", "cnic")
 
     def __init__(self, *args, kind="person_name", label="Name", **kwargs):
         if kind not in self.KINDS:
@@ -93,8 +93,14 @@ class EncryptedSingleLineField(EncryptedTextField):
     def _validator(self):
         from django.core.validators import EmailValidator
 
-        from core.validators import E164_VALIDATOR, PersonNameValidator
+        from core.validators import (
+            CNIC_VALIDATOR,
+            E164_VALIDATOR,
+            PersonNameValidator,
+        )
 
+        if self.kind == "cnic":
+            return CNIC_VALIDATOR
         if self.kind == "person_name":
             return PersonNameValidator(self.label)
         if self.kind == "phone":
@@ -103,6 +109,7 @@ class EncryptedSingleLineField(EncryptedTextField):
 
     def to_python(self, value):
         from core.validators import (
+            normalize_cnic,
             normalize_email_address,
             normalize_phone,
             normalize_single_line,
@@ -111,6 +118,7 @@ class EncryptedSingleLineField(EncryptedTextField):
         value = super().to_python(value)
         if isinstance(value, str) and value:
             value = {
+                "cnic": normalize_cnic,
                 "person_name": normalize_single_line,
                 "phone": normalize_phone,
                 "email": normalize_email_address,

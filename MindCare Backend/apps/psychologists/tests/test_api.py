@@ -23,7 +23,7 @@ class PsychologistMeAPITests(APITestCase):
     def test_owner_sees_license_number(self):
         r = self.client.get(ME_URL)
         self.assertEqual(r.status_code, status.HTTP_200_OK)
-        self.assertEqual(r.data["license_number"], "PMDC-12345")
+        self.assertEqual(r.data["license_number"], "AHP-12345")
         self.assertEqual(r.data["license_issuing_country"]["code"], "PK")
         self.assertEqual(
             {s["slug"] for s in r.data["specializations"]}, {"anxiety", "depression"}
@@ -57,7 +57,7 @@ class PsychologistMeAPITests(APITestCase):
         user = make_user(role=Role.PSYCHOLOGIST)
         create_psychologist_profile(
             user=user,
-            **psychologist_profile_data(license_number="PMDC-99999", city="Newtown"),
+            **psychologist_profile_data(license_number="AHP-99999", city="Newtown"),
         )
         self.client.force_authenticate(user)
         r = self.client.get(ME_URL)

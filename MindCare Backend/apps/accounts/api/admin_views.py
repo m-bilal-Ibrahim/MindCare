@@ -17,6 +17,8 @@ from apps.accounts.api.admin_serializers import (
     AdminAccountSerializer,
     AdminPsychologistSerializer,
     AdminPsychologistsQuerySerializer,
+    ApproveSerializer,
+    CnicSerializer,
     CreateAdminSerializer,
     CreatedAdminSerializer,
     AdminUserDetailSerializer,
@@ -33,6 +35,7 @@ from apps.accounts.api.admin_serializers import (
 )
 from apps.accounts.models import ApprovalStatus
 from apps.psychologists import services as psychologist_services
+from apps.psychologists.verification import Attestation
 from core.exceptions import DomainValidationError
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin, IsSuperAdmin, PasswordChangeNotRequired
@@ -75,17 +78,19 @@ class _ReviewView(AdminAPIView):
     body_serializer = None
 
     def post(self, request, user_id):
-        reason = None
-        if self.body_serializer is not None:
-            body = self.body_serializer(data=request.data)
-            body.is_valid(raise_exception=True)
-            reason = body.validated_data.get("reason")
+        body = self.body_serializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
         try:
             user = services.review_pending_account(
                 admin=request.user,
                 user_id=user_id,
                 decision=self.decision,
-                reason=reason,
+                reason=data.get("reason"),
+                attestation=Attestation(
+                    checked_on_portal=data.get("checked_on_ahpc_portal", False),
+                    expiry_date=data.get("registration_expiry_date"),
+                ),
             )
         except services.AccountNotFound as exc:
             raise Http404 from exc
@@ -96,14 +101,24 @@ class _ReviewView(AdminAPIView):
 
 class ApproveAccountView(_ReviewView):
     decision = ApprovalStatus.APPROVED
+    body_serializer = ApproveSerializer
 
     @extend_schema(
-        request=None,
+        request=ApproveSerializer,
         responses={
             200: ReviewResultSerializer,
-            400: OpenApiResponse(description="Not pending, or deactivated."),
+            400: OpenApiResponse(
+                description=(
+                    "Not pending, deactivated, AHPC check not ticked, number "
+                    "missing or already verified, or expired registration."
+                )
+            ),
             404: OpenApiResponse(description="No such psychologist / NGO account."),
         },
+        description=(
+            "Approving or rejecting a psychologist records the AHPC verification "
+            "and permanently deletes their CNIC."
+        ),
     )
     def post(self, request, user_id):
         return super().post(request, user_id)
@@ -155,6 +170,32 @@ class CredentialDocumentLinkView(AdminAPIView):
                     "expires_in": expires,
                 }
             ).data
+        )
+
+
+class CnicRevealView(AdminAPIView):
+    @extend_schema(
+        responses={
+            200: CnicSerializer,
+            404: OpenApiResponse(description="No CNIC (never sent, or wiped)."),
+        },
+        description=(
+            "An applicant's CNIC / NICOP, only while their application is "
+            "undecided. Each call is recorded in the access audit trail first."
+        ),
+    )
+    def get(self, request, user_id):
+        try:
+            cnic = psychologist_services.reveal_cnic(
+                admin=request.user,
+                user_id=user_id,
+                ip=request.META.get("REMOTE_ADDR"),
+            )
+        except psychologist_services.CnicNotFound as exc:
+            raise Http404 from exc
+        return Response(
+            CnicSerializer({"cnic": cnic}).data,
+            headers={"Cache-Control": "no-store"},
         )
 
 

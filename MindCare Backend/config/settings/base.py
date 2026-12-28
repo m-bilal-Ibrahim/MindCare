@@ -144,6 +144,10 @@ SIGNED_URL_EXPIRY_SECONDS = 300
 # with REQUIRE_CREDENTIAL_DOCS=true once the Web sends the files
 # (docs/decisions.md, 2026-10-11).
 REQUIRE_CREDENTIAL_DOCS = env.bool("REQUIRE_CREDENTIAL_DOCS", default=False)
+# Psychologists: require the AHPC number and CNIC at registration, and the
+# "checked on the AHPC portal" tick at approval. Off until the Web sends them
+# (docs/decisions.md, 2026-12-28).
+REQUIRE_AHPC_VERIFICATION = env.bool("REQUIRE_AHPC_VERIFICATION", default=False)
 
 # Sign-up email checks (docs/decisions.md, 2026-12-27). The code is on by
 # default; set REQUIRE_SIGNUP_EMAIL_CODE=false if email sending fails.

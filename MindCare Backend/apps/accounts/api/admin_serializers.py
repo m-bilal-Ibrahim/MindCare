@@ -11,7 +11,7 @@ from apps.patients.selectors import (
     get_patient_display_identity,
     list_display_identity,
 )
-from apps.psychologists.api.serializers import PsychologistProfileOwnerSerializer
+from apps.psychologists.api.serializers import PsychologistProfileReviewSerializer
 from core.serializers import (
     RejectUnknownFieldsMixin,
     RejectUnknownQueryKeysMixin,
@@ -47,15 +47,32 @@ class PendingAccountSerializer(serializers.ModelSerializer):
         help_text="Waiting since: when the application was submitted (oldest first).",
     )
 
-    def get_psychologist_profile(self, obj) -> PsychologistProfileOwnerSerializer:
+    def get_psychologist_profile(self, obj) -> PsychologistProfileReviewSerializer:
         if obj.role != Role.PSYCHOLOGIST:
             return None
-        return PsychologistProfileOwnerSerializer(obj.psychologist_profile).data
+        return PsychologistProfileReviewSerializer(obj.psychologist_profile).data
 
     def get_ngo_profile(self, obj) -> NGOProfileOwnerSerializer:
         if obj.role != Role.NGO:
             return None
         return NGOProfileOwnerSerializer(obj.ngo_profile).data
+
+
+class ApproveSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    checked_on_ahpc_portal = serializers.BooleanField(
+        required=False,
+        help_text=(
+            "Psychologists: true after checking the number on the AHPC portal. "
+            "Required when the server sets REQUIRE_AHPC_VERIFICATION."
+        ),
+    )
+    registration_expiry_date = serializers.DateField(
+        required=False, allow_null=True, help_text="Only if the portal shows one."
+    )
+
+
+class CnicSerializer(serializers.Serializer):
+    cnic = serializers.CharField(help_text="12345-1234567-1")
 
 
 class PendingQuerySerializer(serializers.Serializer):
@@ -224,10 +241,10 @@ class AdminUserDetailSerializer(serializers.ModelSerializer):
             "photo_url": url_or_none(profile.photo_key),
         }
 
-    def get_psychologist_profile(self, obj) -> PsychologistProfileOwnerSerializer:
+    def get_psychologist_profile(self, obj) -> PsychologistProfileReviewSerializer:
         if obj.role != Role.PSYCHOLOGIST:
             return None
-        return PsychologistProfileOwnerSerializer(obj.psychologist_profile).data
+        return PsychologistProfileReviewSerializer(obj.psychologist_profile).data
 
     def get_ngo_profile(self, obj) -> NGOProfileOwnerSerializer:
         if obj.role != Role.NGO:
@@ -397,6 +414,12 @@ class AdminPsychologistSerializer(serializers.Serializer):
     years_of_experience = serializers.IntegerField()
     specializations = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(source="user.created_at")
+    ahpc_number_missing = serializers.SerializerMethodField()
+    verified_at = serializers.DateTimeField(allow_null=True)
+    registration_expiry_date = serializers.DateField(allow_null=True)
+
+    def get_ahpc_number_missing(self, obj) -> bool:
+        return not obj.ahpc_registration_number
 
     def get_specializations(self, obj) -> list[str]:
         return [item.name for item in obj.specializations.all()]

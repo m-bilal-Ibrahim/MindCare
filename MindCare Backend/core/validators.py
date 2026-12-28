@@ -101,6 +101,27 @@ def validate_phone(value):
     E164_VALIDATOR(value)
 
 
+# CNIC and NICOP share one format: 13 digits, usually written 12345-1234567-1.
+# Messages never echo the value.
+CNIC_MESSAGE = "Enter a 13-digit CNIC or NICOP number (e.g. 12345-1234567-1)."
+CNIC_VALIDATOR = RegexValidator(regex=r"^[0-9]{13}\Z", message=CNIC_MESSAGE)
+
+
+def normalize_cnic(value):
+    """The 13 digits, without the dashes. Anything that isn't written as 13
+    digits or 5-7-1 is left as typed for CNIC_VALIDATOR to refuse."""
+    if value is None:
+        return value
+    cnic = normalize_single_line(value)
+    if re.fullmatch(r"[0-9]{5}-[0-9]{7}-[0-9]", cnic):
+        return cnic.replace("-", "")
+    return cnic
+
+
+def format_cnic(digits):
+    return f"{digits[:5]}-{digits[5:12]}-{digits[12:]}"
+
+
 # --- Character classes -------------------------------------------------------
 
 
