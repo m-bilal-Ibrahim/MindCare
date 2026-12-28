@@ -9,14 +9,8 @@ import { BadgeCheck, Check } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import { RevealGroup, RevealItem } from '../components/motion/Reveal';
-import { ROUTES, PRICING_PLAN } from '../constants';
+import { ROUTES, PRICING_PLANS } from '../constants';
 import { cn } from '../utils/cn';
-
-// Same plan twice: free for the first 7 days, then the monthly price.
-const CARDS = [
-  { pill: 'Free trial', price: 'Rs 0', period: 'for 7 days', tagline: 'Everything in Premium', cta: 'Start free trial', dark: false },
-  { pill: PRICING_PLAN.name, price: PRICING_PLAN.price, period: PRICING_PLAN.period, tagline: PRICING_PLAN.trial, cta: 'Get started', dark: true },
-];
 
 /** Glossy balls and a ring at the page edges. Still pictures: they cost nothing while scrolling. */
 const BALL = 'radial-gradient(circle at 30% 28%, #FFEDD5 0%, #FB923C 32%, #E11D48 72%, #4C0519 100%)';
@@ -53,7 +47,7 @@ const PricingPage: React.FC = () => (
           </RevealItem>
 
           <div className="grid gap-6 md:grid-cols-2">
-            {CARDS.map(({ pill, price, period, tagline, cta, dark }) => (
+            {PRICING_PLANS.map(({ name: pill, price, period, tagline, cta, features, premium: dark }) => (
               <RevealItem key={pill} className="h-full">
                 <section
                   data-card
@@ -81,9 +75,9 @@ const PricingPage: React.FC = () => (
                   </div>
 
                   <ul className="px-7 sm:px-8 py-7 space-y-4 flex-1">
-                    {PRICING_PLAN.features.map((feature) => (
-                      <li key={feature} className="flex items-center gap-3 font-medium">
-                        <Check size={18} strokeWidth={3} className={cn('shrink-0', dark ? 'text-orange-400' : 'text-gray-900')} aria-hidden="true" />
+                    {features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-3 font-medium">
+                        <Check size={18} strokeWidth={3} className={cn('shrink-0 mt-[3px]', dark ? 'text-orange-400' : 'text-gray-900')} aria-hidden="true" />
                         {feature}
                       </li>
                     ))}
