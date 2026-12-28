@@ -184,9 +184,14 @@ class DateOverride(models.Model):
         return f"Hours on {self.date}"
 
 
+class BlockKind(models.TextChoices):
+    CLOSED = "closed", "Closed"
+    BREAK = "break", "Break"
+
+
 class BlockedSlot(models.Model):
-    """A stretch of time the psychologist has closed: no slot overlapping it is
-    offered."""
+    """A stretch of time the psychologist has closed or marked as a break: no
+    slot overlapping it is offered."""
 
     psychologist = models.ForeignKey(
         "psychologists.PsychologistProfile",
@@ -195,6 +200,9 @@ class BlockedSlot(models.Model):
     )
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
+    kind = models.CharField(
+        max_length=10, choices=BlockKind.choices, default=BlockKind.CLOSED
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -213,6 +221,45 @@ class BlockedSlot(models.Model):
 
     def __str__(self):
         return f"Blocked {self.starts_at:%Y-%m-%d %H:%M}"
+
+
+class LeaveLabel(models.TextChoices):
+    LEAVE = "leave", "Leave"
+    VACATION = "vacation", "Vacation"
+    SICK = "sick", "Sick"
+
+
+class Leave(models.Model):
+    """Time off: every local date from `start_date` to `end_date` (psychologist's
+    timezone) is closed. The label is the psychologist's own; patients never see
+    it."""
+
+    psychologist = models.ForeignKey(
+        "psychologists.PsychologistProfile",
+        on_delete=models.CASCADE,
+        related_name="leaves",
+    )
+    start_date = models.DateField()
+    end_date = models.DateField()
+    label = models.CharField(max_length=10, choices=LeaveLabel.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["start_date", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(start_date__lte=models.F("end_date")),
+                name="appointments_leave_dates_in_order",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["psychologist", "end_date"], name="appointments_leave_end"
+            )
+        ]
+
+    def __str__(self):
+        return f"Time off {self.start_date} to {self.end_date}"
 
 
 class SessionStatus(models.TextChoices):

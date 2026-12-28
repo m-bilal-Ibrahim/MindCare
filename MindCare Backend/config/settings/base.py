@@ -112,6 +112,13 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": env.db("DATABASE_URL"),
 }
+# Keep a connection per worker thread for up to a minute instead of opening one
+# per request (TLS + auth to the pooler every time), and check it is alive before
+# reusing it. For Supabase's SESSION pooler (port 5432), where each connection
+# holds a pooler slot: threads x instances must stay under its pool size (4
+# threads on Render today, pool 15). Set DB_CONN_MAX_AGE=0 to turn it off.
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 # An unreachable database fails in seconds instead of hanging the worker.
 DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 10)
 
@@ -246,6 +253,7 @@ REST_FRAMEWORK = {
         "emergency_contacts": "30/hour",
         "check_ins": "30/hour",
         "bookings": "60/hour",
+        "calendar_edits": "300/hour",
         "clinical_notes": "120/hour",
         "password_reset": "5/hour",
         "password_reset_confirm": "20/hour",
@@ -345,6 +353,8 @@ SPECTACULAR_SETTINGS = {
     # name each enum explicitly so the schema has no naming collisions.
     "ENUM_NAME_OVERRIDES": {
         "MeetingProviderEnum": "apps.appointments.models.MeetingProvider",
+        "SlotStatusEnum": "apps.appointments.selectors.SlotStatus.CHOICES",
+        "SettableSlotStatusEnum": "apps.appointments.selectors.SlotStatus.SETTABLE",
         "DeletionStatusEnum": "apps.patients.models.DeletionStatus",
         "DeclineReasonEnum": "apps.relationships.models.DeclineReason",
         "NotAcceptingReasonEnum": "apps.psychologists.models.NotAcceptingReason",

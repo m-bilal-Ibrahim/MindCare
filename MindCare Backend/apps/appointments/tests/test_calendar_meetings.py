@@ -137,7 +137,8 @@ class CalendarTests(BookingTestCase):
             {},
             {"from": self.day},
             {"from": self.day, "to": self.day - timedelta(days=1)},
-            {"from": self.day, "to": self.day + timedelta(days=62)},
+            {"from": self.day, "to": self.day + timedelta(days=200)},
+            {"from": self.day - timedelta(days=420), "to": self.day},
         ):
             self.assertEqual(self.client.get(CALENDAR, query).status_code, 400, query)
 

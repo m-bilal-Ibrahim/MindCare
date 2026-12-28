@@ -17,7 +17,7 @@ docs/decisions.md, 2026-10-28 (Q27-Q34):
   go out after commit and never name the patient to the psychologist.
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -30,9 +30,11 @@ from apps.appointments.models import (
     BLOCKING_STATUSES,
     GAP_MINUTES,
     BlockedSlot,
+    BlockKind,
     CancelledBy,
     DateOverride,
     DayOff,
+    Leave,
     MeetingProvider,
     Session,
     SessionStatus,
@@ -85,6 +87,13 @@ BLOCK_HORIZON = "Choose a time within the next 365 days."
 BLOCK_LENGTH = "A blocked slot must be between 15 minutes and 12 hours."
 BLOCK_BUSY = "You have a session at that time. Cancel or move it first."
 BLOCK_EXISTS = "That time is already blocked."
+LEAVE_ORDER = "The last day can't be before the first day."
+LEAVE_OVERLAP = "You already have time off on some of those days."
+LEAVE_BUSY = "You have sessions on those days. Cancel or move them first."
+AWAY = "Your psychologist is away on that date. Pick another slot."
+PAINT_BUSY = "You have a session on {date} at that time. Cancel or move it first."
+RANGE_QUARTER = "Times must be on the quarter hour (e.g. 09:00, 09:15)."
+PATTERN_HORIZON = "The pattern must end within the next 365 days."
 
 BLOCK_MIN, BLOCK_MAX = timedelta(minutes=15), timedelta(hours=12)
 MAX_WINDOWS_PER_DAY = 3
@@ -460,6 +469,234 @@ def unblock_slot(*, psychologist_profile, block_id):
         raise NotFound()
 
 
+# --- slot statuses and time off ------------------------------------------
+
+
+def _minutes(value):
+    return value.hour * 60 + value.minute
+
+
+def _check_range(start_time, end_time, field):
+    for value in (start_time, end_time):
+        if value.minute % 15 or value.second or value.microsecond:
+            raise DomainValidationError({field: [RANGE_QUARTER]})
+    if start_time >= end_time:
+        raise DomainValidationError({field: [WINDOW_ORDER]})
+
+
+def _merge(ranges):
+    merged = []
+    for start, end in sorted(ranges):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return [tuple(r) for r in merged]
+
+
+def _subtract(ranges, start, end):
+    """`ranges` with [start, end) cut out."""
+    pieces = []
+    for a, b in ranges:
+        if a < min(b, start):
+            pieces.append((a, min(b, start)))
+        if max(a, end) < b:
+            pieces.append((max(a, end), b))
+    return pieces
+
+
+def _day_bounds(date, tz):
+    start = datetime.combine(date, time.min, tzinfo=tz)
+    return start, datetime.combine(date + timedelta(days=1), time.min, tzinfo=tz)
+
+
+def _live_sessions(psychologist_profile, start, end):
+    """Sessions still holding a time within [start, end)."""
+    now = timezone.now()
+    return [
+        s
+        for s in Session.objects.filter(
+            psychologist=psychologist_profile,
+            status__in=BLOCKING_STATUSES,
+            starts_at__lt=end,
+            ends_at__gt=max(start, now),
+        )
+        if s.effective_status in BLOCKING_STATUSES
+    ]
+
+
+def _busy_error(date, field):
+    return DomainValidationError({field: [PAINT_BUSY.format(date=date.isoformat())]})
+
+
+def _clear_blocks(psychologist_profile, start, end):
+    """Remove blocks from [start, end), keeping what sticks out either side."""
+    for block in BlockedSlot.objects.filter(
+        psychologist=psychologist_profile, starts_at__lt=end, ends_at__gt=start
+    ):
+        for a, b in ((block.starts_at, start), (end, block.ends_at)):
+            if a < b:
+                BlockedSlot.objects.create(
+                    psychologist=psychologist_profile,
+                    starts_at=a,
+                    ends_at=b,
+                    kind=block.kind,
+                )
+        block.delete()
+
+
+def _day_hours(psychologist_profile, date):
+    """The date's open hours in minutes, after any override or day off."""
+    _, intervals = selectors.open_intervals(psychologist_profile, date, date)[date]
+    return [(_minutes(a), _minutes(b)) for a, b in intervals]
+
+
+def _store_hours(psychologist_profile, date, hours):
+    """Save the date's open hours as an override, or as a day off if none."""
+    where = {"psychologist": psychologist_profile, "date": date}
+    if not hours:
+        DateOverride.objects.filter(**where).delete()
+        DayOff.objects.get_or_create(**where)
+        return
+    DayOff.objects.filter(**where).delete()
+    DateOverride.objects.update_or_create(
+        **where,
+        defaults={
+            "intervals": [
+                {
+                    "start_time": f"{a // 60:02d}:{a % 60:02d}",
+                    "end_time": f"{b // 60:02d}:{b % 60:02d}",
+                }
+                for a, b in hours
+            ]
+        },
+    )
+
+
+def _block(psychologist_profile, date, tz, start, end, kind):
+    midnight = datetime.combine(date, time.min, tzinfo=tz)
+    BlockedSlot.objects.create(
+        psychologist=psychologist_profile,
+        starts_at=midnight + timedelta(minutes=start),
+        ends_at=midnight + timedelta(minutes=end),
+        kind=kind,
+    )
+
+
+def set_slot_status(*, psychologist_profile, date, start_time, end_time, status):
+    """Set one time range on one date to open, closed or break. The rest of
+    the date is left as it was. Closed and break are blocks laid over the
+    hours, so the other slot times don't move; open removes blocks and, outside
+    the working hours, adds the range to that date's hours."""
+    _check_date(psychologist_profile, date)
+    _check_range(start_time, end_time, "end_time")
+    tz = selectors._tz(psychologist_profile.timezone)
+    start = datetime.combine(date, start_time, tzinfo=tz)
+    end = datetime.combine(date, end_time, tzinfo=tz)
+    a, b = _minutes(start_time), _minutes(end_time)
+    with transaction.atomic():
+        _lock_psychologist(psychologist_profile)
+        if status != selectors.SlotStatus.OPEN and _live_sessions(
+            psychologist_profile, start, end
+        ):
+            raise _busy_error(date, "status")
+        _clear_blocks(psychologist_profile, start, end)
+        if status == selectors.SlotStatus.OPEN:
+            hours = _day_hours(psychologist_profile, date)
+            if any(x <= a and b <= y for x, y in hours):
+                return  # already within the hours: removing blocks was enough
+            _store_hours(psychologist_profile, date, _merge([*hours, (a, b)]))
+        else:
+            _block(psychologist_profile, date, tz, a, b, status)
+
+
+def apply_pattern(*, psychologist_profile, first, weeks, slots):
+    """Set every listed weekday, in each of `weeks` weeks from `first`, to the
+    pattern: what isn't listed on that day becomes closed. Weekdays not listed
+    are untouched. All or nothing: refused if it would close a session."""
+    _check_date(psychologist_profile, first)
+    last = first + timedelta(days=weeks * 7 - 1)
+    tz = selectors._tz(psychologist_profile.timezone)
+    today = timezone.now().astimezone(tz).date()
+    if last > today + DAY_OFF_MAX_AHEAD:
+        raise DomainValidationError({"weeks": [PATTERN_HORIZON]})
+    by_weekday = {}
+    for slot in slots:
+        _check_range(slot["start_time"], slot["end_time"], "slots")
+        by_weekday.setdefault(slot["weekday"], []).append(
+            (_minutes(slot["start_time"]), _minutes(slot["end_time"]), slot["status"])
+        )
+    for rows in by_weekday.values():
+        rows.sort()
+        for (_, prev_end, _), (next_start, _, _) in zip(rows, rows[1:], strict=False):
+            if next_start < prev_end:
+                raise DomainValidationError({"slots": [WINDOW_OVERLAP]})
+
+    dates = [
+        first + timedelta(days=n)
+        for n in range(weeks * 7)
+        if (first + timedelta(days=n)).weekday() in by_weekday
+    ]
+    with transaction.atomic():
+        _lock_psychologist(psychologist_profile)
+        for date in dates:
+            rows = by_weekday[date.weekday()]
+            hours = _merge(
+                [(a, b) for a, b, s in rows if s != selectors.SlotStatus.CLOSED]
+            )
+            breaks = [(a, b) for a, b, s in rows if s == selectors.SlotStatus.BREAK]
+            day_start, day_end = _day_bounds(date, tz)
+            bookable = hours
+            for a, b in breaks:
+                bookable = _subtract(bookable, a, b)
+            for session in _live_sessions(psychologist_profile, day_start, day_end):
+                a, b = selectors.day_minutes(
+                    session.starts_at, session.ends_at, date, tz
+                )
+                if not any(x <= a and b <= y for x, y in bookable):
+                    raise _busy_error(date, "slots")
+            _clear_blocks(psychologist_profile, day_start, day_end)
+            _store_hours(psychologist_profile, date, hours)
+            for a, b in breaks:
+                _block(psychologist_profile, date, tz, a, b, BlockKind.BREAK)
+    return dates
+
+
+def add_leave(*, psychologist_profile, start_date, end_date, label):
+    """Time off over a range of local dates. Refused while live sessions fall
+    in it; afterwards no new booking is taken there."""
+    tz = selectors._tz(psychologist_profile.timezone)
+    today = timezone.now().astimezone(tz).date()
+    if start_date < today:
+        raise DomainValidationError({"start_date": [DATE_PAST]})
+    if end_date < start_date:
+        raise DomainValidationError({"end_date": [LEAVE_ORDER]})
+    if end_date > today + DAY_OFF_MAX_AHEAD:
+        raise DomainValidationError({"end_date": [DAY_OFF_HORIZON]})
+    with transaction.atomic():
+        _lock_psychologist(psychologist_profile)
+        if selectors.leaves_for(psychologist_profile, start_date, end_date).exists():
+            raise DomainValidationError({"start_date": [LEAVE_OVERLAP]})
+        start, _ = _day_bounds(start_date, tz)
+        _, end = _day_bounds(end_date, tz)
+        if _live_sessions(psychologist_profile, start, end):
+            raise DomainValidationError({"start_date": [LEAVE_BUSY]})
+        return Leave.objects.create(
+            psychologist=psychologist_profile,
+            start_date=start_date,
+            end_date=end_date,
+            label=label,
+        )
+
+
+def remove_leave(*, psychologist_profile, leave_id):
+    deleted, _ = Leave.objects.filter(
+        pk=leave_id, psychologist=psychologist_profile
+    ).delete()
+    if not deleted:
+        raise NotFound()
+
+
 # --- patient --------------------------------------------------------------
 
 
@@ -486,6 +723,8 @@ def book_session(*, patient_user, starts_at, ip=None, now=None):
             >= selectors.MAX_UPCOMING_PER_PATIENT
         ):
             raise DomainValidationError({"non_field_errors": [LIMIT]})
+        if selectors.on_leave(psych, starts_at):
+            raise DomainValidationError({"starts_at": [AWAY]})
         if starts_at not in selectors.free_slots(psych, now=now):
             raise DomainValidationError({"starts_at": [SLOT_UNAVAILABLE]})
         session = Session(
@@ -562,6 +801,8 @@ def reschedule_session(*, patient_user, session_id, starts_at, ip=None):
             raise DomainValidationError({"starts_at": [NOTICE]})
         if starts_at > now + selectors.HORIZON:
             raise DomainValidationError({"starts_at": [HORIZON]})
+        if selectors.on_leave(psych, starts_at):
+            raise DomainValidationError({"starts_at": [AWAY]})
         if starts_at not in selectors.free_slots(
             psych, now=now, exclude_session_id=session.pk
         ):

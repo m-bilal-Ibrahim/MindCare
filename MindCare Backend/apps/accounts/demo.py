@@ -892,6 +892,35 @@ DEMO_FEES_PKR = [3500, 2500, 4000, 3000, 5000, 2000]
 DEMO_SESSION_MINUTES = [50, 30, 60, 50, 50, 30]
 
 
+def _ensure_demo_time_off(profile):
+    """A lunch break and a week's vacation for the calendar, both past the
+    30-day booking horizon so no demo session is in the way."""
+    from datetime import time, timedelta
+
+    from django.utils import timezone
+
+    from apps.appointments import selectors as booking_selectors
+    from apps.appointments import services as booking_services
+
+    if booking_selectors.upcoming_leaves(profile).exists():
+        return
+    today = timezone.localdate()
+    monday = today + timedelta(days=35 - today.weekday())
+    booking_services.set_slot_status(
+        psychologist_profile=profile,
+        date=monday,
+        start_time=time(13),
+        end_time=time(14),
+        status="break",
+    )
+    booking_services.add_leave(
+        psychologist_profile=profile,
+        start_date=monday + timedelta(days=7),
+        end_date=monday + timedelta(days=11),
+        label="vacation",
+    )
+
+
 def _ensure_demo_bookings():
     from datetime import time
 
@@ -933,6 +962,7 @@ def _ensure_demo_bookings():
                     for day in range(5)
                 ],
             )
+        _ensure_demo_time_off(profile)
 
     patient = User.objects.get(email=DEMO_PATIENT_EMAILS[0])
     if Session.objects.filter(
