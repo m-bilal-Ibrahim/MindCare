@@ -167,7 +167,7 @@ const GoalForm: React.FC<{ goal?: CarePlanGoal; today: string; onSave: Save<Goal
       </div>
       <label className="block">
         <span className={label}>Description (optional)</span>
-        <textarea rows={3} value={form.description} onChange={set('description')} maxLength={1000} className={input} />
+        <textarea data-multiline rows={3} value={form.description} onChange={set('description')} maxLength={1000} className={input} />
         <ErrorText msg={errors.description} />
       </label>
       <ErrorText msg={errors._ ?? errors.non_field_errors} />
@@ -281,7 +281,7 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
       </div>
       <label className="block">
         <span className={label}>Instructions (optional)</span>
-        <textarea rows={3} value={form.instructions} onChange={set('instructions')} maxLength={1000} className={input} />
+        <textarea data-multiline rows={3} value={form.instructions} onChange={set('instructions')} maxLength={1000} className={input} />
         <ErrorText msg={errors.instructions} />
       </label>
       <label className="block">

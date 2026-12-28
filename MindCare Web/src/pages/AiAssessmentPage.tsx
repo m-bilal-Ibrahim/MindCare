@@ -7,7 +7,8 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import Panels from '../components/common/Panels';
+import Sheet from '../components/common/Sheet';
+import { ExerciseCartoon, NutritionCartoon, SleepCartoon } from '../components/therapist/CareCartoons';
 import { AlertTriangle, Apple, Dumbbell, Info, Moon, RotateCcw, Sparkles } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, WakingHint } from '../components/therapist/ApiStates';
@@ -410,6 +411,7 @@ export const AssessmentForm: React.FC<{
 
 const AiAssessmentPage: React.FC = () => {
   const [result, setResult] = useState<AnxietyPrediction | null>(null);
+  const [open, setOpen] = useState(false);
   const [notApproved, setNotApproved] = useState(false);
 
   const assess = async (input: AnxietyPredictionInput) => {
@@ -417,7 +419,7 @@ const AiAssessmentPage: React.FC = () => {
     const res = await predictAnxiety(input);
     if (res.data) {
       setResult(res.data);
-      requestAnimationFrame(() => document.getElementById('ai-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      setOpen(true);
     }
     if (res.error === NOT_APPROVED_MESSAGE) setNotApproved(true);
     return res;
@@ -443,29 +445,35 @@ const AiAssessmentPage: React.FC = () => {
       {notApproved ? (
         <ErrorPanel message={NOT_APPROVED_MESSAGE} />
       ) : (
-        <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="max-w-5xl">
+          {result && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-6">
+              <p className="text-sm text-gray-700">
+                Your last result: <span className="font-bold text-gray-900">{result.predicted_class}</span>
+              </p>
+              <button type="button" onClick={() => setOpen(true)} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl">
+                Open the result
+              </button>
+            </div>
+          )}
           <AssessmentForm withAge submitLabel="Get assessment" onSubmit={assess} onReset={() => setResult(null)} />
-
-          <aside
-            id="ai-result"
-            className="space-y-5 scroll-mt-8"
-            aria-live="polite"
-          >
-            {result ? (
-              <>
-                <ResultCard result={result} />
-                {result.recommendation_bundle && <RecommendationsCard result={result} />}
-              </>
-            ) : (
-              <div className="bg-white/60 border border-dashed border-gray-300 rounded-2xl p-8 text-center text-sm text-gray-500">
-                <Sparkles size={20} className="mx-auto mb-3 text-gray-400" aria-hidden="true" />
-                Fill in all 17 answers and select <span className="font-semibold">Get assessment</span>. The result
-                appears here.
-              </div>
-            )}
-          </aside>
-        </Panels>
+        </div>
       )}
+
+      <Sheet open={open && !!result} onClose={() => setOpen(false)} labelledBy="ai-result-title" wide>
+        {result && (
+          <div className="p-6 sm:p-8">
+            <h2 id="ai-result-title" className="text-3xl font-black text-gray-900 mb-1 pr-10">
+              Assessment <span className="italic font-serif font-normal">result.</span>
+            </h2>
+            <p className="text-sm text-gray-500 mb-6">Not saved, and never shown to the patient.</p>
+            <div className={result.recommendation_bundle ? 'grid gap-6 lg:grid-cols-2 items-start' : ''}>
+              <ResultCard result={result} />
+              {result.recommendation_bundle && <RecommendationsCard result={result} />}
+            </div>
+          </div>
+        )}
+      </Sheet>
     </TherapistLayout>
   );
 };
@@ -529,17 +537,10 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         </div>
       )}
 
-      {setBySleepRule ? (
+      {setBySleepRule && (
         <p className="text-sm font-semibold text-amber-800 mb-3">
           Result set by the low-sleep safety rule, not by the model alone.
         </p>
-      ) : (
-        result.confidence_label === 'borderline' &&
-        result.borderline_between && (
-          <p className="text-sm text-amber-800 mb-3">
-            The model is unsure between <span className="font-semibold">{result.borderline_between.join(' and ')}</span>.
-          </p>
-        )
       )}
 
       {result.warnings.length > 0 && (
@@ -586,9 +587,9 @@ function tierBasisText(b: NonNullable<AnxietyPrediction['severity_tier_basis']>)
 }
 
 const RECOMMENDATION_SECTIONS = [
-  { key: 'exercises', label: 'Exercise', icon: Dumbbell },
-  { key: 'sleep_schedule', label: 'Sleep schedule', icon: Moon },
-  { key: 'nutrition', label: 'Nutrition', icon: Apple },
+  { key: 'exercises', label: 'Exercise', icon: Dumbbell, Cartoon: ExerciseCartoon },
+  { key: 'sleep_schedule', label: 'Sleep schedule', icon: Moon, Cartoon: SleepCartoon },
+  { key: 'nutrition', label: 'Nutrition', icon: Apple, Cartoon: NutritionCartoon },
 ] as const;
 
 const RecommendationsCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
@@ -602,12 +603,17 @@ const RecommendationsCard: React.FC<{ result: AnxietyPrediction }> = ({ result }
         For the {result.estimated_severity_tier ?? 'estimated'} tier. Review and adapt before sharing anything with the patient.
       </p>
       <div className="space-y-4">
-        {RECOMMENDATION_SECTIONS.map(({ key, label, icon: Icon }) => (
-          <div key={key}>
-            <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 mb-1">
-              <Icon size={15} className="text-gray-500" aria-hidden="true" /> {label}
-            </p>
-            <p className="text-sm text-gray-700 whitespace-pre-line">{bundle[key] || '—'}</p>
+        {RECOMMENDATION_SECTIONS.map(({ key, label, icon: Icon, Cartoon }, i) => (
+          <div key={key} className="mc-toon-in flex flex-col sm:flex-row gap-4" style={{ animationDelay: `${0.15 + i * 0.15}s` }}>
+            <div className="w-40 shrink-0">
+              <Cartoon />
+            </div>
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 mb-1">
+                <Icon size={15} className="text-gray-500" aria-hidden="true" /> {label}
+              </p>
+              <p className="text-sm text-gray-700 whitespace-pre-line">{bundle[key] || '—'}</p>
+            </div>
           </div>
         ))}
       </div>

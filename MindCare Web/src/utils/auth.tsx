@@ -154,6 +154,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const res = await loginRequest(email, password);
     if (!res.data) {
       // Shown as-is: wrong credentials, "pending admin approval", rate limit…
+      // The backend gives one answer for a wrong password and an unknown email, on purpose.
+      if (res.status === 401 && res.error?.startsWith('No active account')) {
+        return { ok: false, error: 'Wrong password. Please try again. If it still doesn’t work, check that your email is right.' };
+      }
       return { ok: false, error: res.error ?? 'Sign-in failed. Please try again.' };
     }
 

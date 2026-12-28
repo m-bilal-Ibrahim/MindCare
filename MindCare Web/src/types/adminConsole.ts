@@ -6,7 +6,10 @@ export interface AdminNavItem {
   id: string;
   label: string;
   route: string;
-  icon: 'home' | 'shield' | 'code' | 'users' | 'flag' | 'alert-triangle' | 'heart' | 'file' | 'sun' | 'key';
+  /** Its own icon, colour and movement: see AdminSidebar. */
+  icon: string;
+  /** What the page is for, shown while pointing at it. */
+  hint: string;
   badge?: number;
 }
 

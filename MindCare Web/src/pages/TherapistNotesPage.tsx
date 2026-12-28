@@ -134,7 +134,7 @@ const NoteForm: React.FC<{
       {SECTIONS.map(({ key, label }) => (
         <label key={key} className="block">
           <span className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">{label}</span>
-          <textarea rows={3} value={form[key]} onChange={(e) => set(key)(e.target.value)} className={textarea} />
+          <textarea data-multiline rows={3} value={form[key]} onChange={(e) => set(key)(e.target.value)} className={textarea} />
           <ErrorText msg={errors[key]} />
         </label>
       ))}
@@ -272,17 +272,17 @@ const NoteCard: React.FC<{
           )}
 
           {adding && (
-            <div className="mt-4">
+            <div data-enter className="mt-4">
               <label htmlFor={`addendum-${note.id}`} className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
                 Addendum (can’t be edited later)
               </label>
-              <textarea id={`addendum-${note.id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} className={textarea} />
+              <textarea data-multiline id={`addendum-${note.id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} className={textarea} />
               <ErrorText msg={errors.text ?? errors._} />
               <div className="flex gap-3 justify-end mt-3">
                 <button type="button" onClick={() => setAdding(false)} disabled={busy} title={busy ? 'Please wait…' : undefined} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 disabled:opacity-50">
                   Cancel
                 </button>
-                <button type="button" onClick={saveAddendum} disabled={busy} title={busy ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+                <button type="button" data-enter-go onClick={saveAddendum} disabled={busy} title={busy ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
                   {busy ? 'Saving…' : 'Add addendum'}
                 </button>
               </div>
@@ -341,18 +341,18 @@ const SummaryCard: React.FC<{ rel: number }> = ({ rel }) => {
   };
 
   return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-labelledby="summary-title">
+    <section data-enter className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-labelledby="summary-title">
       <h2 id="summary-title" className="font-bold text-gray-900">
         Summary for the patient
       </h2>
       <p className="text-xs text-gray-500 mt-0.5 mb-3">The patient reads this word for word in the MindCare app. Notes stay private.</p>
-      <textarea rows={5} value={text} onChange={(e) => { setText(e.target.value); setSaved(false); }} aria-labelledby="summary-title" className={textarea} />
+      <textarea data-multiline rows={5} value={text} onChange={(e) => { setText(e.target.value); setSaved(false); }} aria-labelledby="summary-title" className={textarea} />
       <ErrorText msg={errors.text ?? errors._} />
       <div className="flex items-center justify-between gap-3 mt-3">
         <span className="text-xs text-gray-500">
           {saved ? 'Saved.' : summary?.updated_at ? `Last saved ${dateTime(summary.updated_at)}` : 'Not written yet'}
         </span>
-        <button type="button" onClick={save} disabled={busy || !summary} title={(busy || !summary) ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+        <button type="button" data-enter-go onClick={save} disabled={busy || !summary} title={(busy || !summary) ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
           {busy ? 'Saving…' : 'Save summary'}
         </button>
       </div>

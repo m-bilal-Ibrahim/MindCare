@@ -170,7 +170,7 @@ const ProfileEditForm: React.FC<Props> = ({ profile, onSaved }) => {
         onToggle={(v) => toggle('languages', v)}
         error={errors.languages}
       />
-      <TextAreaField
+      <TextAreaField data-multiline
         label="Short bio"
         rows={4}
         value={form.bio}

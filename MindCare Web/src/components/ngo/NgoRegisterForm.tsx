@@ -226,7 +226,7 @@ const NgoRegisterForm: React.FC = () => {
         <TextField label="Official phone" required type="tel" inputMode="tel" value={form.official_phone} onValue={set('official_phone')} error={e('profile.official_phone')} autoComplete="tel" placeholder="+922111234567" hint="International format, with the country code." />
         <TextField label="Official email" required type="email" inputMode="email" value={form.official_email} onValue={set('official_email')} error={e('profile.official_email')} maxLength={MAX_LENGTHS.email} placeholder="info@yourngo.org" />
         <TextField fieldClassName="sm:col-span-2" label="Website" type="url" inputMode="url" value={form.website} onValue={set('website')} error={e('profile.website')} autoComplete="url" placeholder="https://yourngo.org" hint="Optional." />
-        <TextAreaField fieldClassName="sm:col-span-2" label="What you do" rows={4} value={form.description} onValue={set('description')} error={e('profile.description')} maxLength={LIMITS.description} placeholder="In one paragraph: who you serve, and what you offer." hint="Optional." />
+        <TextAreaField data-multiline fieldClassName="sm:col-span-2" label="What you do" rows={4} value={form.description} onValue={set('description')} error={e('profile.description')} maxLength={LIMITS.description} placeholder="In one paragraph: who you serve, and what you offer." hint="Optional." />
       </Section>
 
       <div>

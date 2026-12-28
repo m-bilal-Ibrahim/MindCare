@@ -5,6 +5,7 @@
 // ============================================================
 
 import { useEffect } from 'react';
+import { getPreference } from '../../utils/preferences';
 
 const CARD = [
   '[data-card]',
@@ -26,7 +27,7 @@ const CardTilt: React.FC = () => {
     };
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || calm.matches || e.buttons) return;
+      if (e.pointerType !== 'mouse' || calm.matches || getPreference('calm') || e.buttons) return;
       const found = (e.target as Element).closest?.<HTMLElement>(`${CARD}, [data-tilt-own]`) ?? null;
       const next = found && !found.matches(NOT_A_CARD) ? found : null;
       const overRest = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
