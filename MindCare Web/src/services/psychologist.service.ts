@@ -171,10 +171,10 @@ export const AI_OCCUPATIONS = [
   'Lawyer',
   'Musician',
   'Nurse',
-  'Other',
   'Scientist',
   'Student',
   'Teacher',
+  'Other',
 ] as const;
 
 /** Keys are the AI service's exact column names (with spaces). */
