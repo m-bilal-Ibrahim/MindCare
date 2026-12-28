@@ -190,6 +190,17 @@ DELETE FROM journals_journalentry
 DELETE FROM payments_payment
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+-- booking set-up (hours, days off, one-date hours, blocked slots, settings)
+DELETE FROM appointments_blockedslot
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+DELETE FROM appointments_dateoverride
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+DELETE FROM appointments_dayoff
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+DELETE FROM appointments_workingwindow
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+DELETE FROM appointments_bookingsettings
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 -- 0b. sessions (Phase 2 module 4; they PROTECT relationships and profiles)
 DELETE FROM appointments_session
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))

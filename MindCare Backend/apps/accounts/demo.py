@@ -884,20 +884,27 @@ def _ensure_demo_notes():
 
 
 # Phase 2 module 4: every demo psychologist gets a fee, a session length and
-# weekday hours 10:00-17:00 in their timezone, plus a clearly fake Zoom link.
+# weekday hours 10:00-17:00 in their timezone, with Jitsi as the meeting provider
+# (no accounts or saved links needed).
 # Demo patient 1 has one session request with Dr. Sara Ahmed, so her requests
 # list has something to confirm live.
 DEMO_FEES_PKR = [3500, 2500, 4000, 3000, 5000, 2000]
 DEMO_SESSION_MINUTES = [50, 30, 60, 50, 50, 30]
-DEMO_VIDEO_LINK = "https://zoom.us/j/0000000000"
 
 
 def _ensure_demo_bookings():
     from datetime import time
 
-    from apps.appointments import selectors as booking_selectors
+    from django.utils import timezone
+
+    from apps.appointments import meetings, selectors as booking_selectors
     from apps.appointments import services as booking_services
-    from apps.appointments.models import BLOCKING_STATUSES, Session
+    from apps.appointments.models import (
+        BLOCKING_STATUSES,
+        MeetingProvider,
+        Session,
+        SessionStatus,
+    )
 
     for index, spec in enumerate(DEMO_PSYCHOLOGISTS):
         profile = User.objects.get(email=spec["email"]).psychologist_profile
@@ -905,8 +912,19 @@ def _ensure_demo_bookings():
             psychologist_profile=profile,
             fee_pkr=DEMO_FEES_PKR[index % len(DEMO_FEES_PKR)],
             session_minutes=DEMO_SESSION_MINUTES[index % len(DEMO_SESSION_MINUTES)],
-            video_link=DEMO_VIDEO_LINK,
+            default_provider=MeetingProvider.JITSI,
+            # Earlier seeds saved a fake Zoom link.
+            zoom_link="",
         )
+        # Upcoming confirmed demo sessions get a room that actually opens.
+        for session in Session.objects.filter(
+            psychologist=profile,
+            status=SessionStatus.CONFIRMED,
+            ends_at__gt=timezone.now(),
+        ).exclude(meeting_provider=MeetingProvider.JITSI):
+            session.meeting_provider = MeetingProvider.JITSI
+            session.meeting_link = meetings.jitsi_link()
+            session.save(update_fields=["meeting_provider", "meeting_link"])
         if not booking_selectors.windows_for(profile).exists():
             booking_services.replace_working_windows(
                 psychologist_profile=profile,

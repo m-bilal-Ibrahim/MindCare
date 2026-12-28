@@ -611,3 +611,14 @@ Paths are under `/api/v1/`.
 | `apps/patients/privacy.py` | `requests_for_admin()`, `complete_request()`, `decline_request()` | Admin decision; completing anonymises | `patients/admin/deletion-requests/` | MindCare Web |
 | `apps/relationships/selectors.py` | `psychologist_patients(search=)` | Search own patients by name | `GET relationships/patients/?search=` | MindCare Web |
 | `apps/messaging/selectors.py` | `relationship_id_for()` | Link a conversation to the patient page | `GET messaging/conversations/` | MindCare Web |
+
+### Calendar and meeting links (2026-12-28)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/appointments/services.py` | `set_date_override()`, `clear_date_override()` | Open or close one date | `PUT/DELETE appointments/psychologist/calendar/overrides/{date}/` | MindCare Web |
+| `apps/appointments/services.py` | `block_slot()`, `unblock_slot()` | Close or reopen a stretch of time | `POST/DELETE appointments/psychologist/calendar/blocks/` | MindCare Web |
+| `apps/appointments/selectors.py` | `calendar_for()`, `open_intervals()`, `has_hours()` | Each day's hours, blocks and own sessions | `GET appointments/psychologist/calendar/` | MindCare Web |
+| `apps/appointments/meetings.py` | `can_provide()`, `create_link()` | The meeting link for each provider | on confirm / accept | MindCare Web, MindCare App |
+| `integrations/zoom_client/client.py` | `create_meeting()` | Zoom Server-to-Server OAuth | — | — |
+| `apps/notifications/services.py` | `send_session_reminders()` | Adds the ~15-minute in-app reminder | — (`send_reminders`) | MindCare Web, MindCare App |
