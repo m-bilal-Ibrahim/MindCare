@@ -23,6 +23,7 @@ To set up or check production, follow [production-setup.md](production-setup.md)
 | Variable | Value / source |
 |----------|----------------|
 | `DATABASE_URL` | Supabase **connection pooler** URL, with `sslmode=require` |
+| `DB_CONN_MAX_AGE` | optional, default `60`: seconds a database connection is reused. Fine with the **session** pooler (port 5432) while threads x instances stays under its pool size. Set `0` if the log shows "max clients reached" |
 | `REDIS_URL` | Redis Cloud instance |
 | `SECRET_KEY` | generated fresh for production; not shared with any dev `.env` |
 | `DJANGO_SETTINGS_MODULE` | `config.settings.prod` |
@@ -192,6 +193,8 @@ DELETE FROM payments_payment
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 -- booking set-up (hours, days off, one-date hours, blocked slots, settings)
+DELETE FROM appointments_leave
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 DELETE FROM appointments_blockedslot
  WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 DELETE FROM appointments_dateoverride

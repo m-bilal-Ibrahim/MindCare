@@ -12,6 +12,7 @@ Paths are relative to `MindCare Backend/` unless they start with `MindCare `.
 
 | Standard | Status | Where / why |
 |---|---|---|
+| Database connection reuse | done (2026-12-29) | `CONN_MAX_AGE` 60 s with health checks (`config/settings/base.py`, `DB_CONN_MAX_AGE`), for Supabase's session pooler. |
 | Redis cache | done today | `core/caching.py`: directory, reference data, motivation content, wellness library (60 s, cleared on write). Public stats were already cached (`apps/stats/selectors.py`). Nothing per-patient is cached. |
 | Search debounce | later (partly done) | Done: Web city field (`MindCare Web/src/components/forms/CityField.tsx`), App circles, city and activity searches. Other search boxes have not been audited. Frontend work. |
 | Lazy images | later (partly done) | Done on a few Web landing sections (`loading="lazy"`). App and admin screens not audited. Frontend work. |

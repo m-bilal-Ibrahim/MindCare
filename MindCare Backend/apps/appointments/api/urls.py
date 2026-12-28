@@ -49,6 +49,26 @@ urlpatterns = [
         name="psychologist-calendar-block",
     ),
     path(
+        "psychologist/calendar/slots/",
+        views.SlotStatusView.as_view(),
+        name="psychologist-calendar-slots",
+    ),
+    path(
+        "psychologist/calendar/pattern/",
+        views.PatternView.as_view(),
+        name="psychologist-calendar-pattern",
+    ),
+    path(
+        "psychologist/calendar/leave/",
+        views.LeaveView.as_view(),
+        name="psychologist-calendar-leave",
+    ),
+    path(
+        "psychologist/calendar/leave/<int:leave_id>/",
+        views.LeaveDetailView.as_view(),
+        name="psychologist-calendar-leave-detail",
+    ),
+    path(
         "psychologist/slots/",
         views.PsychologistSlotsView.as_view(),
         name="psychologist-slots",
