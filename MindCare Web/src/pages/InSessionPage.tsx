@@ -12,9 +12,10 @@ import { Code, MessageSquare, Mic, MoreHorizontal, PhoneOff, Shield, Video } fro
 import TherapistSidebar from '../components/therapist/TherapistSidebar';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import JoinButton from '../components/therapist/JoinButton';
 import { CONSOLE_ROUTES, buildPatientDetailRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { flattenFieldErrors } from '../services/api.service';
-import { getSettings, listSessions, type BookingSession } from '../services/booking.service';
+import { listSessions, type BookingSession } from '../services/booking.service';
 import { createNote, listNotes, updateNote, type NoteInput, type RiskLevel, type TherapyNote } from '../services/notes.service';
 import { initialsOf } from '../services/patientFile.service';
 
@@ -39,7 +40,6 @@ const NOTE_STATUSES = ['confirmed', 'completed', 'no_show'];
 
 interface RoomData {
   session: BookingSession | null;
-  videoLink: string;
   note: TherapyNote | null;
   /** Every note for this patient, newest first. */
   notes: TherapyNote[];
@@ -75,9 +75,8 @@ const InSessionPage: React.FC = () => {
     setData(null);
     setFieldErrors({});
     setSaved(false);
-    const [upcoming, settings] = await Promise.all([listSessions('upcoming'), getSettings()]);
-    const failed = upcoming.error ?? settings.error;
-    if (failed) return setError(failed);
+    const upcoming = await listSessions('upcoming');
+    if (upcoming.error) return setError(upcoming.error);
     const ahead = [...upcoming.data!].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     let session = wanted ? ahead.find((s) => s.id === wanted) : ahead[0];
     if (!session && wanted) {
@@ -97,7 +96,7 @@ const InSessionPage: React.FC = () => {
       note = history.find((n) => n.session_id === session!.id) ?? null;
     }
     fill(note);
-    setData({ session: session ?? null, videoLink: settings.data!.video_link, note, notes: history });
+    setData({ session: session ?? null, note, notes: history });
   }, [wanted]);
 
   useEffect(() => {
@@ -204,23 +203,8 @@ const InSessionPage: React.FC = () => {
                 <Link to={CONSOLE_ROUTES.SCHEDULE} className="text-sm font-semibold text-white underline">
                   Open schedule
                 </Link>
-              ) : data.videoLink ? (
-                <a
-                  href={data.videoLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-white text-gray-900 text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-100"
-                >
-                  <Video size={16} aria-hidden="true" /> Open video call
-                </a>
               ) : (
-                <p className="text-sm text-amber-300 text-center">
-                  No video link yet. Add it in your{' '}
-                  <Link to={CONSOLE_ROUTES.SCHEDULE} className="underline">
-                    booking settings
-                  </Link>
-                  .
-                </p>
+                <JoinButton session={session} big />
               ))}
 
             {/* Self view */}

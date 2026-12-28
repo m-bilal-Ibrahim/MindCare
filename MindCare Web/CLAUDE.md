@@ -38,7 +38,7 @@ React 19 + Vite 7 + Tailwind 4 + TypeScript frontend for MindCare (therapist, ad
 ## Current status (update this section at the end of each session)
 Last updated: 2026-12-28
 
-Every therapist and admin console page calls the real API (PR #153 merged; newer endpoints and polish on `web/integration-gaps`). Calendar and the meeting pop-up wait for "calendar merged". What the backend still lacks is in `docs/integration-gaps.md`. New files under `MindCare Web/` may need `git add -f` if the local `.git/info/exclude` lists the folder.
+Every therapist and admin console page calls the real API (PR #153 merged; newer endpoints and polish on `web/integration-gaps`). Calendar, meeting links, the meeting pop-up and Join are on `web/calendar-meetings`. What the backend still lacks is in `docs/integration-gaps.md`. New files under `MindCare Web/` may need `git add -f` if the local `.git/info/exclude` lists the folder.
 
 Waiting on backend. Push these branches and open PRs, but **don't merge** until the backend partner confirms:
 - `web/admin-psychologist-approvals`: admin Verifications page (`AdminVerificationsPage.tsx`)
