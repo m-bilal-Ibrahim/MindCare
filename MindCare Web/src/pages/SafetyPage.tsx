@@ -227,7 +227,7 @@ const SafetyPage: React.FC = () => {
         follow up.
       </p>
 
-      <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)] items-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[400px_minmax(0,1fr)] items-start">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex items-center gap-2 text-sm text-gray-600">

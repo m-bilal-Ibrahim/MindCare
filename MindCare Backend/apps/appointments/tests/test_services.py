@@ -357,7 +357,9 @@ class BookingRuleTests(BookingTestCase):
         services.update_booking_settings(psychologist_profile=self.psych, video_link="")
         self.as_psych()
         r = self.client.post(PSY + f"sessions/{session_id}/confirm/")
-        self.assertEqual(r.json(), {"video_link": [services.NEED_LINK]})
+        self.assertEqual(
+            r.json(), {"provider": [services.NEED_LINK.format(provider="Zoom")]}
+        )
 
     def test_sequential_double_booking_refused(self):
         other = in_care(self.psych)

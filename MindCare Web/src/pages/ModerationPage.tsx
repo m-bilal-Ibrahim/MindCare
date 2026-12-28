@@ -50,6 +50,7 @@ import {
   type CreatorApplicationDetail,
 } from '../services/community.service';
 import { validateFreeText } from '../utils/validation';
+import { useDebounced } from '../hooks/useDebounced';
 
 type Tab = 'reports' | 'cases' | 'applications' | 'bans' | 'communities';
 const TABS: { value: Tab; label: string }[] = [
@@ -321,7 +322,7 @@ const CasesTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
       <div className="space-y-3">
         <StatusFilter label="Status" value={status} options={CASE_STATUSES} onChange={setStatus} />
         {error ? (
@@ -538,7 +539,7 @@ const ApplicationsTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
       <div className="space-y-3">
         <StatusFilter label="Status" value={status} options={APPLICATION_STATUSES} onChange={setStatus} />
         {error ? (
@@ -652,7 +653,7 @@ const COMMUNITY_STATUSES = { open: 'Open', closed: 'Closed', removed: 'Removed' 
 
 const CommunitiesTab: React.FC = () => {
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const query = useDebounced(search.trim());
   const [status, setStatus] = useState<CommunityStatus | ''>('');
   const [rows, setRows] = useState<AdminCommunity[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -668,7 +669,6 @@ const CommunitiesTab: React.FC = () => {
   }, [query, status]);
 
   useEffect(() => {
-    setRows(null);
     load();
   }, [load]);
 
@@ -690,7 +690,6 @@ const CommunitiesTab: React.FC = () => {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            setQuery(search.trim());
           }}
           className="relative"
         >
@@ -702,7 +701,7 @@ const CommunitiesTab: React.FC = () => {
             placeholder="Search communities"
             aria-label="Search communities"
             maxLength={100}
-            className={`${select} pl-9 w-64`}
+            className={`${select} pl-9 w-full sm:w-64`}
           />
         </form>
         <StatusFilter label="Status" value={status} options={COMMUNITY_STATUSES} onChange={setStatus} />

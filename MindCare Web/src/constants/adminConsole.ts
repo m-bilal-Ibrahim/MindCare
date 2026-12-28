@@ -22,6 +22,7 @@ export const ADMIN_ROUTES = {
   CITIES: '/admin/cities',
   CHAT_FLAGS: '/admin/chat-flags',
   CONTENT: '/admin/content',
+  DELETIONS: '/admin/deletion-requests',
 } as const;
 
 // ——— Sidebar navigation ———
@@ -39,6 +40,7 @@ export const ADMIN_NAV_TRUST_SAFETY: AdminNavItem[] = [
   { id: 'moderation', label: 'Moderation', route: ADMIN_ROUTES.MODERATION, icon: 'flag' },
   { id: 'safety-sos', label: 'Safety / SOS', route: ADMIN_ROUTES.SAFETY, icon: 'alert-triangle' },
   { id: 'chat-flags', label: 'Chat flags', route: ADMIN_ROUTES.CHAT_FLAGS, icon: 'flag' },
+  { id: 'deletions', label: 'Deletion requests', route: ADMIN_ROUTES.DELETIONS, icon: 'users' },
   { id: 'ngo-partners', label: 'NGO partners', route: ADMIN_ROUTES.NGO_PARTNERS, icon: 'heart' },
 ];
 

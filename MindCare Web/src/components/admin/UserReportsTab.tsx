@@ -154,7 +154,7 @@ const UserReportsTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
       <div className="space-y-3">
         <label className="inline-flex items-center gap-2 text-sm text-gray-600">
           Status

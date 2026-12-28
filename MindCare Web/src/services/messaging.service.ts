@@ -11,6 +11,8 @@ export interface Conversation {
   id: number;
   /** id = the patient profile id (not the relationship id). */
   other_party: { id: number; role: string; name: string };
+  /** Current care relationship; null once care ended. */
+  relationship_id: number | null;
   last_message_at: string | null;
   unread_count: number;
   can_send: boolean;

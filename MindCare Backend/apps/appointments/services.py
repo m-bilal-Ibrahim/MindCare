@@ -18,18 +18,22 @@ docs/decisions.md, 2026-10-28 (Q27-Q34):
 """
 
 from datetime import timedelta
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.appointments import selectors
+from apps.appointments import meetings, selectors
 from apps.appointments.models import (
     AWAITING_STATUSES,
     BLOCKING_STATUSES,
     GAP_MINUTES,
+    BlockedSlot,
     CancelledBy,
+    DateOverride,
     DayOff,
+    MeetingProvider,
     Session,
     SessionStatus,
     WorkingWindow,
@@ -55,7 +59,7 @@ HORIZON = "You can book up to 30 days ahead."
 LIMIT = "You can have at most 2 upcoming sessions."
 SLOT_UNAVAILABLE = "That time isn't available any more. Pick another slot."
 SAME_TIME = "Choose a different time from the current one."
-NEED_LINK = "Add your Zoom or Google Meet link before confirming sessions."
+NEED_LINK = "Add your {provider} link before confirming sessions, or choose Jitsi."
 NOT_REQUESTED = "This session isn't waiting for your answer."
 NOT_PROPOSED = "There's no new time to accept for this session."
 NOT_MOVABLE = "This session can't be rescheduled any more."
@@ -75,8 +79,26 @@ DAY_OFF_HORIZON = "Choose a day within the next 365 days."
 DAY_OFF_EXISTS = "That day is already a day off."
 DAY_OFF_BUSY = "You have sessions on that day. Cancel or move them first."
 
+DATE_PAST = "That date is in the past."
+BLOCK_PAST = "You can only block a future time."
+BLOCK_HORIZON = "Choose a time within the next 365 days."
+BLOCK_LENGTH = "A blocked slot must be between 15 minutes and 12 hours."
+BLOCK_BUSY = "You have a session at that time. Cancel or move it first."
+BLOCK_EXISTS = "That time is already blocked."
+
+BLOCK_MIN, BLOCK_MAX = timedelta(minutes=15), timedelta(hours=12)
 MAX_WINDOWS_PER_DAY = 3
 DAY_OFF_MAX_AHEAD = timedelta(days=365)
+
+
+CONFIRM_FIELDS = [
+    "status",
+    "confirmed_at",
+    "payment_required",
+    "meeting_provider",
+    "meeting_link",
+    "updated_at",
+]
 
 
 class NotFound(Exception):
@@ -198,9 +220,39 @@ def _lock_psychologist(psychologist_profile):
     PsychologistProfile.objects.select_for_update().get(pk=psychologist_profile.pk)
 
 
-def _require_link(psychologist_profile):
-    if not selectors.booking_settings_for(psychologist_profile).video_link:
-        raise DomainValidationError({"video_link": [NEED_LINK]})
+def _need_link(provider):
+    message = NEED_LINK.format(provider=MeetingProvider(provider).label)
+    return DomainValidationError({"provider": [message]})
+
+
+def _require_provider(settings, provider):
+    """The provider to use (the one asked for, else the default), refusing one
+    that can't produce a link."""
+    provider = provider or settings.default_provider
+    if not meetings.can_provide(settings, provider):
+        raise _need_link(provider)
+    return provider
+
+
+def _set_meeting(session, *, by_patient=False):
+    """Fill the session's provider and link; the caller saves. A patient
+    accepting a proposed time is never stopped by the psychologist's set-up:
+    they get a Jitsi room instead."""
+    settings = selectors.booking_settings_for(session.psychologist)
+    provider = session.meeting_provider or settings.default_provider
+    kwargs = {
+        "starts_at": session.starts_at,
+        "duration_minutes": session.duration_minutes,
+    }
+    try:
+        link = meetings.create_link(settings, provider, **kwargs)
+    except meetings.MeetingUnavailable:
+        if not by_patient:
+            raise _need_link(provider) from None
+        provider = MeetingProvider.JITSI
+        link = meetings.create_link(settings, provider, **kwargs)
+    session.meeting_provider = provider
+    session.meeting_link = link
 
 
 # --- psychologist set-up -------------------------------------------------
@@ -208,12 +260,27 @@ def _require_link(psychologist_profile):
 
 def update_booking_settings(*, psychologist_profile, **changes):
     settings = selectors.booking_settings_for(psychologist_profile)
-    for field in ("session_minutes", "fee_pkr", "video_link"):
-        if field in changes:
-            value = changes[field]
-            setattr(
-                settings, field, "" if field == "video_link" and not value else value
+    if "video_link" in changes:
+        # The old single field: filed under its provider, which becomes the
+        # default. Empty clears the current default's link.
+        link = changes["video_link"]
+        if link:
+            host = (urlsplit(link).hostname or "").lower()
+            provider = (
+                MeetingProvider.GOOGLE_MEET
+                if host.endswith("meet.google.com")
+                else MeetingProvider.ZOOM
             )
+            setattr(settings, meetings.SAVED_LINK_FIELDS[provider], link)
+            settings.default_provider = provider
+        elif settings.default_provider in meetings.SAVED_LINK_FIELDS:
+            setattr(settings, meetings.SAVED_LINK_FIELDS[settings.default_provider], "")
+    for field in ("session_minutes", "fee_pkr", "default_provider"):
+        if field in changes:
+            setattr(settings, field, changes[field])
+    for field in meetings.SAVED_LINK_FIELDS.values():
+        if field in changes:
+            setattr(settings, field, changes[field] or "")
     settings.save()
     return settings
 
@@ -275,16 +342,119 @@ def add_day_off(*, psychologist_profile, date):
             raise DomainValidationError({"date": [DAY_OFF_BUSY]})
         try:
             with transaction.atomic():
-                return DayOff.objects.create(
+                day_off = DayOff.objects.create(
                     psychologist=psychologist_profile, date=date
                 )
         except IntegrityError as exc:
             raise DomainValidationError({"date": [DAY_OFF_EXISTS]}) from exc
+        DateOverride.objects.filter(
+            psychologist=psychologist_profile, date=date
+        ).delete()
+        return day_off
 
 
 def remove_day_off(*, psychologist_profile, day_off_id):
     deleted, _ = DayOff.objects.filter(
         pk=day_off_id, psychologist=psychologist_profile
+    ).delete()
+    if not deleted:
+        raise NotFound()
+
+
+# --- calendar -------------------------------------------------------------
+
+
+def _check_date(psychologist_profile, date):
+    today = timezone.now().astimezone(selectors._tz(psychologist_profile.timezone))
+    if date < today.date():
+        raise DomainValidationError({"date": [DATE_PAST]})
+    if date > today.date() + DAY_OFF_MAX_AHEAD:
+        raise DomainValidationError({"date": [DAY_OFF_HORIZON]})
+
+
+def set_date_override(*, psychologist_profile, date, closed=False, intervals=None):
+    """Set one date: closed (a day off), or open only during `intervals`.
+    Existing sessions are kept, but a date with sessions can't be closed."""
+    _check_date(psychologist_profile, date)
+    if closed:
+        with transaction.atomic():
+            _lock_psychologist(psychologist_profile)
+            if not DayOff.objects.filter(
+                psychologist=psychologist_profile, date=date
+            ).exists():
+                add_day_off(psychologist_profile=psychologist_profile, date=date)
+        return
+    settings = selectors.booking_settings_for(psychologist_profile)
+    try:
+        _check_windows(
+            [{"weekday": date.weekday(), **i} for i in intervals],
+            settings.session_minutes,
+        )
+    except DomainValidationError as exc:
+        raise DomainValidationError({"intervals": exc.errors["windows"]}) from exc
+    stored = [
+        {
+            "start_time": f"{i['start_time']:%H:%M}",
+            "end_time": f"{i['end_time']:%H:%M}",
+        }
+        for i in sorted(intervals, key=lambda i: i["start_time"])
+    ]
+    with transaction.atomic():
+        _lock_psychologist(psychologist_profile)
+        DayOff.objects.filter(psychologist=psychologist_profile, date=date).delete()
+        DateOverride.objects.update_or_create(
+            psychologist=psychologist_profile,
+            date=date,
+            defaults={"intervals": stored},
+        )
+
+
+def clear_date_override(*, psychologist_profile, date):
+    """Back to the weekly hours."""
+    with transaction.atomic():
+        removed = sum(
+            model.objects.filter(psychologist=psychologist_profile, date=date).delete()[
+                0
+            ]
+            for model in (DayOff, DateOverride)
+        )
+    if not removed:
+        raise NotFound()
+
+
+def block_slot(*, psychologist_profile, starts_at, ends_at=None):
+    """Close a stretch of time (default: one session from `starts_at`)."""
+    now = timezone.now()
+    if ends_at is None:
+        minutes = selectors.booking_settings_for(psychologist_profile).session_minutes
+        ends_at = starts_at + timedelta(minutes=minutes)
+    if starts_at <= now:
+        raise DomainValidationError({"starts_at": [BLOCK_PAST]})
+    if starts_at > now + DAY_OFF_MAX_AHEAD:
+        raise DomainValidationError({"starts_at": [BLOCK_HORIZON]})
+    if not BLOCK_MIN <= ends_at - starts_at <= BLOCK_MAX:
+        raise DomainValidationError({"ends_at": [BLOCK_LENGTH]})
+    overlap = {"starts_at__lt": ends_at, "ends_at__gt": starts_at}
+    with transaction.atomic():
+        _lock_psychologist(psychologist_profile)
+        if Session.objects.filter(
+            psychologist=psychologist_profile,
+            status__in=BLOCKING_STATUSES,
+            **overlap,
+        ).exclude(status__in=AWAITING_STATUSES, starts_at__lte=now):
+            raise DomainValidationError({"starts_at": [BLOCK_BUSY]})
+        if BlockedSlot.objects.filter(
+            psychologist=psychologist_profile, **overlap
+        ).exists():
+            raise DomainValidationError({"starts_at": [BLOCK_EXISTS]})
+        return BlockedSlot.objects.create(
+            psychologist=psychologist_profile, starts_at=starts_at, ends_at=ends_at
+        )
+
+
+def unblock_slot(*, psychologist_profile, block_id):
+    deleted, _ = BlockedSlot.objects.filter(
+        pk=block_id, psychologist=psychologist_profile
     ).delete()
     if not deleted:
         raise NotFound()
@@ -304,7 +474,7 @@ def book_session(*, patient_user, starts_at, ip=None, now=None):
         psych = rel.psychologist
         _lock_psychologist(psych)
         settings = selectors.booking_settings_for(psych)
-        has_windows = selectors.windows_for(psych).exists()
+        has_windows = selectors.has_hours(psych)
         if selectors.not_bookable_reason(settings, has_windows):
             raise DomainValidationError({"psychologist": [NOT_OPEN]})
         if starts_at < now + selectors.MIN_NOTICE:
@@ -346,9 +516,8 @@ def accept_proposal(*, patient_user, session_id, ip=None):
         session.status = SessionStatus.CONFIRMED
         session.confirmed_at = now
         session.payment_required = payments.payments_enabled()
-        session.save(
-            update_fields=["status", "confirmed_at", "payment_required", "updated_at"]
-        )
+        _set_meeting(session, by_patient=True)
+        session.save(update_fields=CONFIRM_FIELDS)
         _audit(patient_user, AuditAction.UPDATE, session, ip)
         _email_psychologist(
             "session_proposal_accepted", emails.session_proposal_accepted, session
@@ -384,7 +553,7 @@ def reschedule_session(*, patient_user, session_id, starts_at, ip=None):
             raise DomainValidationError({"relationship": [NO_PSYCHOLOGIST]})
         _lock_psychologist(psych)
         settings = selectors.booking_settings_for(psych)
-        has_windows = selectors.windows_for(psych).exists()
+        has_windows = selectors.has_hours(psych)
         if selectors.not_bookable_reason(settings, has_windows):
             raise DomainValidationError({"psychologist": [NOT_OPEN]})
         if starts_at == session.starts_at:
@@ -402,6 +571,7 @@ def reschedule_session(*, patient_user, session_id, starts_at, ip=None):
         session.status = SessionStatus.REQUESTED
         session.confirmed_at = None
         session.payment_required = False
+        session.meeting_link = ""
         try:
             with transaction.atomic():
                 session.save()
@@ -426,8 +596,10 @@ def _cancel(session, by, now, note=""):
     session.cancelled_by = by
     session.cancelled_at = now
     session.cancel_note = note
+    session.meeting_link = ""
     session.save(
         update_fields=[
+            "meeting_link",
             "cancel_note",
             "status",
             "cancelled_by",
@@ -457,19 +629,18 @@ def patient_cancel_session(*, patient_user, session_id, note="", ip=None):
 # --- psychologist ---------------------------------------------------------
 
 
-def confirm_session(*, psychologist_profile, session_id, ip=None):
+def confirm_session(*, psychologist_profile, session_id, provider=None, ip=None):
     now = timezone.now()
 
     def apply(session):
         if session.status != SessionStatus.REQUESTED:
             raise DomainValidationError({"session": [NOT_REQUESTED]})
-        _require_link(psychologist_profile)
+        session.meeting_provider = provider or session.meeting_provider
+        _set_meeting(session)
         session.status = SessionStatus.CONFIRMED
         session.confirmed_at = now
         session.payment_required = payments.payments_enabled()
-        session.save(
-            update_fields=["status", "confirmed_at", "payment_required", "updated_at"]
-        )
+        session.save(update_fields=CONFIRM_FIELDS)
         _audit(psychologist_profile.user, AuditAction.UPDATE, session, ip)
         _email_patient("session_confirmed", emails.session_confirmed, session)
         _notify_patient(NotificationType.SESSION_CONFIRMED, session)
@@ -477,7 +648,9 @@ def confirm_session(*, psychologist_profile, session_id, ip=None):
     return _act(now, {"pk": session_id, "psychologist": psychologist_profile}, apply)
 
 
-def propose_time(*, psychologist_profile, session_id, starts_at, ip=None):
+def propose_time(
+    *, psychologist_profile, session_id, starts_at, provider=None, ip=None
+):
     """Move a request (or an earlier proposal) to another free slot; the
     patient then accepts it or cancels."""
     now = timezone.now()
@@ -485,7 +658,10 @@ def propose_time(*, psychologist_profile, session_id, starts_at, ip=None):
     def apply(session):
         if session.status not in AWAITING_STATUSES:
             raise DomainValidationError({"session": [NOT_REQUESTED]})
-        _require_link(psychologist_profile)
+        _require_provider(
+            selectors.booking_settings_for(psychologist_profile),
+            provider or session.meeting_provider,
+        )
         _lock_psychologist(psychologist_profile)
         if starts_at == session.starts_at:
             raise DomainValidationError({"starts_at": [SAME_TIME]})
@@ -497,6 +673,7 @@ def propose_time(*, psychologist_profile, session_id, starts_at, ip=None):
         settings = selectors.booking_settings_for(psychologist_profile)
         _set_times(session, starts_at, settings.session_minutes)
         session.status = SessionStatus.PROPOSED
+        session.meeting_provider = provider or session.meeting_provider
         try:
             with transaction.atomic():
                 session.save()
