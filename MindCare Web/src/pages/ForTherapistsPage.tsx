@@ -3,6 +3,7 @@
 // ============================================================
 
 import React from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Code, Calendar, FileText, Heart, Shield, type LucideIcon } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
@@ -35,9 +36,9 @@ const ForTherapistsPage: React.FC = () => {
         secondary={{ label: 'Sign in', to: ROUTES.THERAPIST_LOGIN }}
       />
 
-      <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
+      <Panels as="main" gap={0} className="pt-16 grid grid-cols-1 lg:grid-cols-2">
         {/* Left — pitch (stays in view while the list scrolls) */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:top-16 lg:self-start">
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               For Therapists
@@ -118,7 +119,7 @@ const ForTherapistsPage: React.FC = () => {
             </RevealItem>
           </RevealGroup>
         </div>
-      </main>
+      </Panels>
     </div>
   );
 };

@@ -8,6 +8,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -233,7 +234,7 @@ const ReportBody: React.FC<{ r: PatientReport }> = ({ r }) => {
         )}
       </Section>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <Panels className="grid gap-6 md:grid-cols-2">
         <Section title="SOS alerts">
           <p className="text-2xl font-black text-gray-900">{r.sos.count}</p>
           {r.sos.alerts.length > 0 && (
@@ -249,7 +250,7 @@ const ReportBody: React.FC<{ r: PatientReport }> = ({ r }) => {
         <Section title="Sensors">
           <p className="text-sm text-gray-500">{r.sensors.available ? 'Wearable data is available.' : 'Wearable data isn’t available yet.'}</p>
         </Section>
-      </div>
+      </Panels>
 
       <p className="text-xs text-gray-400">Generated {new Date(r.generated_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Every report is recorded in the access log.</p>
     </div>

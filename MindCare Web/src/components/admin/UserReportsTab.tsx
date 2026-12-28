@@ -6,6 +6,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../common/Panels';
 import ConfirmSheet from '../therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../therapist/ApiStates';
 import { flattenFieldErrors } from '../../services/api.service';
@@ -154,7 +155,7 @@ const UserReportsTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
       <div className="space-y-3">
         <label className="inline-flex items-center gap-2 text-sm text-gray-600">
           Status
@@ -201,7 +202,7 @@ const UserReportsTab: React.FC = () => {
         )}
       </div>
       {active ? <ReportDetail key={active} id={active} onChanged={load} /> : <div className={empty}>Choose a report to read it.</div>}
-    </div>
+    </Panels>
   );
 };
 

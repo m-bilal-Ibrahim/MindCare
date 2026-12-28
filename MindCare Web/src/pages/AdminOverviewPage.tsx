@@ -6,6 +6,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, ArrowRight, Bell as BellIcon, Download } from 'lucide-react';
@@ -239,7 +240,7 @@ const AdminOverviewPage: React.FC = () => {
             <Stat label="Open reports" value={data.open_reports} meta="user complaints" to={`${ADMIN_ROUTES.MODERATION}?tab=reports`} />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+          <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
             <div className={`xl:col-span-2 ${card} p-6`}>
               <div className="flex items-center justify-between mb-1">
                 <p className={eyebrow}>Growth · {range === '1y' ? '1 year' : '90 days'}</p>
@@ -347,7 +348,7 @@ const AdminOverviewPage: React.FC = () => {
                 Open queue <ArrowRight size={13} aria-hidden="true" />
               </Link>
             </div>
-          </div>
+          </Panels>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <Link to={ADMIN_ROUTES.SAFETY} className={`${card} p-6 block hover:border-gray-300`}>
@@ -388,7 +389,7 @@ const AdminOverviewPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className={`${card} p-6`}>
               <p className={`${eyebrow} mb-1`}>Care relationships</p>
               <h2 className="text-lg font-bold text-gray-900 mb-4">By status</h2>
@@ -426,7 +427,7 @@ const AdminOverviewPage: React.FC = () => {
               </ul>
             )}
           </div>
-          </div>
+          </Panels>
         </>
       )}
     </AdminLayout>

@@ -9,6 +9,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -322,7 +323,7 @@ const CasesTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
       <div className="space-y-3">
         <StatusFilter label="Status" value={status} options={CASE_STATUSES} onChange={setStatus} />
         {error ? (
@@ -357,7 +358,7 @@ const CasesTab: React.FC = () => {
         )}
       </div>
       {active ? <CaseDetail key={active} id={active} onChanged={load} /> : <Empty text="Choose a case to see the thread and reports." />}
-    </div>
+    </Panels>
   );
 };
 
@@ -539,7 +540,7 @@ const ApplicationsTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
       <div className="space-y-3">
         <StatusFilter label="Status" value={status} options={APPLICATION_STATUSES} onChange={setStatus} />
         {error ? (
@@ -569,7 +570,7 @@ const ApplicationsTab: React.FC = () => {
         )}
       </div>
       {active ? <ApplicationDetail key={active} id={active} onChanged={load} /> : <Empty text="Choose an application to read it." />}
-    </div>
+    </Panels>
   );
 };
 

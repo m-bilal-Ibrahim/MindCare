@@ -4,6 +4,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { SkeletonLines } from '../components/common/Skeleton';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -286,7 +287,7 @@ const PatientDetailPage: React.FC = () => {
           {sessionRows(sessions, true)}
         </div>
       ) : (
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-6">
           <div className={card}>
             <div className="flex items-center justify-between mb-1">
@@ -489,7 +490,7 @@ const PatientDetailPage: React.FC = () => {
             )}
           </div>
         </div>
-      </div>
+      </Panels>
       )}
 
       <ConfirmSheet

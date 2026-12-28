@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useState } from 'react';
+import Panels from '../components/common/Panels';
 import { AlertTriangle, Apple, Dumbbell, Info, Moon, RotateCcw, Sparkles } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, WakingHint } from '../components/therapist/ApiStates';
@@ -442,12 +443,12 @@ const AiAssessmentPage: React.FC = () => {
       {notApproved ? (
         <ErrorPanel message={NOT_APPROVED_MESSAGE} />
       ) : (
-        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
           <AssessmentForm withAge submitLabel="Get assessment" onSubmit={assess} onReset={() => setResult(null)} />
 
           <aside
             id="ai-result"
-            className={`space-y-5 scroll-mt-8 ${result?.recommendation_bundle ? '' : 'xl:sticky xl:top-8'}`}
+            className="space-y-5 scroll-mt-8"
             aria-live="polite"
           >
             {result ? (
@@ -463,7 +464,7 @@ const AiAssessmentPage: React.FC = () => {
               </div>
             )}
           </aside>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );

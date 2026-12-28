@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Lock, Pencil, Plus } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -419,7 +420,7 @@ const TherapistNotesPage: React.FC = () => {
       ) : !notes ? (
         <LoadingPanel label="Loading notes…" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">
             {creating ? (
               <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-label="New note">
@@ -482,7 +483,7 @@ const TherapistNotesPage: React.FC = () => {
             </section>
             <SummaryCard rel={rel} />
           </div>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );

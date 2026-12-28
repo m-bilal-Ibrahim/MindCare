@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -143,7 +144,7 @@ const DraftReview: React.FC<{
   const noteError = validateFreeText(note, 'Note', 10, 500);
 
   return (
-    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[380px_minmax(0,1fr)]">
       {/* First in the page, so the caveat is read before the suggestions. */}
       <ResultCard result={draft.assessment} />
 
@@ -306,7 +307,7 @@ const DraftReview: React.FC<{
         onConfirm={confirm}
         onClose={() => setAction(null)}
       />
-    </div>
+    </Panels>
   );
 };
 
@@ -417,7 +418,7 @@ const TherapistAiDraftPage: React.FC = () => {
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px] items-start">
+        <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
           <AssessmentForm
             submitLabel="Generate AI draft"
             onSubmit={generate}
@@ -447,7 +448,7 @@ const TherapistAiDraftPage: React.FC = () => {
               </ul>
             )}
           </section>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );
