@@ -114,6 +114,17 @@ export function decodeClaims(token: string | null): TokenClaims | null {
   }
 }
 
+/** The email in a Google ID token, for display only: the backend verifies the token. */
+export function emailInToken(token: string): string {
+  try {
+    const part = token.split('.')[1];
+    const p = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='))) as { email?: unknown };
+    return typeof p.email === 'string' ? p.email.toLowerCase() : '';
+  } catch {
+    return '';
+  }
+}
+
 /** True if the token expires within `skewSeconds` (or can't be read). */
 export function isExpired(token: string | null, skewSeconds = 30): boolean {
   const claims = decodeClaims(token) ?? (token ? decodeExpOnly(token) : null);
