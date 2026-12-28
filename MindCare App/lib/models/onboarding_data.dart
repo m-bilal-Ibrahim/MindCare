@@ -1,3 +1,5 @@
+import 'profile_data.dart';
+
 class OnboardingData {
   String? photoPath;
   String fullName;
@@ -17,10 +19,15 @@ class OnboardingData {
   Set<String> selectedMoods;
   double intensity;
 
-  /// Null until answered: a skipped question must never be saved as "no".
+  // Mental health history. Null until answered: a skipped question must
+  // never be saved as "no".
   String? therapistHistory;
-  bool? onMedication;
+  HistoryAnswer? diagnosis;
+  HistoryAnswer? medication;
+
+  /// Codes of the backend's specializations.
   Set<String> concerns;
+  String historyNotes = '';
 
   OnboardingData({
     this.photoPath,
@@ -34,7 +41,6 @@ class OnboardingData {
     Set<String>? selectedMoods,
     this.intensity = 0.5,
     this.therapistHistory,
-    this.onMedication,
     Set<String>? concerns,
   })  : selectedMoods = selectedMoods ?? <String>{},
         concerns = concerns ?? <String>{};

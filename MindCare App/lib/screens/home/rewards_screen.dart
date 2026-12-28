@@ -7,6 +7,7 @@ import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
 import '../../providers/account_provider.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/rewards/badge_tile.dart';
 import '../../widgets/rewards/earn_today_tile.dart';
@@ -20,6 +21,9 @@ class RewardsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AsyncView<void>(
+      page: true,
+      title: 'REWARDS',
+      skeleton: const RewardsSkeleton(),
       load: () => context.read<AccountProvider>().loadRewards(),
       builder: (context, _, __) => _buildBody(context),
     );

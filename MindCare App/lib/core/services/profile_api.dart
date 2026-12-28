@@ -20,8 +20,6 @@ class ProfileApi {
 
   Future<PatientProfile> removePhoto() async => PatientProfile.fromJson(await _api.delete('/patients/me/photo/') as Map<String, dynamic>);
 
-  Future<MentalHealthHistory> history() async => MentalHealthHistory.fromJson(await _api.get('/patients/me/history/') as Map<String, dynamic>);
-
   Future<MentalHealthHistory> saveHistory(MentalHealthHistory h) async =>
       MentalHealthHistory.fromJson(await _api.put('/patients/me/history/', h.toJson()) as Map<String, dynamic>);
 

@@ -8,6 +8,7 @@ import '../../providers/therapy_provider.dart';
 import '../../widgets/care/day_chip.dart';
 import '../../widgets/care/slot_tile.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/primary_button.dart';
 
 /// Moves [session], or the next confirmed one when none is given.
@@ -40,6 +41,9 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
   @override
   Widget build(BuildContext context) {
     return AsyncView<void>(
+      page: true,
+      title: 'RESCHEDULE',
+      skeleton: const ScheduleSkeleton(),
       load: () => context.read<TherapyProvider>().loadSchedule(),
       builder: (context, _, __) => _buildBody(context),
     );

@@ -8,6 +8,7 @@ import '../../core/utils/app_feedback.dart';
 import '../../core/utils/date_labels.dart';
 import '../../main.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/load_more.dart';
 import '../sos/sos_screen.dart';
 
@@ -21,6 +22,7 @@ class MessagesScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, title: const Text('Messages')),
       body: AsyncView<List<Map<String, dynamic>>>(
+      skeleton: const ListSkeleton(leading: 0),
         load: () async => rowsOf(await ApiClient.instance.get('/messaging/conversations/')),
         builder: (context, conversations, reload) => conversations.isEmpty
             ? const Center(child: MessageView(text: 'No messages yet. A conversation opens once a psychologist accepts your request.', icon: Icons.chat_bubble_outline))
@@ -145,7 +147,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       appBar: AppBar(backgroundColor: AppColors.background, title: Text(c == null ? 'Messages' : '${(c['other_party'] as Map<String, dynamic>)['name']}')),
       body: SafeArea(
         child: c == null
-            ? Center(child: _error == null ? const CircularProgressIndicator() : MessageView(text: _error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: _load))
+            ? (_error == null ? const ConversationSkeleton() : MessageView(text: _error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: _load))
             : Column(
                 children: [
                   if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),

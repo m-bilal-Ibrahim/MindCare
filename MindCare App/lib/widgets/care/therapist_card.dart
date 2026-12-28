@@ -1,8 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/therapy_data.dart';
+import '../../providers/therapy_provider.dart';
 import '../motion/motion.dart';
 
 /// The psychologist's photo, or their initials.
@@ -19,6 +21,38 @@ class TherapistAvatar extends StatelessWidget {
       backgroundColor: therapist.avatarColor,
       backgroundImage: photo == null ? null : CachedNetworkImageProvider(photo),
       child: photo == null ? Text(therapist.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)) : null,
+    );
+  }
+}
+
+/// Bookmark: keeps the psychologist under Saved psychologists.
+class SaveTherapistButton extends StatelessWidget {
+  const SaveTherapistButton({super.key, required this.therapist});
+  final Therapist therapist;
+
+  Future<void> _toggle(BuildContext context) async {
+    final therapy = context.read<TherapyProvider>();
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final ok = await therapy.toggleBookmark(therapist.id);
+    final text = !ok
+        ? "That couldn't be saved. Please try again."
+        : therapy.isBookmarked(therapist.id)
+            ? '${therapist.name} is saved. Find them in Care or Me.'
+            : '${therapist.name} is no longer saved.';
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = context.select<TherapyProvider, bool>((t) => t.isBookmarked(therapist.id));
+    return IconButton(
+      tooltip: saved ? 'Remove from saved' : 'Save psychologist',
+      onPressed: () => _toggle(context),
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+        child: Icon(saved ? Icons.bookmark : Icons.bookmark_border, key: ValueKey(saved), color: saved ? AppColors.progressActive : AppColors.textDark),
+      ),
     );
   }
 }
@@ -63,7 +97,7 @@ class TherapistCard extends StatelessWidget {
                           children: [
                             Icon(Icons.star_border, size: 13, color: AppColors.textMuted),
                             SizedBox(width: 3),
-                            Text('Ratings not available yet', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                            Flexible(child: Text('Ratings not available yet', style: TextStyle(fontSize: 12, color: AppColors.textMuted))),
                           ],
                         ),
                       ],
@@ -82,12 +116,17 @@ class TherapistCard extends StatelessWidget {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  _Tag(
-                    label: therapist.accepting ? 'Open' : 'Not taking patients',
-                    bg: therapist.accepting ? const Color(0xFFDCEAE2) : const Color(0xFFF0DBD3),
-                    dotColor: therapist.accepting ? AppColors.progressActive : AppColors.sos,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _Tag(
+                        label: therapist.accepting ? 'Open' : 'Not taking patients',
+                        bg: therapist.accepting ? const Color(0xFFDCEAE2) : const Color(0xFFF0DBD3),
+                        dotColor: therapist.accepting ? AppColors.progressActive : AppColors.sos,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
+                  SaveTherapistButton(therapist: therapist),
                   ElevatedButton(
                     onPressed: onViewPlan,
                     style: ElevatedButton.styleFrom(
@@ -123,7 +162,7 @@ class _Tag extends StatelessWidget {
         children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textDark))),
         ],
       ),
     );

@@ -31,16 +31,19 @@ void main() {
     expect({for (final m in CheckinProvider.dailyMoods) m.label: CheckinProvider.moodValue(m.id)}, backend);
   });
 
-  /// Runs sign-up step 3 and returns the saved history, null if none was sent.
-  Future<Map<String, dynamic>?> finish(WidgetTester tester, Future<void> Function() answer) async {
+  /// Fills in sign-up step 3 and presses Finish. [saves] collects the
+  /// histories sent; the first [failures] of them are refused.
+  Future<void> finish(WidgetTester tester, List<Map<String, dynamic>> saves, Future<void> Function() answer, {int failures = 0}) async {
     tester.view.physicalSize = const Size(1500, 4200);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    Map<String, dynamic>? saved;
     final client = MockClient((req) async {
-      final history = req.url.path.contains('history');
-      if (history && req.method != 'GET') saved = jsonDecode(req.body) as Map<String, dynamic>;
-      return http.Response(history || req.url.path.contains('patients/me') ? '{}' : '[]', 200);
+      final path = req.url.path;
+      if (path.contains('history')) {
+        saves.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return saves.length <= failures ? http.Response('{"detail": "The server is busy."}', 503) : http.Response('{}', 200);
+      }
+      return http.Response(path.contains('specializations') ? '[{"slug": "sleep-issues", "code": "sleep-issues", "name": "Sleep issues"}]' : '{}', 200);
     });
     final api = ApiClient(client: client, tokens: _Tokens());
     await tester.pumpWidget(MultiProvider(
@@ -55,23 +58,43 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Finish setup'));
     await tester.pumpAndSettle();
-    expect(find.text('HOME'), findsOneWidget);
-    return saved;
   }
 
   testWidgets('skipping every question saves nothing', (tester) async {
-    expect(await finish(tester, () async {}), isNull);
+    final saves = <Map<String, dynamic>>[];
+    await finish(tester, saves, () async {});
+    expect(saves, isEmpty);
+    expect(find.text('HOME'), findsOneWidget);
   });
 
-  testWidgets('a skipped medication question stays unanswered', (tester) async {
-    final saved = await finish(tester, () => tester.tap(find.text('Never')));
-    expect(saved!['previous_therapy'], 'no');
-    expect(saved['current_medication'], isNull);
+  testWidgets('sign-up saves the whole history, skipped questions stay unanswered', (tester) async {
+    final saves = <Map<String, dynamic>>[];
+    await finish(tester, saves, () async {
+      await tester.tap(find.text('Never'));
+      await tester.tap(find.text('Yes').first); // diagnosed before
+      await tester.tap(find.text('Sleep issues'));
+      await tester.enterText(find.byType(TextField), 'I sleep badly before exams.');
+    });
+    expect(saves.single, {
+      'concerns': ['sleep-issues'],
+      'previous_diagnosis': 'yes',
+      'current_medication': null,
+      'previous_therapy': 'no',
+      'notes': 'I sleep badly before exams.',
+    });
+    expect(find.text('HOME'), findsOneWidget);
   });
 
-  testWidgets('a skipped therapy question stays unanswered', (tester) async {
-    final saved = await finish(tester, () => tester.tap(find.byType(Switch)));
-    expect(saved!['current_medication'], 'yes');
-    expect(saved['previous_therapy'], isNull);
+  testWidgets('a failed save keeps the answers on the page to try again', (tester) async {
+    final saves = <Map<String, dynamic>>[];
+    await finish(tester, saves, () => tester.tap(find.text('Never')), failures: 1);
+    expect(find.text('HOME'), findsNothing);
+    expect(find.textContaining("Your answers weren't saved."), findsOneWidget);
+    expect(find.text('Continue without saving'), findsOneWidget);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(saves.last['previous_therapy'], 'no');
+    expect(find.text('HOME'), findsOneWidget);
   });
 }

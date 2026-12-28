@@ -96,7 +96,7 @@ class AuthApi {
     if (access == null || refresh == null) {
       throw const AuthException('Sign-in failed. Please try again.');
     }
-    final role = _claim(access, 'role');
+    final role = claim(access, 'role');
     if (role != null && role != 'patient') {
       // Psychologists and NGOs use the MindCare website, not this app.
       throw const AuthException(
@@ -192,7 +192,7 @@ class AuthApi {
 
   /// Reads a claim from a JWT's payload without verifying it (the server
   /// verifies tokens; this is only for routing on the client).
-  static String? _claim(String jwt, String name) {
+  static String? claim(String jwt, String name) {
     final parts = jwt.split('.');
     if (parts.length != 3) return null;
     try {

@@ -13,6 +13,7 @@ import '../../widgets/care/meeting_widgets.dart';
 import '../../widgets/care/slot_tile.dart';
 import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 import '../payments/manual_payment_screen.dart';
@@ -55,6 +56,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     return AsyncView<void>(
+      page: true,
+      title: 'SCHEDULE',
+      skeleton: const ScheduleSkeleton(),
       key: ValueKey(_version),
       load: () => context.read<TherapyProvider>().loadSchedule(),
       builder: (context, _, __) => _buildBody(context),

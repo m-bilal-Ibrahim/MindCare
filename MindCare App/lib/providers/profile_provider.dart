@@ -61,24 +61,11 @@ class ProfileProvider extends ChangeNotifier {
   }
 
   // ----- Mental health history -----
-  Loadable<MentalHealthHistory> history = const Loadable();
-
-  Future<void> loadHistory() async {
-    history = const Loadable(loading: true);
-    notifyListeners();
-    try {
-      history = Loadable(data: await _api.history());
-    } on ApiException catch (e) {
-      history = Loadable(error: e.message, sessionExpired: e.isSessionExpired);
-    }
-    notifyListeners();
-  }
-
   Future<ApiException?> saveHistory(MentalHealthHistory h) async {
     saving = true;
     notifyListeners();
     try {
-      history = Loadable(data: await _api.saveHistory(h));
+      await _api.saveHistory(h);
       await load(); // "missing" changes
       return null;
     } on ApiException catch (e) {
@@ -94,7 +81,6 @@ class ProfileProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _api.deleteHistory();
-      history = const Loadable(data: MentalHealthHistory(concerns: []));
       await load();
       return null;
     } on ApiException catch (e) {
@@ -126,7 +112,6 @@ class ProfileProvider extends ChangeNotifier {
   /// Forget everything on sign-out.
   void reset() {
     profile = const Loadable();
-    history = const Loadable();
     saving = false;
     completeCardDismissed = false;
     notifyListeners();

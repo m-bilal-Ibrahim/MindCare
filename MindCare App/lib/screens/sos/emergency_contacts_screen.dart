@@ -6,6 +6,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../core/utils/validators.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/primary_button.dart';
 
 /// Up to three people SOS emails (/emergency/contacts/).
@@ -41,6 +42,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Emergency contacts'), backgroundColor: AppColors.background),
       body: AsyncView<List<Map<String, dynamic>>>(
+      skeleton: const ListSkeleton(count: 3, leading: 0),
         key: ValueKey(_version),
         load: () async => rowsOf(await ApiClient.instance.get('/emergency/contacts/')),
         builder: (context, contacts, _) => ListView(

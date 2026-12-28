@@ -46,7 +46,6 @@ class PlanTrialScreen extends StatelessWidget {
       return const Scaffold(body: Center(child: Text('No therapist selected')));
     }
 
-    final bookmarked = provider.isBookmarked(therapist.id);
     final isMine = provider.current?.id == therapist.id;
     final isPending = (provider.pendingCare?['psychologist'] as Map<String, dynamic>?)?['id'] == therapist.id;
     final subtitle = [therapist.specialty, therapist.qualifications].where((s) => s.isNotEmpty).join(' · ');
@@ -68,14 +67,7 @@ class PlanTrialScreen extends StatelessWidget {
                     ),
                     Row(
                       children: [
-                        _CircleIconButton(
-                          icon: bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                          iconColor: bookmarked ? AppColors.progressActive : AppColors.textDark,
-                          onTap: () {
-                            context.read<TherapyProvider>().toggleBookmark(therapist.id);
-                            showMessage(context, bookmarked ? 'Removed from saved' : 'Saved for later');
-                          },
-                        ),
+                        Material(color: Colors.white, shape: const CircleBorder(), child: SaveTherapistButton(therapist: therapist)),
                         const SizedBox(width: 10),
                         _CircleIconButton(
                           icon: Icons.ios_share,
@@ -198,10 +190,9 @@ class PlanTrialScreen extends StatelessWidget {
 }
 
 class _CircleIconButton extends StatelessWidget {
-  const _CircleIconButton({required this.icon, required this.onTap, this.iconColor});
+  const _CircleIconButton({required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +202,7 @@ class _CircleIconButton extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 18, color: iconColor ?? AppColors.textDark)),
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 18, color: AppColors.textDark)),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -6,6 +7,7 @@ import '../../core/utils/app_feedback.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/share_service.dart';
 import '../../core/utils/date_labels.dart';
+import '../../providers/profile_provider.dart';
 import '../../widgets/settings/ai_training_consent_card.dart';
 
 /// The privacy switches have no backend yet. Export, account deletion and the
@@ -77,6 +79,25 @@ class PrivacyDataScreen extends StatelessWidget {
         title: 'Delete my account', message: 'This asks MindCare to delete your account and data. Enter your password to confirm.', action: 'Request deletion');
     if (password == null || password.isEmpty || !context.mounted) return;
     await runAction(context, () => ApiClient.instance.post(path, {'password': password}), success: 'Deletion requested. You can withdraw it from here.');
+  }
+
+  /// The history is only filled in during sign-up; it can always be removed.
+  Future<void> _deleteHistory(BuildContext context) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: AppColors.background,
+        title: const Text('Delete your mental health history?', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+        content: Text("The answers you gave at sign-up are removed from MindCare. This can't be undone, and they can't be added again in the app.", style: AppTextStyles.body(size: 14)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it', style: TextStyle(color: AppColors.textMuted))),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete', style: TextStyle(color: AppColors.sos, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    final error = await context.read<ProfileProvider>().deleteHistory();
+    if (context.mounted) showMessage(context, error?.message ?? 'Your history was deleted.');
   }
 
   static const _toggles = [
@@ -158,6 +179,13 @@ class PrivacyDataScreen extends StatelessWidget {
               icon: Icons.download_outlined,
               label: 'Export my data',
               onTap: () => _export(context),
+            ),
+            const SizedBox(height: 10),
+            _ActionRow(
+              icon: Icons.history_edu_outlined,
+              label: 'Delete my mental health history',
+              isDestructive: true,
+              onTap: () => _deleteHistory(context),
             ),
             const SizedBox(height: 10),
             _ActionRow(

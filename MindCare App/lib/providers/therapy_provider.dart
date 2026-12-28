@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/security/secure_storage_service.dart';
 import '../core/services/api_client.dart';
+import '../core/services/auth_api.dart';
 import '../core/utils/app_feedback.dart';
 import '../core/utils/date_labels.dart';
 import '../models/therapy_data.dart';
@@ -83,7 +85,7 @@ class TherapyProvider extends ChangeNotifier {
   }
 
   Future<void> loadDirectory() async {
-    await Future.wait([loadCare(), _loadFirstPage()]);
+    await Future.wait([loadCare(), _loadFirstPage(), loadBookmarks()]);
   }
 
   Future<void> _loadFirstPage() async {
@@ -151,14 +153,52 @@ class TherapyProvider extends ChangeNotifier {
     await _api.post('/messaging/conversations/${open['id']}/messages/', {'body': text});
   }
 
-  // ----- Bookmarks (this device, this run) -----
-  final Set<int> bookmarkedTherapistIds = {};
+  // ----- Saved psychologists -----
+  // shortcut: kept on this phone per account, move to the backend once it has an endpoint.
+  Set<int> bookmarkedTherapistIds = {};
 
   bool isBookmarked(int id) => bookmarkedTherapistIds.contains(id);
 
-  void toggleBookmark(int id) {
-    if (!bookmarkedTherapistIds.remove(id)) bookmarkedTherapistIds.add(id);
-    notifyListeners();
+  Future<String?> _userId() async {
+    final token = await SecureStorageService.instance.getAuthToken();
+    return token == null ? null : AuthApi.claim(token, 'user_id');
+  }
+
+  Future<void> loadBookmarks() async {
+    try {
+      final user = await _userId();
+      bookmarkedTherapistIds = user == null ? {} : await SecureStorageService.instance.getSavedPsychologists(user);
+      notifyListeners();
+    } catch (_) {
+      // Unreadable storage: the bookmarks just show as empty.
+    }
+  }
+
+  /// Saves or removes a psychologist. False when it couldn't be stored.
+  Future<bool> toggleBookmark(int id) async {
+    try {
+      final user = (await _userId())!;
+      final ids = await SecureStorageService.instance.getSavedPsychologists(user);
+      if (!ids.remove(id)) ids.add(id);
+      await SecureStorageService.instance.setSavedPsychologists(user, ids);
+      bookmarkedTherapistIds = ids;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The saved psychologists as they are today, last saved first. Ones the
+  /// directory no longer lists (404) are left out.
+  Future<List<Therapist>> fetchSaved() async {
+    await loadBookmarks();
+    final results = await Future.wait<Therapist?>([
+      loadCare().then((_) => null),
+      for (final id in bookmarkedTherapistIds.toList().reversed)
+        fetchTherapist(id).then<Therapist?>((t) => t).catchError((Object _) => null, test: (e) => e is ApiException && e.statusCode == 404),
+    ]);
+    return results.nonNulls.toList();
   }
 
   // ----- Plan -----
@@ -273,7 +313,7 @@ class TherapyProvider extends ChangeNotifier {
     current = null;
     pendingCare = null;
     selectedTherapist = null;
-    bookmarkedTherapistIds.clear();
+    bookmarkedTherapistIds = {};
     sessions = const [];
     upcomingSession = null;
     slotInfo = null;

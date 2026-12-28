@@ -31,5 +31,16 @@ class SecureStorageService {
   Future<void> saveRefreshToken(String token) => _storage.write(key: _keyRefreshToken, value: token);
   Future<String?> getRefreshToken() => _storage.read(key: _keyRefreshToken);
 
-  Future<void> clearAll() => _storage.deleteAll();
+  /// Psychologist ids the person saved, kept per account through sign-out.
+  static String _savedKey(String userId) => 'saved_psychologists_$userId';
+
+  Future<Set<int>> getSavedPsychologists(String userId) async =>
+      {...?(await _storage.read(key: _savedKey(userId)))?.split(',').map(int.tryParse).nonNulls};
+  Future<void> setSavedPsychologists(String userId, Set<int> ids) => _storage.write(key: _savedKey(userId), value: ids.join(','));
+
+  /// Signs out: removes the tokens. Saved psychologists stay for next time.
+  Future<void> clearAll() async {
+    await _storage.delete(key: _keyAuthToken);
+    await _storage.delete(key: _keyRefreshToken);
+  }
 }

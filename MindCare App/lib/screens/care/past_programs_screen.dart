@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 
 class PastProgramsScreen extends StatelessWidget {
   const PastProgramsScreen({super.key});
@@ -11,6 +12,9 @@ class PastProgramsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AsyncView<void>(
+      page: true,
+      title: 'PAST PROGRAMS',
+      skeleton: const ListSkeleton(heading: true),
       load: () => context.read<AccountProvider>().loadPastPrograms(),
       builder: (context, _, __) => _buildBody(context),
     );
