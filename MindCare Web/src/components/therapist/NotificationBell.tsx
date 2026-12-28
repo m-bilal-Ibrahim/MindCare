@@ -24,7 +24,8 @@ import {
 function routeFor(n: AppNotification): string | null {
   switch (n.target_type) {
     case 'session':
-      return CONSOLE_ROUTES.SCHEDULE;
+      // The 15-minute reminder opens the room for that session.
+      return n.type === 'session_reminder' && n.target_id ? `${CONSOLE_ROUTES.IN_SESSION}?session=${n.target_id}` : CONSOLE_ROUTES.SCHEDULE;
     case 'care_relationship':
       return CONSOLE_ROUTES.REQUESTS;
     case 'sos_event':

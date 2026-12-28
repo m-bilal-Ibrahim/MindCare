@@ -4,14 +4,15 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Video, FileText, Check, Pencil, ArrowRight, Plus } from 'lucide-react';
+import { FileText, Check, Pencil, ArrowRight, Plus } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
+import JoinButton from '../components/therapist/JoinButton';
 import Avatar from '../components/common/Avatar';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import { useTherapistAuth } from '../utils/authGuard';
 import { CONSOLE_ROUTES, buildPatientDetailRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
-import { getSettings, listSessions, type BookingSession } from '../services/booking.service';
+import { listSessions, type BookingSession } from '../services/booking.service';
 import { getInbox, getPatients, type InboxItem } from '../services/psychologist.service';
 import { SOS_STATUS_LABELS } from '../services/sos.service';
 import { getMyAlerts, getUnreadCount, initialsOf, type PsychologistAlert } from '../services/patientFile.service';
@@ -23,7 +24,6 @@ interface HomeData {
   inbox: InboxItem[];
   alerts: PsychologistAlert[];
   unread: number;
-  videoLink: string;
   /** Held sessions in the last 7 days; "20+" when the first page is full of them. */
   week: string;
 }
@@ -47,17 +47,16 @@ const TherapistTodayPage: React.FC = () => {
   const load = useCallback(async () => {
     setError(null);
     setData(null);
-    const [patients, upcoming, requests, inbox, alerts, unread, settings, past] = await Promise.all([
+    const [patients, upcoming, requests, inbox, alerts, unread, past] = await Promise.all([
       getPatients(),
       listSessions('upcoming'),
       listSessions('requests'),
       getInbox(),
       getMyAlerts(),
       getUnreadCount(),
-      getSettings(),
       listSessions('past'),
     ]);
-    const failed = [patients, upcoming, requests, inbox, alerts, unread, settings, past].find((r) => r.error);
+    const failed = [patients, upcoming, requests, inbox, alerts, unread, past].find((r) => r.error);
     if (failed) return setError(failed.error);
     const weekAgo = Date.now() - 7 * 86_400_000;
     const held = past.data!.filter(
@@ -72,7 +71,6 @@ const TherapistTodayPage: React.FC = () => {
       inbox: inbox.data!,
       alerts: alerts.data!,
       unread: unread.data!.count,
-      videoLink: settings.data!.video_link,
     });
   }, []);
 
@@ -160,25 +158,7 @@ const TherapistTodayPage: React.FC = () => {
                       >
                         {i === 0 ? `● Next · ${relativeTime(s.starts_at)}` : 'Confirmed'}
                       </span>
-                      {!data.videoLink ? (
-                        <button
-                          type="button"
-                          disabled
-                          title="Add a video link in your booking settings"
-                          className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg shrink-0 disabled:opacity-40"
-                        >
-                          <Video size={13} aria-hidden="true" /> Meet
-                        </button>
-                      ) : (
-                        <a
-                          href={data.videoLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400 shrink-0"
-                        >
-                          <Video size={13} aria-hidden="true" /> Meet
-                        </a>
-                      )}
+                      <JoinButton session={s} />
                       <Link
                         to={buildPatientNotesRoute(s.relationship_id)}
                         className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800 shrink-0"

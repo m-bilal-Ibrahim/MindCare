@@ -40,6 +40,7 @@ hospital hours and location, data export and account deletion.
 - The journal is private: no share-with-psychologist option, by design.
 
 ## Web
+- Calendar (Web, psychologist): `psychologist/calendar/` sessions carry no `video_link` or `joinable_from`, so the Join button on the calendar comes from the upcoming-sessions list (first 20 only).
 - Circles (Web, psychologist): every communities endpoint is patients-only (403). The Circles screen is kept and says "Not available yet".
 - Today / In-session / Patient detail (Web): no wearables/sensor API for psychologists and no live-session telemetry or transcript; those panels are kept and say "Not available yet".
 - Console top search (Web, psychologist): only patients can be searched (by name); there is no search for sessions or notes.
