@@ -16,6 +16,7 @@ import {
   PASSWORD_CHANGE_REQUIRED_EVENT,
   SESSION_ENDED_EVENT,
   login as loginRequest,
+  loginWithGoogle,
   logoutRequest,
   refreshTokens,
 } from '../services/api.service';
@@ -23,6 +24,7 @@ import { getMyProfile } from '../services/psychologist.service';
 import {
   clearTokens,
   decodeClaims,
+  emailInToken,
   getAccessToken,
   getRefreshToken,
   getMustChangePassword,
@@ -53,6 +55,8 @@ interface AuthContextValue {
   /** The last session expired or was revoked (not a deliberate sign-out). */
   sessionEnded: boolean;
   signIn: (email: string, password: string, opts?: { remember?: boolean }) => Promise<SignInResult>;
+  /** With a Google ID token. Approved psychologists only. */
+  signInWithGoogle: (credential: string, opts?: { remember?: boolean }) => Promise<SignInResult>;
   /** `idle` = signed out for inactivity (the session shows as ended). */
   signOut: (opts?: { idle?: boolean }) => void;
   /** After POST /accounts/password/change/: store the new token pair and clear the flag. */
@@ -63,6 +67,7 @@ const AuthContext = createContext<AuthContextValue>({
   session: null,
   sessionEnded: false,
   signIn: async () => ({ ok: false, error: 'Not ready' }),
+  signInWithGoogle: async () => ({ ok: false, error: 'Not ready' }),
   signOut: () => {},
   passwordChanged: () => {},
 });
@@ -150,6 +155,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, []);
 
+  /** Keep the tokens of a successful sign-in, if this role may use the web. */
+  const start = useCallback(
+    (tokens: { access: string; refresh: string; must_change_password?: boolean }, email: string, remember: boolean, roles: Role[]): SignInResult => {
+      const claims = decodeClaims(tokens.access);
+      if (!claims) return { ok: false, error: 'Signed in, but the account role couldn’t be read. Please contact support.' };
+      if (!roles.includes(claims.role)) {
+        return { ok: false, error: ROLE_NOT_ON_WEB[claims.role] ?? 'This account can’t use the web dashboard this way.' };
+      }
+
+      localStorage.removeItem(IDLE_KEY);
+      saveTokens(tokens.access, tokens.refresh, { remember: claims.role === 'admin' ? false : remember, email });
+      setMustChangePassword(tokens.must_change_password === true);
+      const next = readSession();
+      if (!next) return { ok: false, error: 'Sign-in failed. Please try again.' };
+      setSessionEnded(false);
+      setSession(next);
+      return { ok: true, session: next };
+    },
+    []
+  );
+
   const signIn = useCallback<AuthContextValue['signIn']>(async (email, password, opts) => {
     const res = await loginRequest(email, password);
     if (!res.data) {
@@ -161,24 +187,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { ok: false, error: res.error ?? 'Sign-in failed. Please try again.' };
     }
 
-    const claims = decodeClaims(res.data.access);
-    if (!claims) return { ok: false, error: 'Signed in, but the account role couldn’t be read. Please contact support.' };
-    if (!WEB_ROLES.includes(claims.role)) {
-      return { ok: false, error: ROLE_NOT_ON_WEB[claims.role] ?? 'This account can’t use the web dashboard.' };
-    }
+    return start(res.data, email, !!opts?.remember, WEB_ROLES);
+  }, [start]);
 
-    localStorage.removeItem(IDLE_KEY);
-    saveTokens(res.data.access, res.data.refresh, {
-      remember: claims.role === 'admin' ? false : !!opts?.remember,
-      email,
-    });
-    setMustChangePassword(res.data.must_change_password === true);
-    const next = readSession();
-    if (!next) return { ok: false, error: 'Sign-in failed. Please try again.' };
-    setSessionEnded(false);
-    setSession(next);
-    return { ok: true, session: next };
-  }, []);
+  const signInWithGoogle = useCallback<AuthContextValue['signInWithGoogle']>(async (credential, opts) => {
+    const res = await loginWithGoogle(credential);
+    if (!res.data) {
+      if (res.status === 404) return { ok: false, error: 'Google sign-in isn’t ready yet. Use your email and password.' };
+      return { ok: false, error: res.error ?? 'Google sign-in failed. Please try again.' };
+    }
+    return start(res.data, emailInToken(credential), !!opts?.remember, ['psychologist']);
+  }, [start]);
 
   // The backend refused a call because the password is still temporary.
   useEffect(() => {
@@ -210,5 +229,5 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setSession(null);
   }, []);
 
-  return <AuthContext.Provider value={{ session: shown, sessionEnded, signIn, signOut, passwordChanged }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session: shown, sessionEnded, signIn, signInWithGoogle, signOut, passwordChanged }}>{children}</AuthContext.Provider>;
 };

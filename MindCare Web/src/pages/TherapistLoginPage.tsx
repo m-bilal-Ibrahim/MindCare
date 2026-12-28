@@ -13,7 +13,8 @@ import AuthBand, { BandAccent } from '../components/motion/AuthBand';
 import { ROUTES } from '../constants';
 import { validateEmail, validatePasswordForSignIn, MAX_LENGTHS } from '../utils/validation';
 import { SessionEndedNotice } from '../components/console/SessionStatus';
-import { useAuth, homeForRole } from '../utils/auth';
+import { useAuth, homeForRole, type SignInResult } from '../utils/auth';
+import GoogleSignInButton from '../components/forms/GoogleSignInButton';
 import type { TherapistLoginPayload } from '../types';
 
 // Nothing about a therapist's own work is readable before they sign in.
@@ -25,7 +26,7 @@ const WAITING_ITEMS = [
 
 const TherapistLoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
   const [form, setForm] = useState<TherapistLoginPayload>({
     identifier: '',
     password: '',
@@ -61,10 +62,16 @@ const TherapistLoginPage: React.FC = () => {
       return;
     }
 
+    await enter(() => signIn(email, form.password, { remember: form.keepSignedIn }));
+  };
+
+  /** Runs a sign-in, then opens the dashboard or shows why not. */
+  const enter = async (attempt: () => Promise<SignInResult>) => {
+    if (loading) return;
     setLoading(true);
     setError(null);
     const slowTimer = window.setTimeout(() => setSlow(true), 6000);
-    const result = await signIn(email, form.password, { remember: form.keepSignedIn });
+    const result = await attempt();
     window.clearTimeout(slowTimer);
     setSlow(false);
     setLoading(false);
@@ -188,9 +195,7 @@ const TherapistLoginPage: React.FC = () => {
               <span className="flex-1 h-px bg-gray-200" />
             </div>
 
-            <Button type="button" variant="secondary" size="md" fullWidth disabled title="Not available yet">
-              Google
-            </Button>
+            <GoogleSignInButton onCredential={(token) => enter(() => signInWithGoogle(token, { remember: form.keepSignedIn }))} />
 
             <div className="bg-[#EFE9DF] rounded-xl px-4 py-4 text-sm text-gray-600">
               <span className="font-semibold text-gray-900">New to MindCare?</span> If you&apos;re a

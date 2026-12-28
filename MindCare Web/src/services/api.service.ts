@@ -199,6 +199,15 @@ export function login(email: string, password: string) {
   });
 }
 
+/** POST /accounts/login/google/ — approved psychologists only (docs/google-sign-in-api-contract.md). Same answer as login. */
+export function loginWithGoogle(credential: string) {
+  return apiFetch<{ access: string; refresh: string; must_change_password?: boolean }>('/accounts/login/google/', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+    skipAuth: true,
+  });
+}
+
 /**
  * POST /accounts/password/change/ — any signed-in user. 200 = a new token pair
  * (every other session, on every device, is signed out). 400 bodies are keyed
