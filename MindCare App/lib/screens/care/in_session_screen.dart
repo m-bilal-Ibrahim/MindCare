@@ -85,7 +85,7 @@ class InSessionScreen extends StatelessWidget {
                     _ControlButton(icon: Icons.videocam_outlined, onTap: controls),
                     _ControlButton(icon: Icons.chat_bubble_outline, onTap: () => _sheet(context, 'In-call chat', 'Not available yet.')),
                     _ControlButton(icon: Icons.more_horiz, onTap: () => _sheet(context, 'Captions and issue reports', 'Not available yet.')),
-                    _ControlButton(icon: Icons.call_end, color: const Color(0xFFD8664B), onTap: () => Navigator.of(context).maybePop()),
+                    _ControlButton(icon: Icons.call_end, color: const Color(0xFFC81E1E), onTap: () => Navigator.of(context).maybePop()),
                   ],
                 ),
               ),

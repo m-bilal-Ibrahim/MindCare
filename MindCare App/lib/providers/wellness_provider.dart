@@ -17,6 +17,9 @@ class WellnessProvider extends ChangeNotifier {
   bool libraryHasMore = false;
   bool loadingMore = false;
   String? disclaimer;
+
+  /// Nothing has been published at all, whatever the filters.
+  bool libraryEmpty = false;
   int _libraryPage = 1;
   int _libraryRequest = 0;
 
@@ -27,7 +30,9 @@ class WellnessProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final page = await _api.items(filters);
+      final empty = page.items.isEmpty && (filters.isEmpty || (await _api.items(const WellnessFilters())).items.isEmpty);
       if (request != _libraryRequest) return; // a newer filter won
+      libraryEmpty = empty;
       _libraryPage = 1;
       library = Loadable(data: page.items);
       libraryHasMore = page.hasMore;

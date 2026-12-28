@@ -54,7 +54,7 @@ class HospitalTile extends StatelessWidget {
               ),
             ),
             Material(
-              color: const Color(0xFFDCEAE2),
+              color: const Color(0xFFFFE3AC),
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: InkWell(

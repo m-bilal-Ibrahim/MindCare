@@ -10,9 +10,9 @@ import '../common/skeleton.dart';
 import '../motion/motion.dart';
 
 /// Card colours of the payment methods, in order.
-const paymentCardColors = [AppColors.moodContent, AppColors.moodHopeful, AppColors.programThinking];
+const paymentCardColors = [AppColors.amber, AppColors.accent, Color(0xFFFFDF9E)];
 
-/// The payment screens' frame: dark green with a glow on top, and a light
+/// The payment screens' frame: dark brown with a glow on top, and a light
 /// sheet with a grab handle that fills the rest of the screen.
 class PaymentScaffold extends StatelessWidget {
   const PaymentScaffold({super.key, required this.title, required this.header, required this.sheet, this.onRefresh});
@@ -91,7 +91,7 @@ class PaymentScaffold extends StatelessWidget {
             gradient: RadialGradient(
               center: Alignment(1.1, -0.75),
               radius: 1.1,
-              colors: [Color(0xFF2C8A72), AppColors.primaryDark, Color(0xFF12241F)],
+              colors: [Color(0xFFCD5813), AppColors.primaryDark, Color(0xFF3F1203)],
               stops: [0, 0.55, 1],
             ),
           ),
@@ -148,7 +148,7 @@ class PaymentPill extends StatelessWidget {
       child: PressScale(
         onTap: onTap,
         radius: 24,
-        tint: AppColors.moodHopeful,
+        tint: AppColors.accent,
         child: Container(
           height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 15),
@@ -185,7 +185,7 @@ class CardFan extends StatelessWidget {
       child: PressScale(
         wash: false,
         radius: 20,
-        tint: AppColors.moodHopeful,
+        tint: AppColors.accent,
         onTap: onTap,
         child: SizedBox(
           width: 76,
@@ -390,7 +390,7 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
           child: Container(
             height: _knob + 10,
             padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: Color.lerp(AppColors.primaryDark, const Color(0xFF17A67A), _at), borderRadius: BorderRadius.circular(36)),
+            decoration: BoxDecoration(color: Color.lerp(AppColors.primaryDark, const Color(0xFFEA6E20), _at), borderRadius: BorderRadius.circular(36)),
             child: Stack(
               children: [
                 Center(
@@ -485,7 +485,7 @@ class PaymentResult extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: const Color(0xFF117A5B),
+        backgroundColor: const Color(0xFFB6490A),
         body: Semantics(
           button: true,
           label: 'Close',

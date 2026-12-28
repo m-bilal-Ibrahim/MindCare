@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/settings/sensor_motion.dart';
+import '../../widgets/motion/page_band.dart' show BandColors;
+import '../../widgets/motion/drift_band.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/settings_provider.dart';
@@ -26,7 +30,7 @@ class _WearablesScreenState extends State<WearablesScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
+          children: cascade([
             Row(
               children: [
                 IconButton(
@@ -44,37 +48,50 @@ class _WearablesScreenState extends State<WearablesScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(device == null ? 'No device paired yet.' : 'Your connected device.', style: AppTextStyles.heading(size: 26)),
-            const SizedBox(height: 20),
             if (device == null)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              DriftBand(
+                colors: BandColors.schedule,
+                orbs: const [AppColors.accent, AppColors.accentWarm, AppColors.moodContent],
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                child: Column(
                   children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: const BoxDecoration(color: AppColors.chipUnselected, shape: BoxShape.circle),
-                      child: const Icon(Icons.watch_outlined, color: AppColors.primaryDark, size: 22),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        'When you pair your MindCare sensor, its battery, sync status and readings will show here, and Pulse will update from it.',
-                        style: AppTextStyles.body(size: 13),
+                    RippleRings(
+                      size: 170,
+                      color: Colors.white,
+                      child: FloatBob(
+                        distance: 5,
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+                          ),
+                          child: const Icon(Icons.watch_outlined, color: Colors.white, size: 34),
+                        ),
                       ),
                     ),
+                    Text('No device paired yet.', textAlign: TextAlign.center, style: AppTextStyles.heading(size: 24).copyWith(color: Colors.white)),
+                    const SizedBox(height: 8),
+                    Text(
+                      'When you pair your MindCare sensor, its battery, sync status and readings will show here, and Pulse will update from it.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.body(size: 13, color: Colors.white.withValues(alpha: 0.9)),
+                    ),
+                    const SizedBox(height: 10),
+                    const PulseLine(),
                   ],
                 ),
               )
-            else
+            else ...[
+              Text('Your connected device.', style: AppTextStyles.heading(size: 26)),
+              const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF2B453C), Color(0xFF162622)],
+                    colors: [Color(0xFF742605), Color(0xFF431303)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -165,16 +182,17 @@ class _WearablesScreenState extends State<WearablesScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 22),
+            ],
+            const SizedBox(height: 24),
             Text('WHAT IT SHARES', style: AppTextStyles.label()),
             const SizedBox(height: 12),
             Container(
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
               child: Column(
                 children: const [
-                  _DataRow(icon: Icons.favorite_outline, label: 'Heart rate'),
-                  _DataRow(icon: Icons.air, label: 'Breathing rate'),
-                  _DataRow(icon: Icons.directions_walk, label: 'Steps', showDivider: false),
+                  _DataRow(icon: BeatingHeart(color: AppColors.sos), color: AppColors.sos, label: 'Heart rate', about: 'How fast your heart beats'),
+                  _DataRow(icon: FlowingAir(color: AppColors.accentWarm), color: AppColors.accentWarm, label: 'Breathing rate', about: 'Breaths in a minute'),
+                  _DataRow(icon: WalkingSteps(color: AppColors.progressActive), color: AppColors.progressActive, label: 'Steps', about: 'How much you move', showDivider: false),
                 ],
               ),
             ),
@@ -192,7 +210,7 @@ class _WearablesScreenState extends State<WearablesScreen> {
                 },
               ),
             ],
-          ],
+          ]),
         ),
       ),
     );
@@ -200,9 +218,11 @@ class _WearablesScreenState extends State<WearablesScreen> {
 }
 
 class _DataRow extends StatelessWidget {
-  const _DataRow({required this.icon, required this.label, this.showDivider = true});
-  final IconData icon;
+  const _DataRow({required this.icon, required this.color, required this.label, required this.about, this.showDivider = true});
+  final Widget icon;
+  final Color color;
   final String label;
+  final String about;
   final bool showDivider;
 
   @override
@@ -213,11 +233,23 @@ class _DataRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.textDark),
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.13), shape: BoxShape.circle),
+                child: icon,
+              ),
               const SizedBox(width: 14),
-              Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark, fontSize: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark, fontSize: 14)),
+                    const SizedBox(height: 2),
+                    Text(about, style: AppTextStyles.body(size: 12)),
+                  ],
+                ),
               ),
             ],
           ),

@@ -45,7 +45,7 @@ class MessagesScreen extends StatelessWidget {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
-              children: [
+              children: cascade([
                 if (conversations.isEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 60),
@@ -64,7 +64,7 @@ class MessagesScreen extends StatelessWidget {
                       },
                     ),
                   ),
-              ],
+              ]),
             ),
           );
         },

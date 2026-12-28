@@ -26,7 +26,7 @@ class StreakSummaryRow extends StatelessWidget {
             flex: 6,
             child: Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(20)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,

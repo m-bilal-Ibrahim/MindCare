@@ -39,8 +39,8 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final dark = widget.base != null;
-    final base = widget.base ?? const Color(0xFFE6DFCF);
-    final highlight = widget.highlight ?? const Color(0xFFF6F1E6);
+    final base = widget.base ?? const Color(0xFFF5DFAC);
+    final highlight = widget.highlight ?? const Color(0xFFFFFAEC);
     // On light screens the light is laid over the shapes, so white cards stay
     // white. On dark ones the shapes are see-through: they fade in and out.
     final off = dark ? Colors.white.withValues(alpha: (base.a / highlight.a).clamp(0, 1)) : highlight.withValues(alpha: 0);
@@ -88,7 +88,7 @@ class SkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.dependOnInheritedWidgetOfExactType<_SkeletonColor>()?.color ?? const Color(0xFFE6DFCF);
+    final color = context.dependOnInheritedWidgetOfExactType<_SkeletonColor>()?.color ?? const Color(0xFFF5DFAC);
     return Container(
       width: circle ? height : width,
       height: height,

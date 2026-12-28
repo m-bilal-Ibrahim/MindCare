@@ -454,7 +454,7 @@ List<Widget> cascade(List<Widget> children, {int start = 0, int step = 55}) {
   var i = start;
   return [
     for (final c in children)
-      if (c is SizedBox && c.child == null) c else Reveal(index: i++, step: step, distance: 18, child: c),
+      if (c is SizedBox && c.child == null) c else Reveal(index: math.min(i++, start + 8), step: step, distance: 18, child: c),
   ];
 }
 
@@ -497,7 +497,7 @@ class StepRoute<T> extends PageRouteBuilder<T> {
 
 /// Three dots bouncing one after another, for "typing…".
 class TypingDots extends StatelessWidget {
-  const TypingDots({super.key, this.color = const Color(0xFF8C9EEB), this.size = 7});
+  const TypingDots({super.key, this.color = const Color(0xFFF28531), this.size = 7});
 
   final Color color;
   final double size;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/share_service.dart';
 import '../../core/theme/app_colors.dart';
@@ -57,7 +58,7 @@ class PlanTrialScreen extends StatelessWidget {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 130),
-              children: [
+              children: cascade([
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -108,7 +109,7 @@ class PlanTrialScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFF0DEB9), Color(0xFFE1E6DC)]),
+                    gradient: const LinearGradient(colors: [Color(0xFFF0DEB9), Color(0xFFFFE1A5)]),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -157,7 +158,7 @@ class PlanTrialScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-              ],
+              ]),
             ),
             Positioned(
               left: 24,

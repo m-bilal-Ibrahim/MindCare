@@ -46,7 +46,7 @@ class BottomNavBar extends StatelessWidget {
   }
 }
 
-/// The selected tab's icon pops into a green pill; hovering previews it.
+/// The selected tab's icon pops into an orange pill; hovering previews it.
 class _Tab extends StatefulWidget {
   const _Tab({required this.item, required this.selected, required this.onTap});
   final _NavItem item;

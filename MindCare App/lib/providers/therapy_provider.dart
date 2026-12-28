@@ -286,6 +286,8 @@ class TherapyProvider extends ChangeNotifier {
     await Future.wait([loadCare(), _loadSessions()]);
     slotInfo = current == null ? null : await _api.get('/appointments/slots/') as Map<String, dynamic>;
     selectedSlot = null;
+    // Opens on a day that can be booked.
+    if (availabilityForSelectedDay.isEmpty && firstOpenDay >= 0) selectedDayIndex = firstOpenDay;
     notifyListeners();
   }
 
@@ -296,6 +298,9 @@ class TherapyProvider extends ChangeNotifier {
         if (DateUtils.isSameDay(DateTime.parse(iso).toLocal(), day)) ScheduleSlot(DateLabels.time(DateTime.parse(iso).toLocal()), 'free', iso: iso),
     ];
   }
+
+  /// The first day with a free time, or -1.
+  int get firstOpenDay => weekDays.indexWhere((d) => availabilityFor(d.day).isNotEmpty);
 
   List<ScheduleSlot> get availabilityForSelectedDay => availabilityFor(weekDays[selectedDayIndex].day);
 

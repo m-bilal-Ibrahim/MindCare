@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/security/secure_storage_service.dart';
 import '../models/settings_data.dart';
 
 class SettingsProvider extends ChangeNotifier {
@@ -25,6 +26,18 @@ class SettingsProvider extends ChangeNotifier {
   /// all text in the app, not just a preview.
   int textSizeIndex = 1;
 
+  /// The size picked last time, read when the app starts.
+  Future<void> loadTextSize() async {
+    try {
+      final saved = await SecureStorageService.instance.getTextSize();
+      if (saved == null || saved < 0 || saved >= textSizeScales.length) return;
+      textSizeIndex = saved;
+      notifyListeners();
+    } catch (_) {
+      // Unreadable storage: the default size.
+    }
+  }
+
   static const List<String> textSizeLabels = ['Small', 'Default', 'Large'];
   static const List<double> textSizeScales = [0.9, 1.0, 1.15];
 
@@ -33,6 +46,7 @@ class SettingsProvider extends ChangeNotifier {
   void setTextSizeIndex(int index) {
     textSizeIndex = index;
     notifyListeners();
+    SecureStorageService.instance.setTextSize(index).ignore();
   }
 
   /// Dark mode isn't built yet — this is tracked honestly rather than

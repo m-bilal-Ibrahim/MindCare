@@ -21,7 +21,7 @@ class CalmTimeRingCard extends StatelessWidget {
     final percent = data?.share ?? 0;
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(20)),
       child: Row(
         children: [
           SizedBox(

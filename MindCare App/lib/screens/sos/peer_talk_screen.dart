@@ -205,7 +205,7 @@ class _PeerTalkScreenState extends State<PeerTalkScreen> {
                       icon: const Icon(Icons.graphic_eq, color: Colors.white, size: 18),
                       label: const Text('Post · find a listener', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF33415E),
+                        backgroundColor: const Color(0xFF762606),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                       ),
                     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/checkin_provider.dart';
@@ -27,7 +28,7 @@ class WellbeingView extends StatelessWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 110),
-      children: [
+      children: cascade([
         Text('WELLBEING', style: AppTextStyles.label()),
         const SizedBox(height: 8),
         Text('The small things, kept up.', style: AppTextStyles.heading(size: 26)),
@@ -83,7 +84,7 @@ class WellbeingView extends StatelessWidget {
                   }),
                 ),
         ),
-      ],
+      ]),
     );
   }
 }

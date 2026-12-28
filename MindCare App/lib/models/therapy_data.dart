@@ -58,7 +58,7 @@ class Therapist {
     return parts.take(2).map((p) => p[0].toUpperCase()).join();
   }
 
-  Color get avatarColor => const Color(0xFF3FA79A);
+  Color get avatarColor => const Color(0xFFB84A0A);
 
   String get feeText => fee == null ? 'Fee not set' : 'Rs $fee';
 }

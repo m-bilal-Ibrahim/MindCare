@@ -16,7 +16,7 @@ class SosButton extends StatelessWidget {
         width: 64,
         height: 64,
         decoration: const BoxDecoration(
-          color: Color(0xFFD8664B),
+          color: Color(0xFFC81E1E),
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4)),

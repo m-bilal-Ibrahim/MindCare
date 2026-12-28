@@ -175,7 +175,7 @@ class ActionPillRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _GradientPill(icon: Icons.spa_outlined, label: 'Wellness', colors: const [AppColors.programThinking, Color(0xFF5746B8)], onTap: onWellnessTap ?? () {}),
+          child: _GradientPill(icon: Icons.spa_outlined, label: 'Wellness', colors: const [AppColors.accentDeep, Color(0xFF9B3909)], onTap: onWellnessTap ?? () {}),
         ),
       ],
     );

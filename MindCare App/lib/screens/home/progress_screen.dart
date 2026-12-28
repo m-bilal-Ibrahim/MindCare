@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
+import '../../widgets/motion/page_band.dart';
 import '../../core/services/share_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -24,7 +26,7 @@ class ProgressScreen extends StatelessWidget {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
-              children: [
+              children: cascade([
                 Row(
                   children: [
                     IconButton(
@@ -52,11 +54,11 @@ class ProgressScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(hasData ? "You've been showing up." : 'Your progress starts here.', style: AppTextStyles.heading(size: 30)),
-                const SizedBox(height: 6),
-                Text(
-                  hasData ? 'Last 30 days, gently summarized.' : 'Check in each day and this page fills in with your own patterns.',
-                  style: AppTextStyles.body(),
+                PageBand(
+                  title: hasData ? "You've been showing up." : 'Your progress starts here.',
+                  subtitle: hasData ? 'Last 30 days, gently summarized.' : 'Check in each day and this page fills in with your own patterns.',
+                  colors: BandColors.progress,
+                  icons: const [Icons.trending_up, Icons.favorite_border, Icons.local_fire_department_outlined],
                 ),
                 const SizedBox(height: 20),
                 StreakSummaryRow(
@@ -103,7 +105,7 @@ class ProgressScreen extends StatelessWidget {
                   )
                 else
                   ...provider.insights.map((insight) => InsightTile(insight: insight)),
-              ],
+              ]),
             ),
             const Positioned(right: 0, bottom: 24, child: SosButton()),
           ],

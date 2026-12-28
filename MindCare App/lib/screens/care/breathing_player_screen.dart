@@ -61,7 +61,7 @@ class _BreathingPlayerScreenState extends State<BreathingPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final color = _isComplete ? AppColors.moodHopeful : _phase.color;
+    final color = _isComplete ? AppColors.accent : _phase.color;
     return Scaffold(
       // The app's cream, washed with the colour of the current breath.
       body: AnimatedContainer(
@@ -186,13 +186,13 @@ class _BreathingPlayerScreenState extends State<BreathingPlayerScreen> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: cascade([
         RippleRings(
-          color: AppColors.moodHopeful,
+          color: AppColors.accent,
           size: 190,
           child: Container(
             width: 104,
             height: 104,
             decoration: const BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.moodHopeful, AppColors.progressActive]),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.accent, AppColors.progressActive]),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.check_rounded, color: Colors.white, size: 52),

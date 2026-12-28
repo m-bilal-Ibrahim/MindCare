@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/chat_api.dart';
 import '../../core/theme/app_colors.dart';
@@ -70,7 +71,7 @@ class _AidaHistoryScreenState extends State<AidaHistoryScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          children: [
+          children: cascade([
             const ProfileTopBar(label: 'PAST CHATS'),
             const SizedBox(height: 8),
             Text('Your chats with Aida.', style: AppTextStyles.heading(size: 26)),
@@ -110,7 +111,7 @@ class _AidaHistoryScreenState extends State<AidaHistoryScreen> {
                     ),
                   ),
                 ),
-          ],
+          ]),
         ),
       ),
     );
@@ -140,7 +141,7 @@ class _PastChatScreenState extends State<_PastChatScreen> {
             final error = snap.error;
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
+              children: cascade([
                 const ProfileTopBar(label: 'PAST CHAT'),
                 const SizedBox(height: 12),
                 if (error != null)
@@ -149,7 +150,7 @@ class _PastChatScreenState extends State<_PastChatScreen> {
                   const Shimmer(child: Column(children: [SkeletonBox(height: 56, radius: 20), SizedBox(height: 12), SkeletonBox(height: 80, radius: 20)]))
                 else
                   for (final m in snap.data!.messages) ChatBubble(text: m.text, isUser: m.fromUser),
-              ],
+              ]),
             );
           },
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -85,7 +86,7 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          children: [
+          children: cascade([
             const ProfileTopBar(label: 'BECOME A CREATOR'),
             const SizedBox(height: 8),
             Text('Run a circle.', style: AppTextStyles.heading(size: 28)),
@@ -101,7 +102,7 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
             else if (me == null)
               const ProfileFormSkeleton(fields: 2, withPhoto: false)
             else ..._content(me),
-          ],
+          ]),
         ),
       ),
     );

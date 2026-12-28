@@ -1,3 +1,5 @@
+import '../../widgets/motion/motion.dart';
+import '../../widgets/motion/page_band.dart';
 import '../../main.dart';
 import 'past_programs_screen.dart';
 import 'request_change_screen.dart';
@@ -237,7 +239,7 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 130),
-              children: [
+              children: cascade([
                 Row(
                   children: [
                     IconButton(
@@ -270,14 +272,11 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    style: AppTextStyles.heading(size: 30),
-                    children: [
-                      const TextSpan(text: 'Your care\n'),
-                      TextSpan(text: 'plan.', style: AppTextStyles.heading(size: 30, style: FontStyle.italic)),
-                    ],
-                  ),
+                const PageBand(
+                  title: 'Your care plan.',
+                  subtitle: 'Small steps, set with your psychologist.',
+                  colors: BandColors.plan,
+                  icons: [Icons.eco_outlined, Icons.task_alt, Icons.wb_sunny_outlined],
                 ),
                 const SizedBox(height: 20),
                 ..._body(provider),
@@ -287,7 +286,7 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
                   icon: const Icon(Icons.history, size: 18, color: AppColors.textDark),
                   label: const Text('Past programs', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
                 ),
-              ],
+              ]),
             ),
             const Positioned(right: 0, bottom: 24, child: SosButton()),
           ],

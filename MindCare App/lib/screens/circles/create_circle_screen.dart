@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -83,7 +84,7 @@ class _CreateCircleScreenState extends State<CreateCircleScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          children: [
+          children: cascade([
             const ProfileTopBar(label: 'NEW CIRCLE'),
             const SizedBox(height: 8),
             Text('Start a circle.', style: AppTextStyles.heading(size: 28)),
@@ -130,7 +131,7 @@ class _CreateCircleScreenState extends State<CreateCircleScreen> {
             ],
             const SizedBox(height: 24),
             PrimaryButton(label: 'Create circle', icon: Icons.check, loading: _saving, onPressed: _topic == null ? null : _save),
-          ],
+          ]),
         ),
       ),
     );

@@ -17,13 +17,19 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: AppColors.background,
       // Hover, press and ripple on every list row, tile and button use the
-      // theme green instead of grey.
+      // theme orange instead of grey.
       hoverColor: AppColors.progressActive.withValues(alpha: 0.07),
       highlightColor: AppColors.progressActive.withValues(alpha: 0.06),
       splashColor: AppColors.progressActive.withValues(alpha: 0.12),
       splashFactory: InkSparkle.splashFactory,
       fontFamily: GoogleFonts.inter().fontFamily,
-      colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primaryDark, surface: AppColors.background),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.accent,
+        primary: AppColors.primaryDark,
+        secondary: AppColors.progressActive,
+        error: AppColors.sos,
+        surface: AppColors.background,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.inputBackground,
@@ -36,7 +42,7 @@ class AppTheme {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Colors.redAccent, width: 1.2),
+          borderSide: const BorderSide(color: AppColors.sos, width: 1.2),
         ),
       ),
     );

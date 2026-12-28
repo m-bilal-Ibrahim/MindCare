@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../main.dart';
 import '../../models/notification_data.dart';
@@ -77,7 +78,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-            children: [
+            children: cascade([
               Row(
                 children: [
                   IconButton(
@@ -137,7 +138,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   ),
               ],
-            ],
+            ]),
           ),
         ),
       ),

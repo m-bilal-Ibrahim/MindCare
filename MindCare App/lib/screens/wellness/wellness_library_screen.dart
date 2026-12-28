@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/breathing_data.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
@@ -11,6 +12,7 @@ import '../../providers/motivation_provider.dart' show Loadable;
 import '../../providers/wellness_provider.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
+import '../care/breathing_player_screen.dart';
 import 'wellness_detail_screen.dart';
 
 /// Wellness library: search, category chips, filters, cards with a heart.
@@ -313,22 +315,29 @@ class _WellnessLibraryScreenState extends State<WellnessLibraryScreen> {
         ];
       }
       return [
-        p.filters.isEmpty
-            ? const WellnessMessage(
-                icon: Icons.spa_outlined,
-                title: 'The library is being prepared',
-                body: 'Our clinical team is reviewing the first articles and practices. Check back soon.',
-              )
-            : WellnessMessage(
-                icon: Icons.search_off,
-                title: 'Nothing matches',
-                body: 'Try fewer filters or a different word.',
-                actionLabel: 'Clear filters',
-                onAction: () {
-                  _search.clear();
-                  _apply(const WellnessFilters());
-                },
-              ),
+        if (p.libraryEmpty) ...[
+          const WellnessMessage(
+            icon: Icons.spa_outlined,
+            title: 'The library is being prepared',
+            body: 'Our clinical team is reviewing the first articles and practices. Check back soon.',
+          ),
+          const SizedBox(height: 22),
+          Text('TRY NOW', style: AppTextStyles.label()),
+          const SizedBox(height: 12),
+          // Built into the app, so there is always something here.
+          for (final (i, pattern) in const [BreathingPattern.quickBreath, BreathingPattern.boxBreathing].indexed)
+            Reveal(index: i + 1, child: _BreathingCard(pattern: pattern)),
+        ] else
+          WellnessMessage(
+            icon: Icons.search_off,
+            title: 'Nothing matches',
+            body: 'Try fewer filters or a different word.',
+            actionLabel: 'Clear filters',
+            onAction: () {
+              _search.clear();
+              _apply(const WellnessFilters());
+            },
+          ),
       ];
     }
     return [
@@ -348,6 +357,53 @@ class _WellnessLibraryScreenState extends State<WellnessLibraryScreen> {
           child: Text(p.disclaimer!, textAlign: TextAlign.center, style: AppTextStyles.body(size: 11, color: AppColors.textLabel)),
         ),
     ];
+  }
+}
+
+/// One of the app's own breathing exercises.
+class _BreathingCard extends StatelessWidget {
+  const _BreathingCard({required this.pattern});
+  final BreathingPattern pattern;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = wellnessColor(WellnessCategory.stressReduction);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PressScale(
+        tint: color,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: BreathingPlayerScreen(pattern: pattern)))),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            children: [
+              BreathingGlow(
+                color: color,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  child: const Icon(Icons.air, color: Colors.white),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(pattern.title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark, fontSize: 15)),
+                    const SizedBox(height: 3),
+                    Text(pattern.subtitle, style: AppTextStyles.body(size: 13)),
+                  ],
+                ),
+              ),
+              Icon(Icons.play_circle_fill, color: color, size: 30),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

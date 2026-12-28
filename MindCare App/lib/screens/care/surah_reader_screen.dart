@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/motivation_data.dart';
@@ -63,7 +64,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             children: [
               ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
-                children: [
+                children: cascade([
                   Row(
                     children: [
                       IconButton(
@@ -105,7 +106,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                     const SizedBox(height: 12),
                     const Text(quranAttribution, textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4)),
                   ],
-                ],
+                ]),
               ),
               const Positioned(right: 0, bottom: 24, child: SosButton()),
             ],

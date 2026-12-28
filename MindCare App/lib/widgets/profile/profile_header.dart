@@ -45,12 +45,12 @@ class ProfileHeader extends StatelessWidget {
     return Column(
       children: [
         DriftBand(
-          colors: const [AppColors.primaryDark, AppColors.progressActive, Color(0xFF2C8A72)],
-          orbs: const [AppColors.moodContent, AppColors.moodHopeful, AppColors.programThinking],
+          colors: const [AppColors.primaryDark, AppColors.progressActive, Color(0xFFCD5813)],
+          orbs: const [AppColors.moodContent, AppColors.accent, AppColors.accentDeep],
           child: Row(
             children: [
               BreathingGlow(
-                color: AppColors.moodHopeful,
+                color: AppColors.accent,
                 child: ProfilePhoto(photoUrl: photoUrl, gender: gender, size: 76, busy: loading, onTap: onPhotoTap),
               ),
               const SizedBox(width: 16),
@@ -90,7 +90,7 @@ class ProfileHeader extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _StatPill(icon: Icons.forum_outlined, color: AppColors.programThinking, value: sessions, label: 'sessions'),
+              child: _StatPill(icon: Icons.forum_outlined, color: AppColors.accentDeep, value: sessions, label: 'sessions'),
             ),
             const SizedBox(width: 10),
             Expanded(

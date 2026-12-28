@@ -26,7 +26,7 @@ class BenefitRow extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, size: 17, color: AppColors.textDark),
           ),
           const SizedBox(width: 14),

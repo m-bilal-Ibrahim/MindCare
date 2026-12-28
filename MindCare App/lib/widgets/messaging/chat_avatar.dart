@@ -36,7 +36,7 @@ class _ChatAvatarState extends State<ChatAvatar> {
       TherapistAvatar(therapist: _profile ?? Therapist(id: widget.psychologistId, name: widget.name), radius: widget.radius);
 }
 
-/// The number of unread messages in a green pill.
+/// The number of unread messages in a small pill.
 class UnreadBadge extends StatelessWidget {
   const UnreadBadge({super.key, required this.count});
   final int count;

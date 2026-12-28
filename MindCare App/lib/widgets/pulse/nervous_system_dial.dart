@@ -27,7 +27,7 @@ class NervousSystemDial extends StatelessWidget {
             ),
           OrbitDots(
             radius: 96,
-            colors: const [AppColors.progressActive, AppColors.moodLow, AppColors.dailyBright],
+            colors: const [AppColors.progressActive, AppColors.accentWarm, AppColors.dailyBright],
             child: RippleRings(
               size: 200,
               color: AppColors.progressActive.withValues(alpha: 0.35),
@@ -45,7 +45,7 @@ class NervousSystemDial extends StatelessWidget {
       height: 116,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [AppColors.progressActive, Color(0xFF294F44)]),
+        gradient: RadialGradient(colors: [AppColors.progressActive, Color(0xFF812C07)]),
       ),
       child: Center(
         child: Column(

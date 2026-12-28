@@ -44,7 +44,7 @@ class MealsCard extends StatelessWidget {
                     child: Container(
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: done ? const Color(0xFFDCEAE2) : AppColors.background,
+                        color: done ? const Color(0xFFFFE3AC) : AppColors.background,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(

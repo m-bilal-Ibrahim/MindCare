@@ -40,7 +40,7 @@ class StepProgressBar extends StatelessWidget {
 
   Widget _fill(BuildContext context) {
     final bar = Container(
-      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFF97316), Color(0xFFF43F5E), Color(0xFFA855F7)])),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFF97316), Color(0xFFD96219), Color(0xFFD25C16)])),
     );
     if (!Motion.looping(context)) return bar;
     return bar.animate(onPlay: (c) => c.repeat()).shimmer(duration: 1800.ms, delay: 1200.ms, color: Colors.white.withValues(alpha: 0.7));

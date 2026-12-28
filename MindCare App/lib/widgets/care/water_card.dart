@@ -23,7 +23,7 @@ class WaterCard extends StatelessWidget {
               Container(
                 width: 30,
                 height: 30,
-                decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(9)),
+                decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(9)),
                 child: const Icon(Icons.water_drop_outlined, size: 14, color: AppColors.textDark),
               ),
               const SizedBox(width: 8),

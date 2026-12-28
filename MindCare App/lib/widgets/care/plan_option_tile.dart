@@ -70,7 +70,7 @@ class PlanOptionTile extends StatelessWidget {
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(10)),
                             child: Text(
                               badge!,
                               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.progressActive),

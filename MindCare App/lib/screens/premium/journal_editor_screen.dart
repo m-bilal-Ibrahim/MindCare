@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
@@ -8,45 +9,6 @@ import '../../providers/journal_provider.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
-
-/// A selectable mood swatch.
-class _MoodDot extends StatelessWidget {
-  const _MoodDot({required this.label, required this.color, required this.selected, required this.onTap});
-  final String label;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Column(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: selected ? Border.all(color: AppColors.textDark, width: 2.5) : null,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color.lerp(color, Colors.white, 0.4)!, color],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(label, style: TextStyle(fontSize: 12, color: AppColors.textDark, fontWeight: selected ? FontWeight.w700 : FontWeight.w400)),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class JournalEditorScreen extends StatefulWidget {
   const JournalEditorScreen({super.key});
@@ -91,6 +53,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final moodColor = CheckinProvider.dailyMoods.where((m) => m.id == _mood).firstOrNull?.color ?? AppColors.progressActive;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -98,7 +61,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 130),
-              children: [
+              children: cascade([
                 Row(
                   children: [
                     IconButton(
@@ -134,18 +97,36 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     for (final mood in CheckinProvider.dailyMoods)
-                      _MoodDot(
-                        label: mood.label,
-                        color: mood.color,
+                      Semantics(
+                        button: true,
                         selected: _mood == mood.id,
-                        onTap: () => setState(() => _mood = _mood == mood.id ? null : mood.id),
+                        child: PressScale(
+                          wash: false,
+                          tint: mood.color,
+                          onTap: () => setState(() => _mood = _mood == mood.id ? null : mood.id),
+                          child: Column(
+                            children: [
+                              MoodOrb(color: mood.color, selected: _mood == mood.id, phase: CheckinProvider.dailyMoods.indexOf(mood)),
+                              const SizedBox(height: 8),
+                              Text(mood.label, style: TextStyle(fontSize: 12, color: AppColors.textDark, fontWeight: _mood == mood.id ? FontWeight.w700 : FontWeight.w500)),
+                            ],
+                          ),
+                        ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 22),
-                Container(
+                // The page takes on a hint of the chosen mood.
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 450),
+                  curve: Motion.easeOut,
                   padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: moodColor.withValues(alpha: _mood == null ? 0 : 0.5), width: 1.5),
+                    boxShadow: [BoxShadow(color: moodColor.withValues(alpha: _mood == null ? 0 : 0.22), blurRadius: 24, offset: const Offset(0, 8))],
+                  ),
                   child: Column(
                     children: [
                       TextField(
@@ -188,7 +169,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                     onChanged: null,
                   ),
                 ),
-              ],
+              ]),
             ),
             Positioned(
               left: 24,

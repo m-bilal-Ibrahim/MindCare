@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/premium/handwriting.dart';
+import '../../widgets/motion/motion.dart';
+import '../../widgets/motion/page_band.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
@@ -58,21 +61,16 @@ class _JournalBody extends StatelessWidget {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 130),
-              children: [
+              children: cascade([
                 const PremiumTopBar(label: 'JOURNAL'),
                 const SizedBox(height: 10),
-                Text.rich(
-                  TextSpan(
-                    style: AppTextStyles.heading(size: 30),
-                    children: [
-                      const TextSpan(text: 'Write it\n'),
-                      TextSpan(text: 'down.', style: AppTextStyles.heading(size: 30, style: FontStyle.italic)),
-                    ],
-                  ),
+                const PageBand(
+                  title: 'Write it down.',
+                  subtitle: 'Only you can read your journal.',
+                  colors: BandColors.journal,
+                  icons: [Icons.edit_outlined, Icons.auto_stories_outlined, Icons.lock_outline],
                 ),
-                const SizedBox(height: 8),
-                Text('Only you can read your journal.', style: AppTextStyles.body()),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _PromptCard(onTap: onWrite),
                 const SizedBox(height: 24),
                 if (!journal.loaded)
@@ -98,7 +96,7 @@ class _JournalBody extends StatelessWidget {
                   const SizedBox(height: 12),
                   for (final entry in entries) _EntryTile(entry: entry),
                 ],
-              ],
+              ]),
             ),
             Positioned(
               left: 24,
@@ -125,18 +123,22 @@ class _PromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
+      tint: AppColors.accentDeep,
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(20)),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(color: AppColors.primaryDark, shape: BoxShape.circle),
-              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+            BreathingGlow(
+              color: AppColors.accentDeep,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: AppColors.primaryDark, shape: BoxShape.circle),
+                child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -167,12 +169,7 @@ class _EmptyJournal extends StatelessWidget {
       decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(22)),
       child: Column(
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(color: AppColors.chipUnselected, shape: BoxShape.circle),
-            child: const Icon(Icons.edit_note, size: 28, color: AppColors.primaryDark),
-          ),
+          const Handwriting(),
           const SizedBox(height: 14),
           Text('No entries yet', style: AppTextStyles.heading(size: 20)),
           const SizedBox(height: 6),
@@ -193,12 +190,15 @@ class _EntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PressScale(
+      radius: 18,
+      tint: entry.mood == null ? AppColors.progressActive : CheckinProvider.moodFor(entry.mood!).color,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => MobileFrame(child: JournalEntryScreen(entryId: entry.id))),
       ),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
         child: Row(
@@ -241,6 +241,7 @@ class _EntryTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

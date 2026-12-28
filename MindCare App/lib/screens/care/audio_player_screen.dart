@@ -47,7 +47,7 @@ class AudioPlayerScreen extends StatelessWidget {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppColors.audioCardStart, Color(0xFF181C30)],
+            colors: [AppColors.audioCardStart, Color(0xFF381003)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
