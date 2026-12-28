@@ -5,14 +5,15 @@ import '../../core/theme/app_text_styles.dart';
 import 'drift_band.dart';
 import 'motion.dart';
 
-/// Gradients for the page headers, all starting from the theme's deep green.
+/// Gradients for the page headers, all from the deep brown to the orange.
+/// They stay dark enough on the left for the white text.
 abstract final class BandColors {
-  static const care = [Color(0xFF14604F), Color(0xFF1B7F78), Color(0xFF2E9A74)];
-  static const schedule = [Color(0xFF17483C), Color(0xFF1C6F6A), Color(0xFF2B86A0)];
-  static const journal = [Color(0xFF1F4A45), Color(0xFF41608F), Color(0xFF6F62B8)];
-  static const plan = [Color(0xFF1C5A46), Color(0xFF4A7A4C), Color(0xFFA9773A)];
-  static const progress = [Color(0xFF16594C), Color(0xFF2B6E8E), Color(0xFF6B5CB5)];
-  static const circles = [Color(0xFF1F5546), Color(0xFF7A5A5C), Color(0xFFB8633F)];
+  static const care = [Color(0xFF5B1A03), Color(0xFF9A3A08), Color(0xFFD0580F)];
+  static const schedule = [Color(0xFF4A1502), Color(0xFF8F3208), Color(0xFFC96A12)];
+  static const journal = [Color(0xFF3D1203), Color(0xFF7A2806), Color(0xFFC9500F)];
+  static const plan = [Color(0xFF6B2404), Color(0xFFA8480A), Color(0xFFD07A1A)];
+  static const progress = [Color(0xFF5B1A03), Color(0xFFA63E08), Color(0xFFD98A1E)];
+  static const circles = [Color(0xFF4A1502), Color(0xFFA03A0C), Color(0xFFDB6A24)];
 }
 
 /// A page's title on a slowly shifting gradient, with icons floating beside
@@ -28,7 +29,7 @@ class PageBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DriftBand(
         colors: colors,
-        orbs: const [AppColors.moodContent, AppColors.moodHopeful, Color(0xFFF58FB0)],
+        orbs: const [AppColors.moodContent, AppColors.accent, AppColors.amber],
         padding: const EdgeInsets.fromLTRB(20, 22, 16, 22),
         child: Row(
           children: [

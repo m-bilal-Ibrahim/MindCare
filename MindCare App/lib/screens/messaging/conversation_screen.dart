@@ -327,7 +327,7 @@ class _Bubble extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 6),
           padding: const EdgeInsets.fromLTRB(14, 10, 12, 7),
           decoration: BoxDecoration(
-            color: mine ? const Color(0xFFD5E8DD) : Colors.white,
+            color: mine ? const Color(0xFFFFDFA3) : Colors.white,
             borderRadius: BorderRadius.only(topLeft: round, topRight: round, bottomLeft: mine ? round : tail, bottomRight: mine ? tail : round),
           ),
           child: Column(

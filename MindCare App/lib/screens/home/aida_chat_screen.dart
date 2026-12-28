@@ -269,7 +269,7 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
     height: 40,
     decoration: const BoxDecoration(
       shape: BoxShape.circle,
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFA9B6F2), Color(0xFF7A8BE0)]),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF9A749), Color(0xFFE86C1F)]),
     ),
     child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
   );
@@ -290,12 +290,12 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
             maxWidth: 60,
             maxHeight: 60,
             child: chat.typing
-                ? RippleRings(size: 60, color: const Color(0xFF8C9EEB), period: const Duration(milliseconds: 1800), child: _avatar())
+                ? RippleRings(size: 60, color: const Color(0xFFF28531), period: const Duration(milliseconds: 1800), child: _avatar())
                 : SizedBox(
                     width: 84,
                     height: 84,
                     child: Center(
-                      child: BreathingGlow(color: const Color(0xFF8C9EEB), child: _avatar()),
+                      child: BreathingGlow(color: const Color(0xFFF28531), child: _avatar()),
                     ),
                   ),
           ),
@@ -455,18 +455,18 @@ class _AidaIntro extends StatelessWidget {
               height: 150,
               child: OrbitDots(
                 radius: 62,
-                colors: const [Color(0xFF8C9EEB), AppColors.dailyBright, AppColors.progressActive],
+                colors: const [Color(0xFFF28531), AppColors.dailyBright, AppColors.progressActive],
                 child: RippleRings(
                   size: 150,
-                  color: const Color(0xFF8C9EEB).withValues(alpha: 0.45),
+                  color: const Color(0xFFF28531).withValues(alpha: 0.45),
                   child: BreathingGlow(
-                    color: const Color(0xFF8C9EEB),
+                    color: const Color(0xFFF28531),
                     child: Container(
                       width: 68,
                       height: 68,
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFA9B6F2), Color(0xFF6F80DA)]),
+                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF9A749), Color(0xFFDB6219)]),
                       ),
                       child: const Icon(Icons.auto_awesome, color: Colors.white, size: 28),
                     ),

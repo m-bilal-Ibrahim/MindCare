@@ -22,9 +22,9 @@ class BadgeTile extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: badge.unlocked ? RadialGradient(colors: [badge.iconColor.withOpacity(0.9), badge.iconColor]) : null,
-                color: badge.unlocked ? null : const Color(0xFFEFE9DA),
+                color: badge.unlocked ? null : const Color(0xFFFFEDC4),
               ),
-              child: Icon(badge.icon, color: badge.unlocked ? Colors.white : const Color(0xFFB8AF9C), size: 22),
+              child: Icon(badge.icon, color: badge.unlocked ? Colors.white : const Color(0xFFC9A878), size: 22),
             ),
             const SizedBox(height: 10),
             Text(

@@ -7,9 +7,9 @@ import '../../models/breathing_data.dart';
 import '../motion/motion.dart';
 
 enum BreathPhase {
-  inhale('Breathe in', AppColors.moodHopeful),
-  hold('Hold', AppColors.programThinking),
-  exhale('Breathe out', AppColors.moodLow),
+  inhale('Breathe in', AppColors.accent),
+  hold('Hold', AppColors.accentDeep),
+  exhale('Breathe out', AppColors.accentWarm),
   rest('Hold', AppColors.reflectGradientEnd);
 
   const BreathPhase(this.label, this.color);
@@ -188,7 +188,7 @@ class _FlowerPainter extends CustomPainter {
     for (var i = 0; i < _petals; i++) {
       final a = turn + i * 2 * math.pi / _petals;
       final p = c + Offset(math.cos(a), math.sin(a)) * (flower - petal);
-      final tint = Color.lerp(color, i.isEven ? AppColors.moodNumb : AppColors.moodHopeful, 0.3)!;
+      final tint = Color.lerp(color, i.isEven ? AppColors.moodNumb : AppColors.accent, 0.3)!;
       canvas.drawCircle(p, petal, Paint()..color = tint.withValues(alpha: 0.34));
     }
 

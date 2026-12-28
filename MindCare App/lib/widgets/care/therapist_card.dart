@@ -121,7 +121,7 @@ class TherapistCard extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: _Tag(
                         label: therapist.accepting ? 'Open' : 'Not taking patients',
-                        bg: therapist.accepting ? const Color(0xFFDCEAE2) : const Color(0xFFF0DBD3),
+                        bg: therapist.accepting ? const Color(0xFFFFE3AC) : const Color(0xFFF0DBD3),
                         dotColor: therapist.accepting ? AppColors.progressActive : AppColors.sos,
                       ),
                     ),

@@ -138,7 +138,7 @@ class PrivacyDataScreen extends StatelessWidget {
             Text('ONLY YOU CAN SEE', style: AppTextStyles.label()),
             const SizedBox(height: 12),
             const _AccessCard(
-              color: AppColors.programThinking,
+              color: AppColors.accentDeep,
               badge: Icons.lock_outline,
               badgeLabel: 'Private',
               rows: [

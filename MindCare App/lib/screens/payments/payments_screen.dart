@@ -181,7 +181,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
   Widget _strip({required Widget child, VoidCallback? onTap}) => PressScale(
     radius: 22,
-    tint: AppColors.moodHopeful,
+    tint: AppColors.accent,
     onTap: onTap,
     child: Container(
       width: double.infinity,
@@ -278,8 +278,8 @@ class _TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = payment;
     final status = switch (p.status) {
-      'paid' => AppColors.moodHopeful,
-      'refunded' => AppColors.programThinking,
+      'paid' => AppColors.accent,
+      'refunded' => AppColors.accentDeep,
       _ => AppColors.moodContent,
     };
     return Padding(

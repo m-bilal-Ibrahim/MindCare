@@ -51,7 +51,7 @@ class _WearablesScreenState extends State<WearablesScreen> {
             if (device == null)
               DriftBand(
                 colors: BandColors.schedule,
-                orbs: const [AppColors.moodHopeful, AppColors.moodLow, AppColors.moodContent],
+                orbs: const [AppColors.accent, AppColors.accentWarm, AppColors.moodContent],
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
                 child: Column(
                   children: [
@@ -91,7 +91,7 @@ class _WearablesScreenState extends State<WearablesScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF2B453C), Color(0xFF162622)],
+                    colors: [Color(0xFF742605), Color(0xFF431303)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -191,7 +191,7 @@ class _WearablesScreenState extends State<WearablesScreen> {
               child: Column(
                 children: const [
                   _DataRow(icon: BeatingHeart(color: AppColors.sos), color: AppColors.sos, label: 'Heart rate', about: 'How fast your heart beats'),
-                  _DataRow(icon: FlowingAir(color: AppColors.moodLow), color: AppColors.moodLow, label: 'Breathing rate', about: 'Breaths in a minute'),
+                  _DataRow(icon: FlowingAir(color: AppColors.accentWarm), color: AppColors.accentWarm, label: 'Breathing rate', about: 'Breaths in a minute'),
                   _DataRow(icon: WalkingSteps(color: AppColors.progressActive), color: AppColors.progressActive, label: 'Steps', about: 'How much you move', showDivider: false),
                 ],
               ),

@@ -70,7 +70,7 @@ class _SosScreenState extends State<SosScreen> {
     final helplines = _resources?.helplines.where((h) => h.number.isNotEmpty).toList() ?? const [];
     if (helplines.isEmpty) return emergencyNumbers;
     return [
-      for (final h in helplines) _number(h, Icons.favorite_border, const Color(0xFFD8664B)),
+      for (final h in helplines) _number(h, Icons.favorite_border, const Color(0xFFC81E1E)),
     ];
   }
 
@@ -96,8 +96,8 @@ class _SosScreenState extends State<SosScreen> {
     final resources = _resources;
     final nearby = [
       if (resources != null) ...[
-        for (final h in resources.hospitals) if (h.number.isNotEmpty) _number(h, Icons.local_hospital_outlined, const Color(0xFFB0503C)),
-        for (final n in resources.ngos) if (n.number.isNotEmpty) _number(n, Icons.volunteer_activism_outlined, const Color(0xFF4A7A67)),
+        for (final h in resources.hospitals) if (h.number.isNotEmpty) _number(h, Icons.local_hospital_outlined, const Color(0xFFB3201C)),
+        for (final n in resources.ngos) if (n.number.isNotEmpty) _number(n, Icons.volunteer_activism_outlined, const Color(0xFFBE4E0C)),
       ],
     ];
 
@@ -122,7 +122,7 @@ class _SosScreenState extends State<SosScreen> {
                   child: Text(
                     'YOU ARE SAFE HERE',
                     textAlign: TextAlign.center,
-                    style: TextStyle(letterSpacing: 1, color: Color(0xFFB35440), fontWeight: FontWeight.w700, fontSize: 12),
+                    style: TextStyle(letterSpacing: 1, color: Color(0xFFB3201C), fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                 ),
                 const SizedBox(width: 40),
@@ -131,10 +131,10 @@ class _SosScreenState extends State<SosScreen> {
             const SizedBox(height: 24),
             const Text.rich(
               TextSpan(
-                style: TextStyle(color: Color(0xFFB0503C), fontSize: 30, fontFamily: 'serif', height: 1.25),
+                style: TextStyle(color: Color(0xFFB3201C), fontSize: 30, fontFamily: 'serif', height: 1.25),
                 children: [
                   TextSpan(text: "We're with you,\n"),
-                  TextSpan(text: 'right now.', style: TextStyle(fontStyle: FontStyle.italic, color: Color(0xFFB0503C))),
+                  TextSpan(text: 'right now.', style: TextStyle(fontStyle: FontStyle.italic, color: Color(0xFFB3201C))),
                 ],
               ),
               textAlign: TextAlign.center,
@@ -162,7 +162,7 @@ class _SosScreenState extends State<SosScreen> {
                         height: 180,
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: RadialGradient(colors: [Color(0xFFC96A50), Color(0xFFAD4C36)]),
+                          gradient: RadialGradient(colors: [Color(0xFFC96A50), Color(0xFFA81C18)]),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -188,7 +188,7 @@ class _SosScreenState extends State<SosScreen> {
             if (_alert == null)
               FilledButton.icon(
                 onPressed: _sending ? null : _send,
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFAD4C36), padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFA81C18), padding: const EdgeInsets.symmetric(vertical: 14)),
                 icon: const Icon(Icons.notifications_active_outlined),
                 label: Text(_sending ? 'Sending…' : 'Send SOS alert'),
               )
@@ -210,18 +210,18 @@ class _SosScreenState extends State<SosScreen> {
               ),
             TextButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: EmergencyContactsScreen()))),
-              child: const Text('Emergency contacts', style: TextStyle(color: Color(0xFFB0503C), fontWeight: FontWeight.w700)),
+              child: const Text('Emergency contacts', style: TextStyle(color: Color(0xFFB3201C), fontWeight: FontWeight.w700)),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: NearbyHospitalsScreen()))),
-              child: const Text('Nearby hospitals', style: TextStyle(color: Color(0xFFB0503C), fontWeight: FontWeight.w700)),
+              child: const Text('Nearby hospitals', style: TextStyle(color: Color(0xFFB3201C), fontWeight: FontWeight.w700)),
             ),
             if (_loadError != null)
               TextButton(onPressed: _load, child: Text('$_loadError Tap to try again.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A6D65), fontSize: 12))),
             const SizedBox(height: 12),
             const Text(
               'EMERGENCY NUMBERS',
-              style: TextStyle(letterSpacing: 1, color: Color(0xFFB35440), fontWeight: FontWeight.w700, fontSize: 12),
+              style: TextStyle(letterSpacing: 1, color: Color(0xFFB3201C), fontWeight: FontWeight.w700, fontSize: 12),
             ),
             const SizedBox(height: 12),
             for (final number in numbers) _NumberTile(number: number, onTap: () => _call(context, number)),
@@ -270,7 +270,7 @@ class _NumberTile extends StatelessWidget {
                     children: [
                       Text(number.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF3A2620))),
                       const SizedBox(height: 2),
-                      Text(number.display, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFB0503C))),
+                      Text(number.display, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFB3201C))),
                       const SizedBox(height: 2),
                       Text(number.description, style: const TextStyle(fontSize: 12, color: Color(0xFF8A6D65))),
                     ],
@@ -281,7 +281,7 @@ class _NumberTile extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: const BoxDecoration(color: Color(0xFFF7DCD6), shape: BoxShape.circle),
-                  child: const Icon(Icons.call, size: 18, color: Color(0xFFB0503C)),
+                  child: const Icon(Icons.call, size: 18, color: Color(0xFFB3201C)),
                 ),
               ],
             ),

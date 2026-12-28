@@ -6,7 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../common/primary_button.dart';
 
-const _sosInk = Color(0xFFB0503C);
+const _sosInk = Color(0xFFB3201C);
 const _sosBg = Color(0xFFF7DCD6);
 
 /// The chat notice, shown before the first message and again whenever the

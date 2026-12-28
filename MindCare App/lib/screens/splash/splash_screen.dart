@@ -12,7 +12,7 @@ import '../onboarding/welcome_screen.dart';
 
 // Same cream as the Welcome screen and the web front page, so the hand-off
 // from splash to Welcome is seamless.
-const _cream = Color(0xFFF5F0E8);
+const _cream = Color(0xFFFFF4D2);
 const _ink = Color(0xFF111827);
 
 const _easeOutQuint = Cubic(0.22, 1, 0.36, 1);

@@ -13,10 +13,10 @@ import 'sign_up_screen.dart';
 
 // Palette of the marketing site's front page, so the app's first screen
 // reads as the same product as the web hero and the splash.
-const _cream = Color(0xFFF5F0E8);
-const _ink = Color(0xFF111827); // gray-900: web headline + primary button
-const _body = Color(0xFF4B5563); // gray-600
-const _eyebrow = Color(0xFF6B7280); // gray-500
+const _cream = Color(0xFFFFF4D2);
+const _ink = Color(0xFF2F0D02); // gray-900: web headline + primary button
+const _body = Color(0xFF953508); // gray-600
+const _eyebrow = Color(0xFFC04F0D); // gray-500
 const _outline = Color(0xFFE5E7EB); // gray-200
 
 // Web headline curve: cubic-bezier(0.22, 1, 0.36, 1).
@@ -358,9 +358,9 @@ class _ShimmerText extends StatelessWidget {
           return const LinearGradient(
             colors: [
               Color(0xFFF97316), // orange-500
-              Color(0xFFF43F5E), // rose-500
-              Color(0xFFA855F7), // purple-500
-              Color(0xFFF43F5E),
+              Color(0xFFD96219), // rose-500
+              Color(0xFFD25C16), // purple-500
+              Color(0xFFD96219),
               Color(0xFFF97316),
             ],
             tileMode: TileMode.repeated,
@@ -405,7 +405,7 @@ class _BreathingOrb extends StatelessWidget {
             colors: [
               Color(0xFFFED7AA), // orange-200
               Color(0xFFFDBA74), // orange-300
-              Color(0xFFFDA4AF), // rose-300
+              Color(0xFFFFC15C), // rose-300
             ],
           ),
           boxShadow: [

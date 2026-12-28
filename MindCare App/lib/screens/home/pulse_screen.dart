@@ -148,7 +148,7 @@ class _PulseScreenState extends State<PulseScreen> {
                                     value: vitals == null ? '—' : '${vitals.breathingRate}',
                                     unit: '/min',
                                     trend: vitals?.breathingTrend ?? const [],
-                                    color: AppColors.moodLow,
+                                    color: AppColors.accentWarm,
                                   ),
                                 ),
                               ],

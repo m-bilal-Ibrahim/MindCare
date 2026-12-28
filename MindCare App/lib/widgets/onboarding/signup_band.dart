@@ -62,7 +62,7 @@ class _SignupBandState extends State<SignupBand> with TickerProviderStateMixin {
               gradient: LinearGradient(
                 begin: Alignment(-1 + t, -1),
                 end: Alignment(1 + t, 1),
-                colors: const [Color(0xFF111827), Color(0xFF431407), Color(0xFF881337), Color(0xFF111827)],
+                colors: const [Color(0xFF2F0D02), Color(0xFF431407), Color(0xFF7D2906), Color(0xFF2F0D02)],
                 stops: const [0, 0.35, 0.65, 1],
               ),
             ),
@@ -125,7 +125,7 @@ class _SignupBandState extends State<SignupBand> with TickerProviderStateMixin {
   /// The italic word in the web's orange → rose → purple.
   Widget _accent(TextStyle style) => ShaderMask(
     blendMode: BlendMode.srcIn,
-    shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFB923C), Color(0xFFF43F5E), Color(0xFFC084FC)]).createShader(r),
+    shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFB923C), Color(0xFFD96219), Color(0xFFF2812E)]).createShader(r),
     child: Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Text(widget.accent, style: style.copyWith(fontStyle: FontStyle.italic)),
@@ -144,7 +144,7 @@ class _SignupBandState extends State<SignupBand> with TickerProviderStateMixin {
           shape: BoxShape.circle,
           gradient: RadialGradient(
             center: Alignment(-0.4, -0.45),
-            colors: [Color(0xFFFFEDD5), Color(0xFFFB923C), Color(0xFFE11D48), Color(0xFF4C0519)],
+            colors: [Color(0xFFFFEDD5), Color(0xFFFB923C), Color(0xFFC1510E), Color(0xFF431403)],
             stops: [0, 0.32, 0.72, 1],
           ),
         ),
@@ -198,7 +198,7 @@ class HeartbeatPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
-        ..shader = const LinearGradient(colors: [Color(0x00FB923C), Color(0xFFFB923C), Color(0xFFF43F5E)])
+        ..shader = const LinearGradient(colors: [Color(0x00FB923C), Color(0xFFFB923C), Color(0xFFD96219)])
             .createShader(Rect.fromLTWH(tail * size.width / len, 0, (head - tail) * size.width / len + 1, size.height)),
     );
   }

@@ -109,7 +109,7 @@ class PlanTrialScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFF0DEB9), Color(0xFFE1E6DC)]),
+                    gradient: const LinearGradient(colors: [Color(0xFFF0DEB9), Color(0xFFFFE1A5)]),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(

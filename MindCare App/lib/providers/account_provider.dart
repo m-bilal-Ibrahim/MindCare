@@ -33,7 +33,7 @@ class AccountProvider extends ChangeNotifier {
     final earned = DateTime.tryParse(b['earned_at'] as String? ?? '')?.toLocal();
     return RewardBadge(
       icon: Icons.emoji_events_outlined,
-      iconColor: const Color(0xFF3FA79A),
+      iconColor: const Color(0xFFEF7425),
       name: '${b['title']}',
       unlocked: earned != null,
       description: '${b['description']}',

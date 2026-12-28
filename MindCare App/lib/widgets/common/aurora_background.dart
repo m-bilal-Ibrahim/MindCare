@@ -67,9 +67,9 @@ class _AuroraBackgroundState extends State<AuroraBackground>
                 rotateDeg: const [0, 6, -5, 4],
                 blobs: const [
                   _AuroraBlob(Alignment(-0.56, -0.44), 0.42, Color(0xFFFDBA74)),
-                  _AuroraBlob(Alignment(0.56, -0.64), 0.42, Color(0xFFFDA4AF)),
+                  _AuroraBlob(Alignment(0.56, -0.64), 0.42, Color(0xFFFFC15C)),
                   _AuroraBlob(Alignment(0.10, 0.64), 0.42, Color(0xFFFCD34D)),
-                  _AuroraBlob(Alignment(0.76, 0.44), 0.38, Color(0xFFF0ABFC)),
+                  _AuroraBlob(Alignment(0.76, 0.44), 0.38, Color(0xFFFDB554)),
                 ],
               ),
             ),
@@ -85,7 +85,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
                 scale: const [1.05, 0.92, 1.08],
                 rotateDeg: const [0, -6, 5],
                 blobs: const [
-                  _AuroraBlob(Alignment(0.36, 0.10), 0.38, Color(0xFF6EE7B7)),
+                  _AuroraBlob(Alignment(0.36, 0.10), 0.38, Color(0xFFFFC86D)),
                   _AuroraBlob(Alignment(-0.70, 0.40), 0.40, Color(0xFFFB923C)),
                 ],
               ),

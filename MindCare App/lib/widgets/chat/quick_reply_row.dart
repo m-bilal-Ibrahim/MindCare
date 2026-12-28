@@ -24,7 +24,7 @@ class QuickReplyRow extends StatelessWidget {
             child: PressScale(
               onTap: () => onTap(text),
               radius: 30,
-              tint: const Color(0xFF8C9EEB),
+              tint: const Color(0xFFF28531),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 alignment: Alignment.center,

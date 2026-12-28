@@ -49,7 +49,7 @@ class _NotifyCircleScreenState extends State<NotifyCircleScreen> {
                     child: Text(
                       'NOTIFY YOUR CIRCLE',
                       textAlign: TextAlign.center,
-                      style: TextStyle(letterSpacing: 1, color: Color(0xFFB35440), fontWeight: FontWeight.w700, fontSize: 12),
+                      style: TextStyle(letterSpacing: 1, color: Color(0xFFB3201C), fontWeight: FontWeight.w700, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 40),
@@ -58,7 +58,7 @@ class _NotifyCircleScreenState extends State<NotifyCircleScreen> {
               const SizedBox(height: 20),
               Text.rich(
                 const TextSpan(
-                  style: TextStyle(color: Color(0xFFB0503C), fontSize: 26, fontFamily: 'serif', height: 1.3),
+                  style: TextStyle(color: Color(0xFFB3201C), fontSize: 26, fontFamily: 'serif', height: 1.3),
                   children: [
                     TextSpan(text: "Let someone\n"),
                     TextSpan(text: 'know.', style: TextStyle(fontStyle: FontStyle.italic)),
@@ -77,7 +77,7 @@ class _NotifyCircleScreenState extends State<NotifyCircleScreen> {
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
                   child: const Row(
                     children: [
-                      Icon(Icons.group_add_outlined, color: Color(0xFFB0503C)),
+                      Icon(Icons.group_add_outlined, color: Color(0xFFB3201C)),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(

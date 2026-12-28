@@ -9,13 +9,13 @@ import '../motion/page_band.dart';
 import '../motion/motion.dart';
 
 Color wellnessColor(WellnessCategory? c) => switch (c) {
-  WellnessCategory.stressReduction => const Color(0xFF148A66),
-  WellnessCategory.relaxation => const Color(0xFF1C82A0),
-  WellnessCategory.exercise => const Color(0xFFC2571B),
-  WellnessCategory.yoga => const Color(0xFFC2407A),
-  WellnessCategory.mindfulness => const Color(0xFF6F5BD8),
-  WellnessCategory.sleep => const Color(0xFF3559C7),
-  WellnessCategory.nutrition => const Color(0xFFA66A0A),
+  WellnessCategory.stressReduction => const Color(0xFFC4500C),
+  WellnessCategory.relaxation => const Color(0xFFA36A12),
+  WellnessCategory.exercise => const Color(0xFFD0480F),
+  WellnessCategory.yoga => const Color(0xFFB23A48),
+  WellnessCategory.mindfulness => const Color(0xFF8F3208),
+  WellnessCategory.sleep => const Color(0xFF6B3A2E),
+  WellnessCategory.nutrition => const Color(0xFF8A6A0A),
   null => AppColors.progressActive,
 };
 
@@ -42,7 +42,7 @@ class WellnessBand extends StatelessWidget {
     return PageBand(
       title: title,
       subtitle: subtitle,
-      colors: saved ? const [Color(0xFF8E3B5E), Color(0xFFC2556B), Color(0xFFE08A5B)] : const [Color(0xFF14604F), Color(0xFF1C82A0), Color(0xFF6F5BD8)],
+      colors: saved ? BandColors.circles : BandColors.care,
       icons: saved ? const [Icons.favorite, Icons.bookmark] : const [Icons.spa, Icons.air, Icons.self_improvement],
     );
   }

@@ -222,7 +222,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                 const SizedBox(height: 18),
                 if (mine != null || pending != null)
                   Card(
-                    color: const Color(0xFFDCEAE2),
+                    color: const Color(0xFFFFE3AC),
                     margin: const EdgeInsets.only(bottom: 16),
                     child: ListTile(
                       title: Text(mine?.name ?? '${(pending!['psychologist'] as Map)['full_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),

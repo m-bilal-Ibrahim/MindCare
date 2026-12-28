@@ -125,14 +125,14 @@ class _PromptCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return PressScale(
       onTap: onTap,
-      tint: AppColors.programThinking,
+      tint: AppColors.accentDeep,
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(20)),
         child: Row(
           children: [
             BreathingGlow(
-              color: AppColors.programThinking,
+              color: AppColors.accentDeep,
               child: Container(
                 width: 40,
                 height: 40,

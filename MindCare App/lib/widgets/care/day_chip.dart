@@ -47,7 +47,7 @@ class DayChip extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: hasTimes ? AppColors.moodHopeful : Colors.transparent, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: hasTimes ? AppColors.accent : Colors.transparent, shape: BoxShape.circle),
             ),
           ],
         ),

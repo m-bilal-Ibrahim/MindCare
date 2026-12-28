@@ -34,9 +34,9 @@ class BadgeDetailScreen extends StatelessWidget {
                   gradient: badge.unlocked
                       ? RadialGradient(colors: [badge.iconColor.withOpacity(0.9), badge.iconColor])
                       : null,
-                  color: badge.unlocked ? null : const Color(0xFFEFE9DA),
+                  color: badge.unlocked ? null : const Color(0xFFFFEDC4),
                 ),
-                child: Icon(badge.icon, color: badge.unlocked ? Colors.white : const Color(0xFFB8AF9C), size: 44),
+                child: Icon(badge.icon, color: badge.unlocked ? Colors.white : const Color(0xFFC9A878), size: 44),
               ),
               const SizedBox(height: 20),
               Text(badge.name, style: AppTextStyles.heading(size: 26)),
@@ -44,13 +44,13 @@ class BadgeDetailScreen extends StatelessWidget {
               if (badge.unlocked && badge.unlockedDate != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(20)),
                   child: Text('Unlocked ${badge.unlockedDate}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.progressActive)),
                 )
               else
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFEFE9DA), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: const Color(0xFFFFEDC4), borderRadius: BorderRadius.circular(20)),
                   child: const Text('Locked', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
                 ),
               const SizedBox(height: 24),

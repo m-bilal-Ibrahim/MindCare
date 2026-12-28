@@ -43,7 +43,7 @@ class MovementChartCard extends StatelessWidget {
               Container(
                 width: 32,
                 height: 32,
-                decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(10)),
                 child: const Icon(Icons.directions_walk, size: 16, color: AppColors.textDark),
               ),
               const SizedBox(width: 10),

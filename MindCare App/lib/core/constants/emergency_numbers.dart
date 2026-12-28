@@ -33,7 +33,7 @@ const List<EmergencyNumber> emergencyNumbers = [
     dial: '03117786264',
     description: 'Trained listeners, in Urdu or English. Free.',
     icon: Icons.favorite_border,
-    color: Color(0xFFD8664B),
+    color: Color(0xFFC81E1E),
   ),
   EmergencyNumber(
     name: 'Rescue 1122',
@@ -41,7 +41,7 @@ const List<EmergencyNumber> emergencyNumbers = [
     dial: '1122',
     description: 'Ambulance and emergency rescue.',
     icon: Icons.local_hospital_outlined,
-    color: Color(0xFFB0503C),
+    color: Color(0xFFB3201C),
   ),
   EmergencyNumber(
     name: 'Police',
@@ -49,7 +49,7 @@ const List<EmergencyNumber> emergencyNumbers = [
     dial: '15',
     description: 'If you or someone else is in danger.',
     icon: Icons.local_police_outlined,
-    color: Color(0xFF33415E),
+    color: Color(0xFF762606),
   ),
   EmergencyNumber(
     name: 'Edhi ambulance',
@@ -57,6 +57,6 @@ const List<EmergencyNumber> emergencyNumbers = [
     dial: '115',
     description: 'Ambulance service across Pakistan.',
     icon: Icons.emergency_outlined,
-    color: Color(0xFF4A7A67),
+    color: Color(0xFFBE4E0C),
   ),
 ];

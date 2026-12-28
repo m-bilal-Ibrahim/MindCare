@@ -9,7 +9,7 @@ class ProfileListSection extends StatelessWidget {
   final List<ProfileListItem> items;
   final void Function(int index)? onItemTap;
 
-  static const _tints = [AppColors.progressActive, AppColors.programThinking, AppColors.reflectGradientEnd, AppColors.moodLow, AppColors.sos];
+  static const _tints = [AppColors.progressActive, AppColors.accentDeep, AppColors.reflectGradientEnd, AppColors.accentWarm, AppColors.sos];
 
   @override
   Widget build(BuildContext context) {

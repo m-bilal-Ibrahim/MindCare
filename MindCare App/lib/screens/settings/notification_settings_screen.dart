@@ -28,11 +28,11 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   static const _categories = [
     _Category('session_reminder_emails', Icons.event_outlined, AppColors.progressActive, 'Session reminders', 'Email a day before a confirmed session.'),
     _Category('check_in_reminders', Icons.mood, AppColors.moodContent, 'Check-in reminder', "At 8 PM if you haven't checked in today."),
-    _Category('care_plan_reminders', Icons.task_alt, AppColors.moodLow, 'Care plan reminder', 'At 6 PM when tasks are waiting.'),
+    _Category('care_plan_reminders', Icons.task_alt, AppColors.accentWarm, 'Care plan reminder', 'At 6 PM when tasks are waiting.'),
     _Category('reward_notifications', Icons.emoji_events_outlined, AppColors.amberSegment, 'Streaks & rewards', 'New levels and badges.', status: 'Always on'),
     _Category('community_notifications', Icons.groups_outlined, AppColors.sos, 'Circles activity', 'Comments on your posts and cancelled activities.', status: 'Always on'),
-    _Category('aida_check_ins', Icons.auto_awesome, AppColors.programThinking, 'Aida check-ins', 'A gentle hello from Aida.', status: 'Coming later'),
-    _Category('product_updates', Icons.lightbulb_outline, AppColors.moodHopeful, 'Tips & product updates', 'What is new in MindCare.', status: 'Coming later'),
+    _Category('aida_check_ins', Icons.auto_awesome, AppColors.accentDeep, 'Aida check-ins', 'A gentle hello from Aida.', status: 'Coming later'),
+    _Category('product_updates', Icons.lightbulb_outline, AppColors.accent, 'Tips & product updates', 'What is new in MindCare.', status: 'Coming later'),
   ];
 
   /// What the patient just flipped, before the server answers.

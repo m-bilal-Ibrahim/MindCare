@@ -87,7 +87,7 @@ class PastSessionsScreen extends StatelessWidget {
                         Container(
                           width: 38,
                           height: 38,
-                          decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(11)),
+                          decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(11)),
                           child: const Icon(Icons.terrain, size: 17, color: AppColors.textDark),
                         ),
                         const SizedBox(width: 12),

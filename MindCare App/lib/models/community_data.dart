@@ -7,18 +7,18 @@ DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : nu
 
 enum CircleTopic {
   anxiety('anxiety', 'Anxiety', [Color(0xFFD98B7A), Color(0xFFB85E4E)]),
-  depression('depression', 'Depression', [Color(0xFF8B90D9), Color(0xFF5C61B0)]),
+  depression('depression', 'Depression', [Color(0xFFEE7224), Color(0xFFB2470A)]),
   stress('stress', 'Stress', [Color(0xFFE0A46B), Color(0xFFC97B4A)]),
-  loneliness('loneliness', 'Loneliness', [Color(0xFF9A8BEF), Color(0xFF6E5CC9)]),
-  grief('grief', 'Grief', [Color(0xFF7C8BA6), Color(0xFF55627C)]),
-  recovery('recovery', 'Recovery', [Color(0xFF3FA79A), Color(0xFF1F6E63)]),
+  loneliness('loneliness', 'Loneliness', [Color(0xFFEF7627), Color(0xFFB94A0A)]),
+  grief('grief', 'Grief', [Color(0xFFE1671C), Color(0xFFA84109)]),
+  recovery('recovery', 'Recovery', [Color(0xFFEF7425), Color(0xFFA94109)]),
   newParents('new_parents', 'New parents', [Color(0xFFCBB36B), Color(0xFFA88E45)]),
   family('family', 'Family', [Color(0xFFDA9A8A), Color(0xFFB5705F)]),
-  relationships('relationships', 'Relationships', [Color(0xFFE08AA6), Color(0xFFB85C7B)]),
-  workStudy('work_study', 'Work & study', [Color(0xFF6FA3C7), Color(0xFF477A9E)]),
-  faith('faith', 'Faith', [Color(0xFF5C8B78), Color(0xFF3F6659)]),
+  relationships('relationships', 'Relationships', [Color(0xFFF38733), Color(0xFFCA5612)]),
+  workStudy('work_study', 'Work & study', [Color(0xFFF17E2C), Color(0xFFC3520F)]),
+  faith('faith', 'Faith', [Color(0xFFD45E17), Color(0xFFA33E09)]),
   wins('wins', 'Wins', [Color(0xFFF3A428), Color(0xFFC97B12)]),
-  other('other', 'Other', [Color(0xFF9B9585), Color(0xFF6E695C)]);
+  other('other', 'Other', [Color(0xFF86624A), Color(0xFF7D5A45)]);
 
   const CircleTopic(this.api, this.label, this.gradient);
   final String api;

@@ -74,7 +74,7 @@ class PastProgramsScreen extends StatelessWidget {
                       Container(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(color: const Color(0xFFDCEAE2), borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(color: const Color(0xFFFFE3AC), borderRadius: BorderRadius.circular(12)),
                         child: const Icon(Icons.assignment_outlined, size: 18, color: AppColors.textDark),
                       ),
                       const SizedBox(width: 14),
