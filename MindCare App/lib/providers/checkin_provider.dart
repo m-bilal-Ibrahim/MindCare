@@ -10,12 +10,13 @@ class CheckinProvider extends ChangeNotifier {
   final ApiClient _api;
 
   // ----- Daily mood (Home) -----
+  /// The backend's words (journals Mood), because psychologists read these.
   static const List<DailyMoodOption> dailyMoods = [
-    DailyMoodOption('bright', 'Bright', AppColors.dailyBright),
-    DailyMoodOption('okay', 'Okay', AppColors.dailyOkay),
-    DailyMoodOption('wobbly', 'Wobbly', AppColors.dailyWobbly),
-    DailyMoodOption('heavy', 'Heavy', AppColors.dailyHeavy),
-    DailyMoodOption('lost', 'Lost', AppColors.dailyLost),
+    DailyMoodOption('great', 'Great', AppColors.dailyBright),
+    DailyMoodOption('good', 'Good', AppColors.dailyOkay),
+    DailyMoodOption('okay', 'Okay', AppColors.dailyLost),
+    DailyMoodOption('low', 'Low', AppColors.dailyHeavy),
+    DailyMoodOption('very_low', 'Very low', AppColors.dailyWobbly),
   ];
 
   String? selectedDailyMoodId;

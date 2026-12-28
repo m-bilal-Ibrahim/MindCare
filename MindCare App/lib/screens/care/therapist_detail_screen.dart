@@ -10,10 +10,11 @@ import '../../models/therapy_data.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/primary_button.dart';
+import '../messaging/conversation_screen.dart';
 import '../profile/personal_details_screen.dart';
 import 'browse_therapists_screen.dart';
-import 'message_therapist_screen.dart';
 import 'past_sessions_screen.dart';
 import 'reschedule_screen.dart';
 import 'schedule_screen.dart';
@@ -32,8 +33,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
 
   Future<Therapist?> _load() async {
     final therapy = context.read<TherapyProvider>();
+    await therapy.loadBookmarks();
     await therapy.loadCare();
-    await therapy.load();
+    await Future.wait([therapy.load(), therapy.refreshConversations()]);
     final id = widget.psychologistId;
     return id == null || id == therapy.current?.id ? therapy.current : therapy.fetchTherapist(id);
   }
@@ -78,6 +80,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return AsyncView<Therapist?>(
+      page: true,
+      title: widget.psychologistId == null ? 'YOUR THERAPIST' : 'THERAPIST',
+      skeleton: const TherapistDetailSkeleton(),
       load: _load,
       builder: (context, loaded, _) => _buildBody(context, loaded),
     );
@@ -92,6 +97,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     final mine = therapy.current?.id == therapist.id;
     final pendingHere = (therapy.pendingCare?['psychologist'] as Map<String, dynamic>?)?['id'] == therapist.id;
     final since = therapy.currentSince;
+    final chat = therapy.conversationWith(therapist.id);
     final sessionsWithYou = therapy.sessions
         .where((s) => s['status'] == 'completed' && (s['psychologist'] as Map<String, dynamic>)['id'] == therapist.id)
         .length;
@@ -103,7 +109,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
           children: [
-            _Header(title: mine ? 'YOUR THERAPIST' : 'THERAPIST'),
+            _Header(title: mine ? 'YOUR THERAPIST' : 'THERAPIST', action: SaveTherapistButton(therapist: therapist)),
             const SizedBox(height: 12),
             Center(
               child: Column(
@@ -142,7 +148,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                     child: _OutlineAction(
                       icon: Icons.chat_bubble_outline,
                       label: 'Message',
-                      onPressed: () => _push(MessageTherapistScreen(therapistName: therapist.name)),
+                      onPressed: () => chat == null ? showMessage(context, "This chat couldn't be opened. Please try again.") : _push(ConversationScreen(id: chat['id'] as int)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -155,6 +161,10 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 24),
+            ],
+            if (!mine && chat != null) ...[
+              _OutlineAction(icon: Icons.chat_bubble_outline, label: 'See your past messages', onPressed: () => _push(ConversationScreen(id: chat['id'] as int))),
               const SizedBox(height: 24),
             ],
             Text('ABOUT', style: AppTextStyles.label()),
@@ -206,8 +216,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.title});
+  const _Header({required this.title, this.action});
   final String title;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +235,7 @@ class _Header extends StatelessWidget {
             style: const TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
           ),
         ),
-        const SizedBox(width: 48),
+        action ?? const SizedBox(width: 48),
       ],
     );
   }

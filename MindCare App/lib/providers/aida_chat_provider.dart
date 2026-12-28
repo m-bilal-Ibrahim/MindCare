@@ -186,29 +186,6 @@ class AidaChatProvider extends ChangeNotifier {
     }
   }
 
-  // ----- Personality (tone) -----
-  String? tone;
-
-  Future<ApiException?> loadTone() async {
-    try {
-      tone = await _api.tone();
-      notifyListeners();
-      return null;
-    } on ApiException catch (e) {
-      return e;
-    }
-  }
-
-  Future<ApiException?> saveTone(String value) async {
-    try {
-      tone = await _api.setTone(value);
-      notifyListeners();
-      return null;
-    } on ApiException catch (e) {
-      return e;
-    }
-  }
-
   // ----- Past conversations -----
   Loadable<List<ChatConversation>> history = const Loadable();
 
@@ -242,7 +219,6 @@ class AidaChatProvider extends ChangeNotifier {
     _clearConversation();
     notice = const Loadable();
     history = const Loadable();
-    tone = null;
     typing = false;
     sessionExpired = false;
     notifyListeners();

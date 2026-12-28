@@ -15,7 +15,7 @@ import '../care/therapist_detail_screen.dart';
 import '../care/your_program_screen.dart';
 import '../home/progress_screen.dart';
 import '../home/rewards_screen.dart';
-import '../messaging/messages_screen.dart';
+import '../messaging/conversation_screen.dart';
 import '../circles/activity_detail_screen.dart';
 import '../circles/creator_application_screen.dart';
 import '../circles/post_detail_screen.dart';

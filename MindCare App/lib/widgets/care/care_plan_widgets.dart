@@ -9,6 +9,7 @@ import '../../models/care_plan_data.dart';
 import '../../models/wellness_data.dart';
 import '../../providers/care_plan_provider.dart';
 import '../../screens/wellness/wellness_detail_screen.dart';
+import '../common/page_skeletons.dart';
 import '../common/skeleton.dart';
 import '../wellness/wellness_widgets.dart';
 
@@ -251,31 +252,95 @@ class CareGoalCard extends StatelessWidget {
   }
 }
 
+/// The plan's own layout: who set it, today's tasks, a goal with its bar.
 class CarePlanSkeleton extends StatelessWidget {
   const CarePlanSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Widget card(Widget child) => Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-          child: child,
+    // Different lengths, so the rows read as text and not as bars.
+    Widget task(double title, double line) => SkeletonCard(
+          radius: 18,
+          padding: 14,
+          gap: 10,
+          child: Row(
+            children: [
+              const SkeletonBox(height: 28, circle: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FractionallySizedBox(widthFactor: title, child: const SkeletonBox(height: 14, radius: 7)),
+                    const SizedBox(height: 9),
+                    FractionallySizedBox(widthFactor: line, child: const SkeletonBox(height: 10, radius: 5)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
-    return Shimmer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          card(const Row(children: [SkeletonBox(width: 48, height: 48, circle: true), SizedBox(width: 14), Expanded(child: SkeletonLines(lines: 2))])),
-          const SizedBox(height: 12),
-          const SkeletonBox(width: 90, height: 10),
-          const SizedBox(height: 12),
-          for (var i = 0; i < 3; i++)
-            card(const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SkeletonBox(width: 28, height: 28, circle: true), SizedBox(width: 12), Expanded(child: SkeletonLines(lines: 2))])),
-          const SizedBox(height: 12),
-          card(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [SkeletonLines(lines: 2), SizedBox(height: 12), SkeletonBox(height: 8)])),
-        ],
-      ),
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Shimmer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SkeletonCard(
+                padding: 18,
+                gap: 24,
+                child: Row(
+                  children: [
+                    SkeletonBox(height: 48, circle: true),
+                    SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FractionallySizedBox(widthFactor: 0.7, child: SkeletonBox(height: 14, radius: 7)),
+                          SizedBox(height: 9),
+                          SkeletonBox(height: 10, radius: 5),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [SkeletonBox(width: 56, height: 11), SkeletonBox(width: 76, height: 11)],
+              ),
+              const SizedBox(height: 14),
+              task(0.65, 0.4),
+              task(0.5, 0.55),
+              task(0.75, 0.45),
+              const SizedBox(height: 14),
+              const SkeletonBox(width: 56, height: 11),
+              const SizedBox(height: 14),
+              const SkeletonCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 110, height: 10),
+                    SizedBox(height: 12),
+                    FractionallySizedBox(widthFactor: 0.75, child: SkeletonBox(height: 20)),
+                    SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [SkeletonBox(width: 70, height: 10), SkeletonBox(width: 32, height: 10)],
+                    ),
+                    SizedBox(height: 8),
+                    SkeletonBox(height: 8, radius: 6),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SlowServerNote(),
+      ],
     );
   }
 }

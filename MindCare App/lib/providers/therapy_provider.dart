@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/security/secure_storage_service.dart';
 import '../core/services/api_client.dart';
+import '../core/services/auth_api.dart';
 import '../core/utils/app_feedback.dart';
 import '../core/utils/date_labels.dart';
 import '../models/therapy_data.dart';
@@ -83,7 +85,7 @@ class TherapyProvider extends ChangeNotifier {
   }
 
   Future<void> loadDirectory() async {
-    await Future.wait([loadCare(), _loadFirstPage()]);
+    await Future.wait([loadCare(), _loadFirstPage(), loadBookmarks()]);
   }
 
   Future<void> _loadFirstPage() async {
@@ -144,21 +146,84 @@ class TherapyProvider extends ChangeNotifier {
     await load();
   }
 
-  Future<void> sendMessage(String text) async {
-    final conversations = rowsOf(await _api.get('/messaging/conversations/'));
-    final open = conversations.where((c) => c['can_send'] != false).firstOrNull;
-    if (open == null) throw const ApiException(403, 'You can message a psychologist once they accept your request.');
-    await _api.post('/messaging/conversations/${open['id']}/messages/', {'body': text});
+  // ----- Messages -----
+  /// Chats with every psychologist, past ones too: last message first, then
+  /// the ones nobody has written in yet.
+  List<Map<String, dynamic>> conversations = const [];
+
+  int get unreadMessages => conversations.fold(0, (sum, c) => sum + (c['unread_count'] as int? ?? 0));
+
+  Map<String, dynamic>? conversationWith(int psychologistId) =>
+      conversations.where((c) => (c['other_party'] as Map<String, dynamic>)['id'] == psychologistId).firstOrNull;
+
+  Future<void> loadConversations() async {
+    String last(Map<String, dynamic> c) => c['last_message_at'] as String? ?? '';
+    conversations = rowsOf(await _api.get('/messaging/conversations/', query: {'page_size': '50'}))..sort((a, b) => last(b).compareTo(last(a)));
+    notifyListeners();
   }
 
-  // ----- Bookmarks (this device, this run) -----
-  final Set<int> bookmarkedTherapistIds = {};
+  /// For the unread badge: a failure leaves the last known list.
+  Future<void> refreshConversations() async {
+    try {
+      await loadConversations();
+    } on ApiException catch (_) {}
+  }
+
+  final Map<int, Future<Therapist?>> _profiles = {};
+
+  /// The directory profile behind a chat, fetched once. Null when it isn't
+  /// listed or couldn't be loaded (asked again next time).
+  Future<Therapist?> profileOf(int id) => _profiles[id] ??= fetchTherapist(id).then<Therapist?>((t) => t).catchError((Object _) {
+        _profiles.remove(id);
+        return null;
+      }, test: (e) => e is ApiException);
+
+  // ----- Saved psychologists -----
+  // shortcut: kept on this phone per account, move to the backend once it has an endpoint.
+  Set<int> bookmarkedTherapistIds = {};
 
   bool isBookmarked(int id) => bookmarkedTherapistIds.contains(id);
 
-  void toggleBookmark(int id) {
-    if (!bookmarkedTherapistIds.remove(id)) bookmarkedTherapistIds.add(id);
-    notifyListeners();
+  Future<String?> _userId() async {
+    final token = await SecureStorageService.instance.getAuthToken();
+    return token == null ? null : AuthApi.claim(token, 'user_id');
+  }
+
+  Future<void> loadBookmarks() async {
+    try {
+      final user = await _userId();
+      bookmarkedTherapistIds = user == null ? {} : await SecureStorageService.instance.getSavedPsychologists(user);
+      notifyListeners();
+    } catch (_) {
+      // Unreadable storage: the bookmarks just show as empty.
+    }
+  }
+
+  /// Saves or removes a psychologist. False when it couldn't be stored.
+  Future<bool> toggleBookmark(int id) async {
+    try {
+      final user = (await _userId())!;
+      final ids = await SecureStorageService.instance.getSavedPsychologists(user);
+      if (!ids.remove(id)) ids.add(id);
+      await SecureStorageService.instance.setSavedPsychologists(user, ids);
+      bookmarkedTherapistIds = ids;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The saved psychologists as they are today, last saved first. Ones the
+  /// directory no longer lists (404) are left out.
+  Future<List<Therapist>> fetchSaved() async {
+    await loadBookmarks();
+    final results = await Future.wait<Therapist?>([
+      loadCare().then((_) => null),
+      for (final id in bookmarkedTherapistIds.toList().reversed)
+        fetchTherapist(id).then<Therapist?>((t) => t).catchError((Object _) => null, test: (e) => e is ApiException && e.statusCode == 404),
+    ]);
+    return results.nonNulls.toList();
   }
 
   // ----- Plan -----
@@ -273,7 +338,9 @@ class TherapyProvider extends ChangeNotifier {
     current = null;
     pendingCare = null;
     selectedTherapist = null;
-    bookmarkedTherapistIds.clear();
+    bookmarkedTherapistIds = {};
+    conversations = const [];
+    _profiles.clear();
     sessions = const [];
     upcomingSession = null;
     slotInfo = null;

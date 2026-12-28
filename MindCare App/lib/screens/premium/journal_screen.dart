@@ -8,6 +8,7 @@ import '../../models/premium_data.dart';
 import '../../providers/checkin_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/load_more.dart';
 import '../../widgets/premium/premium_widgets.dart';
 import '../../widgets/common/primary_button.dart';
@@ -76,7 +77,7 @@ class _JournalBody extends StatelessWidget {
                 const SizedBox(height: 24),
                 if (!journal.loaded)
                   journal.error == null
-                      ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                      ? const Column(children: [ListSkeleton(count: 3, leading: 0), SlowServerNote()])
                       : MessageView(text: journal.error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: journal.load)
                 else if (entries.isEmpty)
                   const _EmptyJournal()

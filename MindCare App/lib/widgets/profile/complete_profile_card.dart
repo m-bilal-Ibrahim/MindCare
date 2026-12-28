@@ -6,7 +6,6 @@ import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
 import '../../models/profile_data.dart';
 import '../../providers/profile_provider.dart';
-import '../../screens/profile/mental_health_history_screen.dart';
 import '../../screens/profile/personal_details_screen.dart';
 
 /// Loads the profile once and, while optional parts are still empty, offers
@@ -30,12 +29,12 @@ class _CompleteProfileCardState extends State<CompleteProfileCard> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProfileProvider>();
-    final missing = provider.profile.data?.missing ?? const <String>[];
+    // The history is only asked during sign-up, so it never counts here.
+    final missing = [...?provider.profile.data?.missing.where((m) => m != 'mental_health_history')];
     if (missing.isEmpty || provider.completeCardDismissed) return const SizedBox.shrink();
 
-    final onlyHistory = missing.length == 1 && missing.first == 'mental_health_history';
     final labels = missing.map((m) => profilePartLabels[m] ?? m).toList();
-    final total = profilePartLabels.length;
+    final total = profilePartLabels.length - 1;
     final done = (total - missing.length).clamp(0, total);
 
     return Container(
@@ -72,7 +71,7 @@ class _CompleteProfileCardState extends State<CompleteProfileCard> {
               ElevatedButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => MobileFrame(child: onlyHistory ? const MentalHealthHistoryScreen() : const PersonalDetailsScreen()),
+                    builder: (_) => MobileFrame(child: const PersonalDetailsScreen()),
                   ),
                 ),
                 style: ElevatedButton.styleFrom(

@@ -1,20 +1,26 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import 'skeleton.dart';
+import 'page_skeletons.dart';
 
 /// Loads something from the backend and shows loading, error (with retry)
 /// or [builder]. The server can take ~50 s to wake, so a slow load says so.
 /// Give it a new [Key] to load again.
 class AsyncView<T> extends StatefulWidget {
-  const AsyncView({super.key, required this.load, required this.builder});
+  const AsyncView({super.key, required this.load, required this.builder, this.skeleton = const ListSkeleton(), this.page = false, this.title});
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
+
+  /// Shown while loading, in the shape of what [builder] draws.
+  final Widget skeleton;
+
+  /// True when [builder] draws the whole page: loading and errors then get
+  /// a page of their own, with a way back and the [title].
+  final bool page;
+  final String? title;
 
   @override
   State<AsyncView<T>> createState() => _AsyncViewState<T>();
@@ -24,8 +30,6 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
   T? _data;
   bool _loaded = false;
   String? _error;
-  bool _slow = false;
-  Timer? _slowTimer;
 
   @override
   void initState() {
@@ -33,18 +37,8 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _slowTimer?.cancel();
-    super.dispose();
-  }
-
   /// Keeps what's on screen while refreshing.
   Future<void> _load() async {
-    _slowTimer?.cancel();
-    _slowTimer = Timer(const Duration(seconds: 6), () {
-      if (mounted) setState(() => _slow = true);
-    });
     if (_error != null) setState(() => _error = null);
     try {
       // First visit: show the last good answers while the fresh ones load.
@@ -70,9 +64,6 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
       _fail(e.message);
     } catch (_) {
       _fail('Something went wrong. Please try again.');
-    } finally {
-      _slowTimer?.cancel();
-      _slow = false;
     }
   }
 
@@ -88,35 +79,57 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return MessageView(text: _error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: _load);
-    if (!_loaded) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Shimmer(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SkeletonBox(height: 64, radius: 18),
-                  SizedBox(height: 12),
-                  SkeletonBox(height: 64, radius: 18),
-                  SizedBox(height: 12),
-                  SkeletonBox(height: 64, radius: 18),
-                ],
-              ),
-            ),
-            if (_slow) ...[
-              const SizedBox(height: 12),
-              Text('Waking up the MindCare server. This can take up to a minute.', textAlign: TextAlign.center, style: AppTextStyles.body(size: 13)),
-            ],
-          ],
-        ),
-      );
+    if (_error != null || !_loaded) {
+      final state = _error != null
+          ? MessageView(text: _error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: _load)
+          : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [widget.skeleton, const SlowServerNote()]);
+      if (widget.page) return AsyncPage(title: widget.title, children: [state]);
+      return SingleChildScrollView(padding: const EdgeInsets.all(20), child: state);
     }
     return widget.builder(context, _data as T, _load);
   }
+}
+
+/// A page with a back button and a small title over a scrolling list.
+class AsyncPage extends StatelessWidget {
+  const AsyncPage({super.key, required this.children, this.title});
+  final List<Widget> children;
+
+  /// Null on a main tab, which has a heading of its own.
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(24, title == null ? 16 : 8, 24, 30),
+            children: [
+              if (title != null) ...[
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
+                    ),
+                    Expanded(
+                      child: Text(
+                        title!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              ...children,
+            ],
+          ),
+        ),
+      );
 }
 
 /// An empty or error state: an icon, a sentence and an optional button.

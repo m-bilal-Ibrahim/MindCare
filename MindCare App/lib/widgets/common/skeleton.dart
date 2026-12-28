@@ -38,8 +38,13 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final dark = widget.base != null;
     final base = widget.base ?? const Color(0xFFE6DFCF);
     final highlight = widget.highlight ?? const Color(0xFFF6F1E6);
+    // On light screens the light is laid over the shapes, so white cards stay
+    // white. On dark ones the shapes are see-through: they fade in and out.
+    final off = dark ? Colors.white.withValues(alpha: (base.a / highlight.a).clamp(0, 1)) : highlight.withValues(alpha: 0);
+    final on = dark ? Colors.white : highlight.withValues(alpha: 0.85);
     return Semantics(
       label: 'Loading',
       child: AnimatedBuilder(
@@ -47,17 +52,17 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
         builder: (context, child) {
           final t = _controller.value;
           return ShaderMask(
-            blendMode: BlendMode.srcATop,
+            blendMode: dark ? BlendMode.modulate : BlendMode.srcATop,
             shaderCallback: (bounds) => LinearGradient(
               begin: Alignment(-1.0 + 3 * t - 1, -0.2),
               end: Alignment(1.0 + 3 * t - 1, 0.2),
-              colors: [base, highlight, base],
+              colors: [off, on, off],
               stops: const [0.35, 0.5, 0.65],
             ).createShader(bounds),
             child: child,
           );
         },
-        child: _SkeletonColor(color: base, child: widget.child),
+        child: _SkeletonColor(color: dark ? highlight : base, child: widget.child),
       ),
     );
   }

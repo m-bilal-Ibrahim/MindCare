@@ -11,12 +11,6 @@ class ChatApi {
   Future<ChatNotice> acceptNotice(String version) async =>
       ChatNotice.fromJson(await _api.post('/chat/notice/', {'version': version}) as Map<String, dynamic>);
 
-  /// gentle, direct, playful or analytical.
-  Future<String> tone() async => (await _api.get('/chat/preferences/') as Map<String, dynamic>)['tone'] as String;
-
-  Future<String> setTone(String tone) async =>
-      (await _api.put('/chat/preferences/', {'tone': tone}) as Map<String, dynamic>)['tone'] as String;
-
   /// Starts a conversation; the backend closes the open one.
   Future<ChatConversation> start() async => ChatConversation.fromJson(await _api.post('/chat/conversations/', const {}) as Map<String, dynamic>);
 

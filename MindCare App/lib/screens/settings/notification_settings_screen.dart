@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 
 /// Notification switches. The ones with a backend setting use
 /// /notifications/preferences/; the rest are not available yet.
@@ -55,6 +56,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: AsyncView<Map<String, dynamic>>(
+      page: true,
+          title: 'NOTIFICATIONS',
+          skeleton: const SwitchListSkeleton(),
           load: () async => await ApiClient.instance.get(_path) as Map<String, dynamic>,
           builder: (context, prefs, _) {
             bool on(String key) => _local[key] ?? prefs[key] == true;

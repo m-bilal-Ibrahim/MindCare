@@ -25,11 +25,10 @@ import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/complete_profile_card.dart';
 import '../../widgets/profile/profile_header.dart';
 import '../../widgets/profile/profile_list_section.dart';
-import '../profile/mental_health_history_screen.dart';
 import '../profile/personal_details_screen.dart';
 import '../profile/profile_privacy_screen.dart';
-import '../care/aida_personality_screen.dart';
 import '../care/past_sessions_screen.dart';
+import '../care/saved_psychologists_screen.dart';
 import '../care/schedule_screen.dart';
 import '../care/your_program_screen.dart';
 import '../messaging/messages_screen.dart';
@@ -98,21 +97,22 @@ class ProfileScreen extends StatelessWidget {
         icon: Icons.visibility_outlined,
         title: 'Profile visibility',
         trailing: me == null ? null : (me.isPublic ? 'Public' : 'Private'),
+        showDivider: false,
       ),
-      const ProfileListItem(icon: Icons.history_edu_outlined, title: 'Mental health history', subtitle: 'Optional · encrypted', showDivider: false),
     ];
-    const profileScreens = <Widget>[PersonalDetailsScreen(), ProfilePrivacyScreen(), MentalHealthHistoryScreen()];
+    const profileScreens = <Widget>[PersonalDetailsScreen(), ProfilePrivacyScreen()];
 
+    final unreadMessages = context.select<TherapyProvider, int>((t) => t.unreadMessages);
     final careItems = [
       ProfileListItem(
         icon: Icons.terrain,
         title: 'Your therapist',
         subtitle: 'Profile, requests and booking',
       ),
-      ProfileListItem(icon: Icons.auto_awesome, title: 'Aida personality', trailing: AidaPersonalityScreen.toneLabel(context.watch<AidaChatProvider>().tone)),
+      const ProfileListItem(icon: Icons.bookmark_added_outlined, title: 'Saved psychologists', subtitle: 'Book or contact them again'),
       const ProfileListItem(icon: Icons.bookmark_border, title: 'My sessions', subtitle: 'Upcoming, past and payment'),
       const ProfileListItem(icon: Icons.history, title: 'Past sessions & notes'),
-      const ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'With your psychologist'),
+      ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'All your chats, past psychologists too', trailing: unreadMessages == 0 ? null : '$unreadMessages new'),
       const ProfileListItem(icon: Icons.event_note_outlined, title: 'My care plan', subtitle: 'Tasks from your psychologist'),
       const ProfileListItem(icon: Icons.menu_book_outlined, title: 'My journal', subtitle: 'Private to you'),
       const ProfileListItem(icon: Icons.spa_outlined, title: 'Wellness library', subtitle: 'Reading, breathing, routines'),
@@ -201,7 +201,7 @@ class ProfileScreen extends StatelessWidget {
                   onItemTap: (index) {
                     final screens = <Widget>[
                       const TherapistDetailScreen(),
-                      const AidaPersonalityScreen(),
+                      const SavedPsychologistsScreen(),
                       const ScheduleScreen(),
                       const PastSessionsScreen(),
                       const MessagesScreen(),

@@ -56,22 +56,6 @@ class CircleContact {
   }
 }
 
-class AidaPersonalityOption {
-  const AidaPersonalityOption({
-    required this.name,
-    required this.tagline,
-    required this.description,
-    required this.icon,
-    required this.color,
-  });
-
-  final String name;
-  final String tagline;
-  final String description;
-  final IconData icon;
-  final Color color;
-}
-
 class PastSession {
   const PastSession({
     required this.therapistName,

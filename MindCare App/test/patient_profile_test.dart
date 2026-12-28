@@ -11,7 +11,6 @@ import 'package:mindcare_mobile/core/services/profile_api.dart';
 import 'package:mindcare_mobile/core/utils/validators.dart';
 import 'package:mindcare_mobile/models/profile_data.dart';
 import 'package:mindcare_mobile/providers/profile_provider.dart';
-import 'package:mindcare_mobile/screens/profile/mental_health_history_screen.dart';
 import 'package:mindcare_mobile/screens/profile/personal_details_screen.dart';
 import 'package:mindcare_mobile/screens/profile/profile_privacy_screen.dart';
 import 'package:mindcare_mobile/widgets/profile/complete_profile_card.dart';
@@ -241,7 +240,6 @@ void main() {
         'previous_therapy': 'no',
         'notes': 'I sleep badly before exams.',
       });
-      expect(provider.history.data!.isEmpty, isFalse);
       expect(provider.profile.data!.missing, isNot(contains('mental_health_history')));
     });
 
@@ -317,44 +315,6 @@ void main() {
       expect(find.text('Previous page'), findsOneWidget);
     });
 
-    testWidgets('history: pick concerns and answers, then save', (tester) async {
-      _bigScreen(tester);
-      final backend = _FakeBackend();
-      final provider = _provider(backend);
-      await _open(tester, const MentalHealthHistoryScreen(), provider);
-
-      expect(find.textContaining('only you and your current psychologist'), findsOneWidget);
-      expect(find.text('Delete my history'), findsNothing);
-      // Therapy has no "prefer not to say": two of the three questions do.
-      expect(find.text('Prefer not to say'), findsNWidgets(2));
-
-      await tester.tap(find.text('Anxiety'));
-      await tester.tap(find.text('Yes').first);
-      await tester.enterText(find.byType(TextField), 'short');
-      await tester.pump();
-      expect(find.text('Notes must be between 10 and 1000 characters.'), findsOneWidget);
-
-      await tester.enterText(find.byType(TextField), 'I sleep badly before exams.');
-      await tester.pump();
-      await tester.tap(find.text('Save history'));
-      await tester.pumpAndSettle();
-
-      expect(backend.bodies['PUT /patients/me/history/'], {
-        'concerns': ['anxiety'],
-        'previous_diagnosis': 'yes',
-        'current_medication': null,
-        'previous_therapy': null,
-        'notes': 'I sleep badly before exams.',
-      });
-      expect(find.byType(MentalHealthHistoryScreen), findsNothing);
-      expect(find.text('Previous page'), findsOneWidget);
-
-      // Coming back, the saved history can be deleted.
-      await tester.tap(find.text('Previous page'));
-      await tester.pumpAndSettle();
-      expect(find.text('Delete my history'), findsOneWidget);
-    });
-
     testWidgets('complete-your-profile card lists what is empty and can be skipped', (tester) async {
       _bigScreen(tester);
       final provider = _provider(_FakeBackend());
@@ -362,8 +322,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Complete your profile'), findsOneWidget);
-      expect(find.text('4 of 7'), findsOneWidget);
-      expect(find.textContaining('Gender, Phone number, Mental health history'), findsOneWidget);
+      expect(find.text('4 of 6'), findsOneWidget);
+      expect(find.textContaining('Still empty: Gender, Phone number.'), findsOneWidget);
 
       await tester.tap(find.text('Not now'));
       await tester.pump();

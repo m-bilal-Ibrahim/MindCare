@@ -236,13 +236,5 @@ void main() {
     expect(chat.conversation, isNull);
   });
 
-  test('tone loads and saves through preferences', () async {
-    final b = _Backend();
-    final chat = _provider(b);
-    expect(await chat.loadTone(), isNull);
-    expect(chat.tone, 'gentle');
-    expect(await chat.saveTone('direct'), isNull);
-    expect(b.bodies['PUT /chat/preferences/'], {'tone': 'direct'});
-    expect(chat.tone, 'direct');
-  });
+
 }

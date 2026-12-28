@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/onboarding_data.dart';
+import '../models/profile_data.dart';
 
 class OnboardingProvider extends ChangeNotifier {
   final OnboardingData data = OnboardingData();
@@ -45,8 +46,30 @@ class OnboardingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setOnMedication(bool value) {
-    data.onMedication = value;
+  void setDiagnosis(HistoryAnswer? value) {
+    data.diagnosis = value;
+    notifyListeners();
+  }
+
+  void setMedication(HistoryAnswer? value) {
+    data.medication = value;
+    notifyListeners();
+  }
+
+  void setHistoryNotes(String value) {
+    data.historyNotes = value;
+    notifyListeners();
+  }
+
+  /// Forgets the health answers once sign-up is over, so the next person to
+  /// sign up on this phone doesn't see them.
+  void clearHistory() {
+    data
+      ..therapistHistory = null
+      ..diagnosis = null
+      ..medication = null
+      ..concerns = {}
+      ..historyNotes = '';
     notifyListeners();
   }
 

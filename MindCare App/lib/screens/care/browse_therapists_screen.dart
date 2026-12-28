@@ -7,9 +7,11 @@ import '../../main.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/load_more.dart';
 import '../../widgets/common/sos_button.dart';
 import 'plan_trial_screen.dart';
+import 'saved_psychologists_screen.dart';
 import 'therapist_detail_screen.dart';
 
 class BrowseTherapistsScreen extends StatelessWidget {
@@ -86,6 +88,8 @@ class BrowseTherapistsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AsyncView<void>(
+      page: true,
+      skeleton: const TherapistListSkeleton(withSearch: true),
       load: () => context.read<TherapyProvider>().loadDirectory(),
       builder: (context, _, __) => _buildBody(context),
     );
@@ -120,6 +124,23 @@ class BrowseTherapistsScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        tooltip: 'Saved psychologists',
+                        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: SavedPsychologistsScreen()))),
+                        icon: Icon(
+                          provider.bookmarkedTherapistIds.isEmpty ? Icons.bookmark_border : Icons.bookmark,
+                          color: provider.bookmarkedTherapistIds.isEmpty ? AppColors.textDark : AppColors.progressActive,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     Material(
                       color: Colors.white,
                       shape: const CircleBorder(),
