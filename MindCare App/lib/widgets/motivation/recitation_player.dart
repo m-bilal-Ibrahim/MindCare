@@ -110,7 +110,7 @@ class _RecitationPlayerState extends State<RecitationPlayer> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [
           Row(

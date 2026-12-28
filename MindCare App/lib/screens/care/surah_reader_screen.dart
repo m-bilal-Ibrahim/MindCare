@@ -56,9 +56,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [AppColors.motivationBgStart, AppColors.motivationBgEnd], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-        ),
+        color: AppColors.background,
         child: SafeArea(
           child: Stack(
             children: [
@@ -69,26 +67,26 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                     children: [
                       IconButton(
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.chevron_left, color: Colors.white),
+                        icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
                       ),
                       Expanded(
                         child: Text(
                           'SURAH ${s.number}',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(letterSpacing: 1, color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 12),
+                          style: const TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
                       const SizedBox(width: 48),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(s.nameArabic, textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: arabicStyle(size: 30)),
-                  Text(s.nameEnglish, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 24, fontFamily: 'serif')),
+                  Text(s.nameArabic, textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: arabicStyle(size: 30, color: AppColors.textDark)),
+                  Text(s.nameEnglish, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDark, fontSize: 24, fontFamily: 'serif')),
                   const SizedBox(height: 4),
                   Text(
                     '${s.nameMeaning} · ${s.ayahCount} ${s.ayahCount == 1 ? 'verse' : 'verses'}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                   const SizedBox(height: 20),
                   if (surah == null && _error == null)
@@ -104,7 +102,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                     ],
                     ..._verses(surah),
                     const SizedBox(height: 12),
-                    const Text(quranAttribution, textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4)),
+                    const Text(quranAttribution, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.4)),
                   ],
                 ]),
               ),
@@ -126,7 +124,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
         Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(18)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

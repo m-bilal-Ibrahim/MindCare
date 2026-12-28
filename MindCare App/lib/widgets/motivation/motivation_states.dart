@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../common/skeleton.dart';
 
 /// Arabic text style for duas and surahs.
@@ -49,8 +50,9 @@ class _MotivationSkeletonState extends State<MotivationSkeleton> {
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(18)),
-        child: child,
+        decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(18)),
+        // Only the shapes shimmer; the dark card stays solid.
+        child: Shimmer(base: Shimmer.darkBase, highlight: Shimmer.darkHighlight, child: child),
       );
 
   Widget _shape() {
@@ -58,13 +60,13 @@ class _MotivationSkeletonState extends State<MotivationSkeleton> {
       case MotivationSkeletonKind.quote:
         return const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Column(
+          child: Shimmer(child: Column(
             children: [
               SkeletonLines(lines: 3, lineHeight: 18, gap: 12, lastWidthFactor: 0.55, center: true),
               SizedBox(height: 16),
               SkeletonBox(width: 110, height: 11, radius: 6),
             ],
-          ),
+          )),
         );
       case MotivationSkeletonKind.quoteCards:
         return Column(
@@ -122,14 +124,14 @@ class _MotivationSkeletonState extends State<MotivationSkeleton> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Shimmer(base: Shimmer.darkBase, highlight: Shimmer.darkHighlight, child: _shape()),
+        _shape(),
         if (_slow)
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
               'MindCare is waking up. This can take up to a minute the first time.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12, height: 1.4),
             ),
           ),
       ],
@@ -159,7 +161,7 @@ class MotivationMessage extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 22),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(22)),
       child: Column(
         children: [
           Icon(icon, color: Colors.white70, size: 28),
