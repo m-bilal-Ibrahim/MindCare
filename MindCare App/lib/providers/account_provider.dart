@@ -20,6 +20,7 @@ class AccountProvider extends ChangeNotifier {
   int longestStreak = 0;
   int statsSessions = 0;
   int statsJournals = 0;
+  int? statsExercises;
   List<RewardBadge> badges = const [];
   List<EarnTask> earnTasks = const [];
   List<Map<String, dynamic>> vouchers = const [];
@@ -50,19 +51,25 @@ class AccountProvider extends ChangeNotifier {
     nextLevelPoints = me['next_level_xp'] as int?;
     checkinStreak = me['current_streak'] as int? ?? 0;
     longestStreak = me['longest_streak'] as int? ?? 0;
-    badges = rowsOf(await _api.get('/rewards/me/badges/')).map(_badge).toList();
-    final v = await _api.get('/rewards/me/vouchers/') as Map<String, dynamic>;
+    statsExercises = me['exercises_completed'] as int?;
+    final results = await Future.wait([
+      _api.get('/rewards/me/badges/'),
+      _api.get('/rewards/me/vouchers/'),
+      _api.get('/appointments/sessions/', query: {'page_size': '50'}),
+      _api.get('/journals/entries/', query: {'page_size': '50'}),
+      _api.get('/journals/check-ins/today/'),
+    ]);
+    badges = rowsOf(results[0]).map(_badge).toList();
+    final v = results[1] as Map<String, dynamic>;
     vouchers = rowsOf(v['vouchers']);
     paymentsAvailable = v['payments_available'] == true;
 
     final now = DateTime.now();
     bool recent(String? iso) => now.difference(DateTime.parse(iso!)).inDays < 30;
-    statsSessions = rowsOf(await _api.get('/appointments/sessions/', query: {'page_size': '50'}))
-        .where((s) => s['status'] == 'completed' && recent(s['starts_at'] as String))
-        .length;
-    final entries = rowsOf(await _api.get('/journals/entries/', query: {'page_size': '50'}));
+    statsSessions = rowsOf(results[2]).where((s) => s['status'] == 'completed' && recent(s['starts_at'] as String)).length;
+    final entries = rowsOf(results[3]);
     statsJournals = entries.where((e) => recent(e['created_at'] as String)).length;
-    final checkedIn = (await _api.get('/journals/check-ins/today/') as Map<String, dynamic>);
+    final checkedIn = results[4] as Map<String, dynamic>;
     earnTasks = [
       EarnTask(title: 'Daily check-in', subtitle: 'Pick a mood, anything.', points: 10, done: checkedIn['check_in'] != null),
       const EarnTask(title: 'Complete an exercise', subtitle: 'Any wellness practice or routine.', points: 5, done: false),
@@ -97,8 +104,21 @@ class AccountProvider extends ChangeNotifier {
 
   int get pastSessionsCount => pastSessions.length;
 
-  /// No endpoint for earlier care plans yet, so this stays empty.
   List<PastProgram> pastPrograms = const [];
+
+  /// Care plans that can no longer be tracked (an earlier psychologist's).
+  Future<void> loadPastPrograms() async {
+    pastPrograms = [
+      for (final p in rowsOf(await _api.get('/recommendations/care-plans/')))
+        if (p['can_track'] == false)
+          PastProgram(
+            title: 'Care plan',
+            period: 'Last updated ${DateLabels.long(DateTime.parse(p['updated_at'] as String).toLocal())}',
+            setBy: (p['psychologist'] as Map<String, dynamic>)['name'] as String,
+          ),
+    ];
+    notifyListeners();
+  }
 
   static const _outcomes = {'completed': 'Completed.', 'no_show': 'Missed.', 'cancelled': 'Cancelled.', 'expired': 'Expired before it was confirmed.'};
 
@@ -127,6 +147,8 @@ class AccountProvider extends ChangeNotifier {
     vouchers = const [];
     circleContacts = const [];
     pastSessions = const [];
+    pastPrograms = const [];
+    statsExercises = null;
     notifyListeners();
   }
 }

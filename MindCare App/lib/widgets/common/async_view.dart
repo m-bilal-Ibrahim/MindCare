@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import 'skeleton.dart';
 
 /// Loads something from the backend and shows loading, error (with retry)
 /// or [builder]. The server can take ~50 s to wake, so a slow load says so.
@@ -46,6 +47,18 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
     });
     if (_error != null) setState(() => _error = null);
     try {
+      // First visit: show the last good answers while the fresh ones load.
+      if (!_loaded) {
+        T? cached;
+        final hit = await ApiClient.instance.fromCache(() async => cached = await widget.load());
+        if (!mounted) return;
+        if (hit) {
+          setState(() {
+            _data = cached;
+            _loaded = true;
+          });
+        }
+      }
       final data = await widget.load();
       if (!mounted) return;
       setState(() {
@@ -54,12 +67,22 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
         _error = null;
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      _fail(e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+      _fail('Something went wrong. Please try again.');
     } finally {
       _slowTimer?.cancel();
       _slow = false;
+    }
+  }
+
+  /// A failed refresh leaves the content on screen and says why.
+  void _fail(String message) {
+    if (!mounted) return;
+    if (_loaded) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    } else {
+      setState(() => _error = message);
     }
   }
 
@@ -68,11 +91,22 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
     if (_error != null) return MessageView(text: _error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: _load);
     if (!_loaded) {
       return Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.textDark),
+            const Shimmer(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SkeletonBox(height: 64, radius: 18),
+                  SizedBox(height: 12),
+                  SkeletonBox(height: 64, radius: 18),
+                  SizedBox(height: 12),
+                  SkeletonBox(height: 64, radius: 18),
+                ],
+              ),
+            ),
             if (_slow) ...[
               const SizedBox(height: 12),
               Text('Waking up the MindCare server. This can take up to a minute.', textAlign: TextAlign.center, style: AppTextStyles.body(size: 13)),

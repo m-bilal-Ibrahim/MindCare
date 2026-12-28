@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -16,7 +17,7 @@ class TherapistAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: therapist.avatarColor,
-      backgroundImage: photo == null ? null : NetworkImage(photo),
+      backgroundImage: photo == null ? null : CachedNetworkImageProvider(photo),
       child: photo == null ? Text(therapist.initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)) : null,
     );
   }

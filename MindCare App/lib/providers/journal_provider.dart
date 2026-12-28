@@ -23,8 +23,10 @@ class JournalProvider extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      // shortcut: the newest 50 entries; add paging when someone has more.
-      _entries = rowsOf(await _api.get(_base, query: {'page_size': '50'})).map(JournalEntry.fromJson).toList();
+      final body = await _api.get(_base, query: {'page_size': '50'}) as Map<String, dynamic>;
+      _entries = rowsOf(body).map(JournalEntry.fromJson).toList();
+      _page = 1;
+      hasMore = body['next'] != null;
       loaded = true;
     } on ApiException catch (e) {
       error = e.message;
@@ -32,10 +34,32 @@ class JournalProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _page = 1;
+  bool hasMore = false;
+  bool _loadingMore = false;
+
+  Future<void> loadMore() async {
+    if (!hasMore || _loadingMore) return;
+    _loadingMore = true;
+    try {
+      final body = await _api.get(_base, query: {'page': '${_page + 1}', 'page_size': '50'}) as Map<String, dynamic>;
+      final seen = {for (final e in _entries) e.id};
+      _entries = [..._entries, ...rowsOf(body).map(JournalEntry.fromJson).where((e) => !seen.contains(e.id))];
+      _page++;
+      hasMore = body['next'] != null;
+      notifyListeners();
+    } on ApiException catch (_) {
+      // Scrolling again retries.
+    } finally {
+      _loadingMore = false;
+    }
+  }
+
   /// Saves a new entry. Throws [ApiException] with the backend's message.
-  Future<void> addEntry({required String body, String? title}) async {
+  Future<void> addEntry({required String body, String? title, int? mood}) async {
     final saved = await _api.post(_base, {
       'body': body.trim(),
+      if (mood != null) 'mood': mood,
       if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
     }) as Map<String, dynamic>;
     _entries = [JournalEntry.fromJson(saved), ..._entries];
@@ -54,6 +78,7 @@ class JournalProvider extends ChangeNotifier {
   void reset() {
     _entries = const [];
     loaded = false;
+    hasMore = false;
     error = null;
     notifyListeners();
   }

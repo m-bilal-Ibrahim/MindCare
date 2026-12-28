@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -10,6 +9,7 @@ import '../../main.dart';
 import '../../models/therapy_data.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/care/day_chip.dart';
+import '../../widgets/care/meeting_widgets.dart';
 import '../../widgets/care/slot_tile.dart';
 import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
@@ -50,11 +50,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       // A slot may just have been taken: reload after a failure too.
       if (!ok) _version++;
     });
-  }
-
-  Future<void> _join(String? link) async {
-    if (link == null) return showMessage(context, 'The video link appears here once your psychologist adds it.');
-    if (!await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication) && mounted) showMessage(context, "Couldn't open the video link: $link");
   }
 
   @override
@@ -315,23 +310,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ],
                 ),
               ),
-              ElevatedButton.icon(
-                onPressed: () => _push(InSessionScreen(session: s)),
-                icon: const Icon(Icons.videocam_outlined, size: 16, color: Colors.white),
-                label: const Text('Join Meet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.progressActive,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                ),
-              ),
+              JoinButton(session: s),
             ],
           ),
           const SizedBox(height: 4),
           Text('Online · $name${_payLabel(s['payment_status'] as String?)}', style: AppTextStyles.body(size: 12)),
+          const SizedBox(height: 8),
+          MeetingInfo(session: s),
           Wrap(
             children: [
-              if (s['video_link'] != null) TextButton(onPressed: () => _join(s['video_link'] as String), child: const Text('Open video link')),
+              TextButton(onPressed: () => _push(InSessionScreen(session: s)), child: const Text('Session details')),
               ..._payButton(s),
             ],
           ),
@@ -384,6 +372,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 Text('${sessionTimeLabel(s['starts_at'] as String)} · $label', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
                 const SizedBox(height: 4),
                 Text('${s['duration_minutes']} min · PKR ${s['fee_pkr']}${_payLabel(s['payment_status'] as String?)}', style: AppTextStyles.body(size: 12)),
+                if (status == 'confirmed') ...[
+                  const SizedBox(height: 6),
+                  MeetingInfo(session: s),
+                  const SizedBox(height: 6),
+                  JoinButton(session: s),
+                ],
                 Wrap(
                   spacing: 4,
                   children: [
@@ -392,7 +386,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         onPressed: _busy ? null : () => _do(() => context.read<TherapyProvider>().acceptSession(s['id'] as int), 'New time accepted.'),
                         child: const Text('Accept new time'),
                       ),
-                    if (status == 'confirmed') TextButton(onPressed: () => _push(InSessionScreen(session: s)), child: const Text('Join Meet')),
+                    if (status == 'confirmed') TextButton(onPressed: () => _push(InSessionScreen(session: s)), child: const Text('Session details')),
                     ..._payButton(s),
                     TextButton(onPressed: () => _push(CancelSessionScreen(session: s)), child: const Text('Cancel', style: TextStyle(color: AppColors.sos))),
                   ],

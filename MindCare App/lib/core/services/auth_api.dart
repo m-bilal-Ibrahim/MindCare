@@ -5,6 +5,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:http/http.dart' as http;
 
 import '../security/secure_storage_service.dart';
+import 'api_client.dart';
 
 /// Talks to the MindCare backend's accounts API.
 ///
@@ -121,6 +122,7 @@ class AuthApi {
     await _post('/accounts/password/reset/confirm/', {'email': email, 'code': code, 'new_password': newPassword});
     // Every session was signed out, including any stored here.
     await SecureStorageService.instance.clearAll();
+    ApiClient.instance.clearCache();
   }
 
   /// Best-effort server-side logout: blacklists the refresh token so a

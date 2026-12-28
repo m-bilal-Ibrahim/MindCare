@@ -3,12 +3,81 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
+import '../../core/services/api_client.dart';
+import '../../core/services/share_service.dart';
+import '../../core/utils/date_labels.dart';
 import '../../widgets/settings/ai_training_consent_card.dart';
 
-/// Privacy switches, export and deletion have no backend yet; only the AI
-/// training consent is real.
+/// The privacy switches have no backend yet. Export, account deletion and the
+/// AI training consent are real.
 class PrivacyDataScreen extends StatelessWidget {
   const PrivacyDataScreen({super.key});
+
+  static Future<String?> _askPassword(BuildContext context, {required String title, required String message, required String action}) {
+    var password = '';
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.background,
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, style: AppTextStyles.body(size: 14)),
+            const SizedBox(height: 12),
+            TextField(obscureText: true, decoration: const InputDecoration(labelText: 'Your password'), onChanged: (v) => password = v),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted))),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(password), child: Text(action, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _export(BuildContext context) async {
+    final password = await _askPassword(context, title: 'Export my data', message: 'Enter your password to download a copy of your data.', action: 'Export');
+    if (password == null || password.isEmpty || !context.mounted) return;
+    showMessage(context, 'Preparing your data…');
+    await runAction(context, () async {
+      final data = await ApiClient.instance.post('/patients/me/export/', {'password': password});
+      await ShareService.instance.shareJson(data, 'mindcare-data.json');
+    }, success: 'Your data is ready.');
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    const path = '/patients/me/deletion-request/';
+    Map<String, dynamic>? request;
+    final loaded = await runAction(context, () async {
+      request = (await ApiClient.instance.get(path) as Map<String, dynamic>)['request'] as Map<String, dynamic>?;
+    });
+    if (!loaded || !context.mounted) return;
+
+    if (request?['status'] == 'open') {
+      final withdraw = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.background,
+          title: const Text('Deletion requested', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+          content: Text('You asked us to delete your account on ${DateLabels.long(DateTime.parse(request!['created_at'] as String).toLocal())}.', style: AppTextStyles.body(size: 14)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Close', style: TextStyle(color: AppColors.textMuted))),
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Withdraw request', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700))),
+          ],
+        ),
+      );
+      if (withdraw == true && context.mounted) {
+        await runAction(context, () => ApiClient.instance.delete(path), success: 'Deletion request withdrawn.');
+      }
+      return;
+    }
+
+    final password = await _askPassword(context,
+        title: 'Delete my account', message: 'This asks MindCare to delete your account and data. Enter your password to confirm.', action: 'Request deletion');
+    if (password == null || password.isEmpty || !context.mounted) return;
+    await runAction(context, () => ApiClient.instance.post(path, {'password': password}), success: 'Deletion requested. You can withdraw it from here.');
+  }
 
   static const _toggles = [
     'Share vitals with your therapist',
@@ -88,14 +157,14 @@ class PrivacyDataScreen extends StatelessWidget {
             _ActionRow(
               icon: Icons.download_outlined,
               label: 'Export my data',
-              onTap: () => showMessage(context, 'Exporting your data is not available yet.'),
+              onTap: () => _export(context),
             ),
             const SizedBox(height: 10),
             _ActionRow(
               icon: Icons.delete_outline,
               label: 'Delete my account',
               isDestructive: true,
-              onTap: () => showMessage(context, 'Deleting your account is not available yet.'),
+              onTap: () => _deleteAccount(context),
             ),
           ],
         ),
