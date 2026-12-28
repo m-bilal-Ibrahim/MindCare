@@ -256,10 +256,9 @@ const TherapistTodayPage: React.FC = () => {
           </Panels>
 
           {/* Stat cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
               { label: 'Active patients', value: String(data.patients), note: 'in your care', to: CONSOLE_ROUTES.PATIENTS },
-              { label: 'On trial', value: '—', note: 'Not available yet', to: null },
               { label: 'Sessions · 7d', value: data.week, note: `${data.upcoming.length} upcoming`, to: CONSOLE_ROUTES.SCHEDULE },
               { label: 'Avg mood · cohort', value: '—', note: 'Not available yet', to: null },
             ].map((stat) => {

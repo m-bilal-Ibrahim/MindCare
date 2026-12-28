@@ -125,7 +125,7 @@ export interface NgoVerificationDetail {
 }
 
 // ——— Users (A03) ———
-export type PlatformUserStatus = 'Active' | 'Trial' | 'Paused' | 'Onboarding';
+export type PlatformUserStatus = 'Active' | 'Paused' | 'Onboarding';
 
 export interface PlatformUser {
   id: string;
@@ -134,7 +134,7 @@ export interface PlatformUser {
   name: string;
   emailMasked: string;
   city: string;
-  plan: 'Monthly' | 'Yearly' | 'Trial' | null;
+  plan: 'Monthly' | 'Yearly' | null;
   therapistName: string | null;
   joined: string;
   status: PlatformUserStatus;
@@ -143,10 +143,8 @@ export interface PlatformUser {
 
 export interface UsersSummary {
   active: number;
-  trialsThisMonth: number;
   pausedOrRefund: number;
   activeCount: number;
-  trialCount: number;
   pausedCount: number;
   hasFlagsCount: number;
   refundPendingCount: number;

@@ -304,7 +304,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         id: 'p4',
         title: 'Find your psychologist',
         where: 'Mobile app',
-        body: 'Open the Care tab to browse verified psychologists. Sort and filter, open a profile, then start the 7-day free trial or choose a plan and pick a session time that suits you.',
+        body: 'Open the Care tab to browse verified psychologists. Sort and filter, open a profile, then pick a session time that suits you.',
       },
       {
         id: 'p5',
@@ -359,10 +359,10 @@ export const HELP_TOP_QUESTIONS: HelpTopQuestion[] = [
   },
   {
     id: 'q-2',
-    question: 'When am I charged for the trial?',
+    question: 'What do I pay for?',
     answer: [
-      'You aren’t. Your first 7 days are free and we don’t ask for a card to start.',
-      'Payment only begins if you choose a plan after the trial ends, and you’ll see the price before you confirm. Every payment appears in your payment history with an invoice.',
+      'The app is free to use. Sessions with a psychologist are paid separately, and you’ll see the price before you book. Your payments and receipts are in the app under Me, then Payments.',
+      'Premium adds more features for a monthly price. It isn’t on sale yet.',
     ],
   },
   {
@@ -427,7 +427,7 @@ export const PRICING_PLANS = [
     price: 'Rs 1,500',
     period: '/month',
     tagline: 'Everything in Normal, plus:',
-    cta: 'Get started',
+    cta: null, // can't be bought yet: the card says "Coming soon"
     premium: true,
     features: [
       'Patient Journal: private entries with your mood',
