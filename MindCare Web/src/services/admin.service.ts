@@ -133,23 +133,34 @@ export async function rejectAccount(userId: number, reason: RejectReason | null)
 export type AccountRole = 'patient' | 'psychologist' | 'ngo';
 export type AccountStatus = 'active' | 'pending' | 'rejected' | 'deactivated';
 
+/** The backend hides counts of 1 to 4: show the string as it is, never add it up. */
+export type Count = number | '<5';
+
+/** Adds only real numbers: a "+" says hidden counts were left out, "—" that all of them were. */
+export function totalCount(counts: Count[]): number | string {
+  if (counts.length === 1) return counts[0];
+  const sum = counts.reduce<number>((t, c) => (typeof c === 'number' ? t + c : t), 0);
+  if (!counts.includes('<5')) return sum;
+  return sum ? `${sum.toLocaleString()}+` : '—';
+}
+
 interface RoleCounts {
-  total: number;
-  active: number;
+  total: Count;
+  active: Count;
   pending: number;
-  rejected: number;
-  deactivated: number;
+  rejected: Count;
+  deactivated: Count;
 }
 
 export interface AdminOverview {
   users: Record<AccountRole, RoleCounts>;
   pending_approvals: { psychologist: number; ngo: number };
-  relationships: Record<string, number>;
+  relationships: Record<string, Count>;
   open_reports: number;
   open_sos_count: number;
-  weekly_signups: { week_start: string; patient: number; psychologist: number; ngo: number }[];
-  sessions_per_day: { date: string; sessions: number }[];
-  top_communities: { id: number; name: string; members: number }[];
+  weekly_signups: { week_start: string; patient: Count; psychologist: Count; ngo: Count }[];
+  sessions_per_day: { date: string; sessions: Count }[];
+  top_communities: { id: number; name: string; members: Count }[];
   recent_account_actions: {
     id: number;
     role: AccountRole;

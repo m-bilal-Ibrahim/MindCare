@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../common/Panels';
 import ConfirmSheet from '../therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../therapist/ApiStates';
-import { flattenFieldErrors } from '../../services/api.service';
+import { latest, flattenFieldErrors } from '../../services/api.service';
 import {
   dismissReport,
   getReport,
@@ -144,7 +144,7 @@ const UserReportsTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listReports(status);
+    const res = await latest('reports', () => listReports(status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the reports.');
   }, [status]);

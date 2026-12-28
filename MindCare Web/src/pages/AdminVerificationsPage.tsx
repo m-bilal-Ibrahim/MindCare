@@ -105,7 +105,7 @@ const DocumentsSection: React.FC<{ documents: CredentialDocument[] }> = ({ docum
             <button
               type="button"
               onClick={() => open(doc)}
-              disabled={openingId === doc.id}
+              disabled={openingId === doc.id} title={(openingId === doc.id) ? 'Please wait…' : undefined}
               className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50"
             >
               <ExternalLink size={12} aria-hidden="true" /> {openingId === doc.id ? 'Opening…' : 'Open'}

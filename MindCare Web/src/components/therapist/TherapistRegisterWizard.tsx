@@ -171,6 +171,7 @@ const TherapistRegisterWizard: React.FC = () => {
   const [activeStep, setActiveStep] = useState<TherapistRegisterStep>('identity');
   const [form, setForm] = useState<FormState>(initialForm);
   const [errors, setErrors] = useState<Errors>({});
+  const [honeypot, setHoneypot] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -369,6 +370,8 @@ const TherapistRegisterWizard: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    // Bots fill every field, including hidden ones — pretend success.
+    if (honeypot) return setSubmitted({ pending: true });
     const all = { ...checkIdentity(), ...checkCredentials(), ...checkPractice() };
     const firstBad = STEP_ORDER.find((s) => Object.entries(all).some(([k, v]) => v && STEP_OF[k] === s));
     if (firstBad) {
@@ -407,8 +410,14 @@ const TherapistRegisterWizard: React.FC = () => {
       }
       // "qualifications" is built from degree/university/year
       if (fieldErrors['profile.qualifications']) fieldErrors.degree = fieldErrors['profile.qualifications'];
+      // The code box closes, so say it on the email field instead.
+      const codeProblem = fieldErrors.email_code;
+      if (codeProblem) {
+        fieldErrors.email = `${codeProblem} Verify your email again.`;
+        delete fieldErrors.email_code;
+      }
       setErrors(fieldErrors);
-      if (fieldErrors.email_code) {
+      if (codeProblem) {
         // Expired or used code, or codes were switched on since we asked: start again.
         setVerifiedFor(null);
         setCodeSentTo(null);
@@ -418,7 +427,9 @@ const TherapistRegisterWizard: React.FC = () => {
       setFormError(
         unplaced.length
           ? unplaced.map(([k, v]) => (k === '_' ? v : `${k.replace(/^profile\./, '')}: ${v}`)).join(' ')
-          : 'Please fix the highlighted fields.'
+          : codeProblem
+            ? 'Verify your email again: press Continue on the first step to get a new code.'
+            : 'Please fix the highlighted fields.'
       );
       const step = STEP_ORDER.find((s) => Object.keys(fieldErrors).some((k) => STEP_OF[k] === s));
       if (step) goToStep(step);
@@ -456,6 +467,18 @@ const TherapistRegisterWizard: React.FC = () => {
             {STEP_LEAD[stepIndex]} <BandAccent>{STEP_ACCENT[stepIndex]}</BandAccent>
           </AuthBand>
 
+          {/* Honeypot — invisible to real users; tabIndex/aria keep it out of keyboard + screen-reader flow. */}
+          <input
+            type="text"
+            name="hp_contact_reference"
+            value={honeypot}
+            onChange={(ev) => setHoneypot(ev.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="absolute -left-[9999px] w-px h-px opacity-0"
+          />
+
           {/* Progress: done steps can be revisited */}
           <div className="px-6 sm:px-8 pt-5">
             <div className="flex items-center justify-between gap-3 mb-2">
@@ -464,7 +487,7 @@ const TherapistRegisterWizard: React.FC = () => {
                   <button
                     key={step.id}
                     type="button"
-                    disabled={i >= stepIndex}
+                    disabled={i >= stepIndex} title={(i >= stepIndex) ? 'Finish this step first' : undefined}
                     onClick={() => goToStep(step.id as TherapistRegisterStep)}
                     className={`items-center gap-1 ${
                       i === stepIndex
@@ -617,7 +640,7 @@ const TherapistRegisterWizard: React.FC = () => {
                         <button
                           type="button"
                           onClick={sendCode}
-                          disabled={resendIn > 0 || codeBusy}
+                          disabled={resendIn > 0 || codeBusy} title={(resendIn > 0 || codeBusy) ? resendIn > 0 ? `You can resend in ${resendIn}s` : 'Please wait…' : undefined}
                           className="text-gray-700 underline underline-offset-2 disabled:text-gray-400 disabled:no-underline"
                         >
                           {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}

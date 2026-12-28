@@ -9,7 +9,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, MapPin } from 'lucide-react';
 import { Field } from './Fields';
-import { searchCities, type CityOption } from '../../services/api.service';
+import { latest, searchCities, type CityOption } from '../../services/api.service';
 import { cn } from '../../utils/cn';
 
 const DEBOUNCE_MS = 250;
@@ -53,7 +53,7 @@ const CityField: React.FC<CityFieldProps> = ({
     const request = ++requestRef.current;
     setLoading(true);
     const t = window.setTimeout(async () => {
-      const rows = await searchCities(country, value);
+      const rows = await latest('city-search', () => searchCities(country, value));
       if (request !== requestRef.current) return; // a newer keystroke won
       setOptions(rows ?? []);
       setActive(-1);
@@ -104,7 +104,7 @@ const CityField: React.FC<CityFieldProps> = ({
             value={value}
             maxLength={maxLength}
             placeholder={placeholder}
-            disabled={!country}
+            disabled={!country} title={!country ? 'Choose a country first' : undefined}
             onChange={(e) => {
               onValue(e.target.value);
               setOpen(true);

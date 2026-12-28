@@ -52,3 +52,5 @@ hospital hours and location, data export and account deletion.
 - Overview (Web, admin): no API for retention, weekly report export or an all-time range.
 - Stories (Web, public): no API to submit, review or publish stories. A submitted story stays in that browser only; the page says none are published yet.
 - For NGOs (Web, public): no API for partner listings or routing figures; the page says no partners are listed yet.
+
+- Web sign-up has a hidden honeypot field, checked in the browser only; the register and email-code endpoints do not check one.

@@ -183,7 +183,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
           </button>
           <button
             type="button"
-            disabled={!rel}
+            disabled={!rel} title={!rel ? 'Choose a conversation first' : undefined}
             onClick={startSession}
             className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-40"
           >
@@ -204,7 +204,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
       <div ref={scroller} className="flex-1 min-h-[16rem] overflow-y-auto px-6 py-6 space-y-4">
         {nextBefore && (
           <div className="text-center">
-            <button type="button" onClick={loadOlder} disabled={loadingOlder} className="text-xs font-semibold text-gray-600 border border-gray-200 px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50">
+            <button type="button" onClick={loadOlder} disabled={loadingOlder} title={loadingOlder ? 'Please wait…' : undefined} className="text-xs font-semibold text-gray-600 border border-gray-200 px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50">
               {loadingOlder ? 'Loading…' : 'Load older'}
             </button>
           </div>
@@ -314,7 +314,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
               </button>
               <button
                 type="submit"
-                disabled={!draft.trim() || sending !== null}
+                disabled={!draft.trim() || sending !== null} title={(!draft.trim() || sending !== null) ? sending !== null ? 'Sending…' : 'Write a message first' : undefined}
                 className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Send size={14} aria-hidden="true" /> {sending ? 'Sending…' : 'Send'}

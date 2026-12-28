@@ -20,6 +20,7 @@ import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/Ap
 import { getMyProfile, type MyPsychologistProfile } from '../services/psychologist.service';
 import { getHours, listSessions, type BookingSession, type HoursWindow } from '../services/booking.service';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
+import { confirmLeave } from '../hooks/useUnsavedWarning';
 
 const TABS = ['Availability', 'Profile', 'Reviews', 'Earnings', 'Session logs', 'Credentials', 'Settings'] as const;
 type ProfileTab = (typeof TABS)[number];
@@ -242,7 +243,7 @@ const ProfilePage: React.FC = () => {
           <button
             key={tab}
             type="button"
-            onClick={() => setActiveTab(tab)}
+            onClick={() => confirmLeave() && setActiveTab(tab)}
             className={`pb-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab ? 'text-gray-900 border-gray-900' : 'text-gray-400 border-transparent hover:text-gray-600'
             }`}
@@ -265,7 +266,7 @@ const ProfilePage: React.FC = () => {
           <aside className="space-y-6">
             <button
               type="button"
-              onClick={() => setActiveTab('Reviews')}
+              onClick={() => confirmLeave() && setActiveTab('Reviews')}
               className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-6 text-left hover:border-gray-300 transition-colors"
             >
               <div className="flex items-center justify-between">

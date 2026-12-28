@@ -10,6 +10,7 @@ import MeetingPopup from './MeetingPopup';
 import TherapistSidebar from './TherapistSidebar';
 import { SignedInChip } from '../console/SessionStatus';
 import { CONSOLE_ROUTES } from '../../constants/therapistConsole';
+import { confirmLeave } from '../../hooks/useUnsavedWarning';
 
 interface TherapistLayoutProps {
   breadcrumb: string[];
@@ -24,6 +25,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
   // The backend searches patients only (by name).
   const findPatients = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!confirmLeave()) return;
     const query = search.trim();
     navigate(query ? `${CONSOLE_ROUTES.PATIENTS}?search=${encodeURIComponent(query)}` : CONSOLE_ROUTES.PATIENTS);
   };

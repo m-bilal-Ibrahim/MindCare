@@ -319,7 +319,7 @@ const WeeklyReportPage: React.FC = () => {
         <button
           type="button"
           onClick={() => window.print()}
-          disabled={!report}
+          disabled={!report} title={!report ? 'Loading the report…' : undefined}
           className="print:hidden inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50"
         >
           <Printer size={15} aria-hidden="true" /> Print / Save as PDF
@@ -349,13 +349,13 @@ const WeeklyReportPage: React.FC = () => {
         </div>
         {period !== 'custom' ? (
           <div className="inline-flex items-center gap-1">
-            <button type="button" onClick={() => step(-1)} disabled={!report} aria-label={`Previous ${period}`} className="p-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 disabled:opacity-50">
+            <button type="button" onClick={() => step(-1)} disabled={!report} title={!report ? 'Loading the report…' : undefined} aria-label={`Previous ${period}`} className="p-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 disabled:opacity-50">
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => step(1)}
-              disabled={!report || report.period.is_partial}
+              disabled={!report || report.period.is_partial} title={(!report || report.period.is_partial) ? !report ? 'Loading the report…' : 'This period isn’t over yet' : undefined}
               aria-label={`Next ${period}`}
               className="p-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 disabled:opacity-50"
             >

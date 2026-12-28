@@ -19,6 +19,7 @@ import {
   markNotificationRead,
   type AppNotification,
 } from '../../services/notifications.service';
+import { confirmLeave } from '../../hooks/useUnsavedWarning';
 
 /** Where a tap goes for a psychologist, or null when there is nothing to open. */
 function routeFor(n: AppNotification): string | null {
@@ -124,7 +125,7 @@ const NotificationBell: React.FC = () => {
       apply((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)), count - 1, () => markNotificationRead(n.id), 'Couldn’t mark it as read.');
     }
     const to = routeFor(n);
-    if (to) {
+    if (to && confirmLeave()) {
       setOpen(false);
       navigate(to);
     }
@@ -161,7 +162,7 @@ const NotificationBell: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-100">
             <p className="font-bold text-gray-900">Notifications</p>
-            <button type="button" onClick={markAll} disabled={count === 0} className="text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40">
+            <button type="button" onClick={markAll} disabled={count === 0} title={(count === 0) ? 'Nothing unread' : undefined} className="text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40">
               Mark all as read
             </button>
           </div>
@@ -210,7 +211,7 @@ const NotificationBell: React.FC = () => {
               </ul>
             )}
             {hasMore && (
-              <button type="button" onClick={() => load(page + 1)} disabled={busy} className="w-full py-3 text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40">
+              <button type="button" onClick={() => load(page + 1)} disabled={busy} title={busy ? 'Please wait…' : undefined} className="w-full py-3 text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40">
                 {busy ? 'Loading…' : 'Load more'}
               </button>
             )}

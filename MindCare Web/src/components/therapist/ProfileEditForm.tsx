@@ -19,6 +19,7 @@ import {
   TIMEZONE_OPTIONS,
   sortCountries,
 } from '../../utils/locale';
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning';
 
 const GENDER_OPTIONS = [
   { value: '', label: 'Not specified' },
@@ -51,6 +52,7 @@ const ProfileEditForm: React.FC<Props> = ({ profile, onSaved }) => {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  useUnsavedWarning(JSON.stringify(form) !== JSON.stringify(toForm(profile)));
 
   const { options: specializations } = useReferenceOptions('specializations', SPECIALIZATION_FALLBACK);
   const { options: languages } = useReferenceOptions('languages', LANGUAGE_OPTIONS);

@@ -12,7 +12,7 @@ import Pager from '../components/admin/Pager';
 import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
-import { flattenFieldErrors, getReferenceList } from '../services/api.service';
+import { latest, flattenFieldErrors, getReferenceList } from '../services/api.service';
 import type { Page } from '../services/admin.service';
 import {
   findVerifiedCities,
@@ -70,7 +70,7 @@ const AdminCitiesPage: React.FC = () => {
     let stale = false;
     setError(null);
     setData(null);
-    listAdminCities({ status, country, search, page }).then((res) => {
+    latest('cities', () => listAdminCities({ status, country, search, page })).then((res) => {
       if (stale) return;
       if (res.data) setData(res.data);
       // Acting on the last row of a page leaves it empty (404): step back.
@@ -220,10 +220,10 @@ const AdminCitiesPage: React.FC = () => {
                     <td className="px-6 py-4 text-right whitespace-nowrap">
                       {!c.is_verified && (
                         <div className="inline-flex gap-2">
-                          <button type="button" className={actionBtn} disabled={busy !== null} onClick={() => verify(c)}>
+                          <button type="button" className={actionBtn} disabled={busy !== null} title={(busy !== null) ? 'Please wait…' : undefined} onClick={() => verify(c)}>
                             {busy === c.id ? 'Working…' : 'Verify'}
                           </button>
-                          <button type="button" className={actionBtn} disabled={busy !== null} onClick={() => setMerging(c)}>
+                          <button type="button" className={actionBtn} disabled={busy !== null} title={(busy !== null) ? 'Please wait…' : undefined} onClick={() => setMerging(c)}>
                             Merge
                           </button>
                           <button
@@ -359,7 +359,7 @@ const MergeForm: React.FC<{ city: AdminCity; onDone: (message: string) => void }
       <button
         type="button"
         onClick={submit}
-        disabled={!target || busy}
+        disabled={!target || busy} title={(!target || busy) ? busy ? 'Please wait…' : 'Choose a city first' : undefined}
         className="w-full bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
       >
         {busy ? 'Merging…' : target ? `Merge into ${target.name}` : 'Pick a city'}

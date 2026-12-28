@@ -15,7 +15,7 @@ import Sheet from '../components/common/Sheet';
 import CalendarTab from '../components/therapist/CalendarTab';
 import JoinButton from '../components/therapist/JoinButton';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
 import { SESSION_PAYMENT_LABELS } from '../services/payments.service';
 import {
@@ -113,7 +113,7 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
   const load = useCallback(async () => {
     setError(null);
     setSessions(null);
-    const res = await listSessions(view);
+    const res = await latest('sessions-view', () => listSessions(view));
     if (res.data) setSessions(res.data);
     else setError(res.error ?? 'Couldn’t load sessions.');
   }, [view]);
@@ -250,6 +250,7 @@ const SmallButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { da
   <button
     type="button"
     {...rest}
+    title={rest.disabled ? (rest.title ?? 'Please wait…') : rest.title}
     className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border transition-colors disabled:opacity-50 ${
       dark ? 'bg-gray-900 border-gray-900 text-white hover:bg-gray-800' : danger ? 'border-red-200 text-red-700 bg-red-50 hover:bg-red-100' : 'border-gray-200 text-gray-700 bg-white hover:border-gray-400'
     } ${className ?? ''}`}
@@ -322,10 +323,10 @@ const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => vo
           </p>
         )}
         <div className="flex gap-3 justify-end mt-6">
-          <button type="button" onClick={onClose} disabled={busy} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={busy} title={busy ? 'Please wait…' : undefined} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50">
             Cancel
           </button>
-          <button type="button" onClick={submit} disabled={busy || !chosen} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-40">
+          <button type="button" onClick={submit} disabled={busy || !chosen} title={(busy || !chosen) ? busy ? 'Please wait…' : 'Choose a time first' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-40">
             {busy ? 'Sending…' : 'Propose this time'}
           </button>
         </div>
@@ -477,7 +478,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
           ))}
         </div>
         <div className="flex justify-end mt-4">
-          <button type="button" onClick={saveBasics} disabled={busy === 'basics'} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={saveBasics} disabled={busy === 'basics'} title={(busy === 'basics') ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
             {busy === 'basics' ? 'Saving…' : 'Save'}
           </button>
         </div>
@@ -509,7 +510,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
           <button type="button" onClick={() => setWindows((x) => [...x!, { weekday: 0, start_time: '09:00', end_time: '13:00' }])} className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400">
             <Plus size={14} aria-hidden="true" /> Add hours
           </button>
-          <button type="button" onClick={saveWindows} disabled={busy === 'hours'} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={saveWindows} disabled={busy === 'hours'} title={(busy === 'hours') ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
             {busy === 'hours' ? 'Saving…' : 'Save hours'}
           </button>
         </div>
@@ -522,7 +523,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
           {daysOff.map((d) => (
             <li key={d.id} className="flex items-center justify-between border border-gray-100 rounded-xl px-4 py-2.5">
               <span className="text-sm text-gray-800">{formatDate(d.date)}</span>
-              <button type="button" onClick={() => deleteDay(d)} disabled={busy === `day-${d.id}`} aria-label={`Remove ${formatDate(d.date)}`} className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 disabled:opacity-50">
+              <button type="button" onClick={() => deleteDay(d)} disabled={busy === `day-${d.id}`} title={(busy === `day-${d.id}`) ? 'Please wait…' : undefined} aria-label={`Remove ${formatDate(d.date)}`} className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 disabled:opacity-50">
                 <Trash2 size={14} />
               </button>
             </li>
@@ -530,7 +531,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
         </ul>
         <div className="flex flex-wrap gap-2">
           <input aria-label="Day off" type="date" value={newDay} onChange={(e) => setNewDay(e.target.value)} className={input} />
-          <button type="button" onClick={addDay} disabled={!newDay || busy === 'day'} className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40">
+          <button type="button" onClick={addDay} disabled={!newDay || busy === 'day'} title={(!newDay || busy === 'day') ? !newDay ? 'Pick a date first' : 'Please wait…' : undefined} className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40">
             <Plus size={14} aria-hidden="true" /> Add day off
           </button>
         </div>
