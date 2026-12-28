@@ -38,7 +38,7 @@ from apps.appointments.api.serializers import (
     WorkingHoursSerializer,
 )
 from core.exceptions import DomainValidationError
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 from core.permissions import IsApprovedPsychologist, IsPatient, IsPsychologist
 
 ERRORS = {
@@ -150,7 +150,12 @@ class DaysOffView(PsychologistView):
     @extend_schema(responses={200: DayOffSerializer(many=True)})
     def get(self, request):
         rows = selectors.days_off_for(self.profile())
-        return Response(DayOffSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: DayOffSerializer(page, many=True).data,
+        )
 
     @extend_schema(
         request=DayOffWriteSerializer,

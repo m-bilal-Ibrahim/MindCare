@@ -49,17 +49,17 @@ def pending_accounts(*, role):
         .select_related(
             "psychologist_profile__license_issuing_country",
             "psychologist_profile__country",
-            "psychologist_profile__city",
+            "psychologist_profile__city__country",
             "ngo_profile__registration_country",
             "ngo_profile__country",
-            "ngo_profile__city",
+            "ngo_profile__city__country",
         )
         .prefetch_related(
             "psychologist_profile__specializations",
             "psychologist_profile__languages",
             "psychologist_profile__documents",
             "ngo_profile__service_areas__country",
-            "ngo_profile__service_areas__city",
+            "ngo_profile__service_areas__city__country",
         )
         .order_by("created_at", "id")
     )

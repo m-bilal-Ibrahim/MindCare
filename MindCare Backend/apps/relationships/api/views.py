@@ -25,7 +25,7 @@ from apps.relationships.api.serializers import (
     RequestCreateSerializer,
 )
 from core.exceptions import DomainValidationError
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 from core.permissions import IsApprovedPsychologist, IsPatient, IsPsychologist
 
 
@@ -148,7 +148,12 @@ class InboxView(APIView):
     @extend_schema(responses=InboxItemSerializer(many=True))
     def get(self, request):
         rows = selectors.psychologist_inbox(psychologist_user=request.user)
-        return Response(InboxItemSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: InboxItemSerializer(page, many=True).data,
+        )
 
 
 class AcceptRequestView(APIView):
@@ -191,7 +196,12 @@ class PatientListView(APIView):
         rows = selectors.psychologist_patients(
             psychologist_user=request.user, **query.validated_data
         )
-        return Response(AssignedPatientSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: AssignedPatientSerializer(page, many=True).data,
+        )
 
 
 class PatientDetailView(APIView):
@@ -229,7 +239,12 @@ class HistoryView(APIView):
     @extend_schema(responses=HistoryItemSerializer(many=True))
     def get(self, request):
         rows = selectors.psychologist_history(psychologist_user=request.user)
-        return Response(HistoryItemSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: HistoryItemSerializer(page, many=True).data,
+        )
 
 
 class PatientHistoryView(APIView):

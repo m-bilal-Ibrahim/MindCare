@@ -21,6 +21,7 @@ from apps.psychologists.api.serializers import (
     PsychologistRegistrationProfileSerializer,
 )
 from apps.relationships import services as relationship_services
+from core import caching
 from core.exceptions import DomainValidationError
 from core.pagination import StandardPagination
 from core.serializers import PhotoUploadSerializer
@@ -75,11 +76,17 @@ class DirectoryListView(APIView):
     def get(self, request):
         query = DirectoryQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        qs = selectors.list_directory(**query.validated_data)
-        paginator = StandardPagination()
-        page = paginator.paginate_queryset(qs, request, view=self)
-        return paginator.get_paginated_response(
-            DirectoryCardSerializer(page, many=True).data
+
+        def compute():
+            qs = selectors.list_directory(**query.validated_data)
+            paginator = StandardPagination()
+            page = paginator.paginate_queryset(qs, request, view=self)
+            data = DirectoryCardSerializer(page, many=True).data
+            return paginator.get_paginated_response(data).data
+
+        # Every patient sees the same cards, so the URL is a safe key.
+        return Response(
+            caching.cached(caching.DIRECTORY, request.build_absolute_uri(), compute)
         )
 
 

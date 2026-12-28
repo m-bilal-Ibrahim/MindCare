@@ -7,7 +7,7 @@
   filename is never used as a path.
 - Images are re-encoded with Pillow, which drops EXIF (GPS location, camera
   serial numbers) and anything appended after the image data, and refuses
-  decompression bombs.
+  decompression bombs. Photos are stored as WebP; documents keep their format.
 """
 
 import io
@@ -72,12 +72,13 @@ class CheckedUpload:
         return f"{uuid.uuid4().hex}.{self.kind.extension}"
 
 
-def check_upload(upload, *, label, allowed, max_mb, max_image_side=None):
+def check_upload(upload, *, label, allowed, max_mb, max_image_side=None, as_webp=False):
     """Validate an uploaded file and return what to store.
 
     Raises django ValidationError with the messages in validation-rules.md.
     `allowed` is a sequence of FileKind; `max_mb` the size limit in MB.
     `max_image_side` (pixels) shrinks larger images, keeping their proportions.
+    `as_webp` stores an accepted image as WebP, whatever it was uploaded as.
     """
     size = getattr(upload, "size", None)
     if not size:
@@ -97,6 +98,8 @@ def check_upload(upload, *, label, allowed, max_mb, max_image_side=None):
 
     data = upload.read()
     if kind.is_image:
+        if as_webp:
+            kind = WEBP
         data = _reencode_image(data, kind, label=label, max_side=max_image_side)
     return CheckedUpload(content=ContentFile(data), kind=kind, size=len(data))
 
@@ -119,7 +122,10 @@ def _reencode_image(data, kind, *, label, max_side=None):
             elif kind is PNG:
                 image.save(out, format="PNG")
             else:
-                image.save(out, format="WEBP", quality=90)
+                if image.mode not in ("RGB", "RGBA"):
+                    transparent = "A" in image.mode or "transparency" in image.info
+                    image = image.convert("RGBA" if transparent else "RGB")
+                image.save(out, format="WEBP", quality=85)
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise ValidationError(
             f"{label} is too large in pixels.", code="too_many_pixels"
@@ -136,14 +142,15 @@ PHOTO_MAX_SIDE = 1024  # pixels; larger photos are shrunk on upload
 
 
 def check_photo(upload):
-    """A profile photo: JPG, PNG or WEBP, 5 MB, re-encoded (EXIF/GPS removed) and
-    shrunk to at most 1024 px on its longest side."""
+    """A profile photo: JPG, PNG or WEBP, 5 MB, re-encoded as WebP (EXIF/GPS
+    removed) and shrunk to at most 1024 px on its longest side."""
     return check_upload(
         upload,
         label="Photo",
         allowed=PHOTO_KINDS,
         max_mb=PHOTO_MAX_MB,
         max_image_side=PHOTO_MAX_SIDE,
+        as_webp=True,
     )
 
 

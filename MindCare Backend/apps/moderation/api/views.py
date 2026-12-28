@@ -27,7 +27,7 @@ from apps.moderation.api.serializers import (
     ReportCreateSerializer,
 )
 from core.exceptions import DomainValidationError
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 from core.permissions import IsPatientOrApprovedPsychologist
 
 
@@ -76,10 +76,11 @@ class ReportCreateView(APIView):
 
     @extend_schema(responses={200: MyReportSerializer(many=True)})
     def get(self, request):
-        return Response(
-            MyReportSerializer(
-                selectors.reports_by(reporter=request.user), many=True
-            ).data
+        return list_response(
+            self,
+            request,
+            selectors.reports_by(reporter=request.user),
+            lambda page: MyReportSerializer(page, many=True).data,
         )
 
 

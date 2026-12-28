@@ -162,6 +162,7 @@ def check_cover(upload):
         allowed=PHOTO_KINDS,
         max_mb=COVER_MAX_MB,
         max_image_side=COVER_MAX_SIDE,
+        as_webp=True,
     )
 
 

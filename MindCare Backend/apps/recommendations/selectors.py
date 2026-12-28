@@ -35,6 +35,7 @@ from apps.recommendations.models import (
     TaskStatus,
 )
 from apps.wellness.selectors import content_summary
+from core.privacy import age_band, k_anonymous
 
 WINDOWS = (7, 30, 90)
 
@@ -414,6 +415,9 @@ def training_consent(patient_profile):
     }
 
 
+QUASI_IDENTIFIERS = ("age_band", "Gender", "Occupation")
+
+
 def training_export_rows():
     """De-identified triples for the model's future training: only approved or
     rejected drafts whose patient agreed when they were finalised AND still
@@ -421,13 +425,18 @@ def training_export_rows():
     patient's other data and any text the psychologist typed are never included
     (see `drafts.export_final_items`). `patient_key` is random and made fresh for
     each run, so one patient's drafts can be kept on the same side of a
-    train/test split without being linkable across exports."""
+    train/test split without being linkable across exports.
+
+    k-anonymity: age is a band, the only date is a month, and a record whose age
+    band, gender and occupation fit fewer than 5 patients in this export is
+    left out (core/privacy.py)."""
     import uuid
 
     from apps.recommendations import drafts
     from apps.recommendations.models import AIDraft, DraftStatus
 
     keys = {}
+    rows = []
     found = AIDraft.objects.filter(
         status__in=[DraftStatus.APPROVED, DraftStatus.REJECTED],
         training_consent=True,
@@ -437,19 +446,28 @@ def training_export_rows():
         response = json.loads(draft.ai_response)
         suggested = drafts.items_from_bundle(response.get("recommendation_bundle"))
         final = json.loads(draft.final_version) if draft.final_version else None
-        yield {
-            "schema_version": drafts.EXPORT_SCHEMA_VERSION,
-            "patient_key": keys.setdefault(draft.patient_id, uuid.uuid4().hex),
-            "input": json.loads(draft.input_snapshot),
-            "ai_response": response,
-            "suggested_items": suggested,
-            "outcome": draft.status,
-            "final_items": (
-                drafts.export_final_items(suggested, final)
-                if final is not None
-                else None
-            ),
-            "change_summary": draft.change_summary,
-            "reject_reason": draft.reject_reason or None,
-            "finalised_month": draft.finalised_at.strftime("%Y-%m"),
-        }
+        features = json.loads(draft.input_snapshot)
+        features["age_band"] = age_band(features.pop("Age"))
+        rows.append(
+            {
+                "schema_version": drafts.EXPORT_SCHEMA_VERSION,
+                "patient_key": keys.setdefault(draft.patient_id, uuid.uuid4().hex),
+                "input": features,
+                "ai_response": response,
+                "suggested_items": suggested,
+                "outcome": draft.status,
+                "final_items": (
+                    drafts.export_final_items(suggested, final)
+                    if final is not None
+                    else None
+                ),
+                "change_summary": draft.change_summary,
+                "reject_reason": draft.reject_reason or None,
+                "finalised_month": draft.finalised_at.strftime("%Y-%m"),
+            }
+        )
+    yield from k_anonymous(
+        rows,
+        key=lambda row: tuple(row["input"].get(f) for f in QUASI_IDENTIFIERS),
+        person=lambda row: row["patient_key"],
+    )

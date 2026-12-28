@@ -17,8 +17,9 @@ from apps.motivation.api.serializers import (
     SurahSerializer,
 )
 from apps.motivation.permissions import HasReligiousOptIn
+from core import caching
 from core.permissions import IsPatient
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 
 
 class MotivationRateThrottle(UserRateThrottle):
@@ -42,10 +43,19 @@ class QuoteListView(_QuoteView):
         parameters=[QuoteQuerySerializer], responses=QuoteSerializer(many=True)
     )
     def get(self, request):
-        qs = selectors.active_quotes(category=self._category(request))
-        paginator = StandardPagination()
-        page = paginator.paginate_queryset(qs, request, view=self)
-        return paginator.get_paginated_response(QuoteSerializer(page, many=True).data)
+        category = self._category(request)
+
+        def compute():
+            qs = selectors.active_quotes(category=category)
+            paginator = StandardPagination()
+            page = paginator.paginate_queryset(qs, request, view=self)
+            data = QuoteSerializer(page, many=True).data
+            return paginator.get_paginated_response(data).data
+
+        # The URL is the key: it holds the page, and the next/previous links.
+        return Response(
+            caching.cached(caching.MOTIVATION, request.build_absolute_uri(), compute)
+        )
 
 
 class RandomQuoteView(_QuoteView):
@@ -102,7 +112,13 @@ class DuaListView(_ReligiousView):
         description="Active duas in their set order. Patients who opted in only.",
     )
     def get(self, request):
-        return Response(DuaSerializer(selectors.active_duas(), many=True).data)
+        return list_response(
+            self,
+            request,
+            selectors.active_duas(),
+            lambda rows: DuaSerializer(rows, many=True).data,
+            cache_namespace=caching.MOTIVATION,
+        )
 
 
 class DuaDetailView(_ReligiousView):
@@ -120,7 +136,13 @@ class SurahListView(_ReligiousView):
         description="Active surahs by number (names only; open one for its text).",
     )
     def get(self, request):
-        return Response(SurahListSerializer(selectors.active_surahs(), many=True).data)
+        return Response(
+            caching.cached(
+                caching.MOTIVATION,
+                "surahs",
+                lambda: SurahListSerializer(selectors.active_surahs(), many=True).data,
+            )
+        )
 
 
 class SurahDetailView(_ReligiousView):
