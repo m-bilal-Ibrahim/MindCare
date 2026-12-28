@@ -161,6 +161,12 @@ SIGNED_URL_EXPIRY_SECONDS = 300
 # default so the live therapist signup (JSON, no files) keeps working; turn on
 # with REQUIRE_CREDENTIAL_DOCS=true once the Web sends the files
 # (docs/decisions.md, 2026-10-11).
+# Lets approved psychologists into the community (docs/decisions.md,
+# "Psychologists in the community"). Keep off until the app shows patients
+# `psychologists_notice`.
+COMMUNITY_PSYCHOLOGISTS_ENABLED = env.bool(
+    "COMMUNITY_PSYCHOLOGISTS_ENABLED", default=False
+)
 REQUIRE_CREDENTIAL_DOCS = env.bool("REQUIRE_CREDENTIAL_DOCS", default=False)
 # Psychologists: require the AHPC number and CNIC at registration, and the
 # "checked on the AHPC portal" tick at approval. Off until the Web sends them
@@ -235,6 +241,8 @@ REST_FRAMEWORK = {
         "reference": "120/min",
         "public_stats": "60/min",
         "directory": "60/min",
+        "public_profile": "60/min",
+        "enquiry_send": "20/hour",
         "relationship_requests": "10/hour",
         "ai_prediction": "20/min",
         "motivation": "60/min",
@@ -389,6 +397,7 @@ SPECTACULAR_SETTINGS = {
         "WellnessKindEnum": "apps.wellness.models.WellnessKind",
         "WellnessCategoryEnum": "apps.wellness.models.WellnessCategory",
         "WellnessDifficultyEnum": "apps.wellness.models.Difficulty",
+        "EnquiryStatusEnum": "apps.messaging.models.EnquiryStatus",
         "CommunityTopicEnum": "apps.communities.models.Topic",
         "CommunityStatusEnum": "apps.communities.models.CommunityStatus",
         "CreatorApplicationStatusEnum": "apps.communities.models.ApplicationStatus",

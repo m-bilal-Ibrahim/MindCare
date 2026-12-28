@@ -1,12 +1,16 @@
 """Read-path query logic for communities (6.8).
 
-Every function takes the viewing patient's profile and returns only what they may
-see: posts of communities they're an active member of, minus deleted items,
-deactivated authors, removed communities, posts they hid and authors they blocked.
+Every function takes the viewer's profile (patient or psychologist) and returns
+only what they may see. Patients: posts of communities they're an active member
+of, minus deleted items, deactivated authors, removed communities, posts they hid
+and authors they blocked. Psychologists: every community that isn't removed (no
+join needed), except ones whose creator removed them; patients appear to them
+only as community nicknames.
 """
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.db.models import (
     Count,
     Exists,
@@ -19,6 +23,14 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.communities.actors import (
+    active_creator,
+    active_person,
+    created_by,
+    is_psychologist,
+    own,
+    usable_psychologist,
+)
 from apps.communities.exceptions import Forbidden, NotFound
 from apps.communities.models import (
     MAX_OPEN_COMMUNITIES,
@@ -38,10 +50,28 @@ from apps.communities.models import (
     Reaction,
     ReactionKind,
 )
+from apps.moderation.models import CaseStatus, ContentCase
 from apps.moderation.selectors import active_community_ban, ban_message
 from apps.patients.selectors import get_patient_display_identity
 
 JOIN_FIRST = "Join this community to see its posts."
+
+# Shown to everyone, before and after psychologists are let in, so patients are
+# told first (docs/decisions.md, "Psychologists in the community").
+PSYCHOLOGISTS_COMING = (
+    "Soon, verified psychologists will be able to read and answer posts here, "
+    "including earlier ones. They'll see your community nickname, never your name."
+)
+PSYCHOLOGISTS_HERE = (
+    "Verified psychologists can read and answer posts here, including earlier ones. "
+    "They see your community nickname, never your name."
+)
+
+
+def psychologists_notice():
+    if settings.COMMUNITY_PSYCHOLOGISTS_ENABLED:
+        return PSYCHOLOGISTS_HERE
+    return PSYCHOLOGISTS_COMING
 
 
 def public_name(patient_profile):
@@ -58,7 +88,7 @@ def public_name(patient_profile):
 def _memberships(viewer):
     """The viewer's active memberships in communities that still exist."""
     return Membership.objects.filter(
-        patient=viewer, status=MembershipStatus.ACTIVE
+        status=MembershipStatus.ACTIVE, **own(viewer)
     ).exclude(community__status=CommunityStatus.REMOVED)
 
 
@@ -66,27 +96,48 @@ def member_community_ids(viewer):
     return _memberships(viewer).values("community_id")
 
 
-def _cards(viewer):
-    mine = Membership.objects.filter(community=OuterRef("pk"), patient=viewer)
+def readable_community_ids(viewer):
+    """Whose posts and activities the viewer may read."""
+    if not is_psychologist(viewer):
+        return member_community_ids(viewer)
+    removed = Membership.objects.filter(
+        status=MembershipStatus.REMOVED, psychologist=viewer
+    )
     return (
         Community.objects.exclude(status=CommunityStatus.REMOVED)
-        .select_related("creator__user")
+        .exclude(pk__in=removed.values("community_id"))
+        .values("pk")
+    )
+
+
+def _cards(viewer):
+    mine = Membership.objects.filter(community=OuterRef("pk"), **own(viewer))
+    creator_nickname = Membership.objects.filter(
+        community=OuterRef("pk"), patient_id=OuterRef("creator_id")
+    ).values("nickname")[:1]
+    members = (
+        Membership.objects.filter(
+            active_person(), community=OuterRef("pk"), status=MembershipStatus.ACTIVE
+        )
+        .order_by()
+        .values("community_id")
+        .annotate(n=Count("id"))
+        .values("n")
+    )
+    return (
+        Community.objects.exclude(status=CommunityStatus.REMOVED)
+        .select_related("creator__user", "creator_psychologist__user")
         .annotate(
-            member_count=Count(
-                "memberships",
-                filter=Q(
-                    memberships__status=MembershipStatus.ACTIVE,
-                    memberships__patient__user__is_active=True,
-                ),
-            ),
+            member_count=Coalesce(Subquery(members, output_field=IntegerField()), 0),
             is_member=Exists(mine.filter(status=MembershipStatus.ACTIVE)),
             is_removed=Exists(mine.filter(status=MembershipStatus.REMOVED)),
+            creator_nickname=Subquery(creator_nickname),
         )
     )
 
 
 def _discoverable():
-    return Q(status=CommunityStatus.OPEN, creator__user__is_active=True)
+    return Q(status=CommunityStatus.OPEN) & active_creator()
 
 
 def communities(viewer, *, search="", topic="", joined=False):
@@ -104,15 +155,23 @@ def communities(viewer, *, search="", topic="", joined=False):
 
 
 def community_for(viewer, community_id):
-    community = (
-        _cards(viewer)
-        .filter(Q(is_member=True) | (_discoverable() & Q(is_removed=False)))
-        .filter(pk=community_id)
-        .first()
-    )
+    if is_psychologist(viewer):
+        visible = Q(is_removed=False)
+    else:
+        visible = Q(is_member=True) | (_discoverable() & Q(is_removed=False))
+    community = _cards(viewer).filter(visible).filter(pk=community_id).first()
     if community is None:
         raise NotFound()
     return community
+
+
+def creator_name(community, *, viewer):
+    """A patient creator is only their community nickname to a psychologist."""
+    if community.creator_psychologist_id:
+        return community.creator_psychologist.user.full_name
+    if viewer is not None and is_psychologist(viewer):
+        return community.creator_nickname or "Member"
+    return public_name(community.creator)
 
 
 def require_member(viewer, community_id):
@@ -130,33 +189,53 @@ def require_member(viewer, community_id):
     return membership
 
 
+def require_reader(viewer, community_id):
+    """Members read; psychologists read without joining."""
+    if not is_psychologist(viewer):
+        require_member(viewer, community_id)
+    elif not readable_community_ids(viewer).filter(pk=community_id).exists():
+        raise NotFound()
+
+
 # --- posts and comments ----------------------------------------------------------
 
 
 def _without_blocked(qs, viewer):
-    named = Block.objects.filter(blocker=viewer, is_anonymous=False)
+    if is_psychologist(viewer):
+        return qs  # blocking is a patient's tool
+    mine = Block.objects.filter(blocker=viewer, is_anonymous=False)
+    named = mine.filter(blocked__isnull=False)
+    psychologists = mine.filter(blocked_psychologist__isnull=False)
     anonymous = Block.objects.filter(
         blocker=viewer,
         is_anonymous=True,
         blocked_id=OuterRef("author__patient_id"),
         community_id=OuterRef("author__community_id"),
     )
-    return qs.exclude(
-        is_anonymous=False, author__patient_id__in=named.values("blocked_id")
-    ).exclude(Q(Exists(anonymous), is_anonymous=True))
+    return (
+        qs.exclude(
+            is_anonymous=False, author__patient_id__in=named.values("blocked_id")
+        )
+        .exclude(
+            author__psychologist_id__in=psychologists.values("blocked_psychologist_id")
+        )
+        .exclude(Q(Exists(anonymous), is_anonymous=True))
+    )
 
 
 def _visible(qs, viewer):
-    qs = qs.filter(deleted_at__isnull=True, author__patient__user__is_active=True)
+    qs = qs.filter(active_person("author__"), deleted_at__isnull=True)
     return _without_blocked(qs, viewer)
 
 
 def visible_posts(viewer):
-    mine = member_community_ids(viewer)
-    hidden = HiddenPost.objects.filter(patient=viewer).values("post_id")
-    return _visible(Post.objects.filter(community_id__in=mine), viewer).exclude(
-        pk__in=hidden
+    qs = _visible(
+        Post.objects.filter(community_id__in=readable_community_ids(viewer)), viewer
     )
+    if is_psychologist(viewer):
+        return qs
+    hidden = HiddenPost.objects.filter(patient=viewer).values("post_id")
+    return qs.exclude(pk__in=hidden)
 
 
 def _count(qs):
@@ -165,13 +244,21 @@ def _count(qs):
 
 
 def feed(viewer):
-    """Newest first, across every community the viewer belongs to, with counts and
+    """Newest first, across every community the viewer can read, with counts and
     the viewer's own reactions (no query per post)."""
     reactions = Reaction.objects.filter(post_id=OuterRef("pk"))
     comments = _visible(Comment.objects.filter(post_id=OuterRef("pk")), viewer)
+    mine = (
+        Reaction.objects.none()
+        if is_psychologist(viewer)
+        else Reaction.objects.filter(patient=viewer)
+    )
     return (
         visible_posts(viewer)
-        .select_related("community", "author__patient__user", "author__community")
+        .select_related(
+            "community", "author__patient__user", "author__psychologist__user"
+        )
+        .select_related("author__community")
         .annotate(
             comment_count=_count(comments),
             hearts=_count(reactions.filter(kind=ReactionKind.HEART)),
@@ -180,7 +267,7 @@ def feed(viewer):
         .prefetch_related(
             Prefetch(
                 "reactions",
-                queryset=Reaction.objects.filter(patient=viewer),
+                queryset=mine,
                 to_attr="my_reaction_rows",
             )
         )
@@ -189,7 +276,7 @@ def feed(viewer):
 
 
 def community_posts(viewer, community_id):
-    require_member(viewer, community_id)
+    require_reader(viewer, community_id)
     return feed(viewer).filter(community_id=community_id)
 
 
@@ -206,27 +293,41 @@ def post_comments(viewer, post_id):
         raise NotFound()
     return (
         _visible(Comment.objects.filter(post_id=post_id), viewer)
-        .select_related("author__patient__user", "author__community")
+        .select_related(
+            "author__patient__user",
+            "author__psychologist__user",
+            "author__community",
+        )
         .order_by("created_at", "id")
     )
 
 
 def author_card(item, *, viewer):
-    """How a post or comment's author appears. An anonymous item shows only the
-    community nickname, and is never marked as the creator's (their name is
-    public, so the mark would identify them)."""
+    """How a post or comment's author appears. A psychologist is always their real
+    name. A patient's anonymous item shows only the community nickname, and is
+    never marked as the creator's (their name is public, so the mark would
+    identify them). To a psychologist every patient item is anonymous."""
     membership = item.author
-    mine = viewer is not None and membership.patient_id == viewer.pk
-    if item.is_anonymous:
+    mine = viewer is not None and membership.is_of(viewer)
+    anonymous = not membership.psychologist_id and (
+        item.is_anonymous or (viewer is not None and is_psychologist(viewer))
+    )
+    if membership.psychologist_id:
+        name = membership.psychologist.user.full_name
+        is_creator = (
+            membership.psychologist_id == membership.community.creator_psychologist_id
+        )
+    elif anonymous:
         name, is_creator = membership.nickname, False
     else:
         name = public_name(membership.patient)
         is_creator = membership.patient_id == membership.community.creator_id
     return {
         "name": name,
-        "is_anonymous": item.is_anonymous,
+        "is_anonymous": anonymous,
         "is_mine": mine,
         "is_creator": is_creator,
+        "is_psychologist": bool(membership.psychologist_id),
     }
 
 
@@ -237,12 +338,14 @@ def blocks(viewer):
     ).values("nickname")[:1]
     return (
         Block.objects.filter(blocker=viewer)
-        .select_related("blocked__user", "community")
+        .select_related("blocked__user", "blocked_psychologist__user", "community")
         .annotate(nickname=Subquery(nickname))
     )
 
 
 def block_name(block):
+    if block.blocked_psychologist_id:
+        return block.blocked_psychologist.user.full_name
     if block.is_anonymous:
         return block.nickname or ""
     return public_name(block.blocked)
@@ -254,23 +357,30 @@ def block_name(block):
 def _activities(viewer):
     signups = ActivitySignup.objects.filter(activity_id=OuterRef("pk"))
     active = signups.filter(membership__patient__user__is_active=True)
+    signed = (
+        signups.none()
+        if is_psychologist(viewer)
+        else signups.filter(membership__patient=viewer)
+    )
     taken = active.order_by().values("activity_id").annotate(n=Count("id")).values("n")
     return (
         Activity.objects.filter(
-            community_id__in=member_community_ids(viewer),
-            community__creator__user__is_active=True,
+            active_creator("community__"),
+            Q(organiser_psychologist__isnull=True)
+            | usable_psychologist("organiser_psychologist"),
+            community_id__in=readable_community_ids(viewer),
         )
-        .select_related("community", "city__country")
+        .select_related("community", "city__country", "organiser_psychologist__user")
         .annotate(
             spots_taken=Coalesce(Subquery(taken, output_field=IntegerField()), 0),
-            signed_up=Exists(signups.filter(membership__patient=viewer)),
+            signed_up=Exists(signed),
         )
     )
 
 
 def community_activities(viewer, community_id, *, past=False):
     """Upcoming soonest first; with `past`, the earlier ones newest first."""
-    require_member(viewer, community_id)
+    require_reader(viewer, community_id)
     qs = _activities(viewer).filter(community_id=community_id)
     now = timezone.now()
     if past:
@@ -285,20 +395,23 @@ def activity_for(viewer, activity_id):
     return activity
 
 
-def _attendees(activity):
+def _attendees(activity, *, viewer):
     """For the organiser: the names of people whose profiles are public; everyone
-    else is only counted."""
+    else is only counted. A psychologist gets the count alone."""
     rows = ActivitySignup.objects.filter(
         activity=activity, membership__patient__user__is_active=True
     ).select_related("membership__patient__user")
     public = [r.membership.patient for r in rows]
+    if is_psychologist(viewer):
+        return {"public_names": [], "private_count": len(public)}
     names = [public_name(p) for p in public if p.is_profile_public]
     return {"public_names": names, "private_count": len(public) - len(names)}
 
 
 def activity_card(activity, *, viewer, with_attendees=True):
     """The meeting place is only for the organiser and people who signed up."""
-    organiser = activity.community.creator_id == viewer.pk
+    organiser = activity.is_organised_by(viewer)
+    psychologist = activity.organiser_psychologist
     may_see_place = organiser or activity.signed_up
     return {
         "id": activity.pk,
@@ -314,7 +427,13 @@ def activity_card(activity, *, viewer, with_attendees=True):
         "signed_up": activity.signed_up,
         "is_organiser": organiser,
         "status": activity.status,
-        "attendees": _attendees(activity) if organiser and with_attendees else None,
+        "attendees": (
+            _attendees(activity, viewer=viewer)
+            if organiser and with_attendees
+            else None
+        ),
+        "organiser_is_psychologist": psychologist is not None,
+        "organiser_name": psychologist.user.full_name if psychologist else None,
     }
 
 
@@ -327,9 +446,7 @@ def reapply_date(application):
 
 
 def applications_of(viewer):
-    return CreatorApplication.objects.filter(patient=viewer).defer(
-        "story", "motivation"
-    )
+    return CreatorApplication.objects.filter(**own(viewer)).defer("story", "motivation")
 
 
 def my_status(viewer, *, now=None):
@@ -342,9 +459,10 @@ def my_status(viewer, *, now=None):
     if status in (ApplicationStatus.REJECTED, ApplicationStatus.REVOKED):
         again = reapply_date(latest) if now < reapply_date(latest) else None
     open_count = Community.objects.filter(
-        creator=viewer, status=CommunityStatus.OPEN
+        status=CommunityStatus.OPEN, **created_by(viewer)
     ).count()
-    allowed = viewer.is_profile_public and ban is None
+    # A psychologist is always named, so needs no public profile.
+    allowed = (is_psychologist(viewer) or viewer.is_profile_public) and ban is None
     return {
         "application": latest,
         "can_apply": allowed
@@ -372,9 +490,9 @@ def my_status(viewer, *, now=None):
 
 def applications_for_admin(*, status=None):
     """Waiting applications oldest first; otherwise newest first. No text."""
-    qs = CreatorApplication.objects.select_related("patient__user").defer(
-        "story", "motivation"
-    )
+    qs = CreatorApplication.objects.select_related(
+        "patient__user", "psychologist__user"
+    ).defer("story", "motivation")
     if status:
         qs = qs.filter(status=status)
     if status == ApplicationStatus.PENDING:
@@ -382,8 +500,34 @@ def applications_for_admin(*, status=None):
     return qs.order_by("-created_at", "-id")
 
 
+def _per_community(qs, path="community_id"):
+    grouped = (
+        qs.filter(**{path: OuterRef("pk")})
+        .order_by()
+        .values(path)
+        .annotate(n=Count("id"))
+        .values("n")
+    )
+    return Coalesce(Subquery(grouped, output_field=IntegerField()), 0)
+
+
 def communities_for_admin(*, search="", status=None):
-    qs = Community.objects.select_related("creator__user")
+    """Cards with counts only; posts are read through moderation cases."""
+    qs = Community.objects.select_related(
+        "creator__user", "creator_psychologist__user"
+    ).annotate(
+        member_count=_per_community(
+            Membership.objects.filter(active_person(), status=MembershipStatus.ACTIVE)
+        ),
+        post_count=_per_community(Post.objects.filter(deleted_at__isnull=True)),
+        comment_count=_per_community(
+            Comment.objects.filter(deleted_at__isnull=True), "post__community_id"
+        ),
+        activity_count=_per_community(Activity.objects.all()),
+        open_case_count=_per_community(
+            ContentCase.objects.filter(status=CaseStatus.OPEN)
+        ),
+    )
     if search:
         qs = qs.filter(name__icontains=search)
     if status:

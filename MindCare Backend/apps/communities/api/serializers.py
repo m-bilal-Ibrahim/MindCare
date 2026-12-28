@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.communities import selectors
+from apps.communities.actors import is_psychologist
 from apps.communities.models import (
     ACTIVITY_DESCRIPTION_MAX,
     ACTIVITY_DESCRIPTION_MIN,
@@ -117,8 +118,8 @@ class PostWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     body = _message_field("Post", POST_MAX)
     is_anonymous = serializers.BooleanField(
         required=False,
-        default=True,
-        help_text="False shows your real name (public profiles only).",
+        help_text="Patients: true unless sent; false shows your real name (public "
+        "profiles only). Psychologists are always named and can't send true.",
     )
 
 
@@ -126,8 +127,8 @@ class CommentWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     body = _message_field("Comment", COMMENT_MAX)
     is_anonymous = serializers.BooleanField(
         required=False,
-        default=True,
-        help_text="False shows your real name (public profiles only).",
+        help_text="Patients: true unless sent; false shows your real name (public "
+        "profiles only). Psychologists are always named and can't send true.",
     )
 
 
@@ -208,16 +209,30 @@ class CommunitySerializer(serializers.Serializer):
     topic = serializers.ChoiceField(choices=Topic.choices)
     status = serializers.ChoiceField(choices=CommunityStatus.choices)
     creator_name = serializers.SerializerMethodField()
+    creator_is_psychologist = serializers.SerializerMethodField()
     member_count = serializers.IntegerField()
     is_member = serializers.BooleanField()
     is_creator = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
+    psychologists_visible_since = serializers.DateTimeField(
+        allow_null=True,
+        help_text="When verified psychologists could first read this community.",
+    )
+    psychologists_notice = serializers.SerializerMethodField(
+        help_text="Show this to members."
+    )
 
     def get_creator_name(self, obj) -> str:
-        return selectors.public_name(obj.creator)
+        return selectors.creator_name(obj, viewer=self.context["viewer"])
+
+    def get_creator_is_psychologist(self, obj) -> bool:
+        return obj.creator_psychologist_id is not None
 
     def get_is_creator(self, obj) -> bool:
-        return obj.creator_id == self.context["viewer"].pk
+        return obj.is_created_by(self.context["viewer"])
+
+    def get_psychologists_notice(self, obj) -> str:
+        return selectors.psychologists_notice()
 
 
 class CommunityRefSerializer(serializers.Serializer):
@@ -230,6 +245,9 @@ class AuthorSerializer(serializers.Serializer):
     is_anonymous = serializers.BooleanField()
     is_mine = serializers.BooleanField()
     is_creator = serializers.BooleanField()
+    is_psychologist = serializers.BooleanField(
+        help_text="True: a verified psychologist, shown by real name."
+    )
 
 
 class ReactionCountsSerializer(serializers.Serializer):
@@ -306,6 +324,10 @@ class ActivitySerializer(serializers.Serializer):
     is_organiser = serializers.BooleanField()
     status = serializers.ChoiceField(choices=ActivityStatus.choices)
     attendees = AttendeesSerializer(allow_null=True)
+    organiser_is_psychologist = serializers.BooleanField()
+    organiser_name = serializers.CharField(
+        allow_null=True, help_text="Set when a psychologist organises it."
+    )
 
 
 class HelplineRefSerializer(serializers.Serializer):
@@ -339,10 +361,17 @@ class AdminApplicationQuerySerializer(
 class PersonRefSerializer(serializers.Serializer):
     user_id = serializers.IntegerField()
     name = serializers.CharField()
+    is_psychologist = serializers.BooleanField()
 
 
 def _person(profile):
-    return {"user_id": profile.user_id, "name": selectors.public_name(profile)}
+    psychologist = is_psychologist(profile)
+    name = profile.user.full_name if psychologist else selectors.public_name(profile)
+    return {
+        "user_id": profile.user_id,
+        "name": name,
+        "is_psychologist": psychologist,
+    }
 
 
 class AdminApplicationSerializer(serializers.ModelSerializer):
@@ -355,7 +384,7 @@ class AdminApplicationSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(PersonRefSerializer)
     def get_applicant(self, obj):
-        return _person(obj.patient)
+        return _person(obj.applicant)
 
 
 class AdminApplicationDetailSerializer(AdminApplicationSerializer):
@@ -384,7 +413,13 @@ class AdminCommunitySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=CommunityStatus.choices)
     creator = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
+    psychologists_visible_since = serializers.DateTimeField(allow_null=True)
+    member_count = serializers.IntegerField(required=False)
+    post_count = serializers.IntegerField(required=False)
+    comment_count = serializers.IntegerField(required=False)
+    activity_count = serializers.IntegerField(required=False)
+    open_case_count = serializers.IntegerField(required=False)
 
     @extend_schema_field(PersonRefSerializer)
     def get_creator(self, obj):
-        return _person(obj.creator)
+        return _person(obj.creator_profile)

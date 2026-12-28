@@ -1,6 +1,8 @@
 """DRF views for the communities API (6.8). Thin: parse -> service/selector ->
-serialize. Members are patients only; admin views are under admin/."""
+serialize. Members are patients, and approved psychologists once
+COMMUNITY_PSYCHOLOGISTS_ENABLED is on; admin views are under admin/."""
 
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.parsers import JSONParser
@@ -10,8 +12,11 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.api.admin_views import AdminAPIView
+from apps.accounts.models import Role
+from apps.audit.models import AuditResource
 from apps.communities import selectors, services
 from apps.communities.api.errors import CommunityErrorsMixin
+from apps.communities.api.permissions import IsPatientOrCommunityPsychologist
 from apps.communities.api.serializers import (
     ACTIVITY_SAFETY_NOTICE,
     SELF_HARM_NOTICE,
@@ -63,8 +68,9 @@ class _ScopedThrottle(UserRateThrottle):
 
 
 class MemberView(CommunityErrorsMixin, APIView):
-    """Patients only. Reads share one limit; each view names its write limit.
-    JSON only: a form post would read a missing `is_anonymous` as false."""
+    """Patients only, unless the view is a CommunityView. Reads share one limit;
+    each view names its write limit. JSON only: a form post would read a missing
+    `is_anonymous` as false."""
 
     permission_classes = [IsAuthenticated, IsPatient]
     parser_classes = [JSONParser]
@@ -76,11 +82,28 @@ class MemberView(CommunityErrorsMixin, APIView):
 
     @property
     def me(self):
-        return self.request.user.patient_profile
+        user = self.request.user
+        if user.role == Role.PSYCHOLOGIST:
+            return user.psychologist_profile
+        return user.patient_profile
 
-    def page(self, rows, serializer_class, *, extra=None):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        services.stamp_psychologist_visibility()
+
+    def audit(self, resource, items=None):
+        """Records what a psychologist was shown; nothing for a patient."""
+        services.audit_psychologist_read(
+            member=self.me, resource=resource, items=items, ip=_ip(self.request)
+        )
+
+    def page(self, rows, serializer_class, *, extra=None, resource=None):
         paginator = StandardPagination()
         page = paginator.paginate_queryset(rows, self.request, view=self)
+        if resource in (AuditResource.COMMUNITY_POST, AuditResource.COMMUNITY_COMMENT):
+            self.audit(resource, [(r.pk, r.author.patient_user_id) for r in page])
+        elif resource:
+            self.audit(resource)
         data = serializer_class(page, many=True, context={"viewer": self.me}).data
         response = paginator.get_paginated_response(data)
         response.data.update(extra or {})
@@ -101,6 +124,12 @@ class MemberView(CommunityErrorsMixin, APIView):
         return serializer.validated_data
 
 
+class CommunityView(MemberView):
+    """Also open to approved psychologists while the setting is on."""
+
+    permission_classes = [IsAuthenticated, IsPatientOrCommunityPsychologist]
+
+
 def _no_content():
     return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -108,7 +137,7 @@ def _no_content():
 # --- status and creator applications ----------------------------------------------
 
 
-class MyStatusView(MemberView):
+class MyStatusView(CommunityView):
     @extend_schema(
         responses={200: MyStatusSerializer},
         description="Your creator application, what you can do now, and any "
@@ -118,7 +147,7 @@ class MyStatusView(MemberView):
         return Response(MyStatusSerializer(selectors.my_status(self.me)).data)
 
 
-class ApplicationsView(MemberView):
+class ApplicationsView(CommunityView):
     write_scope = "community_applications"
 
     @extend_schema(responses={200: ApplicationSerializer(many=True)})
@@ -132,7 +161,7 @@ class ApplicationsView(MemberView):
     )
     def post(self, request):
         application = services.apply_to_create(
-            patient_profile=self.me,
+            member=self.me,
             ip=_ip(request),
             **self.body(ApplicationWriteSerializer),
         )
@@ -142,7 +171,7 @@ class ApplicationsView(MemberView):
 # --- communities --------------------------------------------------------------------
 
 
-class CommunitiesView(MemberView):
+class CommunitiesView(CommunityView):
     write_scope = "community_manage"
 
     @extend_schema(
@@ -153,7 +182,10 @@ class CommunitiesView(MemberView):
     )
     def get(self, request):
         rows = selectors.communities(self.me, **self.query(CommunityQuerySerializer))
-        return self.page(rows, CommunitySerializer)
+        with transaction.atomic():
+            return self.page(
+                rows, CommunitySerializer, resource=AuditResource.COMMUNITY
+            )
 
     @extend_schema(
         request=CommunityWriteSerializer,
@@ -163,7 +195,7 @@ class CommunitiesView(MemberView):
     )
     def post(self, request):
         community = services.create_community(
-            patient_profile=self.me, **self.body(CommunityWriteSerializer)
+            member=self.me, **self.body(CommunityWriteSerializer)
         )
         return self.one(
             selectors.community_for(self.me, community.pk),
@@ -172,15 +204,16 @@ class CommunitiesView(MemberView):
         )
 
 
-class CommunityDetailView(MemberView):
+class CommunityDetailView(CommunityView):
     @extend_schema(responses={200: CommunitySerializer, 404: NOT_FOUND})
     def get(self, request, community_id):
-        return self.one(
-            selectors.community_for(self.me, community_id), CommunitySerializer
-        )
+        with transaction.atomic():
+            community = selectors.community_for(self.me, community_id)
+            self.audit(AuditResource.COMMUNITY, [(community.pk, None)])
+            return self.one(community, CommunitySerializer)
 
 
-class JoinView(MemberView):
+class JoinView(CommunityView):
     write_scope = "community_membership"
 
     @extend_schema(
@@ -189,22 +222,22 @@ class JoinView(MemberView):
         description="Join at once. Safe to repeat.",
     )
     def post(self, request, community_id):
-        services.join_community(patient_profile=self.me, community_id=community_id)
+        services.join_community(member=self.me, community_id=community_id)
         return self.one(
             selectors.community_for(self.me, community_id), CommunitySerializer
         )
 
 
-class LeaveView(MemberView):
+class LeaveView(CommunityView):
     write_scope = "community_membership"
 
     @extend_schema(request=None, responses={204: None, 400: INVALID, 404: NOT_FOUND})
     def post(self, request, community_id):
-        services.leave_community(patient_profile=self.me, community_id=community_id)
+        services.leave_community(member=self.me, community_id=community_id)
         return _no_content()
 
 
-class CloseView(MemberView):
+class CloseView(CommunityView):
     write_scope = "community_manage"
 
     @extend_schema(
@@ -214,7 +247,7 @@ class CloseView(MemberView):
         "upcoming activities are cancelled.",
     )
     def post(self, request, community_id):
-        services.close_community(patient_profile=self.me, community_id=community_id)
+        services.close_community(member=self.me, community_id=community_id)
         return self.one(
             selectors.community_for(self.me, community_id), CommunitySerializer
         )
@@ -232,7 +265,7 @@ class FeedView(MemberView):
         return self.page(selectors.feed(self.me), PostSerializer)
 
 
-class CommunityPostsView(MemberView):
+class CommunityPostsView(CommunityView):
     write_scope = "community_posts"
 
     @extend_schema(
@@ -244,7 +277,10 @@ class CommunityPostsView(MemberView):
     )
     def get(self, request, community_id):
         rows = selectors.community_posts(self.me, community_id)
-        return self.page(rows, PostSerializer)
+        with transaction.atomic():
+            return self.page(
+                rows, PostSerializer, resource=AuditResource.COMMUNITY_POST
+            )
 
     @extend_schema(
         request=PostWriteSerializer,
@@ -258,7 +294,7 @@ class CommunityPostsView(MemberView):
     )
     def post(self, request, community_id):
         post = services.create_post(
-            patient_profile=self.me,
+            member=self.me,
             community_id=community_id,
             ip=_ip(request),
             **self.body(PostWriteSerializer),
@@ -266,21 +302,27 @@ class CommunityPostsView(MemberView):
         return self.one(selectors.post_for(self.me, post.pk), PostSerializer, code=201)
 
 
-class PostDetailView(MemberView):
+class PostDetailView(CommunityView):
     @extend_schema(responses={200: PostSerializer, 404: NOT_FOUND})
     def get(self, request, post_id):
-        return self.one(selectors.post_for(self.me, post_id), PostSerializer)
+        with transaction.atomic():
+            post = selectors.post_for(self.me, post_id)
+            self.audit(
+                AuditResource.COMMUNITY_POST,
+                [(post.pk, post.author.patient_user_id)],
+            )
+            return self.one(post, PostSerializer)
 
     @extend_schema(
         responses={204: None, 404: NOT_FOUND},
         description="Delete your post, or (creator) remove one in your community.",
     )
     def delete(self, request, post_id):
-        services.delete_post(patient_profile=self.me, post_id=post_id, ip=_ip(request))
+        services.delete_post(member=self.me, post_id=post_id, ip=_ip(request))
         return _no_content()
 
 
-class PostCommentsView(MemberView):
+class PostCommentsView(CommunityView):
     write_scope = "community_comments"
 
     @extend_schema(
@@ -289,7 +331,10 @@ class PostCommentsView(MemberView):
     )
     def get(self, request, post_id):
         rows = selectors.post_comments(self.me, post_id)
-        return self.page(rows, CommentSerializer)
+        with transaction.atomic():
+            return self.page(
+                rows, CommentSerializer, resource=AuditResource.COMMUNITY_COMMENT
+            )
 
     @extend_schema(
         request=CommentWriteSerializer,
@@ -302,7 +347,7 @@ class PostCommentsView(MemberView):
     )
     def post(self, request, post_id):
         comment = services.create_comment(
-            patient_profile=self.me,
+            member=self.me,
             post_id=post_id,
             ip=_ip(request),
             **self.body(CommentWriteSerializer),
@@ -310,15 +355,13 @@ class PostCommentsView(MemberView):
         return self.one(comment, CommentSerializer, code=201)
 
 
-class CommentDetailView(MemberView):
+class CommentDetailView(CommunityView):
     @extend_schema(
         responses={204: None, 404: NOT_FOUND},
         description="Delete your comment, or (creator) remove one in your community.",
     )
     def delete(self, request, comment_id):
-        services.delete_comment(
-            patient_profile=self.me, comment_id=comment_id, ip=_ip(request)
-        )
+        services.delete_comment(member=self.me, comment_id=comment_id, ip=_ip(request))
         return _no_content()
 
 
@@ -329,24 +372,24 @@ class ReactionView(MemberView):
         description="`kind` is heart or hug. Safe to repeat.",
     )
     def put(self, request, post_id, kind):
-        services.react(patient_profile=self.me, post_id=post_id, kind=kind)
+        services.react(member=self.me, post_id=post_id, kind=kind)
         return _no_content()
 
     @extend_schema(responses={204: None, 400: INVALID})
     def delete(self, request, post_id, kind):
-        services.unreact(patient_profile=self.me, post_id=post_id, kind=kind)
+        services.unreact(member=self.me, post_id=post_id, kind=kind)
         return _no_content()
 
 
 class HidePostView(MemberView):
     @extend_schema(request=None, responses={204: None, 404: NOT_FOUND})
     def post(self, request, post_id):
-        services.hide_post(patient_profile=self.me, post_id=post_id)
+        services.hide_post(member=self.me, post_id=post_id)
         return _no_content()
 
     @extend_schema(responses={204: None})
     def delete(self, request, post_id):
-        services.unhide_post(patient_profile=self.me, post_id=post_id)
+        services.unhide_post(member=self.me, post_id=post_id)
         return _no_content()
 
 
@@ -356,7 +399,7 @@ class _AuthorActionView(MemberView):
     action_name = None  # the service function (not `action`: DRF uses that)
 
     def act(self, **item):
-        getattr(services, self.action_name)(patient_profile=self.me, **item)
+        getattr(services, self.action_name)(member=self.me, **item)
         return _no_content()
 
 
@@ -387,12 +430,14 @@ class BlockCommentAuthorView(_CommentAuthorView):
 class RemovePostAuthorView(_PostAuthorView):
     """Creator only: remove this post's author from the community."""
 
+    permission_classes = CommunityView.permission_classes
     action_name = "remove_author"
 
 
 class RemoveCommentAuthorView(_CommentAuthorView):
     """Creator only: remove this comment's author from the community."""
 
+    permission_classes = CommunityView.permission_classes
     action_name = "remove_author"
 
 
@@ -405,14 +450,14 @@ class BlocksView(MemberView):
 class BlockDetailView(MemberView):
     @extend_schema(responses={204: None, 404: NOT_FOUND}, description="Unblock.")
     def delete(self, request, block_id):
-        services.unblock(patient_profile=self.me, block_id=block_id)
+        services.unblock(member=self.me, block_id=block_id)
         return _no_content()
 
 
 # --- activities ------------------------------------------------------------------------
 
 
-class CommunityActivitiesView(MemberView):
+class CommunityActivitiesView(CommunityView):
     write_scope = "community_manage"
 
     @extend_schema(
@@ -430,6 +475,8 @@ class CommunityActivitiesView(MemberView):
         rows = selectors.community_activities(self.me, community_id, past=past)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
+        with transaction.atomic():
+            self.audit(AuditResource.COMMUNITY_ACTIVITY, [(a.pk, None) for a in page])
         cards = [
             selectors.activity_card(a, viewer=self.me, with_attendees=False)
             for a in page
@@ -452,7 +499,7 @@ class CommunityActivitiesView(MemberView):
     )
     def post(self, request, community_id):
         activity = services.create_activity(
-            patient_profile=self.me,
+            member=self.me,
             community_id=community_id,
             ip=_ip(request),
             **self.body(ActivityWriteSerializer),
@@ -467,17 +514,20 @@ def _activity_response(viewer, activity_id, *, code=status.HTTP_200_OK):
     return Response(ActivitySerializer(card).data, status=code)
 
 
-class ActivityDetailView(MemberView):
+class ActivityDetailView(CommunityView):
     @extend_schema(
         responses={200: ActivitySerializer, 404: NOT_FOUND},
         description="The organiser also gets `attendees` (public names and a count "
         "of others).",
     )
     def get(self, request, activity_id):
-        return _activity_response(self.me, activity_id)
+        with transaction.atomic():
+            response = _activity_response(self.me, activity_id)
+            self.audit(AuditResource.COMMUNITY_ACTIVITY, [(activity_id, None)])
+        return response
 
 
-class CancelActivityView(MemberView):
+class CancelActivityView(CommunityView):
     write_scope = "community_manage"
 
     @extend_schema(
@@ -486,7 +536,7 @@ class CancelActivityView(MemberView):
     )
     def post(self, request, activity_id):
         services.cancel_activity(
-            patient_profile=self.me, activity_id=activity_id, ip=_ip(request)
+            member=self.me, activity_id=activity_id, ip=_ip(request)
         )
         return _activity_response(self.me, activity_id)
 
@@ -505,19 +555,19 @@ class SignUpView(MemberView):
         description="Sign up (safe to repeat). The answer includes the meeting place.",
     )
     def post(self, request, activity_id):
-        services.sign_up(patient_profile=self.me, activity_id=activity_id)
+        services.sign_up(member=self.me, activity_id=activity_id)
         return _activity_response(self.me, activity_id)
 
     @extend_schema(responses={204: None, 400: INVALID, 404: NOT_FOUND})
     def delete(self, request, activity_id):
-        services.withdraw(patient_profile=self.me, activity_id=activity_id)
+        services.withdraw(member=self.me, activity_id=activity_id)
         return _no_content()
 
 
 # --- reports -----------------------------------------------------------------------------
 
 
-class ContentReportView(MemberView):
+class ContentReportView(CommunityView):
     write_scope = "content_reports"
 
     @extend_schema(
@@ -529,7 +579,7 @@ class ContentReportView(MemberView):
     def post(self, request):
         data = dict(self.body(ContentReportWriteSerializer))
         report = moderation.submit_content_report(
-            patient_profile=self.me,
+            member=self.me,
             item_id=data.pop("id"),
             ip=_ip(request),
             **data,
@@ -637,7 +687,7 @@ class AdminCommunitiesView(_AdminView):
     @extend_schema(
         parameters=[AdminCommunityQuerySerializer],
         responses={200: AdminCommunitySerializer(many=True)},
-        description="Community cards only (no posts), newest first.",
+        description="Every community with counts (no posts), newest first.",
     )
     def get(self, request):
         query = AdminCommunityQuerySerializer(data=request.query_params)

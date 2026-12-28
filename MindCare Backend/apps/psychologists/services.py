@@ -43,6 +43,7 @@ EDITABLE_FIELDS = {
     "timezone",
     "gender",
     "bio",
+    "is_profile_public",
 }
 
 

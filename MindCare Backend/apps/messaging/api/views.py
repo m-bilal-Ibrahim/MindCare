@@ -14,8 +14,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
-from apps.messaging import selectors, services
+from apps.accounts.models import Role
+from apps.messaging import enquiries, selectors, services
 from apps.messaging.api.serializers import (
+    CareRequestResultSerializer,
+    EnquiryDetailSerializer,
+    EnquiryReplySerializer,
+    EnquirySerializer,
+    EnquiryStartSerializer,
     ConversationDetailSerializer,
     ConversationSerializer,
     CountSerializer,
@@ -26,7 +32,13 @@ from apps.messaging.api.serializers import (
     SendMessageSerializer,
 )
 from core.exceptions import DomainValidationError
-from core.pagination import list_response
+from core.pagination import StandardPagination, list_response
+from core.permissions import (
+    IsApprovedPsychologist,
+    IsPatient,
+    IsPatientOrApprovedPsychologist,
+    IsPsychologist,
+)
 
 NOT_FOUND = OpenApiResponse(description="Not a conversation you can open.")
 
@@ -217,3 +229,165 @@ class UnreadCountView(MessagingView):
     )
     def get(self, request):
         return Response({"count": selectors.total_unread(user=request.user)})
+
+
+# --- enquiries -----------------------------------------------------------------
+
+NO_ENQUIRY = OpenApiResponse(description="Not an enquiry you can open.")
+
+
+class EnquirySendThrottle(UserRateThrottle):
+    scope = "enquiry_send"
+
+
+def _enquiry_run(fn, **kwargs):
+    try:
+        return fn(**kwargs)
+    except enquiries.NotFound as exc:
+        raise Http404 from exc
+    except DomainValidationError as exc:
+        raise ValidationError(exc.errors, code=exc.code) from exc
+
+
+class EnquiryView(APIView):
+    """Patients, and approved, active psychologists."""
+
+    permission_classes = [IsAuthenticated, IsPatientOrApprovedPsychologist]
+    throttle_classes = [MessagingThrottle]
+
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [EnquirySendThrottle(), MessagingThrottle()]
+        return super().get_throttles()
+
+    def detail(self, enquiry, *, code=status.HTTP_200_OK):
+        data = enquiries.card(user=self.request.user, enquiry=enquiry, detail=True)
+        return Response(EnquiryDetailSerializer(data).data, status=code)
+
+
+class EnquiriesView(EnquiryView):
+    @extend_schema(
+        responses={200: EnquirySerializer(many=True)},
+        description="Your enquiries, most recent first. Never any message text.",
+    )
+    def get(self, request):
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(
+            enquiries.enquiries_for(user=request.user), request, view=self
+        )
+        cards = [enquiries.card(user=request.user, enquiry=e) for e in page]
+        return paginator.get_paginated_response(
+            EnquirySerializer(cards, many=True).data
+        )
+
+    @extend_schema(
+        request=EnquiryStartSerializer,
+        responses={201: EnquiryDetailSerializer, 400: None, 403: None},
+        description="Patients only: ask a psychologist with a public profile. "
+        "Don't send medical details.",
+    )
+    def post(self, request):
+        if request.user.role != Role.PATIENT:
+            raise PermissionDenied("Only patients can start an enquiry.")
+        body = EnquiryStartSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        enquiry = _enquiry_run(
+            enquiries.start_enquiry,
+            patient_user=request.user,
+            psychologist_id=body.validated_data["psychologist"],
+            body=body.validated_data["body"],
+            ip=_ip(request),
+        )
+        return self.detail(enquiry, code=status.HTTP_201_CREATED)
+
+
+class EnquiryDetailView(EnquiryView):
+    @extend_schema(responses={200: EnquiryDetailSerializer, 404: NO_ENQUIRY})
+    def get(self, request, enquiry_id):
+        return self.detail(
+            _enquiry_run(
+                enquiries.get_enquiry, user=request.user, enquiry_id=enquiry_id
+            )
+        )
+
+
+class EnquiryMessagesView(EnquiryView):
+    @extend_schema(
+        request=EnquiryReplySerializer,
+        responses={201: EnquiryDetailSerializer, 400: None, 404: NO_ENQUIRY},
+    )
+    def post(self, request, enquiry_id):
+        body = EnquiryReplySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        message = _enquiry_run(
+            enquiries.send_enquiry_message,
+            user=request.user,
+            enquiry_id=enquiry_id,
+            body=body.validated_data["body"],
+            ip=_ip(request),
+        )
+        return self.detail(message.enquiry, code=status.HTTP_201_CREATED)
+
+
+class _PsychologistEnquiryAction(EnquiryView):
+    permission_classes = [IsAuthenticated, IsPsychologist, IsApprovedPsychologist]
+    action_name = None  # the service function
+
+    def act(self, request, enquiry_id):
+        EmptyBodySerializer(data=request.data or {}).is_valid(raise_exception=True)
+        return self.detail(
+            _enquiry_run(
+                getattr(enquiries, self.action_name),
+                psychologist_user=request.user,
+                enquiry_id=enquiry_id,
+                ip=_ip(request),
+            )
+        )
+
+
+class DeclineEnquiryView(_PsychologistEnquiryAction):
+    action_name = "decline_enquiry"
+
+    @extend_schema(
+        request=None, responses={200: EnquiryDetailSerializer, 404: NO_ENQUIRY}
+    )
+    def post(self, request, enquiry_id):
+        return self.act(request, enquiry_id)
+
+
+class BlockEnquiryView(_PsychologistEnquiryAction):
+    action_name = "block_enquiry"
+
+    @extend_schema(
+        request=None,
+        responses={200: EnquiryDetailSerializer, 404: NO_ENQUIRY},
+        description="No more enquiries or care requests from this patient.",
+    )
+    def post(self, request, enquiry_id):
+        return self.act(request, enquiry_id)
+
+
+class EnquiryCareRequestView(EnquiryView):
+    permission_classes = [IsAuthenticated, IsPatient]
+
+    @extend_schema(
+        request=None,
+        responses={201: CareRequestResultSerializer, 400: None, 404: NO_ENQUIRY},
+        description="Send a care request to this psychologist (the same rules as "
+        "POST /relationships/requests/).",
+    )
+    def post(self, request, enquiry_id):
+        EmptyBodySerializer(data=request.data or {}).is_valid(raise_exception=True)
+        rel = _enquiry_run(
+            enquiries.request_care_from_enquiry,
+            patient_user=request.user,
+            enquiry_id=enquiry_id,
+        )
+        data = {
+            "relationship_id": rel.pk,
+            "status": rel.status,
+            "expires_at": rel.expires_at,
+        }
+        return Response(
+            CareRequestResultSerializer(data).data, status=status.HTTP_201_CREATED
+        )

@@ -28,6 +28,7 @@ from apps.accounts.models import Role
 from apps.audit.models import AuditAction, AuditResource
 from apps.audit.services import record_access
 from apps.communities import selectors as community_selectors
+from apps.communities.actors import is_psychologist
 from apps.communities import services as communities
 from apps.communities.exceptions import NotFound
 from apps.communities.models import (
@@ -250,6 +251,7 @@ def uphold_report(*, admin, report_id):
 
 ALREADY_REPORTED = "You've already reported this."
 OWN_CONTENT = "You can't report your own content."
+PSYCHOLOGISTS_REPORT_POSTS = "Psychologists can report posts."
 UNKNOWN_TARGET = "Choose post, comment, activity or community."
 UNKNOWN_REASON = "Choose a reason from the list."
 UNKNOWN_BAN = "Choose 7, 15 or 30 days."
@@ -262,47 +264,52 @@ def _refuse(field, message):
     raise DomainValidationError({field: [message]})
 
 
-def _locked_item(patient_profile, target, item_id):
+def _locked_item(member, target, item_id):
     """The item being reported, locked so two first reports can't open two cases.
     Returns (item, community, author's user id). Only what the reporter can see."""
-    mine = community_selectors.member_community_ids(patient_profile)
+    mine = community_selectors.readable_community_ids(member)
     if target == ContentKind.COMMUNITY:
-        community_selectors.community_for(patient_profile, item_id)
+        community_selectors.community_for(member, item_id)
         community = (
             Community.objects.select_for_update(of=("self",))
-            .select_related("creator")
+            .select_related("creator", "creator_psychologist")
             .get(pk=item_id)
         )
-        return community, community, community.creator.user_id
+        return community, community, community.creator_profile.user_id
     if target == ContentKind.ACTIVITY:
-        qs = Activity.objects.select_related("community__creator").defer(
-            "description", "meeting_place"
-        )
+        qs = Activity.objects.select_related(
+            "community__creator",
+            "community__creator_psychologist",
+            "organiser_psychologist",
+        ).defer("description", "meeting_place")
         wanted = {"community_id__in": mine}
     else:
         model = Post if target == ContentKind.POST else Comment
         path = "community" if target == ContentKind.POST else "post__community"
-        qs = model.objects.select_related(path, "author__patient").defer("body")
+        qs = model.objects.select_related(
+            path, "author__patient", "author__psychologist"
+        ).defer("body")
         wanted = {f"{path}_id__in": mine, "deleted_at__isnull": True}
     item = qs.select_for_update(of=("self",)).filter(pk=item_id, **wanted).first()
     if item is None:
         raise NotFound()
     if target == ContentKind.ACTIVITY:
-        return item, item.community, item.community.creator.user_id
+        organiser = item.organiser_psychologist or item.community.creator_profile
+        return item, item.community, organiser.user_id
     community = item.community if target == ContentKind.POST else item.post.community
-    return item, community, item.author.patient.user_id
+    return item, community, item.author.profile.user_id
 
 
-def submit_content_report(
-    *, patient_profile, target, item_id, reason, description="", ip=None
-):
+def submit_content_report(*, member, target, item_id, reason, description="", ip=None):
     if target not in ContentKind.values:
         _refuse("target", UNKNOWN_TARGET)
     if reason not in ContentReason.values:
         _refuse("reason", UNKNOWN_REASON)
-    reporter = patient_profile.user
+    if is_psychologist(member) and target != ContentKind.POST:
+        _refuse("target", PSYCHOLOGISTS_REPORT_POSTS)
+    reporter = member.user
     with transaction.atomic():
-        item, community, author_id = _locked_item(patient_profile, target, item_id)
+        item, community, author_id = _locked_item(member, target, item_id)
         if author_id == reporter.pk:
             _refuse("non_field_errors", OWN_CONTENT)
         same_item = {"case__kind": target, f"case__{target}": item}
@@ -333,7 +340,7 @@ def submit_content_report(
             action=AuditAction.CREATE,
             resource_type=AuditResource.COMMUNITY_REPORT,
             resource_id=report.pk,
-            patient_user_id=reporter.pk,
+            patient_user_id=None if is_psychologist(member) else reporter.pk,
             ip=ip,
         )
     return report
@@ -358,13 +365,17 @@ def _entry(item, *, show_deleted):
         "created_at": item.created_at,
         "deleted": item.deleted_at is not None,
         "removed_by": item.removed_by,
-        "author": _author(item, item.author.patient.user_id),
+        "author": _author(item, item.author.profile.user_id),
     }
 
 
 def _thread(case):
     """The post and its comments around a reported post or comment."""
-    related = ("author__patient__user", "author__community")
+    related = (
+        "author__patient__user",
+        "author__psychologist__user",
+        "author__community",
+    )
     is_open = case.status == CaseStatus.OPEN
     post_id = case.post_id
     if case.kind == ContentKind.COMMENT and case.comment_id:
@@ -406,18 +417,28 @@ def _case_author(case):
     }.get(case.kind, (None, None))
     if item_id is not None:
         item = (
-            model.objects.select_related("author__patient__user", "author__community")
+            model.objects.select_related(
+                "author__patient__user",
+                "author__psychologist__user",
+                "author__community",
+            )
             .defer("body")
             .get(pk=item_id)
         )
         return _author(item, case.target_user_id)
-    profile = case.target_user.patient_profile
+    psychologist = getattr(case.target_user, "psychologist_profile", None)
+    if psychologist is not None:
+        name, profile = case.target_user.full_name, psychologist
+    else:
+        profile = case.target_user.patient_profile
+        name = community_selectors.public_name(profile)
     return {
         "user_id": case.target_user_id,
-        "name": community_selectors.public_name(profile),
+        "name": name,
         "is_anonymous": False,
         "is_mine": False,
-        "is_creator": case.community.creator_id == profile.pk,
+        "is_creator": case.community.is_created_by(profile),
+        "is_psychologist": psychologist is not None,
     }
 
 
@@ -427,7 +448,10 @@ def read_case_for_admin(*, admin, case_id, ip=None):
     with transaction.atomic():
         case = (
             ContentCase.objects.select_related(
-                "community__creator__user", "activity__city", "target_user"
+                "community__creator__user",
+                "community__creator_psychologist__user",
+                "activity__city",
+                "target_user",
             )
             .filter(pk=case_id)
             .first()

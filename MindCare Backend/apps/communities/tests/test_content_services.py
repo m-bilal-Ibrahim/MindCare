@@ -31,13 +31,13 @@ class ContentTestCase(TestCase):
     def post(self, author=None, **extra):
         data = {"body": TEXT, **extra}
         return services.create_post(
-            patient_profile=author or self.alice, community_id=self.group.pk, **data
+            member=author or self.alice, community_id=self.group.pk, **data
         )
 
     def comment(self, post, author=None, **extra):
         data = {"body": "Well done, that matters.", **extra}
         return services.create_comment(
-            patient_profile=author or self.bob, post_id=post.pk, **data
+            member=author or self.bob, post_id=post.pk, **data
         )
 
     def feed_ids(self, viewer):
@@ -71,6 +71,7 @@ class PostTests(ContentTestCase):
                 "is_anonymous": True,
                 "is_mine": False,
                 "is_creator": False,
+                "is_psychologist": False,
             },
         )
 
@@ -114,13 +115,13 @@ class PostTests(ContentTestCase):
 
     def test_closed_community_is_read_only(self):
         post = self.post()
-        services.close_community(patient_profile=self.owner, community_id=self.group.pk)
+        services.close_community(member=self.owner, community_id=self.group.pk)
         with self.assertRaises(Forbidden):
             self.post()
         with self.assertRaises(Forbidden):
             self.comment(post)
         with self.assertRaises(Forbidden):
-            services.react(patient_profile=self.bob, post_id=post.pk, kind="hug")
+            services.react(member=self.bob, post_id=post.pk, kind="hug")
         self.assertIn(post.pk, self.feed_ids(self.bob))
 
     def test_removed_community_and_deactivated_author_are_hidden(self):
@@ -137,19 +138,19 @@ class PostTests(ContentTestCase):
     def test_author_deletes_own_post_and_others_cannot(self):
         post = self.post()
         with self.assertRaises(NotFound):
-            services.delete_post(patient_profile=self.bob, post_id=post.pk)
-        services.delete_post(patient_profile=self.alice, post_id=post.pk)
+            services.delete_post(member=self.bob, post_id=post.pk)
+        services.delete_post(member=self.alice, post_id=post.pk)
         post.refresh_from_db()
         self.assertEqual(post.removed_by, RemovedBy.AUTHOR)
         self.assertNotIn(post.pk, self.feed_ids(self.bob))
         with self.assertRaises(NotFound):
-            services.delete_post(patient_profile=self.alice, post_id=post.pk)
+            services.delete_post(member=self.alice, post_id=post.pk)
 
     def test_creator_removes_any_post_and_comment(self):
         post = self.post()
         comment = self.comment(post)
-        services.delete_comment(patient_profile=self.owner, comment_id=comment.pk)
-        services.delete_post(patient_profile=self.owner, post_id=post.pk)
+        services.delete_comment(member=self.owner, comment_id=comment.pk)
+        services.delete_post(member=self.owner, post_id=post.pk)
         post.refresh_from_db()
         comment.refresh_from_db()
         self.assertEqual(
@@ -204,38 +205,38 @@ class CommentAndReactionTests(ContentTestCase):
     def test_reactions_are_idempotent_and_counted(self):
         post = self.post()
         for _ in range(2):
-            services.react(patient_profile=self.bob, post_id=post.pk, kind="heart")
-        services.react(patient_profile=self.bob, post_id=post.pk, kind="hug")
+            services.react(member=self.bob, post_id=post.pk, kind="heart")
+        services.react(member=self.bob, post_id=post.pk, kind="hug")
         row = selectors.feed(self.bob).get(pk=post.pk)
         self.assertEqual((row.hearts, row.hugs), (1, 1))
         self.assertEqual(sorted(r.kind for r in row.my_reaction_rows), ["heart", "hug"])
         for _ in range(2):
-            services.unreact(patient_profile=self.bob, post_id=post.pk, kind="heart")
+            services.unreact(member=self.bob, post_id=post.pk, kind="heart")
         self.assertEqual(Reaction.objects.count(), 1)
         with self.assertRaises(DomainValidationError):
-            services.react(patient_profile=self.bob, post_id=post.pk, kind="angry")
+            services.react(member=self.bob, post_id=post.pk, kind="angry")
 
 
 class HideAndBlockTests(ContentTestCase):
     def test_hide_and_unhide(self):
         post = self.post()
-        services.hide_post(patient_profile=self.bob, post_id=post.pk)
-        services.hide_post(patient_profile=self.bob, post_id=post.pk)
+        services.hide_post(member=self.bob, post_id=post.pk)
+        services.hide_post(member=self.bob, post_id=post.pk)
         self.assertNotIn(post.pk, self.feed_ids(self.bob))
         self.assertIn(post.pk, self.feed_ids(self.owner))
-        services.unhide_post(patient_profile=self.bob, post_id=post.pk)
+        services.unhide_post(member=self.bob, post_id=post.pk)
         self.assertIn(post.pk, self.feed_ids(self.bob))
 
     def test_blocking_an_anonymous_author_does_not_link_identities(self):
         anonymous = self.post(author=self.bob)
         named = self.post(author=self.bob, is_anonymous=False)
         other = f.community()
-        services.join_community(patient_profile=self.bob, community_id=other.pk)
-        services.join_community(patient_profile=self.alice, community_id=other.pk)
+        services.join_community(member=self.bob, community_id=other.pk)
+        services.join_community(member=self.alice, community_id=other.pk)
         elsewhere = services.create_post(
-            patient_profile=self.bob, community_id=other.pk, body=TEXT
+            member=self.bob, community_id=other.pk, body=TEXT
         )
-        services.block_author(patient_profile=self.alice, post_id=anonymous.pk)
+        services.block_author(member=self.alice, post_id=anonymous.pk)
         seen = self.feed_ids(self.alice)
         self.assertNotIn(anonymous.pk, seen)
         self.assertIn(named.pk, seen)
@@ -248,7 +249,7 @@ class HideAndBlockTests(ContentTestCase):
         self.comment(mine, is_anonymous=False)
         quiet = self.comment(mine)
         for _ in range(2):
-            services.block_author(patient_profile=self.alice, post_id=named.pk)
+            services.block_author(member=self.alice, post_id=named.pk)
         self.assertEqual(Block.objects.count(), 1)
         seen = self.feed_ids(self.alice)
         self.assertIn(anonymous.pk, seen)
@@ -261,7 +262,7 @@ class HideAndBlockTests(ContentTestCase):
     def test_blocked_commenter_does_not_notify(self):
         mine = self.post()
         theirs = self.post(author=self.bob)
-        services.block_author(patient_profile=self.alice, post_id=theirs.pk)
+        services.block_author(member=self.alice, post_id=theirs.pk)
         with self.captureOnCommitCallbacks(execute=True):
             self.comment(mine)
         self.assertFalse(
@@ -272,31 +273,29 @@ class HideAndBlockTests(ContentTestCase):
 
     def test_block_list_shows_what_was_seen_and_unblock(self):
         post = self.post(author=self.bob)
-        services.block_author(patient_profile=self.alice, post_id=post.pk)
+        services.block_author(member=self.alice, post_id=post.pk)
         row = selectors.blocks(self.alice)[0]
         self.assertEqual(selectors.block_name(row), post.author.nickname)
         with self.assertRaises(NotFound):
-            services.unblock(patient_profile=self.bob, block_id=row.pk)
-        services.unblock(patient_profile=self.alice, block_id=row.pk)
+            services.unblock(member=self.bob, block_id=row.pk)
+        services.unblock(member=self.alice, block_id=row.pk)
         self.assertIn(post.pk, self.feed_ids(self.alice))
 
     def test_cannot_block_yourself(self):
         post = self.post()
         with self.assertRaises(DomainValidationError):
-            services.block_author(patient_profile=self.alice, post_id=post.pk)
+            services.block_author(member=self.alice, post_id=post.pk)
 
 
 class RemoveMemberTests(ContentTestCase):
     def test_creator_removes_the_author_of_an_item(self):
         anonymous = self.post(author=self.bob)
         named = self.post(author=self.bob, is_anonymous=False)
-        services.remove_author(patient_profile=self.owner, post_id=anonymous.pk)
+        services.remove_author(member=self.owner, post_id=anonymous.pk)
         membership = Membership.objects.get(patient=self.bob, community=self.group)
         self.assertEqual(membership.status, MembershipStatus.REMOVED)
         # The same answer again through the named post: nothing to link.
-        self.assertIsNone(
-            services.remove_author(patient_profile=self.owner, post_id=named.pk)
-        )
+        self.assertIsNone(services.remove_author(member=self.owner, post_id=named.pk))
         # A removed member no longer finds the community at all.
         with self.assertRaises(NotFound):
             self.post(author=self.bob)
@@ -304,10 +303,10 @@ class RemoveMemberTests(ContentTestCase):
     def test_only_the_creator_and_never_themselves(self):
         post = self.post()
         with self.assertRaises(NotFound):
-            services.remove_author(patient_profile=self.bob, post_id=post.pk)
+            services.remove_author(member=self.bob, post_id=post.pk)
         own = self.post(author=self.owner)
         with self.assertRaises(DomainValidationError):
-            services.remove_author(patient_profile=self.owner, post_id=own.pk)
+            services.remove_author(member=self.owner, post_id=own.pk)
 
 
 class DiscoverTests(ContentTestCase):
@@ -328,7 +327,7 @@ class DiscoverTests(ContentTestCase):
         self.assertEqual(self.ids(self.alice, joined=True), [self.group.pk])
 
     def test_closed_is_hidden_from_discovery_but_kept_for_members(self):
-        services.close_community(patient_profile=self.owner, community_id=self.group.pk)
+        services.close_community(member=self.owner, community_id=self.group.pk)
         outsider = f.member()
         self.assertEqual(self.ids(outsider), [])
         with self.assertRaises(NotFound):

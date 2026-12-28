@@ -161,6 +161,7 @@ class CaseAuthorSerializer(serializers.Serializer):
     name = serializers.CharField()
     is_anonymous = serializers.BooleanField()
     is_creator = serializers.BooleanField()
+    is_psychologist = serializers.BooleanField()
 
 
 class CaseEntrySerializer(serializers.Serializer):
@@ -229,4 +230,6 @@ class CommunityBanSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
     def get_name(self, obj) -> str:
+        if getattr(obj.user, "psychologist_profile", None) is not None:
+            return obj.user.full_name
         return public_name(obj.user.patient_profile)

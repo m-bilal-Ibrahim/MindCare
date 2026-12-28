@@ -6,9 +6,9 @@ selectors.py (reads), then serialize the result. No business logic here.
 
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.parsers import MultiPartParser
 from rest_framework.views import APIView
 
@@ -18,7 +18,8 @@ from apps.psychologists.api.serializers import (
     DirectoryCardSerializer,
     DirectoryQuerySerializer,
     PsychologistProfileOwnerSerializer,
-    PsychologistRegistrationProfileSerializer,
+    PsychologistProfileUpdateSerializer,
+    PublicProfileSerializer,
 )
 from apps.relationships import services as relationship_services
 from core import caching
@@ -42,12 +43,12 @@ class MyPsychologistProfileView(APIView):
         return Response(PsychologistProfileOwnerSerializer(self._profile(request)).data)
 
     @extend_schema(
-        request=PsychologistRegistrationProfileSerializer,
+        request=PsychologistProfileUpdateSerializer,
         responses=PsychologistProfileOwnerSerializer,
     )
     def patch(self, request):
         profile = self._profile(request)
-        serializer = PsychologistRegistrationProfileSerializer(
+        serializer = PsychologistProfileUpdateSerializer(
             data=request.data, partial=True
         )
         serializer.is_valid(raise_exception=True)
@@ -100,6 +101,29 @@ class DirectoryDetailView(APIView):
         if profile is None:
             raise NotFound()
         return Response(DirectoryCardSerializer(profile).data)
+
+
+class PublicProfileThrottle(AnonRateThrottle):
+    scope = "public_profile"
+
+
+class PublicProfileView(APIView):
+    """No sign-in: the psychologist chose to publish this."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicProfileThrottle]
+
+    @extend_schema(
+        responses={200: PublicProfileSerializer, 404: None},
+        description="A psychologist's public profile; 404 unless they made it "
+        "public and are approved and active.",
+    )
+    def get(self, request, pk):
+        profile = selectors.get_public_profile(profile_id=pk)
+        if profile is None:
+            raise NotFound()
+        return Response(PublicProfileSerializer(profile).data)
 
 
 class AvailabilityView(APIView):

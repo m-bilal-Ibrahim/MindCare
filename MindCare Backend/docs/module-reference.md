@@ -649,3 +649,18 @@ Paths are under `/api/v1/`.
 | `apps/appointments/selectors.py` | `patient_next_sessions(), psychologist_sessions_on()` | Sessions for the dashboards | dashboard | MindCare Web, MindCare App |
 | `apps/relationships/selectors.py` | `assigned_patient_ids(), active_relationships()` | Batch ownership checks (no N+1) | session, SOS and conversation lists | MindCare Web, MindCare App |
 | `apps/messaging/selectors.py` | `conversation_summaries()` | Conversation list in a fixed number of queries | `GET messaging/conversations/` | MindCare Web, MindCare App |
+
+## Psychologists in communities, public profiles, enquiries (2026-12-29)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/communities/actors.py` | `is_psychologist(), own(), created_by(), active_person(), active_creator()` | One place for "patient or psychologist" filters | — | — |
+| `apps/communities/api/permissions.py` | `IsPatientOrCommunityPsychologist` | Patients, or approved psychologists while the switch is on | community endpoints | MindCare Web, MindCare App |
+| `apps/communities/services.py` | `audit_psychologist_read()` | Audit what a psychologist was shown | community reads | MindCare Web |
+| `apps/communities/services.py` | `stamp_psychologist_visibility()` | Sets `psychologists_visible_since` | all community endpoints | MindCare App |
+| `apps/communities/selectors.py` | `psychologists_notice()` | The notice patients are shown | community objects | MindCare App |
+| `apps/psychologists/selectors.py` | `get_public_profile()` | Opted-in, approved, active profile | `GET psychologists/public/{id}/` | MindCare App |
+| `apps/messaging/enquiries.py` | `start_enquiry(), send_enquiry_message()` | Open or continue an enquiry within its limits | `POST messaging/enquiries/`, `.../{id}/messages/` | MindCare Web, MindCare App |
+| `apps/messaging/enquiries.py` | `decline_enquiry(), block_enquiry()` | Psychologist closes an enquiry | `POST .../{id}/decline/`, `/block/` | MindCare Web |
+| `apps/messaging/enquiries.py` | `request_care_from_enquiry()` | Care request from an enquiry | `POST .../{id}/care-request/` | MindCare App |
+| `apps/messaging/enquiries.py` | `enquiries_for(), get_enquiry(), card()` | Own enquiries; pseudonym only for psychologists | `GET messaging/enquiries/`, `.../{id}/` | MindCare Web, MindCare App |

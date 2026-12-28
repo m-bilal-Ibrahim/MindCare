@@ -111,5 +111,10 @@ def list_directory(
     )
 
 
+def get_public_profile(*, profile_id):
+    """Approved, active and opted in; everything else is a 404."""
+    return visible_psychologists().filter(pk=profile_id, is_profile_public=True).first()
+
+
 def get_directory_entry(*, profile_id):
     return visible_psychologists().filter(pk=profile_id).first()

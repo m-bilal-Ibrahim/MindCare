@@ -115,6 +115,12 @@ def request_psychologist(*, patient_user, psychologist_id):
     )
     if psychologist is None:
         raise DomainValidationError({"psychologist": [NOT_AVAILABLE]})
+    from apps.messaging.models import Enquiry, EnquiryStatus
+
+    if Enquiry.objects.filter(
+        patient=patient, psychologist=psychologist, status=EnquiryStatus.BLOCKED
+    ).exists():
+        raise DomainValidationError({"psychologist": [NOT_AVAILABLE]})
     if not psychologist.is_accepting_patients:
         raise DomainValidationError({"psychologist": [NOT_ACCEPTING]})
 

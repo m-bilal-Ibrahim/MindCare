@@ -104,6 +104,15 @@ class PsychologistRegistrationProfileSerializer(
         return attrs
 
 
+class PsychologistProfileUpdateSerializer(PsychologistRegistrationProfileSerializer):
+    """PATCH /psychologists/me/: what registration sends, plus the settings that
+    can only be changed afterwards."""
+
+    is_profile_public = serializers.BooleanField(
+        required=False, help_text="Show your public profile and accept enquiries."
+    )
+
+
 class CredentialDocumentSerializer(serializers.ModelSerializer):
     """What the owner sees: never the storage key or a URL."""
 
@@ -147,6 +156,7 @@ class PsychologistProfileOwnerSerializer(serializers.ModelSerializer):
             "gender",
             "bio",
             "photo_url",
+            "is_profile_public",
             "documents",
             "created_at",
             "updated_at",
@@ -264,6 +274,23 @@ class DirectoryCardSerializer(serializers.ModelSerializer):
     def get_session_minutes(self, obj) -> int | None:
         settings = getattr(obj, "booking_settings", None)
         return settings.session_minutes if settings and settings.fee_pkr else None
+
+
+class PublicProfileSerializer(DirectoryCardSerializer):
+    """What anyone may see of a psychologist whose profile is public."""
+
+    class Meta:
+        model = PsychologistProfile
+        fields = [
+            "id",
+            "full_name",
+            "photo_url",
+            "bio",
+            "specializations",
+            "languages",
+            "session_fee_pkr",
+        ]
+        read_only_fields = fields
 
 
 class MinimalCardSerializer(serializers.ModelSerializer):

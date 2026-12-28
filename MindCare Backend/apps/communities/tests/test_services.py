@@ -25,7 +25,7 @@ from core.testing import make_admin
 
 def apply(profile, **extra):
     data = {"story": f.STORY, "motivation": f.MOTIVATION, **extra}
-    return services.apply_to_create(patient_profile=profile, **data)
+    return services.apply_to_create(member=profile, **data)
 
 
 class ApplicationTests(TestCase):
@@ -189,7 +189,7 @@ class CommunityTests(TestCase):
         f.community(owner=profile)
         with self.assertRaises(DomainValidationError):
             f.community(owner=profile)
-        services.close_community(patient_profile=profile, community_id=first.pk)
+        services.close_community(member=profile, community_id=first.pk)
         f.community(owner=profile)
 
     def test_name_rules_and_uniqueness(self):
@@ -205,13 +205,13 @@ class CommunityTests(TestCase):
     def test_join_leave_and_rejoin_keeps_nickname(self):
         group = f.community()
         profile = f.member()
-        first = services.join_community(patient_profile=profile, community_id=group.pk)
-        again = services.join_community(patient_profile=profile, community_id=group.pk)
+        first = services.join_community(member=profile, community_id=group.pk)
+        again = services.join_community(member=profile, community_id=group.pk)
         self.assertEqual(first.pk, again.pk)
-        services.leave_community(patient_profile=profile, community_id=group.pk)
+        services.leave_community(member=profile, community_id=group.pk)
         first.refresh_from_db()
         self.assertEqual(first.status, MembershipStatus.LEFT)
-        back = services.join_community(patient_profile=profile, community_id=group.pk)
+        back = services.join_community(member=profile, community_id=group.pk)
         self.assertEqual(
             (back.pk, back.nickname, back.status),
             (first.pk, first.nickname, MembershipStatus.ACTIVE),
@@ -223,9 +223,7 @@ class CommunityTests(TestCase):
         for _ in range(3):
             group = f.community()
             names.add(
-                services.join_community(
-                    patient_profile=profile, community_id=group.pk
-                ).nickname
+                services.join_community(member=profile, community_id=group.pk).nickname
             )
         self.assertEqual(len(names), 3)
 
@@ -236,32 +234,30 @@ class CommunityTests(TestCase):
             status=MembershipStatus.REMOVED
         )
         with self.assertRaises(Forbidden):
-            services.join_community(patient_profile=profile, community_id=group.pk)
+            services.join_community(member=profile, community_id=group.pk)
 
     def test_owner_cannot_leave(self):
         group = f.community()
         with self.assertRaises(DomainValidationError):
-            services.leave_community(
-                patient_profile=group.creator, community_id=group.pk
-            )
+            services.leave_community(member=group.creator, community_id=group.pk)
 
     def test_closed_community_cannot_be_joined_and_only_owner_closes(self):
         group = f.community()
         outsider = f.joined(group)
         with self.assertRaises(NotFound):
-            services.close_community(patient_profile=outsider, community_id=group.pk)
-        services.close_community(patient_profile=group.creator, community_id=group.pk)
+            services.close_community(member=outsider, community_id=group.pk)
+        services.close_community(member=group.creator, community_id=group.pk)
         group.refresh_from_db()
         self.assertEqual(group.status, CommunityStatus.CLOSED)
         with self.assertRaises(NotFound):
-            services.join_community(patient_profile=f.member(), community_id=group.pk)
+            services.join_community(member=f.member(), community_id=group.pk)
 
     def test_deactivated_creators_community_cannot_be_joined(self):
         group = f.community()
         group.creator.user.is_active = False
         group.creator.user.save(update_fields=["is_active"])
         with self.assertRaises(NotFound):
-            services.join_community(patient_profile=f.member(), community_id=group.pk)
+            services.join_community(member=f.member(), community_id=group.pk)
 
     def test_admin_removes_a_community(self):
         group = f.community()
