@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
@@ -41,7 +42,7 @@ class _OutingsBody extends StatelessWidget {
           children: [
             ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
-              children: [
+              children: cascade([
                 const PremiumTopBar(label: 'OUTINGS'),
                 const SizedBox(height: 10),
                 Text.rich(
@@ -93,7 +94,7 @@ class _OutingsBody extends StatelessWidget {
                   _EmptyOutings(filtered: provider.filter != null)
                 else
                   for (final o in available) _OutingTile(outing: o),
-              ],
+              ]),
             ),
             const Positioned(right: 16, bottom: 24, child: SosButton()),
           ],

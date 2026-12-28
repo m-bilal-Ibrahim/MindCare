@@ -76,7 +76,7 @@ class _SignupBandState extends State<SignupBand> with TickerProviderStateMixin {
                   right: 0,
                   bottom: 10,
                   height: 34,
-                  child: CustomPaint(painter: _HeartbeatPainter(progress: _beat.value)),
+                  child: CustomPaint(painter: HeartbeatPainter(progress: _beat.value)),
                 ),
                 child!,
               ],
@@ -154,8 +154,8 @@ class _SignupBandState extends State<SignupBand> with TickerProviderStateMixin {
 }
 
 /// A faint ECG trace with a bright pulse running along it.
-class _HeartbeatPainter extends CustomPainter {
-  _HeartbeatPainter({required this.progress});
+class HeartbeatPainter extends CustomPainter {
+  HeartbeatPainter({required this.progress});
 
   final double progress;
 
@@ -204,5 +204,5 @@ class _HeartbeatPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HeartbeatPainter old) => old.progress != progress;
+  bool shouldRepaint(HeartbeatPainter old) => old.progress != progress;
 }

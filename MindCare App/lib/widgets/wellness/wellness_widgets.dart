@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/wellness_data.dart';
 import '../common/skeleton.dart';
-import '../motion/drift_band.dart';
+import '../motion/page_band.dart';
 import '../motion/motion.dart';
 
 Color wellnessColor(WellnessCategory? c) => switch (c) {
@@ -39,53 +39,11 @@ class WellnessBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icons = saved ? const [Icons.favorite, Icons.bookmark] : const [Icons.spa, Icons.air, Icons.self_improvement];
-    return DriftBand(
+    return PageBand(
+      title: title,
+      subtitle: subtitle,
       colors: saved ? const [Color(0xFF8E3B5E), Color(0xFFC2556B), Color(0xFFE08A5B)] : const [Color(0xFF14604F), Color(0xFF1C82A0), Color(0xFF6F5BD8)],
-      orbs: const [AppColors.moodContent, AppColors.moodHopeful, Color(0xFFF58FB0)],
-      padding: const EdgeInsets.fromLTRB(20, 22, 16, 22),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTextStyles.heading(size: 28).copyWith(color: Colors.white)),
-                const SizedBox(height: 6),
-                Text(subtitle, style: AppTextStyles.body(color: Colors.white.withValues(alpha: 0.88))),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 84,
-            height: 104,
-            child: Stack(
-              children: [
-                for (final (i, icon) in icons.indexed)
-                  Positioned(
-                    left: i.isEven ? 0 : 38,
-                    top: i * 30.0,
-                    child: FloatBob(
-                      distance: 6 + i * 2,
-                      delay: Duration(milliseconds: 350 * i),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-                        ),
-                        child: Icon(icon, color: Colors.white, size: 21),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      icons: saved ? const [Icons.favorite, Icons.bookmark] : const [Icons.spa, Icons.air, Icons.self_improvement],
     );
   }
 }
@@ -339,7 +297,7 @@ class WellnessMessage extends StatelessWidget {
       decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(22)),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.textMuted, size: 28),
+          FloatBob(distance: 4, child: Icon(icon, color: AppColors.textMuted, size: 28)),
           const SizedBox(height: 10),
           Text(title, textAlign: TextAlign.center, style: AppTextStyles.heading(size: 20)),
           if (body != null) ...[const SizedBox(height: 6), Text(body!, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13))],

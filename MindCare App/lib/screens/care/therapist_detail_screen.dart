@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -108,14 +109,13 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
+          children: cascade([
             _Header(title: mine ? 'YOUR THERAPIST' : 'THERAPIST', action: SaveTherapistButton(therapist: therapist)),
             const SizedBox(height: 12),
             Center(
               child: Column(
                 children: [
-                  TherapistAvatar(therapist: therapist, radius: 42),
-                  const SizedBox(height: 14),
+                  RippleRings(size: 150, rings: 2, color: AppColors.progressActive, child: TherapistAvatar(therapist: therapist, radius: 42)),
                   Text(therapist.name, style: AppTextStyles.heading(size: 22)),
                   const SizedBox(height: 4),
                   Text(therapist.qualifications, textAlign: TextAlign.center, style: AppTextStyles.body(size: 13)),
@@ -208,7 +208,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
               const Text('Not accepting new patients right now.', textAlign: TextAlign.center)
             else
               PrimaryButton(label: 'Send care request', icon: null, loading: _busy, onPressed: () => _request(therapist.id)),
-          ],
+          ]),
         ),
       ),
     );
@@ -273,7 +273,7 @@ class _NoTherapist extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
+          children: cascade([
             const _Header(title: 'YOUR THERAPIST'),
             const SizedBox(height: 40),
             Center(
@@ -299,7 +299,7 @@ class _NoTherapist extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const MobileFrame(child: BrowseTherapistsScreen())),
               ),
             ),
-          ],
+          ]),
         ),
       ),
     );

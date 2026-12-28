@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -117,7 +118,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: ListView(
-            children: [
+            children: cascade([
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -253,7 +254,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-            ],
+            ]),
           ),
         ),
       ),

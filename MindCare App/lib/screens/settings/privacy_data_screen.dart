@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
@@ -8,10 +9,12 @@ import '../../core/services/api_client.dart';
 import '../../core/services/share_service.dart';
 import '../../core/utils/date_labels.dart';
 import '../../providers/profile_provider.dart';
+import '../../widgets/motion/page_band.dart';
+import '../../widgets/profile/profile_widgets.dart' show ProfileTopBar;
 import '../../widgets/settings/ai_training_consent_card.dart';
 
-/// The privacy switches have no backend yet. Export, account deletion and the
-/// AI training consent are real.
+/// Who can read what, the AI training consent, and the patient's own data:
+/// export, delete the history, ask for the account to be deleted.
 class PrivacyDataScreen extends StatelessWidget {
   const PrivacyDataScreen({super.key});
 
@@ -100,15 +103,6 @@ class PrivacyDataScreen extends StatelessWidget {
     if (context.mounted) showMessage(context, error?.message ?? 'Your history was deleted.');
   }
 
-  static const _toggles = [
-    'Share vitals with your therapist',
-    'Share journal entries',
-    'Share daily mood check-ins',
-    'Let Aida use your care plan for context',
-    'Anonymous usage analytics',
-    'CNIC encrypted at rest',
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -116,74 +110,60 @@ class PrivacyDataScreen extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
-                ),
-                const Expanded(
-                  child: Text(
-                    'PRIVACY & DATA',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 48),
+          children: cascade([
+            const ProfileTopBar(label: 'PRIVACY & DATA'),
+            const SizedBox(height: 8),
+            const PageBand(
+              title: 'Your data, your choice.',
+              subtitle: 'See who can read what, and take it with you.',
+              colors: BandColors.care,
+              icons: [Icons.lock_outline, Icons.shield_outlined, Icons.key_outlined],
+            ),
+            const SizedBox(height: 24),
+            Text('YOUR PSYCHOLOGIST CAN SEE', style: AppTextStyles.label()),
+            const SizedBox(height: 12),
+            const _AccessCard(
+              color: AppColors.progressActive,
+              badge: Icons.visibility_outlined,
+              badgeLabel: 'Shared',
+              rows: [
+                (Icons.mood, 'Your moods', 'The daily check-in, without your notes'),
+                (Icons.history_edu_outlined, 'Mental health history', 'What you answered at sign-up'),
+                (Icons.task_alt, 'Care plan activity', 'Tasks you tick, with their notes'),
               ],
             ),
             const SizedBox(height: 8),
-            Text('What your therapist sees.', style: AppTextStyles.heading(size: 26)),
-            const SizedBox(height: 8),
-            Text('Sharing controls are not available yet.', style: AppTextStyles.body()),
-            const SizedBox(height: 22),
-            Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              child: Column(
-                children: [
-                  for (var i = 0; i < _toggles.length; i++) ...[
-                    SwitchListTile(
-                      title: Text(_toggles[i], style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark, fontSize: 14)),
-                      subtitle: const Text('Not available yet', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                      value: false,
-                      onChanged: null,
-                    ),
-                    if (i != _toggles.length - 1) const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
-                  ],
-                ],
-              ),
+            Text('Only while you are in care with them. It stops when care ends.', style: AppTextStyles.body(size: 12)),
+            const SizedBox(height: 24),
+            Text('ONLY YOU CAN SEE', style: AppTextStyles.label()),
+            const SizedBox(height: 12),
+            const _AccessCard(
+              color: AppColors.programThinking,
+              badge: Icons.lock_outline,
+              badgeLabel: 'Private',
+              rows: [
+                (Icons.auto_stories_outlined, 'Your journal', 'Every entry, title and mood in it'),
+                (Icons.sticky_note_2_outlined, 'Check-in notes', 'What you write next to a mood'),
+              ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
+            Text('AI', style: AppTextStyles.label()),
+            const SizedBox(height: 12),
             const AiTrainingConsentCard(),
-            const SizedBox(height: 22),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(18)),
-              child: const Row(
-                children: [
-                  Icon(Icons.shield_outlined, size: 18, color: AppColors.infoBoxText),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Your journal and check-in notes are only visible to you. Your current psychologist can see your moods, your mental health history and your care plan activity.',
-                      style: TextStyle(fontSize: 12, color: AppColors.infoBoxText, height: 1.4),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
+            Text('YOUR DATA', style: AppTextStyles.label()),
+            const SizedBox(height: 12),
             _ActionRow(
               icon: Icons.download_outlined,
               label: 'Export my data',
+              about: 'Get a copy of everything as a file',
               onTap: () => _export(context),
             ),
             const SizedBox(height: 10),
             _ActionRow(
               icon: Icons.history_edu_outlined,
               label: 'Delete my mental health history',
+              about: 'Removes your sign-up answers for good',
               isDestructive: true,
               onTap: () => _deleteHistory(context),
             ),
@@ -191,38 +171,113 @@ class PrivacyDataScreen extends StatelessWidget {
             _ActionRow(
               icon: Icons.delete_outline,
               label: 'Delete my account',
+              about: 'Sends a request. You can withdraw it here',
               isDestructive: true,
               onTap: () => _deleteAccount(context),
             ),
-          ],
+          ]),
         ),
       ),
     );
   }
 }
 
+/// Kinds of data that share the same audience, each with the same badge.
+class _AccessCard extends StatelessWidget {
+  const _AccessCard({required this.color, required this.badge, required this.badgeLabel, required this.rows});
+  final Color color;
+  final IconData badge;
+  final String badgeLabel;
+  final List<(IconData, String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) => PressScale(
+        tint: color,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            children: [
+              for (final (i, (icon, title, about)) in rows.indexed) ...[
+                if (i > 0) const Divider(height: 1, indent: 70, endIndent: 16, color: AppColors.border),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      FloatBob(
+                        distance: 2,
+                        delay: Duration(milliseconds: 300 * i),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(color: color.withValues(alpha: 0.13), shape: BoxShape.circle),
+                          child: Icon(icon, size: 20, color: color),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark, fontSize: 14)),
+                            const SizedBox(height: 2),
+                            Text(about, style: AppTextStyles.body(size: 12)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(badge, size: 18, color: color, semanticLabel: badgeLabel),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+}
+
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.icon, required this.label, required this.onTap, this.isDestructive = false});
+  const _ActionRow({required this.icon, required this.label, required this.about, required this.onTap, this.isDestructive = false});
   final IconData icon;
   final String label;
+  final String about;
   final VoidCallback onTap;
   final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.sos : AppColors.textDark;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 10),
-            Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14)),
-          ],
+    final color = isDestructive ? AppColors.sos : AppColors.progressActive;
+    return Semantics(
+      button: true,
+      child: PressScale(
+        onTap: onTap,
+        tint: color,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.13), shape: BoxShape.circle),
+                child: Icon(icon, size: 20, color: color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: TextStyle(color: isDestructive ? AppColors.sos : AppColors.textDark, fontWeight: FontWeight.w700, fontSize: 14)),
+                    const SizedBox(height: 2),
+                    Text(about, style: AppTextStyles.body(size: 12)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.textMuted),
+            ],
+          ),
         ),
       ),
     );

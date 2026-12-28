@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import '../motion/motion.dart';
 import '../../models/therapy_data.dart';
 
 class SlotTile extends StatelessWidget {
@@ -23,9 +24,12 @@ class SlotTile extends StatelessWidget {
       textColor = AppColors.textMuted;
     }
 
-    return GestureDetector(
+    return PressScale(
       onTap: isFree ? onTap : null,
-      child: Container(
+      radius: 16,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Motion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
           color: background,
@@ -35,8 +39,12 @@ class SlotTile extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(slot.time, style: TextStyle(fontWeight: FontWeight.w600, color: textColor)),
-            Text('· ${slot.status}', style: TextStyle(fontSize: 12, color: selected ? Colors.white70 : AppColors.textMuted)),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(slot.time, style: TextStyle(fontWeight: FontWeight.w600, color: textColor)))),
+            const SizedBox(width: 6),
+            if (selected)
+              const Icon(Icons.check_circle, size: 18, color: Colors.white)
+            else
+              Text(slot.status, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ],
         ),
       ),

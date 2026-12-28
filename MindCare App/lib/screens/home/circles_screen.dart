@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/page_band.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -141,7 +143,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
-            children: [
+            children: cascade([
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -150,8 +152,6 @@ class _CirclesScreenState extends State<CirclesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('CIRCLES', style: AppTextStyles.label()),
-                        const SizedBox(height: 6),
-                        Text("You're not alone in it.", style: AppTextStyles.heading(size: 26)),
                       ],
                     ),
                   ),
@@ -175,7 +175,14 @@ class _CirclesScreenState extends State<CirclesScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              const PageBand(
+                title: "You're not alone in it.",
+                subtitle: 'People who get it, in small circles.',
+                colors: BandColors.circles,
+                icons: [Icons.groups_outlined, Icons.favorite_border, Icons.forum_outlined],
+              ),
+              const SizedBox(height: 16),
               if (ban != null) BanBanner(ban: ban),
               GestureDetector(
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: PeerTalkScreen()))),
@@ -226,7 +233,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
               ),
               const SizedBox(height: 14),
               ...(_discover ? _discoverList(p) : _feed(p)),
-            ],
+            ]),
           ),
         ),
       ),

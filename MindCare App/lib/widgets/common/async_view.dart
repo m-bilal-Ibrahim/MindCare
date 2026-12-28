@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../motion/motion.dart';
 import 'page_skeletons.dart';
 
 /// Loads something from the backend and shows loading, error (with retry)
@@ -148,7 +149,7 @@ class MessageView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 30, color: AppColors.textMuted),
+          FloatBob(distance: 4, child: Icon(icon, size: 30, color: AppColors.progressActive)),
           const SizedBox(height: 10),
           Text(text, textAlign: TextAlign.center, style: AppTextStyles.body(size: 14)),
           if (actionLabel != null) TextButton(onPressed: onAction, child: Text(actionLabel!, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700))),

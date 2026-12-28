@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/community_api.dart';
 import '../../core/theme/app_colors.dart';
@@ -76,7 +77,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          children: [
+          children: cascade([
             Row(
               children: [
                 const Expanded(child: ProfileTopBar(label: 'ACTIVITY')),
@@ -97,7 +98,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
               const CircleRowsSkeleton(count: 2)
             else
               ..._content(a),
-          ],
+          ]),
         ),
       ),
     );

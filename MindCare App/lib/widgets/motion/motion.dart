@@ -454,7 +454,7 @@ List<Widget> cascade(List<Widget> children, {int start = 0, int step = 55}) {
   var i = start;
   return [
     for (final c in children)
-      if (c is SizedBox && c.child == null) c else Reveal(index: i++, step: step, distance: 18, child: c),
+      if (c is SizedBox && c.child == null) c else Reveal(index: math.min(i++, start + 8), step: step, distance: 18, child: c),
   ];
 }
 

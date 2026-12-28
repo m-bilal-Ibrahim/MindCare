@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/community_api.dart';
 import '../../core/theme/app_colors.dart';
@@ -164,7 +165,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                children: [
+                children: cascade([
                   if (post == null && _error != null)
                     _error!.statusCode == 404
                         ? const WellnessMessage(icon: Icons.visibility_off_outlined, title: 'Not available', body: "This post isn't available any more.")
@@ -182,7 +183,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     else
                       for (final c in _comments!) _CommentTile(comment: c, onMore: () => _commentOptions(c)),
                   ],
-                ],
+                ]),
               ),
             ),
             if (post != null && !banned) _composer(),

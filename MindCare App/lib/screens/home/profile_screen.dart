@@ -20,6 +20,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/user_session_provider.dart';
 import '../../providers/care_plan_provider.dart';
 import '../../providers/wellness_provider.dart';
+import '../../widgets/settings/text_size_dialog.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/complete_profile_card.dart';
@@ -37,7 +38,6 @@ import '../payments/payments_screen.dart';
 import '../premium/journal_screen.dart';
 import '../premium/outings_screen.dart';
 import '../premium/premium_screen.dart';
-import '../settings/appearance_screen.dart';
 import '../settings/notification_settings_screen.dart';
 import '../settings/privacy_data_screen.dart';
 import '../settings/wearables_screen.dart';
@@ -158,13 +158,17 @@ class ProfileScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text('YOU', style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12)),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => MobileFrame(child: AppearanceScreen())),
+                    Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: 'Text size',
+                        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                        padding: EdgeInsets.zero,
+                        onPressed: () => showTextSizeDialog(context),
+                        icon: const Icon(Icons.format_size, color: AppColors.textDark, size: 20),
                       ),
-                      icon: const Icon(Icons.wb_sunny_outlined, color: AppColors.textDark, size: 20),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
                     ),
                   ],
                 ),

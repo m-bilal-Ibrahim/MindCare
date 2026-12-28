@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
+import '../../widgets/motion/page_band.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
@@ -110,17 +112,14 @@ class BrowseTherapistsScreen extends StatelessWidget {
               onLoadMore: () => context.read<TherapyProvider>().loadMoreDirectory(),
               child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
-              children: [
+              children: cascade([
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('CARE', style: AppTextStyles.label()),
-                          const SizedBox(height: 6),
-                          Text('Find your person.', style: AppTextStyles.heading(size: 28)),
                         ],
                       ),
                     ),
@@ -167,7 +166,14 @@ class BrowseTherapistsScreen extends StatelessWidget {
                     child: Text(_sortLabel(provider), style: const TextStyle(fontSize: 12, color: AppColors.progressActive, fontWeight: FontWeight.w600)),
                   ),
                 ],
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                const PageBand(
+                  title: 'Find your person.',
+                  subtitle: 'Verified psychologists, at your pace.',
+                  colors: BandColors.care,
+                  icons: [Icons.psychology_outlined, Icons.favorite_border, Icons.verified_outlined],
+                ),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
@@ -266,7 +272,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                       },
                     ),
                   ),
-              ],
+              ]),
             ),
             ),
             const Positioned(right: 0, bottom: 90, child: SosButton()),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
+import '../../widgets/motion/page_band.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
@@ -78,6 +80,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final bookable = info?['bookable'] == true;
     final full = (info?['upcoming_sessions'] as int? ?? 0) >= (info?['max_upcoming_sessions'] as int? ?? 2);
     final slots = provider.availabilityForSelectedDay;
+    final nextOpen = provider.firstOpenDay;
+    final canRequest = therapist != null && bookable && !full && nextOpen >= 0;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -85,8 +89,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         child: Stack(
           children: [
             ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 150),
-              children: [
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 170),
+              children: cascade([
                 Row(
                   children: [
                     IconButton(
@@ -117,24 +121,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     onAction: () => _push(const BrowseTherapistsScreen()),
                   )
                 else
-                  Row(
-                    children: [
-                      TherapistAvatar(therapist: therapist, radius: 24),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text("${therapist.name.replaceFirst('Dr. ', '')}'s week", style: AppTextStyles.heading(size: 22)),
-                            const SizedBox(height: 2),
-                            Text(
-                              bookable ? 'PKR ${info!['fee_pkr']} for ${info['session_minutes']} minutes' : 'Pick a time that works for you.',
-                              style: AppTextStyles.body(size: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  PageBand(
+                    title: "${therapist.name.replaceFirst('Dr. ', '')}'s week",
+                    subtitle: bookable ? 'PKR ${info!['fee_pkr']} for ${info['session_minutes']} minutes' : 'Pick a time that works for you.',
+                    colors: BandColors.schedule,
+                    trailing: RippleRings(size: 104, rings: 2, color: Colors.white, child: TherapistAvatar(therapist: therapist, radius: 30)),
                   ),
                 const SizedBox(height: 8),
                 Align(
@@ -147,7 +138,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                     child: Row(
                       children: [
-                        const Icon(Icons.event_available_outlined, color: AppColors.textMuted),
+                        const FloatBob(distance: 4, child: Icon(Icons.event_available_outlined, color: AppColors.progressActive)),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -178,24 +169,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         label: weekDays[index].label,
                         date: weekDays[index].date,
                         selected: index == provider.selectedDayIndex,
+                        hasTimes: provider.availabilityFor(weekDays[index].day).isNotEmpty,
                         onTap: () => context.read<TherapyProvider>().selectDay(index),
                       ),
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
                     children: [
                       Text('AVAILABILITY', style: AppTextStyles.label()),
-                      const Row(
-                        children: [
-                          _LegendDot(color: AppColors.progressActive, label: 'free'),
-                          SizedBox(width: 10),
-                          _LegendDot(color: AppColors.textMuted, label: 'booked'),
-                          SizedBox(width: 10),
-                          _LegendDot(color: AppColors.border, label: 'off', outline: true),
-                        ],
-                      ),
+                      if (bookable && !full) const _LegendDot(label: 'has open times'),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -208,7 +194,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             ? "Your psychologist hasn't opened bookings yet."
                             : full
                                 ? 'You have the maximum number of upcoming sessions. Cancel one to book a different time.'
-                                : "No open times for this day.",
+                                : nextOpen < 0
+                                    ? 'No open times in the next 30 days. Ask your psychologist in Messages to add some.'
+                                    : 'No open times on this day.',
                         style: AppTextStyles.body(size: 13),
                       ),
                     )
@@ -219,16 +207,30 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 2.6,
+                      childAspectRatio: 3.1,
                       children: [
                         for (final ScheduleSlot s in slots)
-                          SlotTile(slot: s, selected: slot?.iso == s.iso, onTap: () => context.read<TherapyProvider>().selectSlot(s)),
+                          SlotTile(key: ValueKey(s.iso), slot: s, selected: slot?.iso == s.iso, onTap: () => context.read<TherapyProvider>().selectSlot(s)),
                       ],
                     ),
+                  if (bookable && !full && slots.isEmpty && nextOpen >= 0) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => provider.selectDay(nextOpen),
+                      icon: const Icon(Icons.event_available_outlined, size: 18, color: AppColors.textDark),
+                      label: Text(
+                        'Go to ${weekDays[nextOpen].label} ${weekDays[nextOpen].date} ${DateLabels.monthShort(weekDays[nextOpen].day)}, the next open day',
+                        style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600),
+                      ),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), side: const BorderSide(color: AppColors.progressActive)),
+                    ),
+                  ],
                 ],
-              ],
+              ]),
             ),
-            if (slot == null)
+            // Always there while booking is possible, so the way to ask for a
+            // time is never hidden.
+            if (!canRequest)
               const Positioned(right: 16, bottom: 24, child: SosButton())
             else
               Positioned(
@@ -237,12 +239,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 bottom: 0,
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
-                  decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    boxShadow: [BoxShadow(color: AppColors.primaryDark.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, -6))],
+                  ),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          'Requesting · ${selectedDay.label}, ${DateLabels.monthShort(selectedDay.day)} ${selectedDay.date} · ${slot.time}',
+                          slot == null ? 'Choose a free time above' : '${selectedDay.label}, ${DateLabels.monthShort(selectedDay.day)} ${selectedDay.date} · ${slot.time}',
                           style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark, fontSize: 13),
                         ),
                       ),
@@ -250,10 +256,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       SizedBox(
                         width: 140,
                         child: PrimaryButton(
-                          label: 'Send request',
+                          label: 'Request time',
                           icon: null,
                           loading: _busy,
-                          onPressed: () => _do(provider.requestSession, "Requested. You'll be notified when it's confirmed."),
+                          onPressed: () => slot == null ? showMessage(context, 'Choose a free time first.') : _do(provider.requestSession, "Requested. You'll be notified when it's confirmed."),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -405,23 +411,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 }
 
 class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label, this.outline = false});
-  final Color color;
+  const _LegendDot({required this.label});
   final String label;
-  final bool outline;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 7,
           height: 7,
-          decoration: BoxDecoration(
-            color: outline ? Colors.transparent : color,
-            shape: BoxShape.circle,
-            border: outline ? Border.all(color: color) : null,
-          ),
+          decoration: const BoxDecoration(color: AppColors.moodHopeful, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),

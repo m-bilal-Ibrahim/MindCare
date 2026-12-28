@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -56,7 +57,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(24),
-            children: [
+            children: cascade([
               Text('Choose a new password.', style: AppTextStyles.heading(size: 28)),
               const SizedBox(height: 8),
               Text('Your account needs a new password before you continue.', style: AppTextStyles.body()),
@@ -66,7 +67,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               TextField(controller: _next, obscureText: true, decoration: InputDecoration(hintText: 'New password', errorText: _errors['new_password'], errorMaxLines: 3)),
               const SizedBox(height: 24),
               PrimaryButton(label: 'Change password', icon: null, loading: _saving, onPressed: _save),
-            ],
+            ]),
           ),
         ),
       ),

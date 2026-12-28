@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../core/theme/app_colors.dart';
@@ -96,7 +97,7 @@ class _RequestChangeScreenState extends State<RequestChangeScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                children: [
+                children: cascade([
                   Row(
                     children: [
                       IconButton(
@@ -170,7 +171,7 @@ class _RequestChangeScreenState extends State<RequestChangeScreen> {
                       ),
                     ),
                   ),
-                ],
+                ]),
               ),
             ),
             Padding(

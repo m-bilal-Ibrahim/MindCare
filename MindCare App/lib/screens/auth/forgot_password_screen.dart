@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/auth_api.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -94,7 +95,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             key: _formKey,
             autovalidateMode: AutovalidateMode.onUserInteraction,
             child: ListView(
-              children: [
+              children: cascade([
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
@@ -121,7 +122,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   },
                 ),
                 if (codeStep) TextButton(onPressed: _busy ? null : _send, child: const Text('Send a new code', style: TextStyle(color: AppColors.textDark))),
-              ],
+              ]),
             ),
           ),
         ),

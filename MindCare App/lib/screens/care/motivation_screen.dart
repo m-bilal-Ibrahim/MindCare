@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../main.dart';
 import '../../models/motivation_data.dart';
@@ -53,7 +54,7 @@ class _MotivationScreenState extends State<MotivationScreen> {
             children: [
               ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
-                children: [
+                children: cascade([
                   Row(
                     children: [
                       IconButton(
@@ -88,7 +89,7 @@ class _MotivationScreenState extends State<MotivationScreen> {
                     'Surahs' => const _ReligiousSection(kind: _ReligiousKind.surahs),
                     _ => const _QuotesSection(),
                   },
-                ],
+                ]),
               ),
               const Positioned(right: 0, bottom: 24, child: SosButton()),
             ],

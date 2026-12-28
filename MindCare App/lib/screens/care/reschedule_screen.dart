@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/app_feedback.dart';
@@ -64,7 +65,7 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                children: [
+                children: cascade([
                   Row(
                     children: [
                       IconButton(
@@ -126,7 +127,7 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
                       childAspectRatio: 2.6,
                       children: [for (final slot in slots) SlotTile(slot: slot, selected: _picked == slot.iso, onTap: () => setState(() => _picked = slot.iso))],
                     ),
-                ],
+                ]),
               ),
             ),
             Padding(

@@ -38,6 +38,10 @@ class SecureStorageService {
       {...?(await _storage.read(key: _savedKey(userId)))?.split(',').map(int.tryParse).nonNulls};
   Future<void> setSavedPsychologists(String userId, Set<int> ids) => _storage.write(key: _savedKey(userId), value: ids.join(','));
 
+  static const _keyTextSize = 'text_size';
+  Future<int?> getTextSize() async => int.tryParse(await _storage.read(key: _keyTextSize) ?? '');
+  Future<void> setTextSize(int index) => _storage.write(key: _keyTextSize, value: '$index');
+
   /// Signs out: removes the tokens. Saved psychologists stay for next time.
   Future<void> clearAll() async {
     await _storage.delete(key: _keyAuthToken);

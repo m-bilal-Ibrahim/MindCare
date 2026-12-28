@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -117,6 +118,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.sent, ['Hello doctor']);
     expect(find.text('Hello doctor'), findsNothing); // the box is empty again
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Enter and the Send key send once, Shift+Enter starts a new line', (tester) async {
+    final b = _Backend();
+    await tester.pumpWidget(_app(b, ConversationScreen(id: 1, api: b.api)));
+    await tester.pumpAndSettle();
+    final box = find.byType(TextField);
+
+    await tester.enterText(box, 'chakar aa rhy');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(b.sent, isEmpty);
+    expect(tester.widget<TextField>(box).controller!.text, 'chakar aa rhy\n');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.testTextInput.receiveAction(TextInputAction.send); // the browser reports both
+    await tester.pumpAndSettle();
+    expect(b.sent, ['chakar aa rhy']);
+    expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+
+    await tester.enterText(box, 'from the phone');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(b.sent.last, 'from the phone');
     await tester.pumpWidget(const SizedBox());
   });
 

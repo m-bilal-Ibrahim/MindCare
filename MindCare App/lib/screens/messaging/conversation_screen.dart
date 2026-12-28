@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -92,11 +95,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> _send() async {
     final body = _input.text.trim();
-    if (body.isEmpty) return;
+    if (body.isEmpty || _sending) return;
     setState(() => _sending = true);
     if (await runAction(context, () => _api.post('$_base/messages/', {'body': body}))) _input.clear();
     if (mounted) setState(() => _sending = false);
     await _load();
+  }
+
+  /// Enter sends; Shift+Enter starts a new line.
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final enter = event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (!enter || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!HardwareKeyboard.instance.isShiftPressed) {
+      if (event is KeyDownEvent) _send();
+      return KeyEventResult.handled;
+    }
+    final v = _input.value;
+    final at = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
+    _input.value = TextEditingValue(
+      text: v.text.replaceRange(at.start, at.end, '\n'),
+      selection: TextSelection.collapsed(offset: at.start + 1),
+    );
+    return KeyEventResult.handled;
   }
 
   Future<void> _delete(Map<String, dynamic> m) async {
@@ -174,7 +194,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
                                     if (newDay) _DayChip(day: at),
-                                    _Bubble(message: m, at: at, onLongPress: () => _delete(m)),
+                                    // The newest one slides in.
+                                    if (i == 0)
+                                      Reveal(key: ValueKey(m['id']), distance: 14, child: _Bubble(message: m, at: at, onLongPress: () => _delete(m)))
+                                    else
+                                      _Bubble(message: m, at: at, onLongPress: () => _delete(m)),
                                   ],
                                 );
                               },
@@ -221,8 +245,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              child: TextField(
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: _onKey,
+                child: TextField(
                 controller: _input,
+                // Phones: "text" shows the keyboard's own Send key. Browsers
+                // need "multiline", or they drop the new line.
+                keyboardType: kIsWeb ? TextInputType.multiline : TextInputType.text,
+                textInputAction: TextInputAction.send,
+                onEditingComplete: () {}, // keeps the keyboard open
+                onSubmitted: (_) {
+                  if (!HardwareKeyboard.instance.isShiftPressed) _send();
+                },
                 minLines: 1,
                 maxLines: 4,
                 maxLength: 2000,
@@ -236,6 +272,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                 ),
+              ),
               ),
             ),
             const SizedBox(width: 8),

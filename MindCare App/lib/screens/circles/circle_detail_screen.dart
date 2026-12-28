@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/community_api.dart';
 import '../../core/theme/app_colors.dart';
@@ -149,7 +150,7 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
-                children: [
+                children: cascade([
                   Row(
                     children: [
                       IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.chevron_left, color: AppColors.textDark)),
@@ -171,7 +172,7 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
                     const CircleRowsSkeleton(count: 1)
                   else
                     ..._body(c),
-                ],
+                ]),
               ),
             ),
             const Positioned(right: 16, bottom: 24, child: SosButton()),

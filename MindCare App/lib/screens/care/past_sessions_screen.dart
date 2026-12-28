@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/motion/motion.dart';
+import '../../widgets/motion/page_band.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
@@ -28,7 +30,7 @@ class PastSessionsScreen extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
-          children: [
+          children: cascade([
             Row(
               children: [
                 IconButton(
@@ -46,13 +48,13 @@ class PastSessionsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Your sessions & notes.', style: AppTextStyles.heading(size: 26)),
-            const SizedBox(height: 6),
-            Text(
-              provider.pastSessions.isEmpty
+            PageBand(
+              title: 'Your sessions & notes.',
+              subtitle: provider.pastSessions.isEmpty
                   ? 'No sessions on record yet.'
                   : '${provider.pastSessions.length} ${provider.pastSessions.length == 1 ? 'session' : 'sessions'} on record.',
-              style: AppTextStyles.body(),
+              colors: BandColors.schedule,
+              icons: const [Icons.history, Icons.sticky_note_2_outlined],
             ),
             const SizedBox(height: 20),
             if (provider.pastSessions.isEmpty)
@@ -117,7 +119,7 @@ class PastSessionsScreen extends StatelessWidget {
                 ),
               );
             }),
-          ],
+          ]),
         ),
       ),
     );
