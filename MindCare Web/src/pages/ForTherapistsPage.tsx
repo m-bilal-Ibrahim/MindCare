@@ -103,11 +103,11 @@ const ForTherapistsPage: React.FC = () => {
                     onClick={() => setScene(i)}
                     aria-label={`${feature.title}. ${feature.description} Show it in the film`}
                     className={`w-full text-left bg-white rounded-2xl shadow-sm border p-6 flex items-start gap-4 ${
-                      i === scene ? 'mc-feature-on border-orange-400' : 'border-gray-100'
+                      i === scene ? 'border-orange-400' : 'border-gray-100'
                     }`}
                   >
                     <span
-                      className={`mc-feature-icon w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0 ${feature.color}`}
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0 ${feature.color}`}
                     >
                       <Icon size={20} aria-hidden="true" />
                     </span>
