@@ -96,7 +96,7 @@ const AvailabilityCard: React.FC = () => {
           aria-checked={accepting}
           aria-labelledby="availability-title"
           onClick={handleToggle}
-          disabled={!value}
+          disabled={!value} title={!value ? 'Loading your availability…' : undefined}
           className={`relative w-14 h-8 rounded-full shrink-0 transition-colors disabled:opacity-50 ${
             accepting ? 'bg-emerald-600' : 'bg-gray-300'
           }`}

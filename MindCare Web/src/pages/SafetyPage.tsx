@@ -11,7 +11,7 @@ import { Mail, MapPin, Phone, RotateCw } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import type { Page } from '../services/admin.service';
 import type { ApiResponse } from '../types';
 import {
@@ -204,7 +204,7 @@ const SafetyPage: React.FC = () => {
   useEffect(() => {
     let current = true; // ignore a slow reply for a filter the admin already left
     setLoading(true);
-    listSosAlerts(status, page).then((res) => {
+    latest('sos', () => listSosAlerts(status, page)).then((res) => {
       if (!current) return;
       // The last alert on this page was just closed: step back a page.
       if (res.status === 404 && page > 1) return setPage(page - 1);
@@ -249,7 +249,7 @@ const SafetyPage: React.FC = () => {
                 ))}
               </select>
             </label>
-            <button type="button" onClick={refresh} disabled={loading} className={`${lightBtn} inline-flex items-center gap-2`}>
+            <button type="button" onClick={refresh} disabled={loading} title={loading ? 'Please wait…' : undefined} className={`${lightBtn} inline-flex items-center gap-2`}>
               <RotateCw size={14} aria-hidden="true" /> {loading ? 'Loading…' : 'Refresh'}
             </button>
           </div>
@@ -293,10 +293,10 @@ const SafetyPage: React.FC = () => {
               </ul>
               {(data.previous || data.next) && (
                 <div className="flex justify-end gap-2">
-                  <button type="button" disabled={!data.previous || loading} onClick={() => setPage(page - 1)} className={lightBtn}>
+                  <button type="button" disabled={!data.previous || loading} title={(!data.previous || loading) ? loading ? 'Please wait…' : 'This is the first page' : undefined} onClick={() => setPage(page - 1)} className={lightBtn}>
                     Previous
                   </button>
-                  <button type="button" disabled={!data.next || loading} onClick={() => setPage(page + 1)} className={lightBtn}>
+                  <button type="button" disabled={!data.next || loading} title={(!data.next || loading) ? loading ? 'Please wait…' : 'This is the last page' : undefined} onClick={() => setPage(page + 1)} className={lightBtn}>
                     Next
                   </button>
                 </div>

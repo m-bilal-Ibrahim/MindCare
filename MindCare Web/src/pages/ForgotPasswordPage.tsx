@@ -188,7 +188,7 @@ const ForgotPasswordPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => sendCode()}
-                        disabled={resendIn > 0 || busy}
+                        disabled={resendIn > 0 || busy} title={(resendIn > 0 || busy) ? resendIn > 0 ? `You can resend in ${resendIn}s` : 'Please wait…' : undefined}
                         className="text-gray-700 underline underline-offset-2 disabled:text-gray-400 disabled:no-underline"
                       >
                         {resendIn > 0 ? `Send a new code in ${resendIn}s` : 'Send a new code'}

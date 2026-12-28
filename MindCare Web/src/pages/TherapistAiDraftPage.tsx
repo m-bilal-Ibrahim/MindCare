@@ -240,21 +240,21 @@ const DraftReview: React.FC<{
         <ErrorText msg={errors.items ?? errors._} />
 
         <div className="flex flex-wrap items-center gap-3 mt-6 pt-5 border-t border-gray-100">
-          <button type="button" onClick={save} disabled={busy || !dirty} className={lightBtn}>
+          <button type="button" onClick={save} disabled={busy || !dirty} title={(busy || !dirty) ? busy ? 'Please wait…' : 'No changes to save' : undefined} className={lightBtn}>
             {busy && !action ? 'Saving…' : 'Save edits'}
           </button>
-          <button type="button" onClick={() => openSheet('approve')} disabled={busy} className={primaryBtn}>
+          <button type="button" onClick={() => openSheet('approve')} disabled={busy} title={busy ? 'Please wait…' : undefined} className={primaryBtn}>
             Approve
           </button>
           <button
             type="button"
             onClick={() => openSheet('reject')}
-            disabled={busy}
+            disabled={busy} title={busy ? 'Please wait…' : undefined}
             className="text-sm font-semibold text-red-700 border border-red-200 bg-red-50 px-4 py-2.5 rounded-xl hover:bg-red-100 disabled:opacity-50"
           >
             Reject
           </button>
-          <button type="button" onClick={() => openSheet('discard')} disabled={busy} className="text-sm font-semibold text-gray-500 underline hover:text-gray-900 disabled:opacity-50">
+          <button type="button" onClick={() => openSheet('discard')} disabled={busy} title={busy ? 'Please wait…' : undefined} className="text-sm font-semibold text-gray-500 underline hover:text-gray-900 disabled:opacity-50">
             Discard (wrong form)
           </button>
           <span className="text-xs text-gray-500" aria-live="polite">

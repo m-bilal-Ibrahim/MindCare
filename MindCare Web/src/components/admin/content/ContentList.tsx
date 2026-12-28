@@ -138,7 +138,7 @@ const ContentList: React.FC<{ kind: ContentKind }> = ({ kind }) => {
                     role="switch"
                     aria-checked={live}
                     aria-label={`Published: ${kind.title(item)}`}
-                    disabled={busy === item.id}
+                    disabled={busy === item.id} title={(busy === item.id) ? 'Please wait…' : undefined}
                     onClick={() => toggle(item)}
                     className={`text-xs font-semibold px-2.5 py-1 rounded-full ${live ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}`}
                   >
@@ -150,7 +150,7 @@ const ContentList: React.FC<{ kind: ContentKind }> = ({ kind }) => {
                   <button
                     type="button"
                     className={`${btn} text-red-700`}
-                    disabled={busy !== null}
+                    disabled={busy !== null} title={(busy !== null) ? 'Please wait…' : undefined}
                     onClick={() => {
                       setActionError(null);
                       setDeleting(item);

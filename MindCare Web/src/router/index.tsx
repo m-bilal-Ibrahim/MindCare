@@ -62,12 +62,14 @@ import AdminContentPage from '../pages/AdminContentPage';
 import AdminDeletionsPage from '../pages/AdminDeletionsPage';
 import TherapistNotesPage from '../pages/TherapistNotesPage';
 import TherapistAiDraftPage from '../pages/TherapistAiDraftPage';
+import IdleLogout from '../components/common/IdleLogout';
 
 const AppRouter: React.FC = () => (
   <BrowserRouter>
     <ScrollManager />
     <AuthProvider>
         <SessionTabIcon />
+        <IdleLogout />
         <Routes>
           <Route path={ROUTES.HOME} element={<LandingPage />} />
           <Route path={ROUTES.CLIENT_APP} element={<ClientAppPage />} />

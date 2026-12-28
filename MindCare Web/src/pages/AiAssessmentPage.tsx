@@ -383,7 +383,7 @@ export const AssessmentForm: React.FC<{
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting} title={submitting ? 'Please wait…' : undefined}
                 className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-50"
               >
                 {submitting ? (
@@ -396,7 +396,7 @@ export const AssessmentForm: React.FC<{
               <button
                 type="button"
                 onClick={reset}
-                disabled={submitting}
+                disabled={submitting} title={submitting ? 'Please wait…' : undefined}
                 className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50"
               >
                 <RotateCcw size={14} aria-hidden="true" /> Clear form

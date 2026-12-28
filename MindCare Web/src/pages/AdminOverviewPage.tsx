@@ -13,9 +13,10 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview } from '../services/admin.service';
+import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview, type Count, totalCount } from '../services/admin.service';
 import { listCases } from '../services/community.service';
 import { listSosAlerts, type SosAlert } from '../services/sos.service';
+import { latest } from '../services/api.service';
 
 const card = 'bg-white rounded-2xl shadow-sm border border-gray-100';
 const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 uppercase';
@@ -23,7 +24,7 @@ const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 upperca
 const weekLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const Stat: React.FC<{ label: string; value: number; meta: string; to: string }> = ({ label, value, meta, to }) => (
+const Stat: React.FC<{ label: string; value: Count; meta: string; to: string }> = ({ label, value, meta, to }) => (
   <Link to={to} className={`${card} p-5 block hover:border-gray-300`}>
     <p className={`${eyebrow} mb-2`}>{label}</p>
     <p className="text-3xl font-black text-gray-900">{value.toLocaleString()}</p>
@@ -32,7 +33,7 @@ const Stat: React.FC<{ label: string; value: number; meta: string; to: string }>
 );
 
 /** Headline stat card with a sparkline; `value` undefined means there is no number to show. */
-const TrendStat: React.FC<{ label: string; value?: number; meta: string; trend?: number[]; color?: string }> = ({
+const TrendStat: React.FC<{ label: string; value?: number | string; meta: string; trend?: number[]; color?: string }> = ({
   label,
   value,
   meta,
@@ -54,6 +55,11 @@ const TrendStat: React.FC<{ label: string; value?: number; meta: string; trend?:
     </div>
   </div>
 );
+
+/** Chart height for a count: a hidden one draws nothing (hovering still says "<5"). */
+const bar = (c: Count) => (typeof c === 'number' ? c : 0);
+const barLabel = (value: unknown, _: unknown, item: { dataKey?: unknown; payload?: { raw?: Record<string, Count> } }) =>
+  item.payload?.raw?.[String(item.dataKey)] ?? (value as number);
 
 const DAY = 86_400_000;
 
@@ -105,7 +111,7 @@ const AdminOverviewPage: React.FC = () => {
   // A range change keeps the old figures on screen until the new ones arrive.
   const load = useCallback(async () => {
     setError(null);
-    const res = await getAdminOverview({ days, weeks: RANGE_WEEKS[range] });
+    const res = await latest('overview', () => getAdminOverview({ days, weeks: RANGE_WEEKS[range] }));
     if (res.data) setData(res.data);
     else setError(res.error ?? 'Couldn’t load the overview.');
   }, [days, range]);
@@ -139,7 +145,7 @@ const AdminOverviewPage: React.FC = () => {
   const waiting = data ? data.pending_approvals.psychologist + data.pending_approvals.ngo : 0;
   const statuses = Object.entries(data?.relationships ?? {});
   const sessions = data?.sessions_per_day ?? [];
-  const sessions7 = sessions.slice(-7).reduce((t, d) => t + d.sessions, 0);
+  const sessions7 = totalCount(sessions.slice(-7).map((d) => d.sessions));
   const weeks = data?.weekly_signups ?? [];
   // listCases returns at most 50.
   const casesLabel = openCases == null ? '—' : openCases >= 50 ? '50+' : String(openCases);
@@ -206,18 +212,18 @@ const AdminOverviewPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
             <TrendStat
               label="Active users"
-              value={data.users.patient.active + data.users.psychologist.active + data.users.ngo.active}
+              value={totalCount([data.users.patient.active, data.users.psychologist.active, data.users.ngo.active])}
               meta="active accounts · line: weekly sign-ups"
-              trend={weeks.map((w) => w.patient + w.psychologist + w.ngo)}
+              trend={weeks.map((w) => bar(w.patient) + bar(w.psychologist) + bar(w.ngo))}
               color="#15803d"
             />
             <TrendStat
               label="Therapists"
               value={data.users.psychologist.total}
               meta={`${data.pending_approvals.psychologist} verifying`}
-              trend={weeks.map((w) => w.psychologist)}
+              trend={weeks.map((w) => bar(w.psychologist))}
             />
-            <TrendStat label="Sessions · 7d" value={sessions7} meta="booked (confirmed, done or missed)" trend={sessions.map((d) => d.sessions)} />
+            <TrendStat label="Sessions · 7d" value={sessions7} meta="booked (confirmed, done or missed)" trend={sessions.map((d) => bar(d.sessions))} />
             <TrendStat
               label="SOS · 30d"
               value={alerts?.length}
@@ -268,10 +274,16 @@ const AdminOverviewPage: React.FC = () => {
                 <>
                   <div style={{ height: 220 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.weekly_signups.map((w) => ({ ...w, label: weekLabel(w.week_start) }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                      <BarChart data={data.weekly_signups.map((w) => ({
+                        label: weekLabel(w.week_start),
+                        patient: bar(w.patient),
+                        psychologist: bar(w.psychologist),
+                        ngo: bar(w.ngo),
+                        raw: w,
+                      }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
                         <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
                         <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
-                        <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                        <Tooltip formatter={barLabel} contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
                         <Bar dataKey="patient" stackId="s" fill="#166534" name="Patients" maxBarSize={32} isAnimationActive={false} />
                         <Bar dataKey="psychologist" stackId="s" fill="#f97316" name="Psychologists" maxBarSize={32} isAnimationActive={false} />
                         <Bar dataKey="ngo" stackId="s" fill="#7c3aed" name="NGOs" maxBarSize={32} isAnimationActive={false} />
@@ -303,14 +315,15 @@ const AdminOverviewPage: React.FC = () => {
               </div>
               <div style={{ height: 120 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={sessions.map((d) => ({ ...d, label: weekLabel(d.date) }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <BarChart data={sessions.map((d) => ({ label: weekLabel(d.date), sessions: bar(d.sessions), raw: d }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
                     <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={24} tick={{ fontSize: 11, fill: '#9ca3af' }} />
                     <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
-                    <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                    <Tooltip formatter={barLabel} contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
                     <Bar dataKey="sessions" fill="#f97316" name="Sessions" maxBarSize={24} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
+              <p className="text-xs text-gray-400 mt-2">Counts of 1 to 4 are hidden as “&lt;5”: no bar is drawn. Totals leave them out: “+” marks such a total, “—” means every count in it was hidden.</p>
               <p className="text-sm text-gray-700 text-right mt-3">
                 Retention W4: <span className="font-bold text-gray-900">—</span> <span className="text-xs text-gray-400">Not available yet</span>
               </p>

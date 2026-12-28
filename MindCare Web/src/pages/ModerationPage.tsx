@@ -17,7 +17,7 @@ import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
 import {
   CONTENT_REASONS,
@@ -311,7 +311,7 @@ const CasesTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listCases(status);
+    const res = await latest('cases', () => listCases(status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the cases.');
   }, [status]);
@@ -405,10 +405,10 @@ const ReasonSheet: React.FC<{
           </p>
         )}
         <div className="flex gap-3">
-          <button type="button" disabled={busy || !!invalid} onClick={() => onConfirm(reason.trim())} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
+          <button type="button" disabled={busy || !!invalid} title={(busy || !!invalid) ? busy ? 'Please wait…' : invalid || undefined : undefined} onClick={() => onConfirm(reason.trim())} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
             {busy ? 'Saving…' : action === 'reject' ? 'Reject' : 'Remove approval'}
           </button>
-          <button type="button" onClick={onClose} disabled={busy} className={lightBtn}>
+          <button type="button" onClick={onClose} disabled={busy} title={busy ? 'Please wait…' : undefined} className={lightBtn}>
             Cancel
           </button>
         </div>
@@ -528,7 +528,7 @@ const ApplicationsTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listApplications(status);
+    const res = await latest('applications', () => listApplications(status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the applications.');
   }, [status]);
@@ -663,7 +663,7 @@ const CommunitiesTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listCommunities(query, status);
+    const res = await latest('communities', () => listCommunities(query, status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the communities.');
   }, [query, status]);

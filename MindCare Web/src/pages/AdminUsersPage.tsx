@@ -31,6 +31,8 @@ import {
   type DeactivateReason,
   type Page,
 } from '../services/admin.service';
+import { latest } from '../services/api.service';
+import { totalCount } from '../services/admin.service';
 
 const PAGE_SIZE = 20;
 
@@ -79,7 +81,7 @@ function countsFor(overview: AdminOverview | null, role: AccountRole | '') {
   if (!overview) return null;
   const roles: AccountRole[] = role ? [role] : ['patient', 'psychologist', 'ngo'];
   const sum = (k: 'total' | 'active' | 'pending' | 'rejected' | 'deactivated') =>
-    roles.reduce((n, r) => n + (overview.users[r]?.[k] ?? 0), 0);
+    totalCount(roles.map((r) => overview.users[r]?.[k] ?? 0));
   return { '': sum('total'), active: sum('active'), pending: sum('pending'), rejected: sum('rejected'), deactivated: sum('deactivated') };
 }
 
@@ -164,7 +166,7 @@ const AdminUsersPage: React.FC = () => {
   const load = useCallback(async () => {
     setError(null);
     setData(null);
-    const res = await listAdminUsers({ role: role || undefined, status: status || undefined, search, page, pageSize: PAGE_SIZE });
+    const res = await latest('admin-users', () => listAdminUsers({ role: role || undefined, status: status || undefined, search, page, pageSize: PAGE_SIZE }));
     if (res.data) setData(res.data);
     else setError(res.error ?? 'Couldn’t load users.');
   }, [role, status, search, page]);
@@ -459,7 +461,7 @@ const AdminUsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => update({ page: String(page - 1) })}
-                disabled={!data.previous}
+                disabled={!data.previous} title={!data.previous ? 'This is the first page' : undefined}
                 className="inline-flex items-center gap-1 border border-gray-200 bg-white text-gray-700 font-semibold px-3 py-2 rounded-xl hover:border-gray-400 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronLeft size={14} aria-hidden="true" /> Previous
@@ -467,7 +469,7 @@ const AdminUsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => update({ page: String(page + 1) })}
-                disabled={!data.next}
+                disabled={!data.next} title={!data.next ? 'This is the last page' : undefined}
                 className="inline-flex items-center gap-1 border border-gray-200 bg-white text-gray-700 font-semibold px-3 py-2 rounded-xl hover:border-gray-400 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Next <ChevronRight size={14} aria-hidden="true" />

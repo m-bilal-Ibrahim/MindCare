@@ -12,7 +12,7 @@ import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import type { Page } from '../services/admin.service';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import { completeDeletion, declineDeletion, listDeletionRequests, type DeletionRequest, type DeletionStatus } from '../services/deletions.service';
 
 const TABS: { value: DeletionStatus; label: string }[] = [
@@ -36,7 +36,7 @@ const AdminDeletionsPage: React.FC = () => {
   const load = useCallback(async () => {
     setError(null);
     setData(null);
-    const res = await listDeletionRequests(status, page);
+    const res = await latest('deletions', () => listDeletionRequests(status, page));
     if (res.data) setData(res.data);
     else if (res.status === 404 && page > 1) setPage(page - 1);
     else setError(res.error ?? 'Couldn’t load deletion requests.');

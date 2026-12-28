@@ -17,6 +17,7 @@ import { flattenFieldErrors } from '../services/api.service';
 import { getSettings, listSessions, type BookingSession } from '../services/booking.service';
 import { createNote, listNotes, updateNote, type NoteInput, type RiskLevel, type TherapyNote } from '../services/notes.service';
 import { initialsOf } from '../services/patientFile.service';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 
 const SECTIONS = [
   { key: 'observations', label: 'Observations' },
@@ -57,8 +58,7 @@ const InSessionPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const fill = (note: TherapyNote | null) =>
-    setForm(
+  const toForm = (note: TherapyNote | null) =>
       note
         ? {
             observations: note.observations,
@@ -67,8 +67,9 @@ const InSessionPage: React.FC = () => {
             progress_rating: note.progress_rating?.toString() ?? '',
             risk_level: note.risk_level ?? '',
           }
-        : EMPTY
-    );
+        : EMPTY;
+  const fill = (note: TherapyNote | null) => setForm(toForm(note));
+  useUnsavedWarning(!!data && JSON.stringify(form) !== JSON.stringify(toForm(data.note)));
 
   const load = useCallback(async () => {
     setError(null);
@@ -158,7 +159,7 @@ const InSessionPage: React.FC = () => {
           {session && <span className="text-sm text-gray-500 shrink-0">— / {session.duration_minutes} min</span>}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button type="button" onClick={openPatient} disabled={!session} className={TOP_BUTTON}>
+            <button type="button" onClick={openPatient} disabled={!session} title={!session ? 'No session is open' : undefined} className={TOP_BUTTON}>
               Open patient file
             </button>
             <button type="button" disabled title="Not available yet" className={TOP_BUTTON}>
@@ -309,7 +310,7 @@ const InSessionPage: React.FC = () => {
                 {data.note?.is_locked && (
                   <p className="text-sm text-amber-700">This note is locked (24 hours after it was written). Add an addendum from All notes.</p>
                 )}
-                <fieldset disabled={saving || data.note?.is_locked} className="space-y-4 disabled:opacity-60">
+                <fieldset disabled={saving || data.note?.is_locked} title={(saving || data.note?.is_locked) ? data.note?.is_locked ? 'This note is locked' : 'Saving…' : undefined} className="space-y-4 disabled:opacity-60">
                   {SECTIONS.map((s) => (
                     <label key={s.key} className="block text-sm font-semibold text-gray-700">
                       {s.label}

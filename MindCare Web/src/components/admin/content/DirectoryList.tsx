@@ -11,7 +11,7 @@ import Sheet, { sheetInputClass } from '../../common/Sheet';
 import { ErrorPanel, LoadingPanel } from '../../therapist/ApiStates';
 import { useDebounced } from '../../../hooks/useDebounced';
 import { useReferenceOptions } from '../../../hooks/useReferenceOptions';
-import { flattenFieldErrors } from '../../../services/api.service';
+import { latest, flattenFieldErrors } from '../../../services/api.service';
 import { findVerifiedCities } from '../../../services/cities.service';
 import {
   deactivateDirectoryEntry,
@@ -126,7 +126,7 @@ const Editor: React.FC<{ kind: DirectoryKind; entry: DirectoryEntry | null; onSa
         field(
           'city',
           'City *',
-          <select id="dir-city" value={v.city} onChange={set('city')} required disabled={!cities} className={sheetInputClass}>
+          <select id="dir-city" value={v.city} onChange={set('city')} required disabled={!cities} title={!cities ? 'Loading cities…' : undefined} className={sheetInputClass}>
             <option value="">{cities ? 'Choose a city' : 'Loading cities…'}</option>
             {cityOptions.map((c) => (
               <option key={c.id} value={c.id}>
@@ -160,7 +160,7 @@ const Editor: React.FC<{ kind: DirectoryKind; entry: DirectoryEntry | null; onSa
           {formError}
         </p>
       )}
-      <button type="submit" disabled={busy} className="w-full bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl disabled:opacity-40">
+      <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className="w-full bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl disabled:opacity-40">
         {busy ? 'Saving…' : 'Save'}
       </button>
     </form>
@@ -180,7 +180,7 @@ const DirectoryList: React.FC<{ kind: DirectoryKind }> = ({ kind }) => {
   // The old rows stay on screen while a new search or page loads.
   const load = useCallback(async () => {
     setError(null);
-    const res = await listDirectory(kind, { page, search: query, active });
+    const res = await latest('directory', () => listDirectory(kind, { page, search: query, active }));
     if (res.data) setData(res.data);
     else if (res.status === 404 && page > 1) setPage(page - 1);
     else setError(res.error ?? 'Couldn’t load this list.');

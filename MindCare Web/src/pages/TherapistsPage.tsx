@@ -22,6 +22,7 @@ import {
 } from '../services/admin.service';
 import { MAX_LENGTHS, normalizeSingleLine } from '../utils/validation';
 import { useDebounced } from '../hooks/useDebounced';
+import { latest } from '../services/api.service';
 
 const STATUS_TABS: { value: AccountStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
@@ -89,7 +90,7 @@ function downloadCsv(rows: AdminPsychologist[]) {
   URL.revokeObjectURL(a.href);
 }
 
-const StatCard: React.FC<{ label: string; value?: number; meta: string; tone?: string }> = ({ label, value, meta, tone }) => (
+const StatCard: React.FC<{ label: string; value?: number | string; meta: string; tone?: string }> = ({ label, value, meta, tone }) => (
   <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
     <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-2">{label}</p>
     <p className={`text-3xl font-black ${tone ?? 'text-gray-900'}`}>{value?.toLocaleString() ?? '—'}</p>
@@ -109,12 +110,14 @@ const TherapistsPage: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listAdminPsychologists({
-      status: status || undefined,
-      accepting: accepting ? accepting === 'true' : undefined,
-      search: query,
-      page,
-    });
+    const res = await latest('admin-psychologists', () =>
+      listAdminPsychologists({
+        status: status || undefined,
+        accepting: accepting ? accepting === 'true' : undefined,
+        search: query,
+        page,
+      })
+    );
     if (res.data) setData(res.data);
     else setError(res.error ?? 'Couldn’t load psychologists.');
   }, [status, accepting, query, page]);
@@ -164,7 +167,7 @@ const TherapistsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExport}
-            disabled={exporting}
+            disabled={exporting} title={exporting ? 'Please wait…' : undefined}
             className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors disabled:opacity-40"
           >
             <Download size={15} aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export'}
@@ -359,7 +362,7 @@ const TherapistsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPage((n) => n - 1)}
-                disabled={!data.previous}
+                disabled={!data.previous} title={!data.previous ? 'This is the first page' : undefined}
                 className="inline-flex items-center gap-1 border border-gray-200 bg-white text-gray-700 font-semibold px-3 py-2 rounded-xl hover:border-gray-400 disabled:opacity-40"
               >
                 <ChevronLeft size={14} aria-hidden="true" /> Previous
@@ -367,7 +370,7 @@ const TherapistsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPage((n) => n + 1)}
-                disabled={!data.next}
+                disabled={!data.next} title={!data.next ? 'This is the last page' : undefined}
                 className="inline-flex items-center gap-1 border border-gray-200 bg-white text-gray-700 font-semibold px-3 py-2 rounded-xl hover:border-gray-400 disabled:opacity-40"
               >
                 Next <ChevronRight size={14} aria-hidden="true" />
