@@ -17,6 +17,13 @@ class PaymentsApi {
 
   Future<Payment> payment(int id) async => Payment.fromJson(await _api.get('/payments/$id/') as Map<String, dynamic>);
 
+  /// Where to send a payment; empty while payments are switched off.
+  Future<List<PayMethod>> methods() async {
+    final map = await _api.get('/payments/instructions/') as Map<String, dynamic>;
+    if (map['enabled'] != true) return const [];
+    return (map['methods'] as List? ?? const []).whereType<Map<String, dynamic>>().map(PayMethod.fromJson).toList();
+  }
+
   /// Opens (or returns the already open) manual payment for a session.
   Future<ManualPayment> startManual(int sessionId) async =>
       ManualPayment.fromJson(await _api.post('/payments/sessions/$sessionId/manual/', const {}) as Map<String, dynamic>);
