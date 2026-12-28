@@ -18,8 +18,9 @@ export interface TokenClaims {
   exp: number;
 }
 
-const ACCESS_KEY = 'mc_access_token';
-const REFRESH_KEY = 'mc_refresh_token';
+// "2": sign-ins saved under the old names (kept by default) ended on 2026-12-28.
+const ACCESS_KEY = 'mc2_access_token';
+const REFRESH_KEY = 'mc2_refresh_token';
 const EMAIL_KEY = 'mc_session_email';
 // Set when login says must_change_password (an admin on a temporary password).
 const MUST_CHANGE_KEY = 'mc_must_change_password';
@@ -31,6 +32,15 @@ const stores = (): Storage[] => {
     return []; // storage blocked (e.g. privacy mode) — act signed out
   }
 };
+
+for (const s of stores()) {
+  try {
+    s.removeItem('mc_access_token');
+    s.removeItem('mc_refresh_token');
+  } catch {
+    /* ignore */
+  }
+}
 
 const read = (key: string): string | null => {
   for (const s of stores()) {

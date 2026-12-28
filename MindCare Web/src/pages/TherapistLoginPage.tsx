@@ -30,7 +30,7 @@ const TherapistLoginPage: React.FC = () => {
   const [form, setForm] = useState<TherapistLoginPayload>({
     identifier: '',
     password: '',
-    keepSignedIn: true,
+    keepSignedIn: false, // staying signed in must be a choice: the device may be shared
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -179,6 +179,7 @@ const TherapistLoginPage: React.FC = () => {
               />
               Keep me signed in on this device
             </label>
+            {form.keepSignedIn && <p className="text-xs text-gray-500">Only on your own device. Anyone who opens MindCare here can see your patients.</p>}
 
             <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
               Sign in <ArrowRight size={16} aria-hidden="true" />
