@@ -84,15 +84,18 @@ const PricingPage: React.FC = () => (
                   </ul>
 
                   <div className="px-7 sm:px-8 pb-8">
-                    <Link
-                      to={ROUTES.CLIENT_APP}
-                      className={cn(
-                        'block rounded-full py-4 text-center font-bold text-white shadow-[inset_0_1px_1px_rgb(255_255_255/0.45),inset_0_-3px_6px_rgb(0_0_0/0.25),0_10px_20px_-8px_rgb(0_0_0/0.5)]',
-                        dark ? 'bg-gradient-to-b from-orange-600 to-rose-700' : 'bg-gradient-to-b from-gray-700 to-gray-950'
-                      )}
-                    >
-                      {cta}
-                    </Link>
+                    {cta ? (
+                      <Link
+                        to={ROUTES.CLIENT_APP}
+                        className="block rounded-full py-4 text-center font-bold text-white bg-gradient-to-b from-gray-700 to-gray-950 shadow-[inset_0_1px_1px_rgb(255_255_255/0.45),inset_0_-3px_6px_rgb(0_0_0/0.25),0_10px_20px_-8px_rgb(0_0_0/0.5)]"
+                      >
+                        {cta}
+                      </Link>
+                    ) : (
+                      <button type="button" disabled className="w-full rounded-full py-4 font-bold text-orange-200 border border-orange-300/40 bg-white/5 cursor-not-allowed">
+                        Coming soon
+                      </button>
+                    )}
                   </div>
                 </section>
               </RevealItem>

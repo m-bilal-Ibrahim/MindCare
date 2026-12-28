@@ -388,8 +388,8 @@ const SettingsPage: React.FC = () => {
                 </div>
                 <h2 className="text-2xl font-black text-gray-900 mb-6">What people pay</h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {['Trial', 'Monthly', 'Yearly'].map((label) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {['Monthly', 'Yearly'].map((label) => (
                     <div key={label} className="border border-gray-100 rounded-xl p-5">
                       <p className={`${eyebrow} mb-3`}>{label}</p>
                       <div className="border border-gray-200 rounded-lg px-3 py-3 mb-2">

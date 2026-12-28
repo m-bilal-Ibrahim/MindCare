@@ -10,7 +10,7 @@ export interface TherapistNavItem {
   badge?: number;
 }
 
-export type PatientStatus = 'Active' | 'Trial' | 'Paused';
+export type PatientStatus = 'Active' | 'Paused';
 
 export interface ConsolePatient {
   id: string;
@@ -109,7 +109,7 @@ export interface PatientDetailData {
 }
 
 // ——— Schedule (T04) ———
-export type ScheduleEventType = 'confirmed' | 'pending' | 'trial' | 'block';
+export type ScheduleEventType = 'confirmed' | 'pending' | 'block';
 
 export interface ScheduleEvent {
   id: string;
@@ -291,7 +291,6 @@ export interface TherapistProfileData {
   timezone: string;
   specialtyTags: string[];
   approachTags: string[];
-  acceptsTrials: boolean;
   inNetworkNote: string;
   languages: string[];
   rating: number;
@@ -345,5 +344,4 @@ export interface CircleStats {
   answers: number;
   peopleHelped: number;
   helpfulRatePercent: number;
-  trialReferrals: number;
 }

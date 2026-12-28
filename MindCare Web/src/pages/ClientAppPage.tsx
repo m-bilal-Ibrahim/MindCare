@@ -167,7 +167,7 @@ const ClientAppPage: React.FC = () => (
 
           {/* Email link */}
           <div>
-            <p className="text-xs text-gray-500 mb-1">iOS 15+ · Android 9+ &nbsp;·&nbsp; Free · 7-day trial</p>
+            <p className="text-xs text-gray-500 mb-1">iOS 15+ · Android 9+ &nbsp;·&nbsp; Free</p>
             <button
               className="text-xs text-gray-500 underline underline-offset-2 hover:text-gray-900 transition-colors"
               onClick={(e) => {
