@@ -34,7 +34,7 @@ from apps.accounts.api.admin_serializers import (
 from apps.accounts.models import ApprovalStatus
 from apps.psychologists import services as psychologist_services
 from core.exceptions import DomainValidationError
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 from core.permissions import IsAdmin, IsSuperAdmin, PasswordChangeNotRequired
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -67,7 +67,12 @@ class PendingAccountsView(AdminAPIView):
         query = PendingQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         accounts = selectors.pending_accounts(role=query.validated_data["role"])
-        return Response(PendingAccountSerializer(accounts, many=True).data)
+        return list_response(
+            self,
+            request,
+            accounts,
+            lambda page: PendingAccountSerializer(page, many=True).data,
+        )
 
 
 class _ReviewView(AdminAPIView):
@@ -289,8 +294,11 @@ class AdminAccountsView(SuperAdminAPIView):
         description="Every admin account, oldest first. Super-admins only.",
     )
     def get(self, request):
-        return Response(
-            AdminAccountSerializer(selectors.admin_accounts(), many=True).data
+        return list_response(
+            self,
+            request,
+            selectors.admin_accounts(),
+            lambda page: AdminAccountSerializer(page, many=True).data,
         )
 
     @extend_schema(

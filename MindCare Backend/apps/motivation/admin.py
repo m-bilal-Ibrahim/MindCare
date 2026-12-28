@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from apps.motivation.models import Dua, Quote, Surah
 from apps.motivation.services import remove_content_audio, set_content_audio
 from core.files import check_audio
+from core import caching
 
 
 @admin.register(Quote)
@@ -21,11 +22,13 @@ class QuoteAdmin(admin.ModelAdmin):
     @admin.action(description="Show selected quotes in the app")
     def activate(self, request, queryset):
         updated = queryset.update(is_active=True)
+        caching.invalidate(caching.MOTIVATION)
         self.message_user(request, f"{updated} quote(s) shown in the app.")
 
     @admin.action(description="Hide selected quotes from the app")
     def deactivate(self, request, queryset):
         updated = queryset.update(is_active=False)
+        caching.invalidate(caching.MOTIVATION)
         self.message_user(request, f"{updated} quote(s) hidden from the app.")
 
 
@@ -76,11 +79,13 @@ class _ReligiousAdmin(admin.ModelAdmin):
     @admin.action(description="Show selected items in the app")
     def activate(self, request, queryset):
         updated = queryset.update(is_active=True)
+        caching.invalidate(caching.MOTIVATION)
         self.message_user(request, f"{updated} item(s) shown in the app.")
 
     @admin.action(description="Hide selected items from the app")
     def deactivate(self, request, queryset):
         updated = queryset.update(is_active=False)
+        caching.invalidate(caching.MOTIVATION)
         self.message_user(request, f"{updated} item(s) hidden from the app.")
 
 

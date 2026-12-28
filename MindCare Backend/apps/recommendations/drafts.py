@@ -32,7 +32,7 @@ GOAL_TITLES = {
     "sleep": "Sleep schedule",
     "diet": "Nutrition",
 }
-EXPORT_SCHEMA_VERSION = 2
+EXPORT_SCHEMA_VERSION = 3
 MAX_ITEMS_PER_CATEGORY = 10
 MAX_ITEMS = 30
 INSTRUCTIONS_MAX = 1000

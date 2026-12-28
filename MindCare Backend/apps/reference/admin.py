@@ -3,6 +3,7 @@
 from django.contrib import admin
 
 from apps.reference.models import City, Country, Language, Specialization
+from core import caching
 
 
 @admin.register(Country)
@@ -23,6 +24,7 @@ class CityAdmin(admin.ModelAdmin):
     @admin.action(description="Mark selected cities as verified")
     def mark_verified(self, request, queryset):
         updated = queryset.update(is_verified=True)
+        caching.invalidate(caching.REFERENCE, caching.DIRECTORY, caching.STATS)
         self.message_user(request, f"{updated} city(ies) marked as verified.")
 
 

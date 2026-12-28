@@ -27,7 +27,7 @@ from apps.clinical_notes.api.serializers import (
     SummaryWriteSerializer,
 )
 from core.exceptions import DomainValidationError
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 from core.permissions import IsApprovedPsychologist, IsPatient, IsPsychologist
 
 ERRORS = {
@@ -126,7 +126,12 @@ class NoteVersionsView(PsychologistView):
         rows = _run(
             services.note_versions, **self.common(relationship_id), note_id=note_id
         )
-        return Response(NoteVersionSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: NoteVersionSerializer(page, many=True).data,
+        )
 
 
 class AddendumView(PsychologistView):

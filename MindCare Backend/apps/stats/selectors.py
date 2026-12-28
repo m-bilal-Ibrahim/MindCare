@@ -4,15 +4,13 @@ Aggregate counts only; no per-user data. Cached so an unauthenticated endpoint
 that counts across tables can't be used to load the database.
 """
 
-from django.core.cache import cache
-
 from apps.accounts.models import ApprovalStatus, Role, User
 from apps.ngo.models import NGOProfile
 from apps.patients.models import PatientProfile
 from apps.psychologists.models import PsychologistProfile
 from apps.relationships.models import CareRelationship, RelationshipStatus
+from core import caching
 
-CACHE_KEY = "stats:public:v1"
 CACHE_TIMEOUT = 300
 
 
@@ -59,4 +57,4 @@ def _compute():
 
 
 def get_public_platform_stats():
-    return cache.get_or_set(CACHE_KEY, _compute, CACHE_TIMEOUT)
+    return caching.cached(caching.STATS, "public", _compute, CACHE_TIMEOUT)

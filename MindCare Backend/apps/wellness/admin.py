@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from apps.wellness.api.admin_serializers import check_cover, check_item_audio
 from apps.wellness.models import WellnessItem
 from apps.wellness.services import remove_media, set_media
+from core import caching
 
 
 class WellnessItemForm(forms.ModelForm):
@@ -85,9 +86,11 @@ class WellnessItemAdmin(admin.ModelAdmin):
     @admin.action(description="Publish selected items")
     def publish(self, request, queryset):
         updated = queryset.update(is_published=True)
+        caching.invalidate(caching.WELLNESS)
         self.message_user(request, f"{updated} item(s) published.")
 
     @admin.action(description="Hide selected items")
     def hide(self, request, queryset):
         updated = queryset.update(is_published=False)
+        caching.invalidate(caching.WELLNESS)
         self.message_user(request, f"{updated} item(s) hidden.")

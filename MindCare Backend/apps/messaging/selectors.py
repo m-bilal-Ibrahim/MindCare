@@ -13,6 +13,8 @@ from django.db.models import Count, Q
 from apps.accounts.models import Role
 from apps.messaging.models import Conversation, Message
 from apps.relationships.selectors import (
+    active_relationships,
+    assigned_patient_ids,
     get_active_relationship,
     is_assigned_psychologist,
 )
@@ -67,14 +69,16 @@ def get_conversation(*, user, conversation_id):
     return conversation
 
 
-def other_party(*, user, conversation):
+def other_party(*, user, conversation, assigned_ids=None):
     if user.role == Role.PATIENT:
         psych = conversation.psychologist
         return {"id": psych.pk, "role": Role.PSYCHOLOGIST, "name": psych.user.full_name}
     from apps.patients.selectors import get_patient_display_identity
 
     identity = get_patient_display_identity(
-        patient_profile=conversation.patient, viewer=user
+        patient_profile=conversation.patient,
+        viewer=user,
+        assigned_ids=assigned_ids,
     )
     return {
         "id": conversation.patient_id,
@@ -83,28 +87,45 @@ def other_party(*, user, conversation):
     }
 
 
-def relationship_id_for(*, conversation):
-    """The current care relationship behind a conversation, or None once care
-    has ended (the psychologist's patient page is keyed by it)."""
-    rel = get_active_relationship(patient=conversation.patient)
-    if rel is None or rel.psychologist_id != conversation.psychologist_id:
-        return None
-    return rel.pk
+def conversation_summaries(*, user, conversations, detail=False):
+    """What the list shows, in a fixed number of queries. Never the text of any
+    message.
+
+    `relationship_id` is the current care relationship behind a conversation, or
+    None once care has ended (the psychologist's patient page is keyed by it).
+    Sending is allowed exactly while there is one, for both sides."""
+    conversations = list(conversations)
+    patient_ids = [c.patient_id for c in conversations]
+    active = active_relationships(patient_ids=patient_ids)
+    assigned = None
+    if user.role == Role.PSYCHOLOGIST:
+        assigned = assigned_patient_ids(viewer=user, patient_ids=patient_ids)
+
+    rows = []
+    for conversation in conversations:
+        rel_id, psychologist_id = active.get(conversation.patient_id, (None, None))
+        current = psychologist_id == conversation.psychologist_id
+        data = {
+            "id": conversation.pk,
+            "other_party": other_party(
+                user=user, conversation=conversation, assigned_ids=assigned
+            ),
+            "relationship_id": rel_id if current else None,
+            "last_message_at": conversation.last_message_at,
+            "unread_count": getattr(conversation, "unread", 0),
+            "can_send": current
+            and (assigned is None or conversation.patient_id in assigned),
+        }
+        if detail:
+            data["safety_notice"] = SAFETY_NOTICE
+        rows.append(data)
+    return rows
 
 
 def conversation_summary(*, user, conversation, detail=False):
-    """What the list shows. Never the text of any message."""
-    data = {
-        "id": conversation.pk,
-        "other_party": other_party(user=user, conversation=conversation),
-        "relationship_id": relationship_id_for(conversation=conversation),
-        "last_message_at": conversation.last_message_at,
-        "unread_count": getattr(conversation, "unread", 0),
-        "can_send": can_send(user=user, conversation=conversation),
-    }
-    if detail:
-        data["safety_notice"] = SAFETY_NOTICE
-    return data
+    return conversation_summaries(
+        user=user, conversations=[conversation], detail=detail
+    )[0]
 
 
 def messages_page(*, conversation, before=None, limit=PAGE_SIZE):

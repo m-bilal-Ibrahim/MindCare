@@ -18,6 +18,7 @@ from apps.wellness.api.serializers import (
     ItemListSerializer,
     ItemQuerySerializer,
 )
+from core import caching
 from core.exceptions import DomainValidationError
 from core.pagination import StandardPagination
 from core.permissions import IsPatient, IsPatientOrApprovedPsychologist
@@ -64,15 +65,34 @@ class ItemListView(_LibraryView):
     def get(self, request):
         query = ItemQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        items = selectors.published_items(**query.validated_data)
-        paginator = StandardPagination()
-        page = paginator.paginate_queryset(items, request, view=self)
-        data = ItemListSerializer(
-            page, many=True, context={"favourite_ids": _favourite_ids(request, page)}
-        ).data
-        response = paginator.get_paginated_response(data)
-        response.data["disclaimer"] = selectors.DISCLAIMER
-        return response
+
+        def compute():
+            items = selectors.published_items(**query.validated_data)
+            paginator = StandardPagination()
+            page = paginator.paginate_queryset(items, request, view=self)
+            # No favourites here: the cached page is shared by everyone.
+            data = ItemListSerializer(page, many=True).data
+            response = paginator.get_paginated_response(data)
+            response.data["disclaimer"] = selectors.DISCLAIMER
+            return response.data
+
+        payload = caching.cached(
+            caching.WELLNESS, request.build_absolute_uri(), compute
+        )
+        patient = _patient(request)
+        if patient is not None:
+            favourites = selectors.favourite_item_ids(
+                patient_profile=patient,
+                item_ids=[row["id"] for row in payload["results"]],
+            )
+            payload = {
+                **payload,
+                "results": [
+                    {**row, "is_favourite": row["id"] in favourites}
+                    for row in payload["results"]
+                ],
+            }
+        return Response(payload)
 
 
 class ItemDetailView(_LibraryView):
