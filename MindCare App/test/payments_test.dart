@@ -11,6 +11,7 @@ import 'package:mindcare_mobile/models/payment_data.dart';
 import 'package:mindcare_mobile/screens/payments/manual_payment_screen.dart';
 import 'package:mindcare_mobile/screens/payments/payments_screen.dart';
 import 'package:mindcare_mobile/screens/payments/receipt_screen.dart';
+import 'package:mindcare_mobile/screens/payments/ways_to_pay_screen.dart';
 
 class _Tokens implements TokenStore {
   @override
@@ -69,6 +70,8 @@ class _Backend {
             });
           case 'GET /payments/':
             return _json({'count': 1, 'next': null, 'previous': null, 'results': [_payment]});
+          case 'GET /payments/instructions/':
+            return _json({'enabled': true, 'methods': _manual['methods']});
           case 'GET /payments/12/':
             return _json(_payment);
           case 'POST /payments/sessions/41/manual/':
@@ -108,15 +111,98 @@ void main() {
     final b = _Backend();
     await tester.pumpWidget(MaterialApp(home: PaymentsScreen(api: _api(b))));
     await tester.pumpAndSettle();
-    expect(find.text('Session with Dr. Sara Ahmed'), findsOneWidget);
+    expect(find.text('Dr. Sara Ahmed'), findsOneWidget);
 
-    await tester.tap(find.text('Pay PKR 3,000'));
+    await tester.tap(find.text('Pay now'));
     await tester.pumpAndSettle();
     expect(b.requests, contains('POST /payments/sessions/41/manual/'));
     expect(find.text('How to pay'), findsOneWidget);
     expect(find.text('MC-2026-000013'), findsOneWidget);
+    expect(find.text('0300 0000000'), findsOneWidget);
+    expect(find.text('Demo, no real money'), findsOneWidget);
+
+    // The other method's card replaces the first.
+    await tester.tap(find.text('Bank transfer'));
+    await tester.pumpAndSettle();
+    expect(find.text('PK00DEMO0000000000000000'), findsOneWidget);
+    expect(find.text('0300 0000000'), findsNothing);
+  });
+
+  testWidgets('transactions can be filtered and searched', (tester) async {
+    _bigScreen(tester);
+    await tester.pumpWidget(MaterialApp(home: PaymentsScreen(api: _api(_Backend()))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Refunds'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches.'), findsOneWidget);
+    await tester.tap(find.text('All'));
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'sara');
+    await tester.pumpAndSettle();
+    expect(find.text('Dr. Sara Ahmed'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'bilal');
+    await tester.pumpAndSettle();
+    expect(find.text('Dr. Sara Ahmed'), findsNothing);
+  });
+
+  testWidgets('Ways to pay shows a card per method', (tester) async {
+    _bigScreen(tester);
+    await tester.pumpWidget(MaterialApp(home: PaymentsScreen(api: _api(_Backend()))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Methods'));
+    await tester.pumpAndSettle();
     expect(find.text('JazzCash'), findsOneWidget);
-    expect(find.text('Demo, no real money'), findsNWidgets(2));
+    expect(find.text('Bank transfer'), findsOneWidget);
+    expect(find.byTooltip('Copy number'), findsNWidgets(2));
+  });
+
+  testWidgets('sliding all the way uploads; letting go early does not', (tester) async {
+    _bigScreen(tester);
+    final b = _Backend();
+    await tester.pumpWidget(MaterialApp(
+      home: ManualPaymentScreen(sessionId: 41, api: _api(b), pickProof: () async => (bytes: List.filled(100, 1), name: 'proof.png')),
+    ));
+    await tester.pumpAndSettle();
+    final knob = find.byIcon(Icons.keyboard_double_arrow_right_rounded);
+
+    await tester.drag(knob, const Offset(150, 0));
+    await tester.pumpAndSettle();
+    expect(b.requests, isNot(contains('POST /payments/13/proof/')));
+
+    await tester.drag(knob, const Offset(480, 0));
+    await tester.pumpAndSettle();
+    expect(b.requests, contains('POST /payments/13/proof/'));
+    expect(find.text('Screenshot sent'), findsOneWidget);
+  });
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('every payment screen fits a $width wide phone', (tester) async {
+      tester.view.physicalSize = Size(width, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final b = _Backend();
+      for (final screen in [
+        PaymentsScreen(api: _api(b)),
+        WaysToPayScreen(api: _api(b)),
+        ManualPaymentScreen(sessionId: 41, api: _api(b)),
+        ReceiptScreen(paymentId: 12, api: _api(b)),
+      ]) {
+        await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: screen));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$screen');
+      }
+    });
+  }
+
+  testWidgets('a paid session shows Paid, never before', (tester) async {
+    _bigScreen(tester);
+    final b = _Backend()..status = 'paid';
+    await tester.pumpWidget(MaterialApp(home: ManualPaymentScreen(sessionId: 41, api: _api(b))));
+    await tester.pumpAndSettle();
+    expect(find.text('Paid'), findsOneWidget);
+    expect(find.text('View receipt'), findsOneWidget);
   });
 
   testWidgets('uploading a screenshot sends multipart and shows waiting', (tester) async {
@@ -127,9 +213,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Upload screenshot'));
+    await tester.tap(find.text('Or tap to upload the screenshot'));
     await tester.pumpAndSettle();
     expect(b.lastUploadWasMultipart, isTrue);
+    // The result never says "Paid": an admin still has to confirm it.
+    expect(find.text('Screenshot sent'), findsOneWidget);
+    expect(find.text('Paid'), findsNothing);
+    await tester.tap(find.text('Tap anywhere to close'));
+    await tester.pumpAndSettle();
     expect(find.text('Waiting for confirmation'), findsOneWidget);
   });
 
@@ -140,12 +231,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ManualPaymentScreen(sessionId: 41, api: _api(b), pickProof: () async => file)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Upload screenshot'));
+    await tester.tap(find.text('Or tap to upload the screenshot'));
     await tester.pumpAndSettle();
     expect(find.text('Choose a JPG, PNG or WEBP screenshot.'), findsOneWidget);
 
     file = (bytes: List.filled(5 * 1024 * 1024 + 1, 1), name: 'proof.jpg');
-    await tester.tap(find.text('Upload screenshot'));
+    await tester.tap(find.text('Or tap to upload the screenshot'));
     await tester.pumpAndSettle();
     expect(find.text('The screenshot must be 5 MB or smaller.'), findsOneWidget);
     expect(b.requests, isNot(contains('POST /payments/13/proof/')));
@@ -160,9 +251,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("The reference code on the transfer doesn't match."), findsOneWidget);
 
-    await tester.tap(find.text('Upload again'));
+    await tester.tap(find.text('Or tap to upload again'));
     await tester.pumpAndSettle();
-    expect(find.text('Waiting for confirmation'), findsOneWidget);
+    expect(find.text('Screenshot sent'), findsOneWidget);
   });
 
   testWidgets('when payments are switched off the backend message shows', (tester) async {

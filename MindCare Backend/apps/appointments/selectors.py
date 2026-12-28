@@ -7,16 +7,19 @@ now + 30 days are offered. Every psychologist-facing query is scoped to that
 psychologist's own sessions; every patient-facing one to the patient's own.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
+from apps.appointments import meetings
 from apps.appointments.models import (
     AWAITING_STATUSES,
     BLOCKING_STATUSES,
     GAP_MINUTES,
+    BlockedSlot,
     BookingSettings,
+    DateOverride,
     DayOff,
     Session,
     SessionStatus,
@@ -56,11 +59,53 @@ def days_off_for(psychologist_profile, *, upcoming_only=True):
     return rows
 
 
+def has_hours(psychologist_profile):
+    """Weekly windows, or opened hours on some date from today on."""
+    today = timezone.now().astimezone(_tz(psychologist_profile.timezone)).date()
+    return (
+        windows_for(psychologist_profile).exists()
+        or DateOverride.objects.filter(
+            psychologist=psychologist_profile, date__gte=today
+        ).exists()
+    )
+
+
+def open_intervals(psychologist_profile, first, last):
+    """{date: (source, [(start_time, end_time)])} for every local date from
+    `first` to `last`. source: weekly / override / day_off."""
+    weekly = {}
+    for w in windows_for(psychologist_profile):
+        weekly.setdefault(w.weekday, []).append((w.start_time, w.end_time))
+    in_range = {"psychologist": psychologist_profile, "date__range": (first, last)}
+    overrides = {
+        row.date: [
+            (
+                time.fromisoformat(i["start_time"]),
+                time.fromisoformat(i["end_time"]),
+            )
+            for i in row.intervals
+        ]
+        for row in DateOverride.objects.filter(**in_range)
+    }
+    off = set(DayOff.objects.filter(**in_range).values_list("date", flat=True))
+    days = {}
+    day = first
+    while day <= last:
+        if day in off:
+            days[day] = ("day_off", [])
+        elif day in overrides:
+            days[day] = ("override", overrides[day])
+        else:
+            days[day] = ("weekly", weekly.get(day.weekday(), []))
+        day += timedelta(days=1)
+    return days
+
+
 def not_bookable_reason(settings, has_windows):
     """None when bookable, else a short machine code."""
     if settings.pk is None or not settings.fee_pkr:
         return "no_fee"
-    if not settings.video_link:
+    if not meetings.can_provide(settings, settings.default_provider):
         return "no_video_link"
     if not has_windows:
         return "no_working_hours"
@@ -72,19 +117,13 @@ def free_slots(psychologist_profile, *, now=None, exclude_session_id=None):
     first. `exclude_session_id` ignores one session's own range (a proposal)."""
     now = now or timezone.now()
     settings = booking_settings_for(psychologist_profile)
-    windows = list(windows_for(psychologist_profile))
-    if not_bookable_reason(settings, bool(windows)):
+    if not_bookable_reason(settings, has_hours(psychologist_profile)):
         return []
     tz = _tz(psychologist_profile.timezone)
     duration = timedelta(minutes=settings.session_minutes)
     step = duration + timedelta(minutes=GAP_MINUTES)
     earliest, latest = now + MIN_NOTICE, now + HORIZON
 
-    off = set(
-        DayOff.objects.filter(psychologist=psychologist_profile).values_list(
-            "date", flat=True
-        )
-    )
     busy = Session.objects.filter(
         psychologist=psychologist_profile,
         status__in=BLOCKING_STATUSES,
@@ -95,26 +134,38 @@ def free_slots(psychologist_profile, *, now=None, exclude_session_id=None):
         busy = busy.exclude(pk=exclude_session_id)
     busy = list(busy.values_list("starts_at", "blocked_until"))
 
-    by_day = {}
-    for w in windows:
-        by_day.setdefault(w.weekday, []).append(w)
+    blocked = list(
+        BlockedSlot.objects.filter(
+            psychologist=psychologist_profile,
+            ends_at__gt=earliest,
+            starts_at__lt=latest + step,
+        ).values_list("starts_at", "ends_at")
+    )
 
+    days = open_intervals(
+        psychologist_profile,
+        earliest.astimezone(tz).date(),
+        latest.astimezone(tz).date(),
+    )
     slots = []
-    day = earliest.astimezone(tz).date()
-    last_day = latest.astimezone(tz).date()
-    while day <= last_day:
-        if day not in off:
-            for w in by_day.get(day.weekday(), ()):
-                start = datetime.combine(day, w.start_time, tzinfo=tz)
-                window_end = datetime.combine(day, w.end_time, tzinfo=tz)
-                while start + duration <= window_end:
-                    if earliest <= start <= latest and not any(
+    for day, (_, intervals) in days.items():
+        for start_time, end_time in intervals:
+            start = datetime.combine(day, start_time, tzinfo=tz)
+            window_end = datetime.combine(day, end_time, tzinfo=tz)
+            while start + duration <= window_end:
+                if (
+                    earliest <= start <= latest
+                    and not any(
                         start < b_end and b_start < start + step
                         for b_start, b_end in busy
-                    ):
-                        slots.append(start.astimezone(UTC))
-                    start += step
-        day += timedelta(days=1)
+                    )
+                    and not any(
+                        start < b_end and b_start < start + duration
+                        for b_start, b_end in blocked
+                    )
+                ):
+                    slots.append(start.astimezone(UTC))
+                start += step
     return sorted(slots)
 
 
@@ -128,7 +179,7 @@ def slots_for_patient(*, patient_profile, now=None):
         return None
     psych = rel.psychologist
     settings = booking_settings_for(psych)
-    reason = not_bookable_reason(settings, windows_for(psych).exists())
+    reason = not_bookable_reason(settings, has_hours(psych))
     return {
         "bookable": reason is None,
         "not_bookable_reason": reason,
@@ -144,9 +195,9 @@ def slots_for_patient(*, patient_profile, now=None):
 
 
 def _psych_related(qs):
-    return qs.select_related(
-        "psychologist__user", "psychologist__booking_settings", "patient__user"
-    ).prefetch_related("payments")
+    return qs.select_related("psychologist__user", "patient__user").prefetch_related(
+        "payments"
+    )
 
 
 def patient_sessions(*, patient_profile):
@@ -202,3 +253,42 @@ def psychologist_sessions(*, psychologist_profile, view="upcoming", now=None):
     confirmed_past = qs.filter(status=SessionStatus.CONFIRMED, ends_at__lte=now)
     closed = qs.exclude(status__in=BLOCKING_STATUSES)
     return (awaiting_past | confirmed_past | closed).order_by("-starts_at", "-id")
+
+
+CALENDAR_MAX_DAYS = 62
+
+
+def calendar_for(*, psychologist_profile, first, last):
+    """Each local day from `first` to `last`: open intervals, blocked slots and
+    this psychologist's own sessions."""
+    tz = _tz(psychologist_profile.timezone)
+    start = datetime.combine(first, time.min, tzinfo=tz)
+    end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz)
+    days = {
+        day: {
+            "date": day,
+            "source": source,
+            "open": [{"start_time": a, "end_time": b} for a, b in intervals],
+            "blocked": [],
+            "sessions": [],
+        }
+        for day, (source, intervals) in open_intervals(
+            psychologist_profile, first, last
+        ).items()
+    }
+    for block in BlockedSlot.objects.filter(
+        psychologist=psychologist_profile, starts_at__gte=start, starts_at__lt=end
+    ):
+        days[block.starts_at.astimezone(tz).date()]["blocked"].append(block)
+    sessions = (
+        Session.objects.filter(
+            psychologist=psychologist_profile,
+            starts_at__gte=start,
+            starts_at__lt=end,
+        )
+        .select_related("patient__user")
+        .order_by("starts_at", "id")
+    )
+    for session in sessions:
+        days[session.starts_at.astimezone(tz).date()]["sessions"].append(session)
+    return {"timezone": tz.key, "days": list(days.values())}

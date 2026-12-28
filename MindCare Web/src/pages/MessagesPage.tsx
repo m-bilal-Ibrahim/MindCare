@@ -12,7 +12,8 @@ import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import Avatar from '../components/common/Avatar';
 import NotAvailable from '../components/common/NotAvailable';
-import { CONSOLE_ROUTES } from '../constants/therapistConsole';
+import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
+import { listSessions } from '../services/booking.service';
 import { usePolling } from '../hooks/usePolling';
 import { flattenFieldErrors } from '../services/api.service';
 import {
@@ -53,7 +54,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [toDelete, setToDelete] = useState<Message | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -86,7 +87,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [newestId]);
+  }, [newestId, sending]);
 
   const loadOlder = async () => {
     if (!nextBefore) return;
@@ -103,11 +104,14 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim() || sending) return;
-    setSending(true);
+    const text = draft;
+    setSending(text); // shown in the chat straight away
+    setDraft('');
     setNotice(null);
-    const res = await sendMessage(id, draft);
-    setSending(false);
+    const res = await sendMessage(id, text);
+    setSending(null);
     if (!res.data) {
+      setDraft((typed) => typed || text); // nothing typed is lost
       const fields = res.status === 400 && res.errorBody ? flattenFieldErrors(res.errorBody) : null;
       setNotice(fields?.body ?? fields?._ ?? res.error ?? 'Couldn’t send your message.');
       if (res.status === 403) refresh(); // care ended: becomes read-only
@@ -115,7 +119,6 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     }
     const sent = res.data;
     setMessages((prev) => merge(prev ?? [], [sent]));
-    setDraft('');
     onSent();
   };
 
@@ -148,6 +151,17 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     );
 
   const name = detail.other_party.name;
+  const rel = detail.relationship_id;
+
+  // This patient's next confirmed session; without one the session page says so.
+  const startSession = async () => {
+    const res = await listSessions('upcoming');
+    const next = res.data
+      ?.filter((s) => s.relationship_id === rel && s.status === 'confirmed' && new Date(s.ends_at).getTime() > Date.now())
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+    if (next) navigate(`${CONSOLE_ROUTES.IN_SESSION}?session=${next.id}`);
+    else setNotice(res.error ?? 'No confirmed session with this patient.');
+  };
 
   return (
     <>
@@ -158,19 +172,20 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
           <p className="text-xs text-gray-500">Online status · Not available yet</p>
         </div>
         <div className="flex gap-2 shrink-0">
-          {/* The conversation has no relationship id, so the patient file can't be linked from here. */}
           <button
             type="button"
-            disabled
-            title="Not available yet"
+            disabled={!rel}
+            title={rel ? undefined : 'Care has ended'}
+            onClick={() => rel && navigate(buildPatientNotesRoute(rel))}
             className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40"
           >
             <FileText size={13} aria-hidden="true" /> Notes
           </button>
           <button
             type="button"
-            onClick={() => navigate(CONSOLE_ROUTES.IN_SESSION)}
-            className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800"
+            disabled={!rel}
+            onClick={startSession}
+            className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-40"
           >
             <Video size={13} aria-hidden="true" /> Start session
           </button>
@@ -233,6 +248,15 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
           );
         })}
 
+        {sending !== null && (
+          <div className="flex justify-end" role="status">
+            <div className="max-w-md">
+              <p className="bg-gray-900 text-white text-sm rounded-2xl px-4 py-3 whitespace-pre-wrap break-words opacity-70">{sending}</p>
+              <p className="text-xs text-gray-400 mt-1 text-right">Sending…</p>
+            </div>
+          </div>
+        )}
+
         <div className="bg-[#EFE9DF] border border-gray-200 rounded-2xl p-4 max-w-md">
           <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
             <Code size={12} aria-hidden="true" /> Aida draft reply
@@ -290,7 +314,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
               </button>
               <button
                 type="submit"
-                disabled={!draft.trim() || sending}
+                disabled={!draft.trim() || sending !== null}
                 className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Send size={14} aria-hidden="true" /> {sending ? 'Sending…' : 'Send'}

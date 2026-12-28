@@ -2137,6 +2137,30 @@ show the feature); another free provider (2026-12-11 rejected Gemini's free tier
 **Alternatives considered:** a paid email-verification service; a DNS package (new dependency);
 blocking sign-up when the lookup fails; hard deletion (breaks the care and payment record).
 
+## 2026-12-28 - Psychologist calendar, meeting providers and joining
+Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
+- **Per-date hours** (`DateOverride`) replace the weekly windows for one date; a
+  closed date is the existing `DayOff`. **Blocked slots** (`BlockedSlot`) remove
+  any slot overlapping them. Neither moves an existing session.
+- **Providers:** `zoom`, `google_meet`, `teams`, `jitsi`, a saved default,
+  overridable on confirm and propose. Jitsi is the default for anyone without a
+  saved link, so a fee and working hours are now enough to be bookable.
+- **The session stores its own link** (`Session.meeting_link`), made at
+  confirmation and cleared on cancel or reschedule. It and the saved links are
+  **encrypted** (a link lets its holder join; replaces "stored in plain text").
+  The reminder scheduler has no key and never loads the column.
+- **Zoom** uses one Server-to-Server OAuth app (stdlib client, 8 s timeouts, no
+  names sent, only the status logged), falling back to the saved link. A patient
+  accepting a proposal is never blocked: Jitsi if nothing else works.
+- **Old `video_link`** stays in the API, filed under Zoom or Meet by its host.
+  The column was dropped after its values were moved and encrypted.
+- **Calendar patient names** use `get_patient_display_identity()`: the current
+  psychologist sees the real name whatever the public switch says (2026-09-26).
+- **Calendar reads and hour changes aren't audited**, like the other schedule
+  endpoints (2026-10-28). Session writes, which set links, still are.
+- **Reminder** about 15 minutes before, in-app; the "1 hour" one now runs
+  25-90 minutes so the two never arrive together.
+- `joinable_from` is advice to the apps; the server doesn't hide the link until then.
 
 ## 2026-12-28 - Engineering standards pass: caching, hashing, compression, dashboards, k-anonymity
 **Decision:** (Status of every standard: `docs/engineering-standards.md` at the repo root.)

@@ -5,6 +5,7 @@
 //   right — psychologists: the full registration wizard
 // ============================================================
 
+import { SessionLink } from '../components/console/SessionStatus';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
@@ -109,9 +110,12 @@ const ClientAppPage: React.FC = () => (
     {/* Header */}
     <header className="flex items-center justify-between px-4 sm:px-10 py-5 border-b border-gray-200/60">
       <Logo />
-      <Link to={ROUTES.HOME} className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
-        ← Back to home
-      </Link>
+      <div className="flex items-center gap-4">
+        <Link to={ROUTES.HOME} className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
+          ← Back to home
+        </Link>
+        <SessionLink />
+      </div>
     </header>
 
     {/* Split layout */}

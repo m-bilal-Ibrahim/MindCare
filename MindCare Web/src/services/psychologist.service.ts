@@ -7,7 +7,7 @@
 // answers 403 otherwise, which callers show as NOT_APPROVED_MESSAGE.
 // ============================================================
 
-import { apiFetch } from './api.service';
+import { apiFetch, reusedGet } from './api.service';
 import type { ApiResponse } from '../types';
 
 export const NOT_APPROVED_MESSAGE =
@@ -43,6 +43,8 @@ export interface InboxItem {
 
 export interface AssignedPatient {
   relationship_id: number;
+  /** Patient profile id, as used by messaging. */
+  patient_id: number;
   accepted_at: string | null;
   full_name: string;
   pseudonym: string;
@@ -114,9 +116,10 @@ export async function declineRequest(id: number, reason: DeclineReason | null) {
 
 // ——— Patients ———
 
-/** GET /relationships/patients/ — accepted patients, with real identity. */
-export async function getPatients() {
-  return explain(await apiFetch<AssignedPatient[]>('/relationships/patients/'));
+/** GET /relationships/patients/ — accepted patients, with real identity. `search` matches the name. */
+export async function getPatients(search = '') {
+  const q = search ? `?${new URLSearchParams({ search })}` : '';
+  return explain(await reusedGet<AssignedPatient[]>(`/relationships/patients/${q}`));
 }
 
 /** POST /relationships/patients/{id}/end/ — a reason is required. */
@@ -131,7 +134,7 @@ export async function endRelationship(relationshipId: number, reason: EndReason)
 
 /** GET /relationships/history/ — ended relationships (pseudonym only). */
 export async function getHistory() {
-  return explain(await apiFetch<HistoryItem[]>('/relationships/history/'));
+  return explain(await reusedGet<HistoryItem[]>('/relationships/history/'));
 }
 
 // ——— Availability ———
@@ -143,7 +146,7 @@ export interface Availability {
 
 /** GET /psychologists/me/availability/ */
 export async function getAvailability() {
-  return explain(await apiFetch<Availability>('/psychologists/me/availability/'));
+  return explain(await reusedGet<Availability>('/psychologists/me/availability/'));
 }
 
 /** PUT /psychologists/me/availability/ — a reason is required when accepting is false. */
@@ -303,7 +306,7 @@ export interface ProfileUpdate {
 
 /** GET /psychologists/me/ — works for pending psychologists too. */
 export function getMyProfile() {
-  return apiFetch<MyPsychologistProfile>('/psychologists/me/');
+  return reusedGet<MyPsychologistProfile>('/psychologists/me/');
 }
 
 /** PATCH /psychologists/me/ */

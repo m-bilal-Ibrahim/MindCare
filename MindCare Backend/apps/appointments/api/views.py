@@ -5,6 +5,7 @@ selectors.py (reads), then serialize the result. No business logic here.
 """
 
 from django.http import Http404
+from django.utils.dateparse import parse_date
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -16,14 +17,21 @@ from rest_framework.views import APIView
 from apps.appointments import selectors, services
 from apps.appointments.api.serializers import (
     CancelSessionSerializer,
+    BlockedSlotSerializer,
+    BlockedSlotWriteSerializer,
     BookingSettingsSerializer,
     BookingSettingsWriteSerializer,
+    CalendarQuerySerializer,
+    CalendarSerializer,
+    SessionConfirmSerializer,
+    DateOverrideSerializer,
     DayOffSerializer,
     DayOffWriteSerializer,
     FreeSlotsSerializer,
     OutcomeSerializer,
     PatientSessionSerializer,
     PsychologistSessionQuerySerializer,
+    ProposeSerializer,
     PsychologistSessionSerializer,
     SlotsSerializer,
     StartsAtSerializer,
@@ -82,9 +90,7 @@ class PsychologistView(_WriteThrottled):
 
 def _settings_response(profile):
     settings = selectors.booking_settings_for(profile)
-    reason = selectors.not_bookable_reason(
-        settings, selectors.windows_for(profile).exists()
-    )
+    reason = selectors.not_bookable_reason(settings, selectors.has_hours(profile))
     return Response(
         BookingSettingsSerializer(settings, context={"reason": reason}).data
     )
@@ -98,8 +104,9 @@ class BookingSettingsView(PsychologistView):
     @extend_schema(
         request=BookingSettingsWriteSerializer,
         responses={200: BookingSettingsSerializer, 400: ERRORS[400]},
-        description="Any of session_minutes (30/50/60), fee_pkr (PKR, 100-100000) "
-        "and video_link (https, zoom.us or meet.google.com).",
+        description="Any of session_minutes (30/50/60), fee_pkr (PKR, 100-100000), "
+        "default_provider (zoom/google_meet/teams/jitsi), zoom_link, "
+        "google_meet_link, teams_link, and the older video_link.",
     )
     def patch(self, request):
         body = BookingSettingsWriteSerializer(data=request.data)
@@ -215,13 +222,19 @@ class _PsychologistSessionAction(PsychologistView):
 
 class ConfirmSessionView(_PsychologistSessionAction):
     @extend_schema(
-        request=None, responses={200: PsychologistSessionSerializer, **ERRORS}
+        request=SessionConfirmSerializer,
+        responses={200: PsychologistSessionSerializer, **ERRORS},
+        description="Confirms the request and sets its meeting link. `provider` "
+        "(optional) overrides your default for this session.",
     )
     def post(self, request, session_id):
+        body = SessionConfirmSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         session = _run(
             services.confirm_session,
             psychologist_profile=self.profile(),
             session_id=session_id,
+            provider=body.validated_data.get("provider"),
             ip=_ip(request),
         )
         return self.respond(session)
@@ -229,19 +242,20 @@ class ConfirmSessionView(_PsychologistSessionAction):
 
 class ProposeSessionView(_PsychologistSessionAction):
     @extend_schema(
-        request=StartsAtSerializer,
+        request=ProposeSerializer,
         responses={200: PsychologistSessionSerializer, **ERRORS},
         description="Move a request to another of your free slots; the patient "
         "accepts or cancels.",
     )
     def post(self, request, session_id):
-        body = StartsAtSerializer(data=request.data)
+        body = ProposeSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         session = _run(
             services.propose_time,
             psychologist_profile=self.profile(),
             session_id=session_id,
             starts_at=body.validated_data["starts_at"],
+            provider=body.validated_data.get("provider"),
             ip=_ip(request),
         )
         return self.respond(session)
@@ -278,6 +292,95 @@ class SessionOutcomeView(_PsychologistSessionAction):
             ip=_ip(request),
         )
         return self.respond(session)
+
+
+# --- psychologist calendar ------------------------------------------------
+
+
+class CalendarView(PsychologistView):
+    @extend_schema(
+        parameters=[CalendarQuerySerializer],
+        responses={200: CalendarSerializer, 400: ERRORS[400]},
+        description="`from`-`to` (YYYY-MM-DD, your timezone, at most 62 days): "
+        "each day's open intervals, blocked slots and sessions.",
+    )
+    def get(self, request):
+        query = CalendarQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        data = selectors.calendar_for(
+            psychologist_profile=self.profile(),
+            first=query.validated_data["from"],
+            last=query.validated_data["to"],
+        )
+        return Response(CalendarSerializer(data, context={"request": request}).data)
+
+
+def _date_or_404(value):
+    try:
+        date = parse_date(value)
+    except ValueError:
+        date = None
+    if date is None:
+        raise Http404
+    return date
+
+
+class DateOverrideView(PsychologistView):
+    @extend_schema(
+        request=DateOverrideSerializer,
+        responses={204: None, 400: ERRORS[400]},
+        description="Replace the weekly hours for one date: `closed: true`, or "
+        "`intervals` (at most 3, quarter hours).",
+    )
+    def put(self, request, date):
+        day = _date_or_404(date)
+        body = DateOverrideSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        _run(
+            services.set_date_override,
+            psychologist_profile=self.profile(),
+            date=day,
+            **body.validated_data,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(responses={204: None, 404: ERRORS[404]})
+    def delete(self, request, date):
+        _run(
+            services.clear_date_override,
+            psychologist_profile=self.profile(),
+            date=_date_or_404(date),
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BlocksView(PsychologistView):
+    @extend_schema(
+        request=BlockedSlotWriteSerializer,
+        responses={201: BlockedSlotSerializer, 400: ERRORS[400]},
+    )
+    def post(self, request):
+        body = BlockedSlotWriteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        block = _run(
+            services.block_slot,
+            psychologist_profile=self.profile(),
+            **body.validated_data,
+        )
+        return Response(
+            BlockedSlotSerializer(block).data, status=status.HTTP_201_CREATED
+        )
+
+
+class BlockDetailView(PsychologistView):
+    @extend_schema(responses={204: None, 404: ERRORS[404]})
+    def delete(self, request, block_id):
+        _run(
+            services.unblock_slot,
+            psychologist_profile=self.profile(),
+            block_id=block_id,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # --- patient --------------------------------------------------------------

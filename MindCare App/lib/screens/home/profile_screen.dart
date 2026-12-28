@@ -85,7 +85,8 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<UserSessionProvider>();
     final displayName = session.fullName ?? 'You';
-    final me = context.watch<ProfileProvider>().profile.data;
+    final profile = context.watch<ProfileProvider>().profile;
+    final me = profile.data;
 
     final profileItems = [
       ProfileListItem(
@@ -175,6 +176,7 @@ class ProfileScreen extends StatelessWidget {
                   child: _Header(
                     name: displayName,
                     gender: me?.gender,
+                    loading: me == null && profile.loading,
                     photoUrl: me?.photoUrl,
                     onPhotoTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const MobileFrame(child: PersonalDetailsScreen())),
@@ -287,9 +289,10 @@ class ProfileScreen extends StatelessWidget {
 
 /// The profile header with streak, level and sessions from the backend.
 class _Header extends StatefulWidget {
-  const _Header({required this.name, required this.gender, required this.photoUrl, required this.onPhotoTap});
+  const _Header({required this.name, required this.gender, required this.loading, required this.photoUrl, required this.onPhotoTap});
 
   final String name;
+  final bool loading;
   final Gender? gender;
   final String? photoUrl;
   final VoidCallback onPhotoTap;
@@ -326,6 +329,7 @@ class _HeaderState extends State<_Header> {
   Widget build(BuildContext context) => ProfileHeader(
         name: widget.name,
         gender: widget.gender,
+        loading: widget.loading,
         photoUrl: widget.photoUrl,
         onPhotoTap: widget.onPhotoTap,
         levelBadge: 'Level ${_rewards['level'] ?? 1} · ${_rewards['xp'] ?? 0} points',

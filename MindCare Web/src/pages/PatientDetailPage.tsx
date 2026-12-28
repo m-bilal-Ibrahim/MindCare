@@ -4,6 +4,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Video, MessageSquare, Plus, X, Zap, Code } from 'lucide-react';
@@ -162,7 +163,10 @@ const PatientDetailPage: React.FC = () => {
       <ul className="divide-y divide-gray-100">
         {rows.map((s) => (
           <li key={s.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-            <span className="text-gray-900">{dateTime(s.starts_at)}</span>
+            <span className="text-gray-900">
+              {dateTime(s.starts_at)}
+              {s.cancel_note && <span className="block text-xs text-gray-500 break-words">Cancel reason: {s.cancel_note}</span>}
+            </span>
             <span className="text-xs font-semibold text-gray-500 capitalize">
               {billing
                 ? `${s.fee_pkr != null ? `Rs ${s.fee_pkr.toLocaleString()}` : '—'} · ${s.payment_status?.replace(/_/g, ' ') ?? '—'}`
@@ -178,9 +182,8 @@ const PatientDetailPage: React.FC = () => {
       breadcrumb={['Practice', 'Patients', patient.full_name]}
       headerAction={
         <div className="flex gap-2 shrink-0">
-          {/* No patient profile id in the relationship API yet (docs/integration-gaps.md). */}
           <Link
-            to={CONSOLE_ROUTES.MESSAGES}
+            to={`${CONSOLE_ROUTES.MESSAGES}?patient=${patient.patient_id}`}
             className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors"
           >
             <MessageSquare size={15} aria-hidden="true" /> Message
@@ -457,7 +460,7 @@ const PatientDetailPage: React.FC = () => {
             {draftsError ? (
               <p role="alert" className="text-xs text-red-600">{draftsError}</p>
             ) : !drafts ? (
-              <p className="text-sm text-gray-400">Loading drafts…</p>
+              <SkeletonLines label="Loading drafts…" />
             ) : pending.length === 0 ? (
               <p className="text-sm text-gray-400">No draft waiting for review.</p>
             ) : (
