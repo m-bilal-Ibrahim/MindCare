@@ -750,15 +750,39 @@ def test_activity_check_state_and_high_vitals(client: TestClient, path, motion, 
 
 @pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
 @pytest.mark.parametrize("name", list(API_PATIENTS))
-@pytest.mark.parametrize("heart", [80, 150])
-def test_motion_changes_nothing_but_the_activity_check(client: TestClient, path: str, name: str, heart: int) -> None:
-    """Not a model input, and exercise never clears the abnormal-vitals flag."""
-    patient = {**API_PATIENTS[name], "Heart Rate (bpm)": heart}
+def test_motion_with_normal_vitals_changes_only_the_activity_check(client: TestClient, path: str, name: str) -> None:
+    """Motion is not a model input."""
+    patient = API_PATIENTS[name]
     without = client.post(path, json=patient).json()
     for motion in (0, 120):
         body = client.post(path, json={**patient, "Motion (steps/min)": motion}).json()
         assert {**body, "activity_check": None} == {**without, "activity_check": None}
-    assert ("abnormal_vital_signs" in without["review_reasons"]) == (heart == 150)
+
+
+@pytest.mark.parametrize("path", ["/predict", "/patient-summary"])
+@pytest.mark.parametrize("vitals, motion, alarm", [
+    ({"Heart Rate (bpm)": 150}, None, True),
+    ({"Heart Rate (bpm)": 150}, 59, True),
+    ({"Heart Rate (bpm)": 150}, 60, False),
+    ({"Breathing Rate (breaths/min)": 35}, 0, True),
+    ({"Breathing Rate (breaths/min)": 35}, 100, False),
+    ({"Heart Rate (bpm)": 35}, 100, True),
+    ({"Breathing Rate (breaths/min)": 6}, 100, True),
+])
+def test_recent_activity_skips_only_the_high_vitals_alarm(client: TestClient, path, vitals, motion, alarm) -> None:
+    patient = {**API_PATIENTS["clearly_low_risk"], **vitals}
+    without = client.post(path, json=patient).json()
+    body = client.post(path, json={**patient, "Motion (steps/min)": motion}).json()
+    assert body["review_reasons"] == (["abnormal_vital_signs"] if alarm else [])
+    assert body["uncertainty_flag"] == alarm
+    assert any("abnormal resting vital sign" in w for w in body["warnings"]) == alarm
+    assert any(f["source"] == "safety_rule" for f in body["key_factors"]) == alarm
+    assert (body["predicted_class"], body["probabilities"]) == (without["predicted_class"], without["probabilities"])
+
+
+def test_recent_activity_leaves_the_other_review_reasons(client: TestClient) -> None:
+    patient = {**API_PATIENTS["clearly_high_risk"], "Sleep Hours": 4, "Heart Rate (bpm)": 150, "Motion (steps/min)": 100}
+    assert client.post("/predict", json=patient).json()["review_reasons"] == ["model_p_high", "severe_sleep"]
 
 
 @pytest.mark.parametrize("motion", [-1, 301, "fast"])

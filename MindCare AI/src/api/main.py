@@ -259,7 +259,7 @@ class PredictionResponse(BaseModel):
     borderline_between: list[str] | None
     # What raised this result (src/inference/key_factors.py). Empty does not mean safe.
     key_factors: list[KeyFactor]
-    # Context for the vitals from band motion; never changes the prediction or a flag.
+    # Context for the vitals from band motion; "active" also skips the high-vitals alarm.
     activity_check: ActivityCheck
     model_version: str
 
@@ -379,11 +379,15 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
             warning += SLEEP_RAISED_WARNING.format(model_class=model_class, shown_class=predicted_class)
         warnings.append(warning)
     safety_rule_features = ["Sleep Hours"] if severe_sleep else []
+    activity = activity_check(motion, patient_dict)
+    # A high vital during recent activity is expected, so it raises no alarm (decided 2026-12-28,
+    # provisional like the cutoffs). A low one still does: movement does not explain it.
+    active = activity["state"] == "active"
     abnormal_vitals = False
     for feature, (low, high) in (("Heart Rate (bpm)", HEART_RATE_ALARM_BPM),
                                  ("Breathing Rate (breaths/min)", BREATHING_RATE_ALARM_PER_MIN)):
         value = patient_dict[feature]
-        if value < low or value > high:
+        if value < low or (value > high and not active):
             abnormal_vitals = True
             safety_rule_features.append(feature)
             warnings.append(ABNORMAL_VITAL_WARNING.format(feature=feature, value=value, low=low, high=high))
@@ -408,7 +412,7 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
             contributions_towards_high(model, x, list(preprocessor.get_feature_names_out()), class_names),
             safety_rule_features,
         ),
-        activity_check=activity_check(motion, patient_dict),
+        activity_check=activity,
         model_version=ml_artifacts["model_version"],
     )
 
@@ -450,7 +454,7 @@ class PatientSummaryResponse(BaseModel):
     borderline_between: list[str] | None
     # What raised this result (src/inference/key_factors.py). Empty does not mean safe.
     key_factors: list[KeyFactor]
-    # Context for the vitals from band motion; never changes the prediction or a flag.
+    # Context for the vitals from band motion; "active" also skips the high-vitals alarm.
     activity_check: ActivityCheck
     model_version: str
     estimated_severity_tier: Literal["Minimal (1-2)", "Mild (3-4)", "Moderate (5-6)", "High (7-8)", "Severe (9-10)"]

@@ -1,7 +1,8 @@
 """Was a high heart or breathing rate measured during physical activity? (band motion reading)
 
 Context for the reviewing psychologist only. The model was never trained on motion, so motion is not
-a model input: it never changes the predicted class or probabilities, and it never clears a safety flag.
+a model input: it never changes the predicted class or probabilities. "active" does one more thing: the
+abnormal-vitals rule in src/api/main.py then ignores high (not low) readings.
 Little movement rules out one explanation; it does not show that stress is the cause.
 
 All three cutoffs are provisional (added 2026-12-27), pending clinical sign-off. Known gap: a step
