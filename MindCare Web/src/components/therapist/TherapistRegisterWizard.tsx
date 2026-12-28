@@ -462,7 +462,7 @@ const TherapistRegisterWizard: React.FC = () => {
       </div>
     ) : (
       <>
-        <div className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
+        <div data-enter className="bg-white rounded-3xl shadow-xl shadow-gray-900/5 border border-gray-100">
           <AuthBand eyebrow="Psychologist application" titleKey={stepIndex}>
             {STEP_LEAD[stepIndex]} <BandAccent>{STEP_ACCENT[stepIndex]}</BandAccent>
           </AuthBand>
@@ -870,7 +870,7 @@ const TherapistRegisterWizard: React.FC = () => {
                 )}
               </div>
               <div className="mb-8">
-                <TextAreaField
+                <TextAreaField data-multiline
                   label="Short bio"
                   rows={4}
                   value={form.bio}
@@ -968,7 +968,7 @@ const StepNav: React.FC<{
     ) : (
       <span />
     )}
-    <Button variant="primary" size="md" onClick={onContinue} loading={loading}>
+    <Button variant="primary" size="md" data-enter-go onClick={onContinue} loading={loading}>
       {continueLabel} <ArrowRight size={14} />
     </Button>
     <WakingHint active={!!loading} />

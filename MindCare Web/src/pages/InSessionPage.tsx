@@ -300,7 +300,7 @@ const InSessionPage: React.FC = () => {
                   {SECTIONS.map((s) => (
                     <label key={s.key} className="block text-sm font-semibold text-gray-700">
                       {s.label}
-                      <textarea rows={3} value={form[s.key]} onChange={(e) => set(s.key, e.target.value)} className={`${input} mt-1 font-normal`} />
+                      <textarea data-multiline rows={3} value={form[s.key]} onChange={(e) => set(s.key, e.target.value)} className={`${input} mt-1 font-normal`} />
                       {fieldError(s.key)}
                     </label>
                   ))}

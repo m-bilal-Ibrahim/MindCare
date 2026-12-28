@@ -10,6 +10,7 @@ import { WakingHint, relativeTime } from './ApiStates';
 import { CONSOLE_ROUTES } from '../../constants/therapistConsole';
 import { usePolling } from '../../hooks/usePolling';
 import { useAuth } from '../../utils/auth';
+import { getPreference } from '../../utils/preferences';
 import { SkeletonLines } from '../common/Skeleton';
 import {
   deleteNotification,
@@ -57,6 +58,7 @@ const NotificationBell: React.FC = () => {
 
   // Bumped by every tap, so an answer that was already on its way can't undo it.
   const changes = useRef(0);
+  const checked = useRef(kept.items !== null);
 
   useEffect(() => {
     if (user) kept = { user, count, items };
@@ -81,6 +83,11 @@ const NotificationBell: React.FC = () => {
     const res = await getUnreadNotificationCount();
     if (res.data && before === changes.current) {
       if (!kept.items || res.data.count !== kept.count) load(1);
+      // Only news since this session's last check, never the first count.
+      if (checked.current && res.data.count > kept.count && getPreference('desktopAlerts') && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('MindCare', { body: 'You have a new notification.', tag: 'mindcare' });
+      }
+      checked.current = true;
       setCount(res.data.count);
     }
     return res.status;

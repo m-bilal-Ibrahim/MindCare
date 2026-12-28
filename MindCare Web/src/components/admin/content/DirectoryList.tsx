@@ -142,7 +142,7 @@ const Editor: React.FC<{ kind: DirectoryKind; entry: DirectoryEntry | null; onSa
         : field('number', 'Number *', input('number', { required: true, maxLength: 20, inputMode: 'tel' }), 'Short codes such as 1122 are fine.')}
       {hospital ? (
         <>
-          {field('address', 'Address *', <textarea id="dir-address" rows={3} value={v.address} onChange={set('address')} required maxLength={300} className={sheetInputClass} />)}
+          {field('address', 'Address *', <textarea data-multiline id="dir-address" rows={3} value={v.address} onChange={set('address')} required maxLength={300} className={sheetInputClass} />)}
           {field('opening_hours', 'Opening hours', input('opening_hours', { maxLength: 100 }))}
           <div className="grid grid-cols-2 gap-3">
             {field('latitude', 'Latitude', input('latitude', { type: 'number', step: 'any', min: -90, max: 90 }))}
@@ -151,7 +151,7 @@ const Editor: React.FC<{ kind: DirectoryKind; entry: DirectoryEntry | null; onSa
         </>
       ) : (
         <>
-          {field('description', 'Description', <textarea id="dir-description" rows={3} value={v.description} onChange={set('description')} maxLength={300} className={sheetInputClass} />)}
+          {field('description', 'Description', <textarea data-multiline id="dir-description" rows={3} value={v.description} onChange={set('description')} maxLength={300} className={sheetInputClass} />)}
           {field('sort_order', 'Sort order', input('sort_order', { type: 'number', min: 0, max: 32767 }), 'Lower numbers come first.')}
         </>
       )}

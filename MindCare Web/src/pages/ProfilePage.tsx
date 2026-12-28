@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../components/common/Panels';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import EarningsPanel from '../components/therapist/EarningsPanel';
@@ -132,10 +132,10 @@ const WeekCard: React.FC = () => {
       {data.windows.length === 0 && <p className="text-sm text-gray-500 mt-4">You haven’t set any working hours yet.</p>}
       <p className="text-xs text-gray-400 mt-4">Times are in {data.timezone}. Patients can only request open hours.</p>
       <Link
-        to={CONSOLE_ROUTES.SCHEDULE}
+        to={`${CONSOLE_ROUTES.SETTINGS}?tab=booking`}
         className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-gray-900"
       >
-        Set your weekly hours on the Schedule page <ArrowRight size={14} aria-hidden="true" />
+        Set your weekly hours in Settings <ArrowRight size={14} aria-hidden="true" />
       </Link>
     </div>
   );
@@ -207,6 +207,7 @@ const SessionLogsCard: React.FC = () => {
 };
 
 const ProfilePage: React.FC = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<ProfileTab>('Availability');
   const [profile, setProfile] = useState<MyPsychologistProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +244,7 @@ const ProfilePage: React.FC = () => {
           <button
             key={tab}
             type="button"
-            onClick={() => confirmLeave() && setActiveTab(tab)}
+            onClick={() => confirmLeave() && (tab === 'Settings' ? navigate(CONSOLE_ROUTES.SETTINGS) : setActiveTab(tab))}
             className={`pb-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab ? 'text-gray-900 border-gray-900' : 'text-gray-400 border-transparent hover:text-gray-600'
             }`}
@@ -326,12 +327,6 @@ const ProfilePage: React.FC = () => {
               </ul>
             )}
           </section>
-        )}
-
-        {activeTab === 'Settings' && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12">
-            <NotAvailable note="Account settings will appear here." />
-          </div>
         )}
       </div>
       )}

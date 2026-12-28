@@ -208,3 +208,70 @@ export const upholdReport = (id: number) => apiFetch<UserReport>(`${M}/reports/$
 // Bans
 export const listBans = () => list<CommunityBan>(`${M}/community-bans/`);
 export const liftBan = (id: number) => apiFetch<unknown>(`${M}/community-bans/${id}/lift/`, post());
+
+// ——— Community for psychologists ———
+// Same endpoints and shapes as patients (docs/handoff/community.md). Until the backend
+// lets psychologists in it answers 403: docs/psychologist-community-api-contract.md.
+export interface Community {
+  id: number;
+  name: string;
+  description: string;
+  topic: string;
+  status: CommunityStatus;
+  creator_name: string;
+  member_count: number;
+  created_at: string;
+}
+interface Author {
+  name: string;
+  is_anonymous: boolean;
+  is_mine: boolean;
+  is_creator: boolean;
+  is_psychologist?: boolean;
+}
+export interface CommunityPost {
+  id: number;
+  body: string;
+  author: Author;
+  comment_count: number;
+  reactions: { heart: number; hug: number };
+  created_at: string;
+}
+export interface CommunityComment {
+  id: number;
+  body: string;
+  author: Author;
+  created_at: string;
+}
+export interface CommunityActivity {
+  id: number;
+  activity_type: string;
+  title: string;
+  description: string;
+  meeting_place: string | null;
+  starts_at: string;
+  spots: number;
+}
+export interface ActivityInput {
+  activity_type: string;
+  title: string;
+  description: string;
+  meeting_place: string;
+  city: number;
+  starts_at: string;
+  spots: number;
+}
+export const ACTIVITY_TYPES: Record<string, string> = { walk: 'Walk', coffee: 'Coffee', meal: 'Meal', hike: 'Hike', other: 'Other' };
+
+const B = '/communities';
+export const browseCommunities = (search: string, topic: string) => list<Community>(`${B}/${qs({ search, topic })}`);
+export const listPosts = (id: number) => list<CommunityPost>(`${B}/${id}/posts/`);
+/** A psychologist always writes under their own name. */
+export const createPost = (id: number, body: string) => apiFetch<CommunityPost>(`${B}/${id}/posts/`, post({ body, is_anonymous: false }));
+export const deletePost = (id: number) => apiFetch<null>(`${B}/posts/${id}/`, { method: 'DELETE' });
+export const listComments = (postId: number) => list<CommunityComment>(`${B}/posts/${postId}/comments/`);
+export const createComment = (postId: number, body: string) =>
+  apiFetch<CommunityComment>(`${B}/posts/${postId}/comments/`, post({ body, is_anonymous: false }));
+export const listActivities = (id: number) => list<CommunityActivity>(`${B}/${id}/activities/`);
+export const createActivity = (id: number, body: ActivityInput) => apiFetch<CommunityActivity>(`${B}/${id}/activities/`, post(body));
+export const reportPost = (id: number, reason: ContentReason) => apiFetch<unknown>(`${B}/reports/`, post({ target: 'post', id, reason }));

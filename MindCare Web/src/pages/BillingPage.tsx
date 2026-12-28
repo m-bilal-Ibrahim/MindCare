@@ -72,7 +72,7 @@ const ConfirmPaymentSheet: React.FC<{ payment: AdminPayment | null; busy: boolea
 
   return (
     <Sheet open={!!payment} onClose={busy ? () => {} : onClose} labelledBy="confirm-payment-title">
-      <div className="p-6 sm:p-8">
+      <div data-enter className="p-6 sm:p-8">
         <h2 id="confirm-payment-title" className="text-2xl font-black text-gray-900 mb-2 pr-8">
           Confirm {payment?.invoice_number}?
         </h2>
@@ -105,6 +105,7 @@ const ConfirmPaymentSheet: React.FC<{ payment: AdminPayment | null; busy: boolea
           <button
             type="button"
             disabled={busy || !!invalid} title={(busy || !!invalid) ? busy ? 'Please wait…' : invalid || undefined : undefined}
+            data-enter-go
             onClick={() => onConfirm(Number(amount.trim()))}
             className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50"
           >

@@ -331,6 +331,109 @@ img {
   opacity: 1;
 }
 
+/* ——— Admin menu icons: each moves in its own way, gently now and then, and lively under the pointer ——— */
+.mc-ico svg {
+  animation: var(--mc-ico) 6s ease-in-out infinite;
+}
+li:nth-child(2n) .mc-ico svg { animation-delay: -1.7s; }
+li:nth-child(3n) .mc-ico svg { animation-delay: -3.4s; }
+.mc-side-nav a:is(:hover, :focus-visible, [aria-current='page']) .mc-ico svg {
+  animation-duration: 1.8s;
+}
+.mc-ico-pulse { --mc-ico: mc-i-pulse; }
+.mc-ico-stamp { --mc-ico: mc-i-stamp; }
+.mc-ico-swing { --mc-ico: mc-i-swing; }
+.mc-ico-swing svg { transform-origin: 50% 0; }
+.mc-ico-bob { --mc-ico: mc-i-bob; }
+.mc-ico-knock { --mc-ico: mc-i-knock; }
+.mc-ico-knock svg { transform-origin: 85% 85%; }
+.mc-ico-alarm { --mc-ico: mc-i-alarm; }
+.mc-ico-talk { --mc-ico: mc-i-talk; }
+.mc-ico-talk svg { transform-origin: 15% 90%; }
+.mc-ico-leave { --mc-ico: mc-i-leave; }
+.mc-ico-shake { --mc-ico: mc-i-shake; }
+.mc-ico-flip { --mc-ico: mc-i-flip; }
+.mc-ico-page { --mc-ico: mc-i-page; }
+.mc-ico-spin { --mc-ico: mc-i-spin; }
+.mc-ico-drop { --mc-ico: mc-i-drop; }
+.mc-ico-turn { --mc-ico: mc-i-turn; }
+@keyframes mc-i-pulse { 0%, 50%, 100% { transform: none; } 12%, 37% { transform: scale(1.18); } 25% { transform: scale(0.94); } }
+@keyframes mc-i-stamp { 0%, 50%, 100% { transform: none; } 15% { transform: translateY(-3px) scale(1.2); } 28% { transform: scale(0.82); } 40% { transform: scale(1.08); } }
+@keyframes mc-i-swing { 0%, 50%, 100% { transform: none; } 12% { transform: rotate(16deg); } 25% { transform: rotate(-13deg); } 38% { transform: rotate(8deg); } }
+@keyframes mc-i-bob { 0%, 50%, 100% { transform: none; } 12%, 37% { transform: translateY(-3px); } 25% { transform: translateY(1px); } }
+@keyframes mc-i-knock { 0%, 50%, 100% { transform: none; } 12%, 32% { transform: rotate(24deg); } 20%, 40% { transform: rotate(-10deg); } }
+@keyframes mc-i-alarm { 0%, 50%, 100% { transform: none; opacity: 1; } 8%, 24%, 40% { transform: rotate(-10deg); opacity: 0.55; } 16%, 32% { transform: rotate(10deg); opacity: 1; } }
+@keyframes mc-i-talk { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: scale(1.18); } 20%, 40% { transform: scale(0.95); } }
+@keyframes mc-i-leave { 0%, 50%, 100% { transform: none; opacity: 1; } 24% { transform: translateX(6px); opacity: 0.15; } 25% { transform: translateX(-6px); opacity: 0; } }
+@keyframes mc-i-shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: translateY(-2.5px); } 20%, 40% { transform: translateY(2.5px); } }
+@keyframes mc-i-flip { 0% { transform: none; } 45%, 100% { transform: rotateY(360deg); } }
+@keyframes mc-i-page { 0%, 50%, 100% { transform: none; } 12%, 36% { transform: scaleX(0.55); } 24% { transform: scaleX(1.12); } }
+@keyframes mc-i-spin { 0% { transform: none; } 50%, 100% { transform: rotate(180deg); } }
+@keyframes mc-i-drop { 0%, 50%, 100% { transform: none; } 12% { transform: translateY(-5px); } 24% { transform: scaleY(0.85); } 34% { transform: translateY(-2px); } }
+@keyframes mc-i-turn { 0%, 50%, 100% { transform: none; } 18%, 32% { transform: rotate(-42deg); } }
+.mc-tip { animation: mc-tip 0.18s ease-out; }
+@keyframes mc-tip { from { opacity: 0; translate: -6px 0; } }
+
+/* ——— Cartoons beside the AI suggestions (components/therapist/CareCartoons.tsx) ——— */
+[class*='mc-toon-'] { animation: 1s ease-in-out infinite; }
+.mc-toon-in { animation: mc-tip 0.5s ease-out backwards; }
+.mc-toon-jump { animation-name: mc-t-jump; }
+.mc-toon-shadow { animation-name: mc-t-shadow; }
+.mc-toon-arm-l { animation-name: mc-t-arm-l; }
+.mc-toon-arm-r { animation-name: mc-t-arm-r; }
+.mc-toon-leg-l { animation-name: mc-t-leg-l; }
+.mc-toon-leg-r { animation-name: mc-t-leg-r; }
+.mc-toon-rays { animation: mc-t-rays 14s linear infinite; }
+.mc-toon-moon { animation: mc-t-moon 6s ease-in-out infinite; }
+.mc-toon-star { animation: mc-t-star 2.4s ease-in-out infinite; }
+.mc-toon-breath { animation: mc-t-breath 3.6s ease-in-out infinite; }
+.mc-toon-breath-mouth { animation: mc-t-mouth 3.6s ease-in-out infinite; }
+.mc-toon-z { animation: mc-t-z 3s ease-out infinite backwards; }
+.mc-toon-hop { animation: mc-t-hop 1.2s ease-in-out infinite; }
+.mc-toon-eat { animation: mc-t-eat 2.6s ease-in-out infinite; }
+.mc-toon-chew { animation: mc-t-chew 2.6s ease-in-out infinite; }
+@keyframes mc-t-jump { 0%, 100% { transform: none; } 50% { transform: translateY(-12px); } }
+@keyframes mc-t-shadow { 50% { transform: scaleX(0.6); } }
+@keyframes mc-t-arm-l { 50% { transform: rotate(118deg); } }
+@keyframes mc-t-arm-r { 50% { transform: rotate(-118deg); } }
+@keyframes mc-t-leg-l { 50% { transform: rotate(24deg); } }
+@keyframes mc-t-leg-r { 50% { transform: rotate(-24deg); } }
+@keyframes mc-t-rays { to { transform: rotate(360deg); } }
+@keyframes mc-t-moon { 50% { transform: rotate(-10deg); } }
+@keyframes mc-t-star { 50% { opacity: 0.2; } }
+@keyframes mc-t-breath { 50% { transform: scaleY(1.13); } }
+@keyframes mc-t-mouth { 50% { transform: scale(1.5); } }
+@keyframes mc-t-z { from { transform: none; opacity: 0; } 25% { opacity: 1; } to { transform: translate(24px, -44px); opacity: 0; } }
+@keyframes mc-t-hop { 50% { transform: translateY(-5px); } }
+@keyframes mc-t-eat { 0%, 15%, 85%, 100% { transform: none; } 40%, 60% { transform: translate(-17px, -30px); } }
+@keyframes mc-t-chew { 0%, 30% { transform: none; } 40%, 58%, 74%, 90% { transform: scaleY(1.7); } 49%, 66%, 82%, 100% { transform: scaleY(0.5); } }
+
+/* ——— For Therapists film (components/sections/TherapistFilm.tsx). Each scene plays once in 5 s ——— */
+.mc-film-pop { animation: mc-f-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.mc-film-slide { animation: mc-f-slide 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.mc-film-press { animation: mc-f-press 0.4s 2.2s ease-in-out; }
+.mc-film-cursor { animation: mc-f-cursor 3.2s ease-in-out forwards; }
+.mc-film-wave { animation: mc-f-wave 0.9s ease-in-out infinite; }
+.mc-film-write { animation: mc-f-write 0.7s ease-out backwards; transform-origin: left; }
+.mc-film-draw { stroke-dasharray: 1; animation: mc-f-draw 2.4s ease-in-out backwards; }
+.mc-film-ring { animation: mc-f-ring 1.6s ease-out infinite backwards; }
+.mc-film-progress { animation: mc-f-progress linear forwards; }
+.mc-film-glow { background: radial-gradient(circle, rgb(249 115 22 / 0.35), transparent 65%); animation: mc-f-glow 9s ease-in-out infinite; }
+.mc-film-hold *, .mc-film-hold { animation-play-state: paused; }
+@keyframes mc-f-pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes mc-f-slide { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes mc-f-press { 50% { transform: scale(0.9); } }
+@keyframes mc-f-cursor { 0%, 30% { transform: translate(70px, 60px); opacity: 0; } 45% { opacity: 1; } 68%, 85% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+@keyframes mc-f-wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+@keyframes mc-f-write { from { transform: scaleX(0); } }
+@keyframes mc-f-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes mc-f-ring { from { transform: scale(0.8); opacity: 0.6; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes mc-f-progress { from { transform: scaleX(0); } }
+@keyframes mc-f-glow { 50% { transform: translate(220px, 60px); } }
+/* The list beside it: the icon of the scene on screen moves */
+.mc-feature-icon svg { transition: transform 0.3s; }
+.mc-feature-on .mc-feature-icon svg { animation: mc-i-swing 2.4s ease-in-out infinite; }
+
 /* ——— Side-by-side panels: the shorter one stays still (components/common/Panels.tsx) ——— */
 .mc-panels > *:not([data-fill]),
 .mc-panels > [data-fill] > :first-child {
@@ -395,5 +498,20 @@ img {
     scale: none !important;
     translate: none !important;
     rotate: none !important;
+  }
+}
+/* Calm mode (Settings): nothing moves. */
+.mc-calm *,
+.mc-calm *::before,
+.mc-calm *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-ico svg,
+  [class*='mc-toon-'],
+  [class*='mc-film-'],
+  .mc-feature-icon svg {
+    animation: none !important;
   }
 }

@@ -13,6 +13,7 @@ import { RequireTherapistAuth } from '../utils/authGuard';
 import { RequireAdminAuth } from '../utils/adminAuthGuard';
 import { AuthProvider } from '../utils/auth';
 import ScrollManager from './ScrollManager';
+import EnterToSend from '../components/common/EnterToSend';
 import CardTilt from '../components/motion/CardTilt';
 import { SessionTabIcon } from '../components/console/SessionStatus';
 
@@ -62,6 +63,7 @@ import AdminChatFlagsPage from '../pages/AdminChatFlagsPage';
 import AdminContentPage from '../pages/AdminContentPage';
 import AdminDeletionsPage from '../pages/AdminDeletionsPage';
 import TherapistNotesPage from '../pages/TherapistNotesPage';
+import TherapistSettingsPage from '../pages/TherapistSettingsPage';
 import TherapistAiDraftPage from '../pages/TherapistAiDraftPage';
 import IdleLogout from '../components/common/IdleLogout';
 
@@ -69,6 +71,7 @@ const AppRouter: React.FC = () => (
   <BrowserRouter>
     <ScrollManager />
     <CardTilt />
+    <EnterToSend />
     <AuthProvider>
         <SessionTabIcon />
         <IdleLogout />
@@ -103,6 +106,7 @@ const AppRouter: React.FC = () => (
           <Route path={CONSOLE_ROUTES.MESSAGES} element={<RequireTherapistAuth><MessagesPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.WEEKLY_REPORT} element={<RequireTherapistAuth><WeeklyReportPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.PROFILE} element={<RequireTherapistAuth><ProfilePage /></RequireTherapistAuth>} />
+          <Route path={CONSOLE_ROUTES.SETTINGS} element={<RequireTherapistAuth><TherapistSettingsPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.CIRCLES} element={<RequireTherapistAuth><CirclesPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.ALERTS} element={<RequireTherapistAuth><TherapistAlertsPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.AI_ASSESSMENT} element={<RequireTherapistAuth><AiAssessmentPage /></RequireTherapistAuth>} />

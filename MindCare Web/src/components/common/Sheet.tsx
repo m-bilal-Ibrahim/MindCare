@@ -15,9 +15,11 @@ interface SheetProps {
   /** id of the heading that names the dialog */
   labelledBy: string;
   children: React.ReactNode;
+  /** Room for two columns on desktops. */
+  wide?: boolean;
 }
 
-const Sheet: React.FC<SheetProps> = ({ open, onClose, labelledBy, children }) => {
+const Sheet: React.FC<SheetProps> = ({ open, onClose, labelledBy, children, wide }) => {
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -47,7 +49,7 @@ const Sheet: React.FC<SheetProps> = ({ open, onClose, labelledBy, children }) =>
             role="dialog"
             aria-modal="true"
             aria-labelledby={labelledBy}
-            className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto bg-[#FBF8F3] rounded-t-3xl sm:rounded-3xl shadow-2xl"
+            className={`relative w-full ${wide ? 'sm:max-w-5xl' : 'sm:max-w-lg'} max-h-[92dvh] overflow-y-auto bg-[#FBF8F3] rounded-t-3xl sm:rounded-3xl shadow-2xl`}
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}

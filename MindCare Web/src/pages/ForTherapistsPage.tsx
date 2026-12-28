@@ -2,7 +2,7 @@
 // MindCare — For Therapists Page ("Spend your hour on the person.")
 // ============================================================
 
-import React from 'react';
+import React, { useState } from 'react';
 import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Code, Calendar, FileText, Heart, Shield, type LucideIcon } from 'lucide-react';
@@ -10,6 +10,7 @@ import Navbar from '../components/layout/Navbar';
 import Button from '../components/common/Button';
 import Avatar from '../components/common/Avatar';
 import Reveal, { RevealGroup, RevealItem } from '../components/motion/Reveal';
+import TherapistFilm from '../components/sections/TherapistFilm';
 import { ROUTES, THERAPIST_FEATURES } from '../constants';
 import type { TherapistFeature } from '../types';
 
@@ -28,6 +29,7 @@ const HIGHLIGHTS = [
 ];
 
 const ForTherapistsPage: React.FC = () => {
+  const [scene, setScene] = useState(0);
   return (
     <div className="min-h-screen mc-page-glow">
       {/* This page is for psychologists only: no app-download "Get started" here. */}
@@ -87,14 +89,25 @@ const ForTherapistsPage: React.FC = () => {
 
         {/* Right — feature list */}
         <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF]">
+          <Reveal className="mb-6">
+            <TherapistFilm features={THERAPIST_FEATURES} index={scene} onIndex={setScene} />
+          </Reveal>
+
           <RevealGroup className="space-y-4" stagger={0.1}>
-            {THERAPIST_FEATURES.map((feature) => {
+            {THERAPIST_FEATURES.map((feature, i) => {
               const Icon = ICON_MAP[feature.icon];
               return (
                 <RevealItem key={feature.id}>
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-start gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setScene(i)}
+                    aria-label={`${feature.title}. ${feature.description} Show it in the film`}
+                    className={`w-full text-left bg-white rounded-2xl shadow-sm border p-6 flex items-start gap-4 ${
+                      i === scene ? 'mc-feature-on border-orange-400' : 'border-gray-100'
+                    }`}
+                  >
                     <span
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0 ${feature.color}`}
+                      className={`mc-feature-icon w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0 ${feature.color}`}
                     >
                       <Icon size={20} aria-hidden="true" />
                     </span>
@@ -102,7 +115,7 @@ const ForTherapistsPage: React.FC = () => {
                       <p className="font-bold text-gray-900 mb-1">{feature.title}</p>
                       <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
                     </div>
-                  </div>
+                  </button>
                 </RevealItem>
               );
             })}

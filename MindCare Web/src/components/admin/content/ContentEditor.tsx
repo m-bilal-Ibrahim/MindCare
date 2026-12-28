@@ -150,7 +150,7 @@ const ContentEditor: React.FC<{
           ))}
         </select>
       );
-    if (f.type === 'textarea' || f.type === 'steps') return <textarea {...common} rows={4} maxLength={f.max} />;
+    if (f.type === 'textarea' || f.type === 'steps') return <textarea data-multiline {...common} rows={4} maxLength={f.max} />;
     if (f.type === 'number') return <input {...common} type="number" min={0} step={1} />;
     return <input {...common} type="text" maxLength={f.max} />;
   };

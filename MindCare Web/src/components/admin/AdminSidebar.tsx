@@ -5,19 +5,22 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Home,
-  Shield,
-  Code,
-  Users,
-  Flag,
-  AlertTriangle,
-  Heart,
-  FileText,
-  Sun,
+  BadgeCheck,
+  Banknote,
+  BookOpen,
+  Gavel,
+  Handshake,
   KeyRound,
-  type LucideIcon,
+  LayoutDashboard,
+  MapPin,
+  MessageSquareWarning,
+  Settings,
+  Siren,
+  Stethoscope,
+  UserX,
+  Users,
 } from 'lucide-react';
-import ConsoleSidebar from '../console/ConsoleSidebar';
+import ConsoleSidebar, { type NavIcon } from '../console/ConsoleSidebar';
 import {
   ADMIN_NAV_OPERATIONS,
   ADMIN_NAV_TRUST_SAFETY,
@@ -27,19 +30,23 @@ import {
 } from '../../constants/adminConsole';
 import { isSuperAdmin } from '../../services/admin.service';
 import { useAdminAuth } from '../../utils/adminAuthGuard';
-import type { AdminNavItem } from '../../types/adminConsole';
 
-const ICON_MAP: Record<AdminNavItem['icon'], LucideIcon> = {
-  home: Home,
-  shield: Shield,
-  code: Code,
-  users: Users,
-  flag: Flag,
-  'alert-triangle': AlertTriangle,
-  heart: Heart,
-  file: FileText,
-  sun: Sun,
-  key: KeyRound,
+// One icon, colour and movement per page (movements: .mc-ico-* in index.css).
+const ICON_MAP: Record<string, NavIcon> = {
+  overview: { icon: LayoutDashboard, tint: 'bg-sky-500/35 text-sky-100', move: 'mc-ico-pulse' },
+  verify: { icon: BadgeCheck, tint: 'bg-emerald-500/35 text-emerald-100', move: 'mc-ico-stamp' },
+  therapist: { icon: Stethoscope, tint: 'bg-violet-500/35 text-violet-100', move: 'mc-ico-swing' },
+  users: { icon: Users, tint: 'bg-cyan-500/35 text-cyan-100', move: 'mc-ico-bob' },
+  moderate: { icon: Gavel, tint: 'bg-amber-500/35 text-amber-100', move: 'mc-ico-knock' },
+  siren: { icon: Siren, tint: 'bg-red-500/35 text-red-100', move: 'mc-ico-alarm' },
+  chat: { icon: MessageSquareWarning, tint: 'bg-orange-500/35 text-orange-100', move: 'mc-ico-talk' },
+  delete: { icon: UserX, tint: 'bg-rose-500/35 text-rose-100', move: 'mc-ico-leave' },
+  handshake: { icon: Handshake, tint: 'bg-pink-500/35 text-pink-100', move: 'mc-ico-shake' },
+  money: { icon: Banknote, tint: 'bg-green-500/35 text-green-100', move: 'mc-ico-flip' },
+  book: { icon: BookOpen, tint: 'bg-indigo-500/35 text-indigo-100', move: 'mc-ico-page' },
+  gear: { icon: Settings, tint: 'bg-slate-400/35 text-slate-100', move: 'mc-ico-spin' },
+  pin: { icon: MapPin, tint: 'bg-fuchsia-500/35 text-fuchsia-100', move: 'mc-ico-drop' },
+  key: { icon: KeyRound, tint: 'bg-yellow-500/35 text-yellow-100', move: 'mc-ico-turn' },
 };
 
 const AdminSidebar: React.FC = () => {
