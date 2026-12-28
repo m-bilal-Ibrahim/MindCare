@@ -310,8 +310,12 @@ class _HeaderState extends State<_Header> {
 
   Future<void> _load() async {
     try {
-      final rewards = await ApiClient.instance.get('/rewards/me/') as Map<String, dynamic>;
-      final sessions = rowsOf(await ApiClient.instance.get('/appointments/sessions/', query: {'page_size': '50'}));
+      final results = await Future.wait([
+        ApiClient.instance.get('/rewards/me/'),
+        ApiClient.instance.get('/appointments/sessions/', query: {'page_size': '50'}),
+      ]);
+      final rewards = results[0] as Map<String, dynamic>;
+      final sessions = rowsOf(results[1]);
       if (!mounted) return;
       setState(() {
         _rewards = rewards;
@@ -331,5 +335,6 @@ class _HeaderState extends State<_Header> {
         levelBadge: 'Level ${_rewards['level'] ?? 1} · ${_rewards['xp'] ?? 0} points',
         streak: _rewards['current_streak'] as int? ?? 0,
         sessions: _sessions,
+        exercises: _rewards['exercises_completed'] as int?,
       );
 }

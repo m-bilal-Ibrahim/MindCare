@@ -91,8 +91,9 @@ class CareTaskTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final checked = task.isChecked;
-    final onTap = !canTrack
+    final pending = context.select<CarePlanProvider, bool?>((p) => p.pendingTicks[task.id]);
+    final checked = pending ?? task.isChecked;
+    final onTap = !canTrack || pending != null
         ? null
         : !checked
             ? onMarkDone

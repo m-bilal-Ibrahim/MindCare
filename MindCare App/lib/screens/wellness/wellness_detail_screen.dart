@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/utils/app_feedback.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -108,7 +109,12 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
           borderRadius: BorderRadius.circular(22),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: color.withValues(alpha: 0.16))),
+            child: CachedNetworkImage(
+              imageUrl: item.imageUrl!,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => Container(color: color.withValues(alpha: 0.16)),
+              errorWidget: (_, __, ___) => Container(color: color.withValues(alpha: 0.16)),
+            ),
           ),
         )
       else

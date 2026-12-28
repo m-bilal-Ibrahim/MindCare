@@ -6,6 +6,7 @@ import '../../models/notification_data.dart';
 import '../../providers/notifications_provider.dart';
 import '../../widgets/circles/circle_tag_card.dart' show CircleRowsSkeleton;
 import '../../widgets/notifications/notification_tile.dart';
+import '../../widgets/common/load_more.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
 import '../care/browse_therapists_screen.dart';
 import '../care/schedule_screen.dart';
@@ -60,7 +61,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LoadMore(onLoadMore: () => context.read<NotificationsProvider>().loadMore(), child: _page(context));
+
+  Widget _page(BuildContext context) {
     final provider = context.watch<NotificationsProvider>();
 
     return Scaffold(

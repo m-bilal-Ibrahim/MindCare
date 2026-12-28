@@ -32,7 +32,34 @@ class CirclesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadFeed() => _load(() async => (await api.feed()).items, (v) => feed = v, feed);
+  int _feedPage = 1;
+  bool feedHasMore = false;
+  bool _loadingMoreFeed = false;
+
+  Future<void> loadFeed() => _load(() async {
+        final page = await api.feed();
+        _feedPage = 1;
+        feedHasMore = page.hasMore;
+        return page.items;
+      }, (v) => feed = v, feed);
+
+  Future<void> loadMoreFeed() async {
+    final current = feed.data;
+    if (current == null || !feedHasMore || _loadingMoreFeed || feed.loading) return;
+    _loadingMoreFeed = true;
+    try {
+      final page = await api.feed(page: _feedPage + 1);
+      final seen = {for (final p in feed.data ?? const <Post>[]) p.id};
+      feed = Loadable(data: [...?feed.data, ...page.items.where((p) => !seen.contains(p.id))]);
+      _feedPage++;
+      feedHasMore = page.hasMore;
+      notifyListeners();
+    } on ApiException catch (_) {
+      // Scrolling again retries.
+    } finally {
+      _loadingMoreFeed = false;
+    }
+  }
 
   Future<void> loadMine() => _load(() async => (await api.circles(joined: true)).items, (v) => mine = v, mine);
 

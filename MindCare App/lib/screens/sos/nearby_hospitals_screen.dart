@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/api_client.dart';
-import '../../core/services/chat_api.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/hospital_data.dart';
@@ -26,7 +25,18 @@ class NearbyHospitalsScreen extends StatelessWidget {
 
   static Future<List<Hospital>> _load() async {
     final body = await ApiClient.instance.get('/emergency/resources/') as Map<String, dynamic>;
-    return [for (final h in EmergencyResources.fromJson(body).hospitals) Hospital(name: h.name, address: h.detail, phoneNumber: h.number)];
+    return [for (final h in (body['hospitals'] as List? ?? const []).whereType<Map<String, dynamic>>()) _hospital(h)];
+  }
+
+  static Hospital _hospital(Map<String, dynamic> h) {
+    final lat = h['latitude'], lon = h['longitude'];
+    return Hospital(
+      name: h['name'] as String? ?? '',
+      address: [h['address'], h['city']].whereType<String>().where((s) => s.isNotEmpty).join(', '),
+      phoneNumber: h['phone'] as String? ?? '',
+      openingHours: h['opening_hours'] as String? ?? '',
+      mapUrl: lat == null || lon == null ? null : Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '$lat,$lon'}),
+    );
   }
 
   @override

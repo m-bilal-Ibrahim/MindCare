@@ -81,23 +81,32 @@ class CarePlanProvider extends ChangeNotifier {
 
   /// Marks [task] done. Returns the error message, or null on success.
   Future<String?> markDone(CareTask task, {bool yesterday = false, String? note, int? difficulty}) async {
-    return _track((p) => _api.complete(p.id, task.id, localDate: yesterday ? p.yesterdayKey : null, note: note, difficulty: difficulty));
+    return _track(task, true, (p) => _api.complete(p.id, task.id, localDate: yesterday ? p.yesterdayKey : null, note: note, difficulty: difficulty));
   }
 
   /// Takes back today's tick. Returns the error message, or null on success.
-  Future<String?> undoToday(CareTask task) => _track((p) => _api.undo(p.id, task.id, p.todayKey));
+  Future<String?> undoToday(CareTask task) => _track(task, false, (p) => _api.undo(p.id, task.id, p.todayKey));
 
-  Future<String?> _track(Future<void> Function(CarePlan plan) call) async {
+  /// Ticks still on their way to the server, by task id, so the tile changes
+  /// at once.
+  final Map<int, bool> pendingTicks = {};
+
+  Future<String?> _track(CareTask task, bool ticked, Future<void> Function(CarePlan plan) call) async {
     final p = plan.data;
     if (p == null) return 'This care plan is still loading.';
+    pendingTicks[task.id] = ticked;
+    notifyListeners();
     try {
       await call(p);
+      await reloadPlan();
+      return null;
     } on ApiException catch (e) {
       if (e.statusCode == 403) await reloadPlan(); // care ended or paused: show it read-only
       return e.message;
+    } finally {
+      pendingTicks.remove(task.id);
+      notifyListeners();
     }
-    await reloadPlan();
-    return null;
   }
 
   /// Forget everything on sign-out.

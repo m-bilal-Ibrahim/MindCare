@@ -4,19 +4,23 @@ import '../core/theme/app_colors.dart';
 // ----- Journal -----
 
 class JournalEntry {
-  const JournalEntry({required this.id, required this.createdAt, required this.body, this.title});
+  const JournalEntry({required this.id, required this.createdAt, required this.body, this.title, this.mood});
 
   factory JournalEntry.fromJson(Map<String, dynamic> j) => JournalEntry(
         id: '${j['id']}',
         createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
         title: (j['title'] as String? ?? '').isEmpty ? null : j['title'] as String,
         body: j['body'] as String? ?? '',
+        mood: j['mood'] as int?,
       );
 
   final String id;
   final DateTime createdAt;
   final String? title;
   final String body;
+
+  /// 1 to 5, or null when the entry has no mood.
+  final int? mood;
 }
 
 // ----- Outing activities -----

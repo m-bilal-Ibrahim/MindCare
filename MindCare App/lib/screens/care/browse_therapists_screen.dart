@@ -7,6 +7,7 @@ import '../../main.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/load_more.dart';
 import '../../widgets/common/sos_button.dart';
 import 'plan_trial_screen.dart';
 import 'therapist_detail_screen.dart';
@@ -101,7 +102,9 @@ class BrowseTherapistsScreen extends StatelessWidget {
         bottom: false,
         child: Stack(
           children: [
-            ListView(
+            LoadMore(
+              onLoadMore: () => context.read<TherapyProvider>().loadMoreDirectory(),
+              child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
               children: [
                 Row(
@@ -148,7 +151,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
                   child: TextField(
-                    onChanged: (value) => context.read<TherapyProvider>().setSearchQuery(value),
+                    onChanged: (value) => context.read<TherapyProvider>().searchDirectory(value),
                     decoration: const InputDecoration(
                       icon: Icon(Icons.search, color: AppColors.textMuted),
                       border: InputBorder.none,
@@ -201,7 +204,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: TherapistDetailScreen()))),
                     ),
                   ),
-                if (provider.therapists.isEmpty)
+                if (provider.therapists.isEmpty && provider.searchQuery.trim().isEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
                     decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(22)),
@@ -243,6 +246,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
             ),
             const Positioned(right: 0, bottom: 90, child: SosButton()),
           ],

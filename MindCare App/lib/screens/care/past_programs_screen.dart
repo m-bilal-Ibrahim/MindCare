@@ -3,12 +3,20 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
+import '../../widgets/common/async_view.dart';
 
 class PastProgramsScreen extends StatelessWidget {
   const PastProgramsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return AsyncView<void>(
+      load: () => context.read<AccountProvider>().loadPastPrograms(),
+      builder: (context, _, __) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final programs = context.watch<AccountProvider>().pastPrograms;
 
     return Scaffold(
@@ -36,7 +44,7 @@ class PastProgramsScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Where you\'ve been.', style: AppTextStyles.heading(size: 26)),
             const SizedBox(height: 6),
-            Text(programs.isEmpty ? 'Not available yet.' : '${programs.length} previous programs.', style: AppTextStyles.body()),
+            Text('${programs.length} previous ${programs.length == 1 ? 'program' : 'programs'}.', style: AppTextStyles.body()),
             const SizedBox(height: 20),
             if (programs.isEmpty)
               Container(
@@ -46,7 +54,7 @@ class PastProgramsScreen extends StatelessWidget {
                   children: [
                     const Icon(Icons.history, size: 32, color: AppColors.textMuted),
                     const SizedBox(height: 12),
-                    Text('Past programs are not available yet.', style: AppTextStyles.body()),
+                    Text('No past programs yet.', style: AppTextStyles.body()),
                   ],
                 ),
               )

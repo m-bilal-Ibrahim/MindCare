@@ -32,6 +32,24 @@ class ApiClient {
 
   Future<void>? _refreshing;
 
+  /// Last good answer to each GET, in memory only (health data is never
+  /// written to disk). Any change sent to the server empties it.
+  final Map<String, Object?> _cache = {};
+
+  void clearCache() => _cache.clear();
+
+  /// Runs [load] answering GETs from the cache only. True when every call it
+  /// made was cached, so its result can be shown while the real load runs.
+  Future<bool> fromCache(Future<void> Function() load) async {
+    final pass = _CachePass();
+    try {
+      await runZoned(load, zoneValues: {#mindcareCachePass: pass});
+    } catch (_) {
+      return false;
+    }
+    return !pass.missed && pass.hits > 0;
+  }
+
   Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
 
   Future<Object?> put(String path, Map<String, dynamic> body) => _send('PUT', path, body: body);
@@ -50,6 +68,17 @@ class ApiClient {
       _send('POST', path, file: _UploadFile(field, bytes, filename));
 
   Future<Object?> _send(String method, String path, {Map<String, String>? query, Map<String, dynamic>? body, _UploadFile? file}) async {
+    final key = '$path?${query ?? const {}}';
+    final pass = Zone.current[#mindcareCachePass] as _CachePass?;
+    if (pass != null) {
+      if (method == 'GET' && _cache.containsKey(key)) {
+        pass.hits++;
+        return _cache[key];
+      }
+      pass.missed = true;
+      throw const ApiException(0, 'Not cached.');
+    }
+    if (method != 'GET') _cache.clear();
     var response = await _request(method, path, query: query, body: body, file: file);
     if (response.statusCode == 401) {
       await _refreshTokens();
@@ -57,7 +86,10 @@ class ApiClient {
       if (response.statusCode == 401) _expired();
     }
     final decoded = _decode(response.bodyBytes);
-    if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (method == 'GET') _cache[key] = decoded;
+      return decoded;
+    }
     throw ApiException.fromResponse(response.statusCode, decoded);
   }
 
@@ -120,6 +152,7 @@ class ApiClient {
   }
 
   Never _expired() {
+    _cache.clear();
     onSessionExpired?.call();
     throw const ApiException.sessionExpired();
   }
@@ -134,6 +167,11 @@ class ApiClient {
       return null;
     }
   }
+}
+
+class _CachePass {
+  int hits = 0;
+  bool missed = false;
 }
 
 class _UploadFile {

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -191,7 +192,7 @@ class WellnessCover extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: item.imageUrl == null ? fallback : Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback),
+        child: item.imageUrl == null ? fallback : CachedNetworkImage(imageUrl: item.imageUrl!, fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
       ),
     );
   }
