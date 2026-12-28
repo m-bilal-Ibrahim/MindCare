@@ -7,7 +7,7 @@ import Navbar from '../components/layout/Navbar';
 import Avatar from '../components/common/Avatar';
 import Reveal, { RevealGroup, RevealItem } from '../components/motion/Reveal';
 import NgoRegisterForm from '../components/ngo/NgoRegisterForm';
-import { NGO_PARTNERS, NGO_STATS } from '../constants';
+import { NGO_PARTNERS } from '../constants';
 
 const ForNGOsPage: React.FC = () => {
   return (
@@ -32,15 +32,6 @@ const ForNGOsPage: React.FC = () => {
               call, a handover, a closed loop.
             </p>
           </Reveal>
-
-          <RevealGroup className="flex flex-wrap gap-x-12 gap-y-6 mb-10" stagger={0.08}>
-            {NGO_STATS.map((stat) => (
-              <RevealItem key={stat.label}>
-                <p className="text-3xl font-black text-gray-900">{stat.value}</p>
-                <p className="text-sm text-gray-500">{stat.label}</p>
-              </RevealItem>
-            ))}
-          </RevealGroup>
 
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-orange-700 uppercase mb-3">

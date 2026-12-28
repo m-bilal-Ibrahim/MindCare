@@ -148,6 +148,8 @@ export interface AdminOverview {
   open_reports: number;
   open_sos_count: number;
   weekly_signups: { week_start: string; patient: number; psychologist: number; ngo: number }[];
+  sessions_per_day: { date: string; sessions: number }[];
+  top_communities: { id: number; name: string; members: number }[];
   recent_account_actions: {
     id: number;
     role: AccountRole;
@@ -219,8 +221,9 @@ function adminExplain<T>(res: ApiResponse<T>): ApiResponse<T> {
 }
 
 /** GET /accounts/admin/overview/ — counts only, no names or health data. */
-export async function getAdminOverview() {
-  return apiFetch<AdminOverview>('/accounts/admin/overview/');
+export async function getAdminOverview(range?: { days: 7 | 30 | 90; weeks: 4 | 12 | 26 | 52 }) {
+  const q = range ? `?days=${range.days}&weeks=${range.weeks}` : '';
+  return apiFetch<AdminOverview>(`/accounts/admin/overview/${q}`);
 }
 
 function usersParams(q: AdminUsersQuery) {
@@ -354,6 +357,7 @@ export interface AdminPsychologist {
   country: string | null;
   city: string | null;
   years_of_experience: number | null;
+  specializations: string[];
   created_at: string;
 }
 
