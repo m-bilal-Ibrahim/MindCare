@@ -102,6 +102,7 @@ class ProfileScreen extends StatelessWidget {
     ];
     const profileScreens = <Widget>[PersonalDetailsScreen(), ProfilePrivacyScreen()];
 
+    final unreadMessages = context.select<TherapyProvider, int>((t) => t.unreadMessages);
     final careItems = [
       ProfileListItem(
         icon: Icons.terrain,
@@ -111,7 +112,7 @@ class ProfileScreen extends StatelessWidget {
       const ProfileListItem(icon: Icons.bookmark_added_outlined, title: 'Saved psychologists', subtitle: 'Book or contact them again'),
       const ProfileListItem(icon: Icons.bookmark_border, title: 'My sessions', subtitle: 'Upcoming, past and payment'),
       const ProfileListItem(icon: Icons.history, title: 'Past sessions & notes'),
-      const ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'With your psychologist'),
+      ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'All your chats, past psychologists too', trailing: unreadMessages == 0 ? null : '$unreadMessages new'),
       const ProfileListItem(icon: Icons.event_note_outlined, title: 'My care plan', subtitle: 'Tasks from your psychologist'),
       const ProfileListItem(icon: Icons.menu_book_outlined, title: 'My journal', subtitle: 'Private to you'),
       const ProfileListItem(icon: Icons.spa_outlined, title: 'Wellness library', subtitle: 'Reading, breathing, routines'),

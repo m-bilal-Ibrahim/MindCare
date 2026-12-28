@@ -13,6 +13,7 @@ import '../../providers/user_session_provider.dart';
 import '../../widgets/home/home_action_cards.dart';
 import '../../widgets/home/mood_selector.dart';
 import '../../widgets/home/vitals_card.dart';
+import '../../widgets/messaging/chat_avatar.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/profile_widgets.dart';
 import '../care/breathing_player_screen.dart';
@@ -87,7 +88,9 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
+                  const MessagesButton(),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: NotificationsScreen()))),
                     child: Stack(
@@ -112,7 +115,7 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProgressScreen()))),
                     child: ProfilePhoto(photoUrl: me?.photoUrl, gender: me?.gender, size: 44, busy: me == null && profile.loading),

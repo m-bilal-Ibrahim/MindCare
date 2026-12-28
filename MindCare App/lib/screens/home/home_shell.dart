@@ -44,7 +44,9 @@ class _HomeShellState extends State<HomeShell> {
       if (!mounted) return;
       context.read<ProfileProvider>().ensureLoaded();
       context.read<CheckinProvider>().load();
-      context.read<TherapyProvider>().load();
+      context.read<TherapyProvider>()
+        ..load()
+        ..refreshConversations();
       context.read<NotificationsProvider>().load();
     });
     _meetings = Timer.periodic(const Duration(seconds: 30), (_) => _checkMeetings());
@@ -58,7 +60,9 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _checkMeetings() async {
     final therapy = context.read<TherapyProvider>();
     // Picks up a confirmation or new time every few minutes.
-    if (++_checks % 6 == 0) await therapy.load();
+    _checks++;
+    if (_checks.isEven) therapy.refreshConversations(); // unread badge, once a minute
+    if (_checks % 6 == 0) await therapy.load();
     if (!mounted) return;
     final now = DateTime.now();
     final due = therapy.openSessions.where((s) => canJoinNow(s, now) && !_announced.contains(s['id'])).firstOrNull;

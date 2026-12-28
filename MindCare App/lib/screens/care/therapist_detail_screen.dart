@@ -12,9 +12,9 @@ import '../../widgets/care/therapist_card.dart';
 import '../../widgets/common/async_view.dart';
 import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/primary_button.dart';
+import '../messaging/conversation_screen.dart';
 import '../profile/personal_details_screen.dart';
 import 'browse_therapists_screen.dart';
-import 'message_therapist_screen.dart';
 import 'past_sessions_screen.dart';
 import 'reschedule_screen.dart';
 import 'schedule_screen.dart';
@@ -35,7 +35,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     final therapy = context.read<TherapyProvider>();
     await therapy.loadBookmarks();
     await therapy.loadCare();
-    await therapy.load();
+    await Future.wait([therapy.load(), therapy.refreshConversations()]);
     final id = widget.psychologistId;
     return id == null || id == therapy.current?.id ? therapy.current : therapy.fetchTherapist(id);
   }
@@ -97,6 +97,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     final mine = therapy.current?.id == therapist.id;
     final pendingHere = (therapy.pendingCare?['psychologist'] as Map<String, dynamic>?)?['id'] == therapist.id;
     final since = therapy.currentSince;
+    final chat = therapy.conversationWith(therapist.id);
     final sessionsWithYou = therapy.sessions
         .where((s) => s['status'] == 'completed' && (s['psychologist'] as Map<String, dynamic>)['id'] == therapist.id)
         .length;
@@ -147,7 +148,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                     child: _OutlineAction(
                       icon: Icons.chat_bubble_outline,
                       label: 'Message',
-                      onPressed: () => _push(MessageTherapistScreen(therapistName: therapist.name)),
+                      onPressed: () => chat == null ? showMessage(context, "This chat couldn't be opened. Please try again.") : _push(ConversationScreen(id: chat['id'] as int)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -160,6 +161,10 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 24),
+            ],
+            if (!mine && chat != null) ...[
+              _OutlineAction(icon: Icons.chat_bubble_outline, label: 'See your past messages', onPressed: () => _push(ConversationScreen(id: chat['id'] as int))),
               const SizedBox(height: 24),
             ],
             Text('ABOUT', style: AppTextStyles.label()),

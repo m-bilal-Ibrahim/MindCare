@@ -130,6 +130,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                       clipBehavior: Clip.antiAlias,
                       child: IconButton(
                         tooltip: 'Saved psychologists',
+                        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                         constraints: const BoxConstraints.tightFor(width: 42, height: 42),
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: SavedPsychologistsScreen()))),
                         icon: Icon(

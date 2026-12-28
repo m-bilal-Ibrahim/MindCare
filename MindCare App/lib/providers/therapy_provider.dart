@@ -146,12 +146,37 @@ class TherapyProvider extends ChangeNotifier {
     await load();
   }
 
-  Future<void> sendMessage(String text) async {
-    final conversations = rowsOf(await _api.get('/messaging/conversations/'));
-    final open = conversations.where((c) => c['can_send'] != false).firstOrNull;
-    if (open == null) throw const ApiException(403, 'You can message a psychologist once they accept your request.');
-    await _api.post('/messaging/conversations/${open['id']}/messages/', {'body': text});
+  // ----- Messages -----
+  /// Chats with every psychologist, past ones too: last message first, then
+  /// the ones nobody has written in yet.
+  List<Map<String, dynamic>> conversations = const [];
+
+  int get unreadMessages => conversations.fold(0, (sum, c) => sum + (c['unread_count'] as int? ?? 0));
+
+  Map<String, dynamic>? conversationWith(int psychologistId) =>
+      conversations.where((c) => (c['other_party'] as Map<String, dynamic>)['id'] == psychologistId).firstOrNull;
+
+  Future<void> loadConversations() async {
+    String last(Map<String, dynamic> c) => c['last_message_at'] as String? ?? '';
+    conversations = rowsOf(await _api.get('/messaging/conversations/', query: {'page_size': '50'}))..sort((a, b) => last(b).compareTo(last(a)));
+    notifyListeners();
   }
+
+  /// For the unread badge: a failure leaves the last known list.
+  Future<void> refreshConversations() async {
+    try {
+      await loadConversations();
+    } on ApiException catch (_) {}
+  }
+
+  final Map<int, Future<Therapist?>> _profiles = {};
+
+  /// The directory profile behind a chat, fetched once. Null when it isn't
+  /// listed or couldn't be loaded (asked again next time).
+  Future<Therapist?> profileOf(int id) => _profiles[id] ??= fetchTherapist(id).then<Therapist?>((t) => t).catchError((Object _) {
+        _profiles.remove(id);
+        return null;
+      }, test: (e) => e is ApiException);
 
   // ----- Saved psychologists -----
   // shortcut: kept on this phone per account, move to the backend once it has an endpoint.
@@ -314,6 +339,8 @@ class TherapyProvider extends ChangeNotifier {
     pendingCare = null;
     selectedTherapist = null;
     bookmarkedTherapistIds = {};
+    conversations = const [];
+    _profiles.clear();
     sessions = const [];
     upcomingSession = null;
     slotInfo = null;
