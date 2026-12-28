@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.chat.assistant import ChatRequest, ChatResponse, ChatUnavailable, generate_reply, require_service_token
+from src.inference.activity_check import activity_check
 from src.inference.confidence import apply_sleep_rule, confidence_label
 from src.inference.input_validation import ALL_FEATURES, InputValidationError, validate_patient
 from src.inference.key_factors import contributions_towards_high, key_factors
@@ -226,12 +227,21 @@ class PatientFeatures(BaseModel):
     diet_quality: float = Field(alias="Diet Quality (1-10)")
     occupation: OccupationValue = Field(alias="Occupation")
     family_history_of_anxiety: YesNoValue = Field(alias="Family History of Anxiety")
+    # Optional band reading, never sent to the model (src/inference/activity_check.py): the highest
+    # step count in one minute, over the vitals' minute and the 10 minutes before it.
+    motion_steps_per_min: float | None = Field(default=None, alias="Motion (steps/min)", ge=0, le=300)
 
 
 class KeyFactor(BaseModel):
     feature: str
     text: str
     source: Literal["safety_rule", "model"]
+
+
+class ActivityCheck(BaseModel):
+    state: Literal["active", "not_active", "unknown"]
+    high_vitals: list[str]
+    text: str
 
 
 class PredictionResponse(BaseModel):
@@ -249,6 +259,8 @@ class PredictionResponse(BaseModel):
     borderline_between: list[str] | None
     # What raised this result (src/inference/key_factors.py). Empty does not mean safe.
     key_factors: list[KeyFactor]
+    # Context for the vitals from band motion; "active" also skips the high-vitals alarm.
+    activity_check: ActivityCheck
     model_version: str
 
 
@@ -309,6 +321,7 @@ def health() -> HealthResponse:
 @app.post("/predict", response_model=PredictionResponse)
 def predict(patient: PatientFeatures) -> PredictionResponse:
     patient_dict = patient.model_dump(by_alias=True)
+    motion = patient_dict.pop("Motion (steps/min)")  # context only, not a model input
 
     # Convert the 4 patient-friendly serving counts into the single mg/day figure the
     # model actually expects, then drop the serving-count keys so the rest of the
@@ -366,11 +379,15 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
             warning += SLEEP_RAISED_WARNING.format(model_class=model_class, shown_class=predicted_class)
         warnings.append(warning)
     safety_rule_features = ["Sleep Hours"] if severe_sleep else []
+    activity = activity_check(motion, patient_dict)
+    # A high vital during recent activity is expected, so it raises no alarm (decided 2026-12-28,
+    # provisional like the cutoffs). A low one still does: movement does not explain it.
+    active = activity["state"] == "active"
     abnormal_vitals = False
     for feature, (low, high) in (("Heart Rate (bpm)", HEART_RATE_ALARM_BPM),
                                  ("Breathing Rate (breaths/min)", BREATHING_RATE_ALARM_PER_MIN)):
         value = patient_dict[feature]
-        if value < low or value > high:
+        if value < low or (value > high and not active):
             abnormal_vitals = True
             safety_rule_features.append(feature)
             warnings.append(ABNORMAL_VITAL_WARNING.format(feature=feature, value=value, low=low, high=high))
@@ -395,6 +412,7 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
             contributions_towards_high(model, x, list(preprocessor.get_feature_names_out()), class_names),
             safety_rule_features,
         ),
+        activity_check=activity,
         model_version=ml_artifacts["model_version"],
     )
 
@@ -436,6 +454,8 @@ class PatientSummaryResponse(BaseModel):
     borderline_between: list[str] | None
     # What raised this result (src/inference/key_factors.py). Empty does not mean safe.
     key_factors: list[KeyFactor]
+    # Context for the vitals from band motion; "active" also skips the high-vitals alarm.
+    activity_check: ActivityCheck
     model_version: str
     estimated_severity_tier: Literal["Minimal (1-2)", "Mild (3-4)", "Moderate (5-6)", "High (7-8)", "Severe (9-10)"]
     severity_tier_basis: SeverityTierBasis
