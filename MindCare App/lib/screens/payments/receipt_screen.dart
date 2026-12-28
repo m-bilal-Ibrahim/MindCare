@@ -8,7 +8,8 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
 import '../../models/payment_data.dart';
 import '../../widgets/common/primary_button.dart';
-import '../../widgets/profile/profile_widgets.dart' show ProfileFormSkeleton, ProfileTopBar;
+import '../../widgets/common/skeleton.dart';
+import '../../widgets/payments/payment_widgets.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
 
 /// One payment as an invoice / receipt, with a share button.
@@ -61,51 +62,49 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     final p = _p;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          children: [
-            const ProfileTopBar(label: 'RECEIPT'),
-            const SizedBox(height: 8),
-            if (p == null && _error != null)
-              WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
-            else if (p == null)
-              const ProfileFormSkeleton(fields: 4, withPhoto: false)
-            else ...[
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('MindCare', style: AppTextStyles.heading(size: 22)),
-                    Text('Receipt for a therapy session', style: AppTextStyles.body(size: 13)),
-                    const SizedBox(height: 16),
-                    Text(pkr(p.amountPkr), style: AppTextStyles.heading(size: 32)),
-                    const Divider(height: 28, color: AppColors.border),
-                    for (final (k, v) in _rows(p))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(width: 110, child: Text(k, style: AppTextStyles.body(size: 13))),
-                            Expanded(child: Text(v, style: AppTextStyles.body(size: 13, color: AppColors.textDark, weight: FontWeight.w600))),
-                          ],
+    return PaymentScaffold(
+      title: 'Receipt',
+      header: [
+        Text('MindCare, for a therapy session', style: AppTextStyles.body(size: 14, color: Colors.white.withValues(alpha: 0.8))),
+        const SizedBox(height: 6),
+        if (p != null)
+          BigAmount(p.amountPkr, size: 48)
+        else
+          const Shimmer(base: Shimmer.darkBase, highlight: Shimmer.darkHighlight, child: SkeletonBox(width: 210, height: 50, radius: 12)),
+      ],
+      sheet: [
+        if (p == null && _error != null)
+          WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
+        else if (p == null)
+          const Shimmer(child: SkeletonBox(height: 300, radius: 24))
+        else ...[
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (k, v) in _rows(p))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 110, child: Text(k, style: AppTextStyles.body(size: 13))),
+                        Expanded(
+                          child: Text(v, textAlign: TextAlign.end, style: AppTextStyles.body(size: 13, color: AppColors.textDark, weight: FontWeight.w600)),
                         ),
-                      ),
-                    if (p.refundReason.isNotEmpty) Text('Refund reason: ${refundReasonLabel(p.refundReason)}', style: AppTextStyles.body(size: 12)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              PrimaryButton(label: 'Share receipt', icon: Icons.ios_share, onPressed: () => _share(p)),
-            ],
-          ],
-        ),
-      ),
+                      ],
+                    ),
+                  ),
+                if (p.refundReason.isNotEmpty) Text('Refund reason: ${refundReasonLabel(p.refundReason)}', style: AppTextStyles.body(size: 12)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          PrimaryButton(label: 'Share receipt', icon: Icons.ios_share, onPressed: () => _share(p)),
+        ],
+      ],
     );
   }
 }
