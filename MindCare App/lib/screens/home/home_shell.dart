@@ -8,6 +8,7 @@ import '../../providers/checkin_provider.dart';
 import '../../providers/notifications_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/therapy_provider.dart';
+import '../../widgets/care/meeting_widgets.dart';
 import '../../widgets/common/bottom_nav_bar.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/home/home_tab_skeleton.dart';
@@ -46,6 +47,24 @@ class _HomeShellState extends State<HomeShell> {
       context.read<TherapyProvider>().load();
       context.read<NotificationsProvider>().load();
     });
+    _meetings = Timer.periodic(const Duration(seconds: 30), (_) => _checkMeetings());
+  }
+
+  Timer? _meetings;
+  int _checks = 0;
+  final Set<int> _announced = {};
+
+  /// Pops up a session once, when it becomes joinable while the App is open.
+  Future<void> _checkMeetings() async {
+    final therapy = context.read<TherapyProvider>();
+    // Picks up a confirmation or new time every few minutes.
+    if (++_checks % 6 == 0) await therapy.load();
+    if (!mounted) return;
+    final now = DateTime.now();
+    final due = therapy.openSessions.where((s) => canJoinNow(s, now) && !_announced.contains(s['id'])).firstOrNull;
+    if (due == null) return;
+    _announced.add(due['id'] as int);
+    await showMeetingPopup(context, due);
   }
 
   static const _tabs = [HomeScreen(), BrowseTherapistsScreen(), PulseScreen(), CirclesScreen(), ProfileScreen()];
@@ -53,6 +72,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _limit?.cancel();
+    _meetings?.cancel();
     super.dispose();
   }
 
