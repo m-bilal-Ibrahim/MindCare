@@ -20,6 +20,7 @@ import '../circles/create_post_screen.dart';
 import '../circles/creator_application_screen.dart';
 import '../circles/post_detail_screen.dart';
 import '../sos/peer_talk_screen.dart';
+import '../../widgets/common/load_more.dart';
 
 class CirclesScreen extends StatefulWidget {
   const CirclesScreen({super.key});
@@ -119,7 +120,14 @@ class _CirclesScreenState extends State<CirclesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LoadMore(
+        onLoadMore: () {
+          if (!_discover) context.read<CirclesProvider>().loadMoreFeed();
+        },
+        child: _page(context),
+      );
+
+  Widget _page(BuildContext context) {
     final p = context.watch<CirclesProvider>();
     final ban = p.me.data?.ban;
 

@@ -35,6 +35,7 @@ const TiltCard: React.FC<{ children: React.ReactNode; className?: string }> = ({
   return (
     <motion.article
       ref={ref}
+      data-tilt-own
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       className={cn('relative h-full', className)}

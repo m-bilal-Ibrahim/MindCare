@@ -12,7 +12,8 @@ import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import Avatar from '../components/common/Avatar';
 import NotAvailable from '../components/common/NotAvailable';
-import { CONSOLE_ROUTES } from '../constants/therapistConsole';
+import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
+import { listSessions } from '../services/booking.service';
 import { usePolling } from '../hooks/usePolling';
 import { flattenFieldErrors } from '../services/api.service';
 import {
@@ -150,6 +151,17 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     );
 
   const name = detail.other_party.name;
+  const rel = detail.relationship_id;
+
+  // This patient's next confirmed session; without one the session page says so.
+  const startSession = async () => {
+    const res = await listSessions('upcoming');
+    const next = res.data
+      ?.filter((s) => s.relationship_id === rel && s.status === 'confirmed' && new Date(s.ends_at).getTime() > Date.now())
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+    if (next) navigate(`${CONSOLE_ROUTES.IN_SESSION}?session=${next.id}`);
+    else setNotice(res.error ?? 'No confirmed session with this patient.');
+  };
 
   return (
     <>
@@ -160,19 +172,20 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
           <p className="text-xs text-gray-500">Online status · Not available yet</p>
         </div>
         <div className="flex gap-2 shrink-0">
-          {/* The conversation has no relationship id, so the patient file can't be linked from here. */}
           <button
             type="button"
-            disabled
-            title="Not available yet"
+            disabled={!rel}
+            title={rel ? undefined : 'Care has ended'}
+            onClick={() => rel && navigate(buildPatientNotesRoute(rel))}
             className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40"
           >
             <FileText size={13} aria-hidden="true" /> Notes
           </button>
           <button
             type="button"
-            onClick={() => navigate(CONSOLE_ROUTES.IN_SESSION)}
-            className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800"
+            disabled={!rel} title={!rel ? 'Choose a conversation first' : undefined}
+            onClick={startSession}
+            className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-40"
           >
             <Video size={13} aria-hidden="true" /> Start session
           </button>
@@ -191,7 +204,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
       <div ref={scroller} className="flex-1 min-h-[16rem] overflow-y-auto px-6 py-6 space-y-4">
         {nextBefore && (
           <div className="text-center">
-            <button type="button" onClick={loadOlder} disabled={loadingOlder} className="text-xs font-semibold text-gray-600 border border-gray-200 px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50">
+            <button type="button" onClick={loadOlder} disabled={loadingOlder} title={loadingOlder ? 'Please wait…' : undefined} className="text-xs font-semibold text-gray-600 border border-gray-200 px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50">
               {loadingOlder ? 'Loading…' : 'Load older'}
             </button>
           </div>
@@ -301,7 +314,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
               </button>
               <button
                 type="submit"
-                disabled={!draft.trim() || sending !== null}
+                disabled={!draft.trim() || sending !== null} title={(!draft.trim() || sending !== null) ? sending !== null ? 'Sending…' : 'Write a message first' : undefined}
                 className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Send size={14} aria-hidden="true" /> {sending ? 'Sending…' : 'Send'}

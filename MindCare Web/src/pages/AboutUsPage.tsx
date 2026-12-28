@@ -3,6 +3,7 @@
 // ============================================================
 
 import React from 'react';
+import Panels from '../components/common/Panels';
 import { imgSkeleton } from '../components/common/Skeleton';
 import { motion } from 'framer-motion';
 import { User } from 'lucide-react';
@@ -18,9 +19,9 @@ const AboutUsPage: React.FC = () => {
     <div className="min-h-screen mc-page-glow">
       <Navbar />
 
-      <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
-        {/* Left — story. Shorter than the right side: it stays in view while that one scrolls on */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:bottom-0 lg:self-end">
+      <Panels as="main" gap={0} className="pt-16 grid grid-cols-1 lg:grid-cols-2">
+        {/* Left — story */}
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">About us</p>
 
@@ -67,7 +68,8 @@ const AboutUsPage: React.FC = () => {
         </div>
 
         {/* Right — values + team */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF] flex flex-col">
+        <div data-fill className="bg-[#EFE9DF]">
+          <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 flex flex-col">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               Values we&apos;re trying to hold
@@ -94,7 +96,7 @@ const AboutUsPage: React.FC = () => {
                 <div className="flex items-center gap-4">
                   <div className={`relative w-16 h-16 shrink-0 rounded-full ${member.photoUrl ? 'mc-skeleton' : ''}`}>
                   {member.photoUrl ? (
-                    <img src={member.photoUrl} alt={member.name} {...imgSkeleton} className="w-16 h-16 rounded-full object-cover" />
+                    <img src={member.photoUrl} alt={member.name} loading="lazy" {...imgSkeleton} className="w-16 h-16 rounded-full object-cover" />
                   ) : (
                     <span className="w-16 h-16 rounded-full bg-gray-900 flex items-center justify-center shrink-0" aria-hidden="true">
                       <User size={16} className="text-white/80" strokeWidth={1.75} />
@@ -112,12 +114,13 @@ const AboutUsPage: React.FC = () => {
           </RevealGroup>
 
           <Reveal>
-            <section id="contact" aria-labelledby="contact-title" className="scroll-mt-24 bg-[#FBF8F3] rounded-3xl shadow-sm border border-gray-100">
+            <section data-card id="contact" aria-labelledby="contact-title" className="scroll-mt-24 bg-[#FBF8F3] rounded-3xl shadow-sm border border-gray-100">
               <ContactForm />
             </section>
           </Reveal>
+          </div>
         </div>
-      </main>
+      </Panels>
 
       <Footer />
     </div>

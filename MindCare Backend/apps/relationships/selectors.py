@@ -73,6 +73,33 @@ def is_assigned_psychologist(*, viewer, patient_profile):
     ).exists()
 
 
+def assigned_patient_ids(*, viewer, patient_ids):
+    """is_assigned_psychologist() for many patients in one query."""
+    if not _user_is_visible_psychologist(viewer):
+        return set()
+    return set(
+        CareRelationship.objects.filter(
+            patient_id__in=set(patient_ids),
+            psychologist__user=viewer,
+            status=RelationshipStatus.ACCEPTED,
+        ).values_list("patient_id", flat=True)
+    )
+
+
+def active_relationships(*, patient_ids):
+    """{patient_id: (relationship_id, psychologist_id)} under the same rule as
+    get_active_relationship(), in one query."""
+    rows = CareRelationship.objects.filter(
+        patient_id__in=set(patient_ids), status=RelationshipStatus.ACCEPTED
+    ).filter(_PSYCH_VISIBLE)
+    return {
+        patient_id: (pk, psychologist_id)
+        for pk, patient_id, psychologist_id in rows.values_list(
+            "pk", "patient_id", "psychologist_id"
+        )
+    }
+
+
 def _code_name(obj):
     return None if obj is None else {"code": obj.code, "name": obj.name}
 
@@ -145,6 +172,7 @@ _PSYCH_CARD_RELATED = (
     "psychologist__country",
     "psychologist__city__country",
     "psychologist__license_issuing_country",
+    "psychologist__booking_settings",
 )
 
 

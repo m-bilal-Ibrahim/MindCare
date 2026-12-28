@@ -14,7 +14,7 @@ import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
 import {
   ADMIN_REFUND_REASONS,
@@ -104,13 +104,13 @@ const ConfirmPaymentSheet: React.FC<{ payment: AdminPayment | null; busy: boolea
         <div className="flex gap-3">
           <button
             type="button"
-            disabled={busy || !!invalid}
+            disabled={busy || !!invalid} title={(busy || !!invalid) ? busy ? 'Please wait…' : invalid || undefined : undefined}
             onClick={() => onConfirm(Number(amount.trim()))}
             className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50"
           >
             {busy ? 'Saving…' : 'Confirm payment'}
           </button>
-          <button type="button" onClick={onClose} disabled={busy} className="text-sm font-semibold text-gray-700 border border-gray-200 bg-white px-4 py-2.5 rounded-xl hover:border-gray-400">
+          <button type="button" onClick={onClose} disabled={busy} title={busy ? 'Please wait…' : undefined} className="text-sm font-semibold text-gray-700 border border-gray-200 bg-white px-4 py-2.5 rounded-xl hover:border-gray-400">
             Cancel
           </button>
         </div>
@@ -132,7 +132,7 @@ const BillingPage: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listAdminPayments(status, page);
+    const res = await latest('payments', () => listAdminPayments(status, page));
     if (res.data) setData(res.data);
     else setError(res.error ?? 'Couldn’t load payments.');
   }, [status, page]);
@@ -275,7 +275,7 @@ const BillingPage: React.FC = () => {
                       <td className="px-5 py-3 text-gray-700">{row.psychologist.full_name}</td>
                       <td className="px-5 py-3">
                         <Link to={`${ADMIN_ROUTES.USERS}?user=${row.patient_user_id}`} className="text-gray-700 underline hover:text-gray-900">
-                          User #{row.patient_user_id}
+                          {row.patient.display_name}
                         </Link>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
@@ -330,10 +330,10 @@ const BillingPage: React.FC = () => {
             <div className="flex items-center justify-between mt-4 text-sm text-gray-600">
               <span>{data.count} payments</span>
               <div className="flex gap-2">
-                <button type="button" disabled={!data.previous} onClick={() => setPage((n) => n - 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
+                <button type="button" disabled={!data.previous} title={!data.previous ? 'This is the first page' : undefined} onClick={() => setPage((n) => n - 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
                   Previous
                 </button>
-                <button type="button" disabled={!data.next} onClick={() => setPage((n) => n + 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
+                <button type="button" disabled={!data.next} title={!data.next ? 'This is the last page' : undefined} onClick={() => setPage((n) => n + 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
                   Next
                 </button>
               </div>

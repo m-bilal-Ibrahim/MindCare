@@ -3,20 +3,21 @@
 // ============================================================
 
 import React from 'react';
+import Panels from '../components/common/Panels';
 import Navbar from '../components/layout/Navbar';
 import Avatar from '../components/common/Avatar';
 import Reveal, { RevealGroup, RevealItem } from '../components/motion/Reveal';
 import NgoRegisterForm from '../components/ngo/NgoRegisterForm';
-import { NGO_PARTNERS, NGO_STATS } from '../constants';
+import { NGO_PARTNERS } from '../constants';
 
 const ForNGOsPage: React.FC = () => {
   return (
     <div className="min-h-screen mc-page-glow">
       <Navbar />
 
-      <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
+      <Panels as="main" gap={0} className="pt-16 grid grid-cols-1 lg:grid-cols-2">
         {/* Left — pitch + current partners (stays in view while the form scrolls) */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:sticky lg:top-16 lg:self-start">
+        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12">
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
               For NGO Partners
@@ -32,15 +33,6 @@ const ForNGOsPage: React.FC = () => {
               call, a handover, a closed loop.
             </p>
           </Reveal>
-
-          <RevealGroup className="flex flex-wrap gap-x-12 gap-y-6 mb-10" stagger={0.08}>
-            {NGO_STATS.map((stat) => (
-              <RevealItem key={stat.label}>
-                <p className="text-3xl font-black text-gray-900">{stat.value}</p>
-                <p className="text-sm text-gray-500">{stat.label}</p>
-              </RevealItem>
-            ))}
-          </RevealGroup>
 
           <Reveal>
             <p className="text-xs font-semibold tracking-widest text-orange-700 uppercase mb-3">
@@ -80,7 +72,7 @@ const ForNGOsPage: React.FC = () => {
         </div>
 
         {/* Right — register form (dark panel) */}
-        <div className="bg-gray-900 px-4 sm:px-6 lg:px-16 pt-10 pb-10">
+        <div data-fill className="bg-gray-900 px-4 sm:px-6 lg:px-16 pt-10 pb-10">
           <Reveal delay={0.1}>
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
             <h2 className="text-xs font-bold tracking-widest text-gray-900 uppercase mb-5">
@@ -91,7 +83,7 @@ const ForNGOsPage: React.FC = () => {
             </div>
           </Reveal>
         </div>
-      </main>
+      </Panels>
     </div>
   );
 };

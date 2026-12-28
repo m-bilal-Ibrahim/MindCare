@@ -21,6 +21,8 @@ import {
   type Page,
 } from '../services/admin.service';
 import { MAX_LENGTHS, normalizeSingleLine } from '../utils/validation';
+import { useDebounced } from '../hooks/useDebounced';
+import { latest } from '../services/api.service';
 
 const STATUS_TABS: { value: AccountStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
@@ -63,11 +65,12 @@ const placeOf = (t: AdminPsychologist) => [t.city, t.country && countries.of(t.c
 function downloadCsv(rows: AdminPsychologist[]) {
   // Quote every cell; a leading = + - @ would run as a formula in Excel.
   const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
-  const header = ['Name', 'Email', 'Location', 'Years of experience', 'Patients', 'Open requests', 'Accepting', 'Last active', 'Status'];
+  const header = ['Name', 'Email', 'Specialties', 'Location', 'Years of experience', 'Patients', 'Open requests', 'Accepting', 'Last active', 'Status'];
   const lines = rows.map((t) =>
     [
       t.full_name,
       t.email,
+      t.specializations.join('; '),
       placeOf(t),
       String(t.years_of_experience ?? ''),
       String(t.current_patient_count),
@@ -87,7 +90,7 @@ function downloadCsv(rows: AdminPsychologist[]) {
   URL.revokeObjectURL(a.href);
 }
 
-const StatCard: React.FC<{ label: string; value?: number; meta: string; tone?: string }> = ({ label, value, meta, tone }) => (
+const StatCard: React.FC<{ label: string; value?: number | string; meta: string; tone?: string }> = ({ label, value, meta, tone }) => (
   <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
     <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-2">{label}</p>
     <p className={`text-3xl font-black ${tone ?? 'text-gray-900'}`}>{value?.toLocaleString() ?? '—'}</p>
@@ -99,7 +102,7 @@ const TherapistsPage: React.FC = () => {
   const [status, setStatus] = useState<AccountStatus | ''>('');
   const [accepting, setAccepting] = useState<'' | 'true' | 'false'>('');
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const query = useDebounced(normalizeSingleLine(search));
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<AdminPsychologist> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,13 +110,14 @@ const TherapistsPage: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    setData(null);
-    const res = await listAdminPsychologists({
-      status: status || undefined,
-      accepting: accepting ? accepting === 'true' : undefined,
-      search: query,
-      page,
-    });
+    const res = await latest('admin-psychologists', () =>
+      listAdminPsychologists({
+        status: status || undefined,
+        accepting: accepting ? accepting === 'true' : undefined,
+        search: query,
+        page,
+      })
+    );
     if (res.data) setData(res.data);
     else setError(res.error ?? 'Couldn’t load psychologists.');
   }, [status, accepting, query, page]);
@@ -163,7 +167,7 @@ const TherapistsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExport}
-            disabled={exporting}
+            disabled={exporting} title={exporting ? 'Please wait…' : undefined}
             className="inline-flex items-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 transition-colors disabled:opacity-40"
           >
             <Download size={15} aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export'}
@@ -238,20 +242,21 @@ const TherapistsPage: React.FC = () => {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            setQuery(normalizeSingleLine(search));
-            setPage(1);
           }}
-          className="relative"
+          className="relative w-full sm:w-auto"
         >
           <Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             maxLength={MAX_LENGTHS.shortText}
-            placeholder="Name or email, then Enter"
+            placeholder="Name or email…"
             aria-label="Search psychologists by name or email"
-            className="w-64 rounded-xl border border-gray-200 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            className="w-full sm:w-64 rounded-xl border border-gray-200 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
           />
         </form>
         <label className="inline-flex items-center gap-2 text-sm text-gray-600">
@@ -315,7 +320,7 @@ const TherapistsPage: React.FC = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-gray-300" title="Not available yet">—</td>
+                      <td className="px-6 py-4 text-gray-700 min-w-[10rem]">{t.specializations.join(', ') || '—'}</td>
                       <td className="px-6 py-4 text-gray-700">{placeOf(t) || '—'}</td>
                       <td className="px-6 py-4 text-gray-700">{t.years_of_experience != null ? `${t.years_of_experience} yrs` : '—'}</td>
                       <td className="px-6 py-4 text-gray-700">
@@ -357,7 +362,7 @@ const TherapistsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPage((n) => n - 1)}
-                disabled={!data.previous}
+                disabled={!data.previous} title={!data.previous ? 'This is the first page' : undefined}
                 className="inline-flex items-center gap-1 border border-gray-200 bg-white text-gray-700 font-semibold px-3 py-2 rounded-xl hover:border-gray-400 disabled:opacity-40"
               >
                 <ChevronLeft size={14} aria-hidden="true" /> Previous
@@ -365,7 +370,7 @@ const TherapistsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPage((n) => n + 1)}
-                disabled={!data.next}
+                disabled={!data.next} title={!data.next ? 'This is the last page' : undefined}
                 className="inline-flex items-center gap-1 border border-gray-200 bg-white text-gray-700 font-semibold px-3 py-2 rounded-xl hover:border-gray-400 disabled:opacity-40"
               >
                 Next <ChevronRight size={14} aria-hidden="true" />

@@ -6,6 +6,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { useSearchParams } from 'react-router-dom';
 import { Check, ExternalLink, ShieldCheck, X } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -104,7 +105,7 @@ const DocumentsSection: React.FC<{ documents: CredentialDocument[] }> = ({ docum
             <button
               type="button"
               onClick={() => open(doc)}
-              disabled={openingId === doc.id}
+              disabled={openingId === doc.id} title={(openingId === doc.id) ? 'Please wait…' : undefined}
               className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50"
             >
               <ExternalLink size={12} aria-hidden="true" /> {openingId === doc.id ? 'Opening…' : 'Open'}
@@ -316,7 +317,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
           <p className="text-sm text-gray-500">{config.emptyHint}</p>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] items-start">
+        <Panels className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           {/* Queue */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <p className="px-5 py-3 text-xs font-semibold tracking-widest text-gray-500 uppercase border-b border-gray-100">
@@ -385,7 +386,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
               {config.renderDetail(active)}
             </div>
           )}
-        </div>
+        </Panels>
       )}
 
       <ConfirmSheet

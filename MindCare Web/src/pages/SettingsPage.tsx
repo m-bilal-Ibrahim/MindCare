@@ -6,6 +6,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -230,7 +231,7 @@ const SettingsPage: React.FC = () => {
       </h1>
       <p className="text-gray-500 mb-4 max-w-5xl">The knobs that affect every user, every therapist, every session.</p>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[240px_1fr] gap-6">
+      <Panels className="grid grid-cols-1 xl:grid-cols-[240px_1fr] gap-6">
         {/* Tab rail */}
         <nav className="space-y-1">
           {SETTINGS_TABS.map((tab) => (
@@ -582,7 +583,7 @@ const SettingsPage: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </Panels>
     </AdminLayout>
   );
 };

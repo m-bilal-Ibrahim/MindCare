@@ -2136,3 +2136,65 @@ show the feature); another free provider (2026-12-11 rejected Gemini's free tier
   they are.
 **Alternatives considered:** a paid email-verification service; a DNS package (new dependency);
 blocking sign-up when the lookup fails; hard deletion (breaks the care and payment record).
+
+## 2026-12-28 - Psychologist calendar, meeting providers and joining
+Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
+- **Per-date hours** (`DateOverride`) replace the weekly windows for one date; a
+  closed date is the existing `DayOff`. **Blocked slots** (`BlockedSlot`) remove
+  any slot overlapping them. Neither moves an existing session.
+- **Providers:** `zoom`, `google_meet`, `teams`, `jitsi`, a saved default,
+  overridable on confirm and propose. Jitsi is the default for anyone without a
+  saved link, so a fee and working hours are now enough to be bookable.
+- **The session stores its own link** (`Session.meeting_link`), made at
+  confirmation and cleared on cancel or reschedule. It and the saved links are
+  **encrypted** (a link lets its holder join; replaces "stored in plain text").
+  The reminder scheduler has no key and never loads the column.
+- **Zoom** uses one Server-to-Server OAuth app (stdlib client, 8 s timeouts, no
+  names sent, only the status logged), falling back to the saved link. A patient
+  accepting a proposal is never blocked: Jitsi if nothing else works.
+- **Old `video_link`** stays in the API, filed under Zoom or Meet by its host.
+  The column was dropped after its values were moved and encrypted.
+- **Calendar patient names** use `get_patient_display_identity()`: the current
+  psychologist sees the real name whatever the public switch says (2026-09-26).
+- **Calendar reads and hour changes aren't audited**, like the other schedule
+  endpoints (2026-10-28). Session writes, which set links, still are.
+- **Reminder** about 15 minutes before, in-app; the "1 hour" one now runs
+  25-90 minutes so the two never arrive together.
+- `joinable_from` is advice to the apps; the server doesn't hide the link until then.
+
+## 2026-12-28 - Engineering standards pass: caching, hashing, compression, dashboards, k-anonymity
+**Decision:** (Status of every standard: `docs/engineering-standards.md` at the repo root.)
+- **Argon2id** is the primary hasher (`argon2-cffi`), with OWASP's minimum cost (19 MiB, 2
+  passes, 1 lane): Django's default 100 MiB per login could exhaust the 512 MB Render
+  instance. PBKDF2 stays listed, so old hashes are upgraded at the next login.
+- **Redis cache** (60 s, public stats 5 min) for the directory, reference data, motivation
+  content, wellness items and public stats; cleared on every write to the source models.
+  Nothing per-patient is cached (favourites are added after the cached list). A Redis outage
+  only means recomputing.
+- **Pagination** on lists that returned a plain array is opt-in (`page` or `page_size`), so
+  current Web and App keep working.
+- **gzip** for JSON, never for `/api/v1/accounts/` or `/admin/` (BREACH: responses there
+  carry tokens, temporary passwords or CSRF tokens). Static files: WhiteNoise with Brotli
+  (`Brotli` in `requirements/prod.txt`).
+- **Photos** (profile, wellness covers) are stored as WebP. Credential documents and payment
+  screenshots keep their format.
+- **AI circuit breaker:** 5 failures in a row stop calls for 60 s with the usual "waking up"
+  503; state in the cache. The 60 s AI timeout stays (Render cold starts).
+- **Dashboards** (`apps/dashboard`): one call each for patient home, psychologist today and
+  admin overview, built from existing selectors, not cached.
+- **Request log:** method, route pattern, status, milliseconds. No ids, query strings or users.
+- **Cookies:** secure and HttpOnly, `SECURE_PROXY_SSL_HEADER` set (it was missing), HSTS
+  raised to one year (planned on 2026-10-10).
+- **k-anonymity (admin overview):** counts 1-4 are shown as `"<5"`; 0 stays 0.
+  `pending_approvals`, per-role `pending`, `open_reports` and `open_sos_count` stay exact:
+  they are work queues, and a hidden open SOS alert is a safety risk. Primary suppression
+  only (a hidden figure can sometimes be worked out from totals, and an admin can list
+  accounts anyway). Public stats and the per-psychologist counts are unchanged.
+  `ADMIN_SUPPRESS_SMALL_COUNTS=false` switches it off. **Until the Web reads `"<5"`, its
+  Users and Overview pages show wrong totals for small counts.**
+- **k-anonymity (AI training export, schema 3):** `Age` becomes `age_band` (18-24, 25-34,
+  35-44, 45-49), the only date is a month, and records whose (age band, gender, occupation)
+  fits fewer than 5 patients in the export are dropped. A small export can be empty.
+**Alternatives considered:** Django's default Argon2 cost (memory); paginating by default
+(breaks both frontends); gzip everywhere (BREACH); suppressing the queue counts too
+(hides SOS alerts); counting records, not patients, for k (one patient could fill a group).

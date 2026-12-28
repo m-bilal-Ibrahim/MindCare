@@ -7,10 +7,8 @@ import type {
   Feature,
   HowItWorksStep,
   Partner,
-  Stat,
   PlatformStats,
   MoodEntry,
-  StoryEntry,
   NGOPartnerEntry,
   TherapistFeature,
   AboutValueCard,
@@ -157,61 +155,9 @@ export const ROUTES = {
   FORGOT_PASSWORD: '/forgot-password',
 } as const;
 
-// ——— Stories page ———
-export const STORIES: StoryEntry[] = [
-  {
-    id: 'story-1',
-    quote: 'Day 90. The walks really do help.',
-    name: 'Ammar',
-    age: 34,
-    location: 'Karachi',
-    tag: 'sober walk',
-    avatarInitials: 'A3',
-    avatarColor: 'bg-emerald-700',
-  },
-  {
-    id: 'story-2',
-    quote: "First time I've felt heard without being fixed.",
-    name: 'Hira',
-    age: 26,
-    location: 'Lahore',
-    tag: 'grief',
-    avatarInitials: 'H2',
-    avatarColor: 'bg-rose-400',
-  },
-  {
-    id: 'story-3',
-    quote: 'My therapist saw my sleep break before I did.',
-    name: 'Bilal',
-    age: 36,
-    location: 'Multan',
-    tag: 'burnout',
-    avatarInitials: 'B3',
-    avatarColor: 'bg-amber-600',
-  },
-  {
-    id: 'story-4',
-    quote: 'Going through divorce. The couples circle saved me from doing it alone.',
-    name: 'Fatima',
-    age: 29,
-    location: 'Islamabad',
-    tag: 'divorce',
-    avatarInitials: 'F2',
-    avatarColor: 'bg-violet-500',
-  },
-];
-
-export const STORIES_TOTAL_COUNT = 42;
-
 // ——— For NGOs page ———
 // Only real, approved partner NGOs go here. Empty = the For NGOs page says none are listed yet.
 export const NGO_PARTNERS: NGOPartnerEntry[] = [];
-
-export const NGO_STATS: Stat[] = [
-  { value: '2,054', label: 'Cases routed YTD' },
-  { value: '100%', label: 'Closed loop' },
-  { value: 'Rs 220k', label: 'Monthly partner share' },
-];
 
 export const NGO_COVERAGE_TYPES = ['Helpline · 24/7', 'Counselling · referral', 'Hospital partner', 'Shelter / crisis care'];
 

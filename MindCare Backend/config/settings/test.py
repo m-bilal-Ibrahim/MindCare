@@ -70,7 +70,16 @@ MANUAL_PAYMENTS_ENABLED = False
 STRIPE_SECRET_KEY = ""
 STRIPE_WEBHOOK_SECRET = ""
 
+# Zoom is never called in tests unless a test sets these and mocks the client.
+ZOOM_ACCOUNT_ID = ""
+ZOOM_CLIENT_ID = ""
+ZOOM_CLIENT_SECRET = ""
+ZOOM_USER_ID = "me"
+
 # No network in tests, and most sign-up tests aren't about the code. Both are
 # switched on where they are tested.
 EMAIL_DOMAIN_CHECK = False
 REQUIRE_SIGNUP_EMAIL_CODE = False
+
+# Keep the request log out of test output (assertLogs still captures it).
+LOGGING["loggers"]["mindcare.request"]["level"] = "CRITICAL"  # noqa: F405

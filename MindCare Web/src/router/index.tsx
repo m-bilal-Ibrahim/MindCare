@@ -13,6 +13,7 @@ import { RequireTherapistAuth } from '../utils/authGuard';
 import { RequireAdminAuth } from '../utils/adminAuthGuard';
 import { AuthProvider } from '../utils/auth';
 import ScrollManager from './ScrollManager';
+import CardTilt from '../components/motion/CardTilt';
 import { SessionTabIcon } from '../components/console/SessionStatus';
 
 import LandingPage from '../pages/LandingPage';
@@ -59,14 +60,18 @@ import TherapistAlertsPage from '../pages/TherapistAlertsPage';
 import AdminCitiesPage from '../pages/AdminCitiesPage';
 import AdminChatFlagsPage from '../pages/AdminChatFlagsPage';
 import AdminContentPage from '../pages/AdminContentPage';
+import AdminDeletionsPage from '../pages/AdminDeletionsPage';
 import TherapistNotesPage from '../pages/TherapistNotesPage';
 import TherapistAiDraftPage from '../pages/TherapistAiDraftPage';
+import IdleLogout from '../components/common/IdleLogout';
 
 const AppRouter: React.FC = () => (
   <BrowserRouter>
     <ScrollManager />
+    <CardTilt />
     <AuthProvider>
         <SessionTabIcon />
+        <IdleLogout />
         <Routes>
           <Route path={ROUTES.HOME} element={<LandingPage />} />
           <Route path={ROUTES.CLIENT_APP} element={<ClientAppPage />} />
@@ -115,6 +120,7 @@ const AppRouter: React.FC = () => (
           <Route path={ADMIN_ROUTES.CITIES} element={<RequireAdminAuth><AdminCitiesPage /></RequireAdminAuth>} />
           <Route path={ADMIN_ROUTES.CHAT_FLAGS} element={<RequireAdminAuth><AdminChatFlagsPage /></RequireAdminAuth>} />
           <Route path={ADMIN_ROUTES.CONTENT} element={<RequireAdminAuth><AdminContentPage /></RequireAdminAuth>} />
+          <Route path={ADMIN_ROUTES.DELETIONS} element={<RequireAdminAuth><AdminDeletionsPage /></RequireAdminAuth>} />
           <Route path={ADMIN_ROUTES.ADMINS} element={<RequireAdminAuth><AdminAdminsPage /></RequireAdminAuth>} />
 
           <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />

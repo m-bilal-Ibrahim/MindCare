@@ -9,33 +9,40 @@ import '../../core/utils/app_feedback.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 
-/// A mood swatch. Entries can't carry a mood yet, so it isn't selectable.
+/// A selectable mood swatch.
 class _MoodDot extends StatelessWidget {
-  const _MoodDot({required this.label, required this.color});
+  const _MoodDot({required this.label, required this.color, required this.selected, required this.onTap});
   final String label;
   final Color color;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: 0.45,
-      child: Column(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color.lerp(color, Colors.white, 0.4)!, color],
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: selected ? Border.all(color: AppColors.textDark, width: 2.5) : null,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color.lerp(color, Colors.white, 0.4)!, color],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textDark)),
-        ],
+            const SizedBox(height: 6),
+            Text(label, style: TextStyle(fontSize: 12, color: AppColors.textDark, fontWeight: selected ? FontWeight.w700 : FontWeight.w400)),
+          ],
+        ),
       ),
     );
   }
@@ -52,6 +59,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
   bool _saving = false;
+  String? _mood;
 
   @override
   void dispose() {
@@ -72,7 +80,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
     final journal = context.read<JournalProvider>();
-    final ok = await runAction(context, () => journal.addEntry(body: body, title: title), success: 'Saved to your journal.');
+    final ok = await runAction(context, () => journal.addEntry(body: body, title: title, mood: _mood == null ? null : CheckinProvider.moodValue(_mood!)), success: 'Saved to your journal.');
     if (!mounted) return;
     if (ok) {
       navigator.pop();
@@ -126,11 +134,14 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     for (final mood in CheckinProvider.dailyMoods)
-                      _MoodDot(label: mood.label, color: mood.color),
+                      _MoodDot(
+                        label: mood.label,
+                        color: mood.color,
+                        selected: _mood == mood.id,
+                        onTap: () => setState(() => _mood = _mood == mood.id ? null : mood.id),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text('Adding a mood to an entry is not available yet.', style: AppTextStyles.body(size: 12)),
                 const SizedBox(height: 22),
                 Container(
                   padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),

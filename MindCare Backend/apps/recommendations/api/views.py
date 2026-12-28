@@ -31,6 +31,7 @@ from apps.recommendations.api.serializers import (
 )
 from core.exceptions import DomainValidationError
 from core.permissions import IsApprovedPsychologist, IsPatient, IsPsychologist
+from core.pagination import list_response
 
 NOT_FOUND = OpenApiResponse(description="Not your current patient, or no such item.")
 INVALID = OpenApiResponse(description="Invalid input or a care plan rule.")
@@ -200,7 +201,12 @@ class PsychologistCompletionsView(PsychologistView):
             days=int(query.validated_data["days"]),
             ip=_ip(request),
         )
-        return Response(CompletionSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: CompletionSerializer(page, many=True).data,
+        )
 
 
 class PlanVersionsView(PsychologistView):
@@ -215,7 +221,12 @@ class PlanVersionsView(PsychologistView):
             relationship_id=relationship_id,
             ip=_ip(request),
         )
-        return Response(CarePlanVersionSerializer(versions, many=True).data)
+        return list_response(
+            self,
+            request,
+            versions,
+            lambda page: CarePlanVersionSerializer(page, many=True).data,
+        )
 
 
 # --- patient --------------------------------------------------------------------
@@ -229,13 +240,14 @@ class MyPlansView(PatientView):
         "psychologist's plan.",
     )
     def get(self, request):
-        rows = [
-            selectors.plan_summary(plan=plan)
-            for plan in selectors.patient_plans(
-                patient_profile=request.user.patient_profile
-            )
-        ]
-        return Response(CarePlanListSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            selectors.patient_plans(patient_profile=request.user.patient_profile),
+            lambda plans: CarePlanListSerializer(
+                [selectors.plan_summary(plan=plan) for plan in plans], many=True
+            ).data,
+        )
 
 
 class MyPlanDetailView(PatientView):
@@ -271,7 +283,12 @@ class MyCompletionsView(PatientView):
         rows = selectors.completions_for_plan(
             plan=plan, days=int(query.validated_data["days"])
         )
-        return Response(CompletionSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: CompletionSerializer(page, many=True).data,
+        )
 
 
 class CompletionCreateView(PatientView):

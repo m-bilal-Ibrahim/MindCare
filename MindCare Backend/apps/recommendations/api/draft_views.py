@@ -27,6 +27,7 @@ from apps.recommendations.api.views import (
     _ip,
     _run,
 )
+from core.pagination import list_response
 
 DRAFT_THROTTLES_NOTE = "Throttled with the AI endpoint (20 a minute)."
 
@@ -48,7 +49,12 @@ class DraftsView(PsychologistView):
             relationship_id=relationship_id,
             ip=_ip(request),
         )
-        return Response(DraftSummarySerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            rows,
+            lambda page: DraftSummarySerializer(page, many=True).data,
+        )
 
     @extend_schema(
         request=DraftCreateSerializer,

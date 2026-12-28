@@ -1,20 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../providers/therapy_provider.dart';
+import '../../widgets/care/meeting_widgets.dart';
 import '../../widgets/common/sos_button.dart';
 
-/// The call happens in the psychologist's video link (Meet / Zoom).
+/// The call happens in the session's meeting link (Zoom, Meet, Teams, Jitsi).
 class InSessionScreen extends StatelessWidget {
   const InSessionScreen({super.key, required this.session});
   final Map<String, dynamic> session;
-
-  Future<void> _open(BuildContext context) async {
-    final link = session['video_link'] as String?;
-    if (link == null) return showMessage(context, 'The video link appears here once your psychologist adds it.');
-    if (!await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication) && context.mounted) showMessage(context, "Couldn't open the video link: $link");
-  }
 
   void _sheet(BuildContext context, String title, String text) {
     showModalBottomSheet(
@@ -59,7 +52,7 @@ class InSessionScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(20)),
                   child: Text(
-                    'MEET · ${sessionTimeLabel(session['starts_at'] as String)}',
+                    '${providerLabel(session).toUpperCase()} · ${sessionTimeLabel(session['starts_at'] as String)}',
                     style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -72,17 +65,12 @@ class InSessionScreen extends StatelessWidget {
                     const SizedBox(height: 34),
                     Text(name, style: const TextStyle(color: Colors.white, fontSize: 26, fontFamily: 'serif')),
                     const SizedBox(height: 6),
-                    Text(
-                      session['video_link'] == null ? 'No video link yet.' : 'The call opens in your video app.',
-                      style: const TextStyle(color: Colors.white60, fontSize: 14),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: MeetingInfo(session: session, color: Colors.white70),
                     ),
                     const SizedBox(height: 18),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.progressActive),
-                      onPressed: () => _open(context),
-                      icon: const Icon(Icons.videocam_outlined, size: 18),
-                      label: const Text('Open video call'),
-                    ),
+                    JoinButton(session: session),
                   ],
                 ),
               ),

@@ -5,6 +5,7 @@
 // ============================================================
 
 import React from 'react';
+import Panels from '../components/common/Panels';
 import { Video, Link2, Check } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
@@ -43,7 +44,7 @@ const CirclesPage: React.FC = () => {
         You show up here as a verified therapist — answers carry a green check. No medical advice in DMs.
       </p>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr_320px] gap-6">
+      <Panels className="grid grid-cols-1 xl:grid-cols-[280px_1fr_320px] gap-6">
         {/* Your circles */}
         <div className={`${CARD} p-5 h-fit`}>
           <p className={`${KICKER} mb-1`}>Your circles</p>
@@ -154,7 +155,7 @@ const CirclesPage: React.FC = () => {
             </p>
           </div>
         </aside>
-      </div>
+      </Panels>
     </TherapistLayout>
   );
 };

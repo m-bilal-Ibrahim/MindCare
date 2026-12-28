@@ -21,6 +21,7 @@ import {
   type FlagLevel,
   type FlagStatus,
 } from '../services/chatFlags.service';
+import { latest } from '../services/api.service';
 
 const LEVELS: { value: FlagLevel; label: string }[] = [
   { value: 'crisis', label: 'Crisis' },
@@ -57,7 +58,7 @@ const AdminChatFlagsPage: React.FC = () => {
     let stale = false;
     setError(null);
     setData(null);
-    listChatFlags({ level, status: status || undefined, page }).then((res) => {
+    latest('chat-flags', () => listChatFlags({ level, status: status || undefined, page })).then((res) => {
       if (stale) return;
       if (res.data) setData(res.data);
       else if (res.status === 404 && page > 1) setPage(page - 1);
@@ -241,7 +242,7 @@ const AdminChatFlagsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={review}
-                  disabled={busy}
+                  disabled={busy} title={busy ? 'Please wait…' : undefined}
                   className="w-full bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl disabled:opacity-40"
                 >
                   {busy ? 'Saving…' : 'Mark as followed up'}

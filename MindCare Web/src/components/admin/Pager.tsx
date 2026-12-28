@@ -20,10 +20,10 @@ const Pager: React.FC<{
       {count.toLocaleString()} total · page {page}
     </span>
     <div className="flex gap-2">
-      <button type="button" className={btn} disabled={!hasPrevious} onClick={() => onPage(page - 1)}>
+      <button type="button" className={btn} disabled={!hasPrevious} title={!hasPrevious ? 'This is the first page' : undefined} onClick={() => onPage(page - 1)}>
         <ChevronLeft size={14} aria-hidden="true" /> Previous
       </button>
-      <button type="button" className={btn} disabled={!hasNext} onClick={() => onPage(page + 1)}>
+      <button type="button" className={btn} disabled={!hasNext} title={!hasNext ? 'This is the last page' : undefined} onClick={() => onPage(page + 1)}>
         Next <ChevronRight size={14} aria-hidden="true" />
       </button>
     </div>

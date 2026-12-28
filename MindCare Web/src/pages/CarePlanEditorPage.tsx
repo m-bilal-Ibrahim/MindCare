@@ -7,13 +7,14 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { SkeletonLines } from '../components/common/Skeleton';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
 import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import { getPatient } from '../services/notes.service';
 import type { ApiResponse } from '../types';
 import type { AssignedPatient } from '../services/psychologist.service';
@@ -40,6 +41,7 @@ import {
   type TaskInput,
   type WellnessItem,
 } from '../services/carePlan.service';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 
 const CATEGORIES: Record<GoalCategory, string> = {
   exercise: 'Exercise',
@@ -120,6 +122,8 @@ const GoalForm: React.FC<{ goal?: CarePlanGoal; today: string; onSave: Save<Goal
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
+  const [initial] = useState(() => JSON.stringify(form));
+  useUnsavedWarning(JSON.stringify(form) !== initial);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,7 +172,7 @@ const GoalForm: React.FC<{ goal?: CarePlanGoal; today: string; onSave: Save<Goal
       </label>
       <ErrorText msg={errors._ ?? errors.non_field_errors} />
       <div className="flex gap-3">
-        <button type="submit" disabled={busy} className={primaryBtn}>
+        <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className={primaryBtn}>
           {busy ? 'Saving…' : goal ? 'Save goal' : 'Add goal'}
         </button>
         <button type="button" onClick={onCancel} className={secondaryBtn}>
@@ -205,6 +209,8 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
+  const [initial] = useState(() => JSON.stringify(form));
+  useUnsavedWarning(JSON.stringify(form) !== initial);
   const weekly = form.frequency === 'weekly';
 
   const submit = async (e: React.FormEvent) => {
@@ -280,7 +286,7 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
       </label>
       <label className="block">
         <span className={label}>Wellness library item (optional)</span>
-        <select value={form.content} onChange={set('content')} disabled={!library} className={input}>
+        <select value={form.content} onChange={set('content')} disabled={!library} title={!library ? 'Loading the wellness library…' : undefined} className={input}>
           <option value="">{library ? 'No linked item' : libraryError ? 'Library unavailable' : 'Loading library…'}</option>
           {hiddenLink && <option value={hiddenLink.id}>{hiddenLink.title ?? hiddenLink.message ?? 'Linked item'}</option>}
           {library?.map((i) => (
@@ -295,7 +301,7 @@ const TaskForm: React.FC<{ task?: CarePlanTask; today: string; onSave: Save<Task
       </label>
       <ErrorText msg={errors._ ?? errors.non_field_errors} />
       <div className="flex gap-3">
-        <button type="submit" disabled={busy} className={primaryBtn}>
+        <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className={primaryBtn}>
           {busy ? 'Saving…' : task ? 'Save task' : 'Add task'}
         </button>
         <button type="button" onClick={onCancel} className={secondaryBtn}>
@@ -327,7 +333,7 @@ const ConfirmAction: React.FC<{ text: string; question: string; danger?: boolean
       <span className="text-xs text-gray-600">{question}</span>
       <button
         type="button"
-        disabled={busy}
+        disabled={busy} title={busy ? 'Please wait…' : undefined}
         onClick={async () => {
           setBusy(true);
           const err = await onConfirm();
@@ -566,7 +572,7 @@ const CompletionsPanel: React.FC<{ rel: number; days: AdherenceDays; plan: CareP
   useEffect(() => {
     setRows(null);
     setError(null);
-    getCompletions(rel, days).then((r) => (r.data ? setRows(r.data) : setError(r.error ?? 'Couldn’t load completions.')));
+    latest('completions', () => getCompletions(rel, days)).then((r) => (r.data ? setRows(r.data) : setError(r.error ?? 'Couldn’t load completions.')));
   }, [rel, days, plan.version]);
 
   const taskTitle = (id: number) => plan.goals.flatMap((g) => g.tasks).find((t) => t.id === id)?.title ?? 'A task';
@@ -740,7 +746,7 @@ const CarePlanEditorPage: React.FC = () => {
       ) : !plan ? (
         <LoadingPanel label="Loading care plan…" />
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">
             <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-labelledby="adherence-title">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -833,7 +839,7 @@ const CarePlanEditorPage: React.FC = () => {
             <CompletionsPanel rel={rel} days={days} plan={plan} />
             {plan.id != null && <VersionsPanel rel={rel} planVersion={plan.version} />}
           </div>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );

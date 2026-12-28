@@ -1,4 +1,5 @@
 import '../../main.dart';
+import 'past_programs_screen.dart';
 import 'request_change_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -280,6 +281,12 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
                 ),
                 const SizedBox(height: 20),
                 ..._body(provider),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: PastProgramsScreen()))),
+                  icon: const Icon(Icons.history, size: 18, color: AppColors.textDark),
+                  label: const Text('Past programs', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
+                ),
               ],
             ),
             const Positioned(right: 0, bottom: 24, child: SosButton()),

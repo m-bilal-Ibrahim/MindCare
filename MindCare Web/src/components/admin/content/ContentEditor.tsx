@@ -201,7 +201,7 @@ const ContentEditor: React.FC<{
                 {notice}
               </p>
             )}
-            <button type="submit" disabled={busy} className="w-full bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl disabled:opacity-40">
+            <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className="w-full bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl disabled:opacity-40">
               {busy ? 'Working…' : 'Save'}
             </button>
           </form>
@@ -216,13 +216,13 @@ const ContentEditor: React.FC<{
                 ) : (
                   <>
                     {url && which === 'audio' && <audio controls src={url} className="w-full my-2" />}
-                    {url && which === 'image' && <img src={url} alt="Current cover" className="max-h-40 rounded-xl my-2" />}
+                    {url && which === 'image' && <img src={url} alt="Current cover" loading="lazy" className="max-h-40 rounded-xl my-2" />}
                     {!url && <p className="text-sm text-gray-500 my-1">None yet.</p>}
                     <input
                       type="file"
                       aria-label={`Upload ${which}`}
                       accept={ACCEPT[which]}
-                      disabled={busy}
+                      disabled={busy} title={busy ? 'Please wait…' : undefined}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         e.target.value = '';
@@ -232,7 +232,7 @@ const ContentEditor: React.FC<{
                     />
                     <p className="text-xs text-gray-500">{MEDIA_HINT[which]}</p>
                     {url && (
-                      <button type="button" disabled={busy} onClick={() => media(which, null)} className="mt-2 text-sm font-semibold text-red-700 disabled:opacity-40">
+                      <button type="button" disabled={busy} title={busy ? 'Please wait…' : undefined} onClick={() => media(which, null)} className="mt-2 text-sm font-semibold text-red-700 disabled:opacity-40">
                         Remove {which}
                       </button>
                     )}

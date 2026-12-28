@@ -4,6 +4,7 @@
 // ============================================================
 
 import React from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import TherapistRegisterWizard from '../components/therapist/TherapistRegisterWizard';
 import { ROUTES } from '../constants';
@@ -30,7 +31,7 @@ const TherapistRegisterPage: React.FC = () => (
       </p>
     </header>
 
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 grid grid-cols-1 lg:grid-cols-3 gap-10">
+    <Panels as="main" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 grid grid-cols-1 lg:grid-cols-3 gap-10">
       <div className="lg:col-span-2">
         <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">
           Therapist · Apply to practice
@@ -77,7 +78,7 @@ const TherapistRegisterPage: React.FC = () => (
           </p>
         </div>
       </aside>
-    </main>
+    </Panels>
   </div>
 );
 

@@ -611,3 +611,31 @@ Paths are under `/api/v1/`.
 | `apps/patients/privacy.py` | `requests_for_admin()`, `complete_request()`, `decline_request()` | Admin decision; completing anonymises | `patients/admin/deletion-requests/` | MindCare Web |
 | `apps/relationships/selectors.py` | `psychologist_patients(search=)` | Search own patients by name | `GET relationships/patients/?search=` | MindCare Web |
 | `apps/messaging/selectors.py` | `relationship_id_for()` | Link a conversation to the patient page | `GET messaging/conversations/` | MindCare Web |
+
+### Calendar and meeting links (2026-12-28)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/appointments/services.py` | `set_date_override()`, `clear_date_override()` | Open or close one date | `PUT/DELETE appointments/psychologist/calendar/overrides/{date}/` | MindCare Web |
+| `apps/appointments/services.py` | `block_slot()`, `unblock_slot()` | Close or reopen a stretch of time | `POST/DELETE appointments/psychologist/calendar/blocks/` | MindCare Web |
+| `apps/appointments/selectors.py` | `calendar_for()`, `open_intervals()`, `has_hours()` | Each day's hours, blocks and own sessions | `GET appointments/psychologist/calendar/` | MindCare Web |
+| `apps/appointments/meetings.py` | `can_provide()`, `create_link()` | The meeting link for each provider | on confirm / accept | MindCare Web, MindCare App |
+| `integrations/zoom_client/client.py` | `create_meeting()` | Zoom Server-to-Server OAuth | — | — |
+| `apps/notifications/services.py` | `send_session_reminders()` | Adds the ~15-minute in-app reminder | — (`send_reminders`) | MindCare Web, MindCare App |
+
+## Engineering standards (2026-12-28)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `core/caching.py` | `cached(), invalidate(), connect_invalidation()` | Short shared cache for non-personal lists, cleared on write | directory, reference, motivation, wellness, public stats | MindCare Web, MindCare App |
+| `core/pagination.py` | `list_response()` | Opt-in pagination for lists that returned a plain array | several list endpoints | MindCare Web, MindCare App |
+| `core/circuit.py` | `CircuitBreaker` | Stop calling a failing service for 60 s | AI assessment, chat | MindCare Web, MindCare App |
+| `core/privacy.py` | `small_count(), age_band(), k_anonymous()` | k-anonymity for admin counts and the training export | admin overview; `export_ai_training_triples` | MindCare Web |
+| `core/middleware.py` | `RequestLogMiddleware, JSONGZipMiddleware` | Request duration log; gzip for JSON | all | - |
+| `core/hashers.py` | `MindCareArgon2Hasher` | Argon2id password hashing | login, register, password change | - |
+| `apps/dashboard/selectors.py` | `patient_home()` | Patient home screen in one call | `GET dashboard/patient-home/` | MindCare App |
+| `apps/dashboard/selectors.py` | `psychologist_today()` | Today's sessions and waiting work | `GET dashboard/psychologist-today/` | MindCare Web |
+| `apps/dashboard/selectors.py` | `admin_overview()` | Overview counts, oldest applications, open cases | `GET dashboard/admin-overview/` | MindCare Web |
+| `apps/appointments/selectors.py` | `patient_next_sessions(), psychologist_sessions_on()` | Sessions for the dashboards | dashboard | MindCare Web, MindCare App |
+| `apps/relationships/selectors.py` | `assigned_patient_ids(), active_relationships()` | Batch ownership checks (no N+1) | session, SOS and conversation lists | MindCare Web, MindCare App |
+| `apps/messaging/selectors.py` | `conversation_summaries()` | Conversation list in a fixed number of queries | `GET messaging/conversations/` | MindCare Web, MindCare App |

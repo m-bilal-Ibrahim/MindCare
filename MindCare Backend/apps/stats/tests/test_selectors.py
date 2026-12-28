@@ -1,6 +1,8 @@
 """Selector tests for the public stats."""
 
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.test import TestCase
 
 from apps.accounts.models import ApprovalStatus, Role
@@ -8,7 +10,7 @@ from apps.ngo.services import create_ngo_profile
 from apps.patients.services import create_patient_profile, update_patient_profile
 from apps.psychologists.services import create_psychologist_profile
 from apps.reference.models import Country
-from apps.stats.selectors import CACHE_KEY, get_public_platform_stats
+from apps.stats.selectors import get_public_platform_stats
 from core.testing import make_user, ngo_profile_data, psychologist_profile_data
 
 
@@ -59,12 +61,14 @@ class PublicStatsTests(TestCase):
         # psychologist), Multan (pending NGO) or Quetta (service area).
         self.assertEqual(stats["cities"], 2)
 
-    def test_result_is_cached(self):
+    def test_result_is_cached_until_a_write(self):
         get_public_platform_stats()
-        self.assertIsNotNone(cache.get(CACHE_KEY))
+        with self.assertNumQueries(0):
+            get_public_platform_stats()
         create_patient_profile(user=make_user(role=Role.PATIENT), timezone="UTC")
-        # Patients with an accepted relationship; none here.
-        self.assertEqual(get_public_platform_stats()["people_in_care"], 0)
+        with CaptureQueriesContext(connection) as queries:
+            get_public_platform_stats()
+        self.assertGreater(len(queries), 0)
 
 
 class PeopleInCareTests(TestCase):
@@ -93,7 +97,7 @@ class PeopleInCareTests(TestCase):
         cache.clear()
         self.assertEqual(get_public_platform_stats()["people_in_care"], 0)
 
-    def test_reflects_new_relationships_once_cache_cleared(self):
+    def test_reflects_new_relationships_at_once(self):
         from apps.relationships import services
         from core.testing import make_patient, make_psychologist
 
@@ -103,8 +107,6 @@ class PeopleInCareTests(TestCase):
             patient_user=patient.user, psychologist_id=psych.pk
         )
         services.accept_request(psychologist_user=psych.user, relationship_id=rel.pk)
-        self.assertEqual(get_public_platform_stats()["people_in_care"], 0)  # cached
-        cache.clear()
         self.assertEqual(get_public_platform_stats()["people_in_care"], 1)
 
 

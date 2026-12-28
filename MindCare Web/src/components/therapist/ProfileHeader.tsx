@@ -76,7 +76,7 @@ const ProfileHeader: React.FC<Props> = ({ profile, onChange }) => {
         />
         <button
           type="button"
-          disabled={busy}
+          disabled={busy} title={busy ? 'Please wait…' : undefined}
           onClick={() => inputRef.current?.click()}
           className="text-xs font-semibold text-gray-600 underline underline-offset-2 disabled:opacity-50"
         >
@@ -85,7 +85,7 @@ const ProfileHeader: React.FC<Props> = ({ profile, onChange }) => {
         {profile.photo_url && (
           <button
             type="button"
-            disabled={busy}
+            disabled={busy} title={busy ? 'Please wait…' : undefined}
             onClick={() => apply(removeMyPhoto)}
             className="text-xs text-gray-500 hover:text-gray-900 disabled:opacity-50"
           >

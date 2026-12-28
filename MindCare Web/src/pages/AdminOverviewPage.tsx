@@ -6,17 +6,18 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, ArrowRight, Bell as BellIcon, Download } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
-import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview } from '../services/admin.service';
+import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview, type Count, totalCount } from '../services/admin.service';
 import { listCases } from '../services/community.service';
 import { listSosAlerts, type SosAlert } from '../services/sos.service';
+import { latest } from '../services/api.service';
 
 const card = 'bg-white rounded-2xl shadow-sm border border-gray-100';
 const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 uppercase';
@@ -24,7 +25,7 @@ const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 upperca
 const weekLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const Stat: React.FC<{ label: string; value: number; meta: string; to: string }> = ({ label, value, meta, to }) => (
+const Stat: React.FC<{ label: string; value: Count; meta: string; to: string }> = ({ label, value, meta, to }) => (
   <Link to={to} className={`${card} p-5 block hover:border-gray-300`}>
     <p className={`${eyebrow} mb-2`}>{label}</p>
     <p className="text-3xl font-black text-gray-900">{value.toLocaleString()}</p>
@@ -33,7 +34,7 @@ const Stat: React.FC<{ label: string; value: number; meta: string; to: string }>
 );
 
 /** Headline stat card with a sparkline; `value` undefined means there is no number to show. */
-const TrendStat: React.FC<{ label: string; value?: number; meta: string; trend?: number[]; color?: string }> = ({
+const TrendStat: React.FC<{ label: string; value?: number | string; meta: string; trend?: number[]; color?: string }> = ({
   label,
   value,
   meta,
@@ -55,6 +56,11 @@ const TrendStat: React.FC<{ label: string; value?: number; meta: string; trend?:
     </div>
   </div>
 );
+
+/** Chart height for a count: a hidden one draws nothing (hovering still says "<5"). */
+const bar = (c: Count) => (typeof c === 'number' ? c : 0);
+const barLabel = (value: unknown, _: unknown, item: { dataKey?: unknown; payload?: { raw?: Record<string, Count> } }) =>
+  item.payload?.raw?.[String(item.dataKey)] ?? (value as number);
 
 const DAY = 86_400_000;
 
@@ -90,6 +96,7 @@ const initialsOf = (name: string) =>
     .join('') || '?';
 
 type GrowthRange = '90d' | '1y' | 'All';
+const RANGE_WEEKS = { '90d': 12, '1y': 52 } as const;
 
 const AdminOverviewPage: React.FC = () => {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -99,14 +106,18 @@ const AdminOverviewPage: React.FC = () => {
   const [alerts, setAlerts] = useState<SosAlert[] | null | undefined>(undefined);
   const [openCases, setOpenCases] = useState<number | null | undefined>(undefined);
 
+  const [range, setRange] = useState<'90d' | '1y'>('90d');
+  const [days, setDays] = useState<7 | 30 | 90>(30);
+
+  // A range change keeps the old figures on screen until the new ones arrive.
   const load = useCallback(async () => {
     setError(null);
-    const res = await getAdminOverview();
-    if (!res.data) {
-      setError(res.error ?? 'Couldn’t load the overview.');
-      return;
-    }
-    setData(res.data);
+    const res = await latest('overview', () => getAdminOverview({ days, weeks: RANGE_WEEKS[range] }));
+    if (res.data) setData(res.data);
+    else setError(res.error ?? 'Couldn’t load the overview.');
+  }, [days, range]);
+
+  const loadCards = useCallback(() => {
     Promise.all([getPendingPsychologists(), getPendingNgos()]).then(([p, n]) => {
       if (!p.data || !n.data) return setQueue(null);
       setQueue(
@@ -126,11 +137,16 @@ const AdminOverviewPage: React.FC = () => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    loadCards();
+  }, [loadCards]);
+
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const sos = data?.open_sos_count ?? 0;
   const waiting = data ? data.pending_approvals.psychologist + data.pending_approvals.ngo : 0;
   const statuses = Object.entries(data?.relationships ?? {});
-  const [range] = useState<GrowthRange>('90d');
+  const sessions = data?.sessions_per_day ?? [];
+  const sessions7 = totalCount(sessions.slice(-7).map((d) => d.sessions));
   const weeks = data?.weekly_signups ?? [];
   // listCases returns at most 50.
   const casesLabel = openCases == null ? '—' : openCases >= 50 ? '50+' : String(openCases);
@@ -197,18 +213,18 @@ const AdminOverviewPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
             <TrendStat
               label="Active users"
-              value={data.users.patient.active + data.users.psychologist.active + data.users.ngo.active}
+              value={totalCount([data.users.patient.active, data.users.psychologist.active, data.users.ngo.active])}
               meta="active accounts · line: weekly sign-ups"
-              trend={weeks.map((w) => w.patient + w.psychologist + w.ngo)}
+              trend={weeks.map((w) => bar(w.patient) + bar(w.psychologist) + bar(w.ngo))}
               color="#15803d"
             />
             <TrendStat
               label="Therapists"
               value={data.users.psychologist.total}
               meta={`${data.pending_approvals.psychologist} verifying`}
-              trend={weeks.map((w) => w.psychologist)}
+              trend={weeks.map((w) => bar(w.psychologist))}
             />
-            <TrendStat label="Sessions · 7d" meta="Not available yet" />
+            <TrendStat label="Sessions · 7d" value={sessions7} meta="booked (confirmed, done or missed)" trend={sessions.map((d) => bar(d.sessions))} />
             <TrendStat
               label="SOS · 30d"
               value={alerts?.length}
@@ -230,17 +246,18 @@ const AdminOverviewPage: React.FC = () => {
             <Stat label="Open reports" value={data.open_reports} meta="user complaints" to={`${ADMIN_ROUTES.MODERATION}?tab=reports`} />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+          <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
             <div className={`xl:col-span-2 ${card} p-6`}>
               <div className="flex items-center justify-between mb-1">
-                <p className={eyebrow}>Growth · 90 days</p>
+                <p className={eyebrow}>Growth · {range === '1y' ? '1 year' : '90 days'}</p>
                 <div className="flex gap-1">
                   {(['90d', '1y', 'All'] as GrowthRange[]).map((r) => (
                     <button
                       key={r}
                       type="button"
-                      disabled={r !== '90d'}
-                      title={r !== '90d' ? 'Not available yet' : undefined}
+                      disabled={r === 'All'}
+                      title={r === 'All' ? 'Not available yet' : undefined}
+                      onClick={() => r !== 'All' && setRange(r)}
                       className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
                         range === r ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed'
                       }`}
@@ -251,17 +268,23 @@ const AdminOverviewPage: React.FC = () => {
                 </div>
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-1">Users, sessions, retention</h2>
-              <p className="text-xs text-gray-500 mb-4">New accounts per week, last 12 weeks · sessions: Not available yet</p>
+              <p className="text-xs text-gray-500 mb-4">New accounts per week, last {RANGE_WEEKS[range]} weeks</p>
               {data.weekly_signups.length === 0 ? (
                 <p className="text-sm text-gray-500">No sign-ups yet.</p>
               ) : (
                 <>
                   <div style={{ height: 220 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.weekly_signups.map((w) => ({ ...w, label: weekLabel(w.week_start) }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                      <BarChart data={data.weekly_signups.map((w) => ({
+                        label: weekLabel(w.week_start),
+                        patient: bar(w.patient),
+                        psychologist: bar(w.psychologist),
+                        ngo: bar(w.ngo),
+                        raw: w,
+                      }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
                         <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
                         <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
-                        <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                        <Tooltip formatter={barLabel} contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
                         <Bar dataKey="patient" stackId="s" fill="#166534" name="Patients" maxBarSize={32} isAnimationActive={false} />
                         <Bar dataKey="psychologist" stackId="s" fill="#f97316" name="Psychologists" maxBarSize={32} isAnimationActive={false} />
                         <Bar dataKey="ngo" stackId="s" fill="#7c3aed" name="NGOs" maxBarSize={32} isAnimationActive={false} />
@@ -275,6 +298,33 @@ const AdminOverviewPage: React.FC = () => {
                   </div>
                 </>
               )}
+              <div className="flex items-center justify-between gap-3 mt-6 mb-2">
+                <p className={eyebrow}>Sessions per day · last {days} days</p>
+                <div className="flex gap-1">
+                  {([7, 30, 90] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDays(d)}
+                      aria-pressed={days === d}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-full ${days === d ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{ height: 120 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={sessions.map((d) => ({ label: weekLabel(d.date), sessions: bar(d.sessions), raw: d }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={24} tick={{ fontSize: 11, fill: '#9ca3af' }} />
+                    <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
+                    <Tooltip formatter={barLabel} contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                    <Bar dataKey="sessions" fill="#f97316" name="Sessions" maxBarSize={24} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <p className="text-xs text-gray-400 mt-2">Counts of 1 to 4 are hidden as “&lt;5”: no bar is drawn. Totals leave them out: “+” marks such a total, “—” means every count in it was hidden.</p>
               <p className="text-sm text-gray-700 text-right mt-3">
                 Retention W4: <span className="font-bold text-gray-900">—</span> <span className="text-xs text-gray-400">Not available yet</span>
               </p>
@@ -311,7 +361,7 @@ const AdminOverviewPage: React.FC = () => {
                 Open queue <ArrowRight size={13} aria-hidden="true" />
               </Link>
             </div>
-          </div>
+          </Panels>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <Link to={ADMIN_ROUTES.SAFETY} className={`${card} p-6 block hover:border-gray-300`}>
@@ -334,12 +384,25 @@ const AdminOverviewPage: React.FC = () => {
             </Link>
             <div className={`${card} p-6`}>
               <p className={`${eyebrow} mb-1`}>Community · Top circles</p>
-              <h3 className="text-lg font-bold text-gray-900 mb-3">What&apos;s alive this week</h3>
-              <NotAvailable className="!py-0 !text-left" />
+              <h3 className="text-lg font-bold text-gray-900 mb-3">Biggest open circles</h3>
+              {data.top_communities.length === 0 ? (
+                <p className="text-sm text-gray-500">No open circles yet.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {data.top_communities.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-gray-700 truncate">{c.name}</span>
+                      <span className="text-gray-500 shrink-0">
+                        {c.members} {c.members === 1 ? 'member' : 'members'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className={`${card} p-6`}>
               <p className={`${eyebrow} mb-1`}>Care relationships</p>
               <h2 className="text-lg font-bold text-gray-900 mb-4">By status</h2>
@@ -377,7 +440,7 @@ const AdminOverviewPage: React.FC = () => {
               </ul>
             )}
           </div>
-          </div>
+          </Panels>
         </>
       )}
     </AdminLayout>

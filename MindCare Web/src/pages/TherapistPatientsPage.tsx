@@ -5,8 +5,8 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Globe, Languages, MapPin, Phone, Users, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Globe, Languages, MapPin, MessageSquare, Phone, Search, Users, X } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
@@ -21,6 +21,8 @@ import {
   type EndReason,
   type HistoryItem,
 } from '../services/psychologist.service';
+import { useDebounced } from '../hooks/useDebounced';
+import { latest } from '../services/api.service';
 
 const AVATAR_COLORS = ['bg-amber-600', 'bg-emerald-700', 'bg-sky-600', 'bg-rose-500', 'bg-violet-600', 'bg-orange-500'];
 
@@ -57,6 +59,27 @@ const TherapistPatientsPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The box starts from ?search= (the console's top search links here).
+  const [params] = useSearchParams();
+  const linked = params.get('search') ?? '';
+  const [search, setSearch] = useState(linked);
+  useEffect(() => setSearch(linked), [linked]);
+  const query = useDebounced(search.trim());
+  // Matches for `query`; the full list stays so the counts don't change while typing.
+  const [matches, setMatches] = useState<{ query: string; rows: AssignedPatient[] } | null>(null);
+
+  useEffect(() => {
+    if (!query) return;
+    let alive = true;
+    latest('patient-search', () => getPatients(query)).then((res) => {
+      if (!alive) return;
+      if (res.data) setMatches({ query, rows: res.data });
+      else setError(res.error ?? 'Couldn’t search patients.');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [query]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -88,6 +111,11 @@ const TherapistPatientsPage: React.FC = () => {
     setNotice(`Care with ${ending.full_name} has ended.`);
     setEnding(null);
   };
+
+  const ids = query && matches ? new Set(matches.rows.map((p) => p.relationship_id)) : null;
+  // While a new search is on its way the previous result stays on screen.
+  const shown = ids ? patients?.filter((p) => ids.has(p.relationship_id)) : patients;
+  const searching = !!query && matches?.query !== query;
 
   const tabButton = (id: Tab, label: string, count: number | undefined) => (
     <button
@@ -138,6 +166,21 @@ const TherapistPatientsPage: React.FC = () => {
             {tabButton('past', 'Past', history?.length)}
           </div>
 
+          {tab === 'current' && patients.length > 0 && (
+            <div className="relative max-w-sm mb-6">
+              <Search size={15} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value.slice(0, 100))}
+                placeholder="Search by name…"
+                aria-label="Search your patients by name"
+                aria-busy={searching}
+                className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+          )}
+
           {tab === 'current' ? (
             patients.length === 0 ? (
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
@@ -145,9 +188,13 @@ const TherapistPatientsPage: React.FC = () => {
                 <p className="text-gray-900 font-semibold">No current patients.</p>
                 <p className="text-sm text-gray-500">Accepted requests show up here.</p>
               </div>
+            ) : !shown?.length ? (
+              <p role="status" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-500">
+                {searching ? 'Searching…' : `No patient matches “${query}”.`}
+              </p>
             ) : (
               <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
-                {patients.map((p, i) => {
+                {shown.map((p, i) => {
                   const facts = [p.age != null ? `${p.age} yrs` : null, capitalize(p.gender)].filter(Boolean).join(' · ');
                   const place = [p.city?.name, p.country?.name].filter(Boolean).join(', ');
                   return (
@@ -198,6 +245,12 @@ const TherapistPatientsPage: React.FC = () => {
                       <div className="mt-auto pt-4 border-t border-gray-100">
                         <p className="text-xs text-gray-400 mb-3">Patient since {formatDate(p.accepted_at)}</p>
                         <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr))]">
+                          <Link
+                            to={`${CONSOLE_ROUTES.MESSAGES}?patient=${p.patient_id}`}
+                            className={`${ACTION} inline-flex items-center justify-center gap-1.5`}
+                          >
+                            <MessageSquare size={13} aria-hidden="true" /> Message
+                          </Link>
                           <Link to={buildPatientNotesRoute(p.relationship_id)} className={ACTION}>
                             Notes
                           </Link>

@@ -119,10 +119,10 @@ class _BreathingCircleAnimationState extends State<BreathingCircleAnimation> wit
             child: Center(
               child: AnimatedSwitcher(
                 duration: Duration(milliseconds: reduced ? 0 : 320),
-                switchInCurve: Curves.easeOutBack,
+                // Only the size bounces: easeOutBack goes past 1, which a fade can't take.
                 transitionBuilder: (child, a) => FadeTransition(
                   opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
-                  child: ScaleTransition(scale: Tween(begin: 0.5, end: 1.0).animate(a), child: child),
+                  child: ScaleTransition(scale: Tween(begin: 0.5, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)), child: child),
                 ),
                 child: Text(
                   '$left',

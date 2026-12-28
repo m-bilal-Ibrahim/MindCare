@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Lock, Pencil, Plus } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -33,6 +34,7 @@ import {
   type RiskLevel,
   type TherapyNote,
 } from '../services/notes.service';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 
 const RISK_STYLES: Record<RiskLevel, string> = {
   low: 'bg-emerald-100 text-emerald-700',
@@ -94,6 +96,8 @@ const NoteForm: React.FC<{
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const [initial] = useState(() => JSON.stringify(form));
+  useUnsavedWarning(JSON.stringify(form) !== initial);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,10 +169,10 @@ const NoteForm: React.FC<{
         </p>
       )}
       <div className="flex gap-3 justify-end">
-        <button type="button" onClick={onCancel} disabled={busy} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 disabled:opacity-50">
+        <button type="button" onClick={onCancel} disabled={busy} title={busy ? 'Please wait…' : undefined} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 disabled:opacity-50">
           Cancel
         </button>
-        <button type="submit" disabled={busy} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+        <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
           {busy ? 'Saving…' : note ? 'Save changes' : 'Save note'}
         </button>
       </div>
@@ -191,6 +195,7 @@ const NoteCard: React.FC<{
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const left = note.is_locked ? null : lockCountdown(note.locked_at, now);
+  useUnsavedWarning(adding && !!text.trim());
 
   const saveAddendum = async () => {
     setBusy(true);
@@ -274,10 +279,10 @@ const NoteCard: React.FC<{
               <textarea id={`addendum-${note.id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} className={textarea} />
               <ErrorText msg={errors.text ?? errors._} />
               <div className="flex gap-3 justify-end mt-3">
-                <button type="button" onClick={() => setAdding(false)} disabled={busy} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 disabled:opacity-50">
+                <button type="button" onClick={() => setAdding(false)} disabled={busy} title={busy ? 'Please wait…' : undefined} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400 disabled:opacity-50">
                   Cancel
                 </button>
-                <button type="button" onClick={saveAddendum} disabled={busy} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+                <button type="button" onClick={saveAddendum} disabled={busy} title={busy ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
                   {busy ? 'Saving…' : 'Add addendum'}
                 </button>
               </div>
@@ -311,6 +316,7 @@ const SummaryCard: React.FC<{ rel: number }> = ({ rel }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  useUnsavedWarning(!!summary && text !== (summary.text ?? ''));
 
   useEffect(() => {
     getSummary(rel).then((res) => {
@@ -328,6 +334,7 @@ const SummaryCard: React.FC<{ rel: number }> = ({ rel }) => {
     setBusy(false);
     if (res.data) {
       setSummary(res.data);
+      setText(res.data.text ?? '');
       setErrors({});
       setSaved(true);
     } else setErrors(errorsOf(res));
@@ -345,7 +352,7 @@ const SummaryCard: React.FC<{ rel: number }> = ({ rel }) => {
         <span className="text-xs text-gray-500">
           {saved ? 'Saved.' : summary?.updated_at ? `Last saved ${dateTime(summary.updated_at)}` : 'Not written yet'}
         </span>
-        <button type="button" onClick={save} disabled={busy || !summary} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+        <button type="button" onClick={save} disabled={busy || !summary} title={(busy || !summary) ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
           {busy ? 'Saving…' : 'Save summary'}
         </button>
       </div>
@@ -419,7 +426,7 @@ const TherapistNotesPage: React.FC = () => {
       ) : !notes ? (
         <LoadingPanel label="Loading notes…" />
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">
             {creating ? (
               <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-label="New note">
@@ -482,7 +489,7 @@ const TherapistNotesPage: React.FC = () => {
             </section>
             <SummaryCard rel={rel} />
           </div>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );

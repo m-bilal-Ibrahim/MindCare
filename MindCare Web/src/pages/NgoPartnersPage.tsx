@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { SkeletonLines } from '../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Plus, ShieldCheck } from 'lucide-react';
@@ -181,7 +182,7 @@ const NgoPartnersPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
+      <Panels className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center justify-between mb-1">
             <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase">SOS routing tree · current</p>
@@ -242,7 +243,7 @@ const NgoPartnersPage: React.FC = () => {
             Continue review →
           </button>
         </div>
-      </div>
+      </Panels>
     </AdminLayout>
   );
 };

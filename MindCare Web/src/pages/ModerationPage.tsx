@@ -9,6 +9,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -17,7 +18,7 @@ import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
 import {
   CONTENT_REASONS,
@@ -50,6 +51,7 @@ import {
   type CreatorApplicationDetail,
 } from '../services/community.service';
 import { validateFreeText } from '../utils/validation';
+import { useDebounced } from '../hooks/useDebounced';
 
 type Tab = 'reports' | 'cases' | 'applications' | 'bans' | 'communities';
 const TABS: { value: Tab; label: string }[] = [
@@ -310,7 +312,7 @@ const CasesTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listCases(status);
+    const res = await latest('cases', () => listCases(status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the cases.');
   }, [status]);
@@ -321,7 +323,7 @@ const CasesTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
       <div className="space-y-3">
         <StatusFilter label="Status" value={status} options={CASE_STATUSES} onChange={setStatus} />
         {error ? (
@@ -356,7 +358,7 @@ const CasesTab: React.FC = () => {
         )}
       </div>
       {active ? <CaseDetail key={active} id={active} onChanged={load} /> : <Empty text="Choose a case to see the thread and reports." />}
-    </div>
+    </Panels>
   );
 };
 
@@ -404,10 +406,10 @@ const ReasonSheet: React.FC<{
           </p>
         )}
         <div className="flex gap-3">
-          <button type="button" disabled={busy || !!invalid} onClick={() => onConfirm(reason.trim())} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
+          <button type="button" disabled={busy || !!invalid} title={(busy || !!invalid) ? busy ? 'Please wait…' : invalid || undefined : undefined} onClick={() => onConfirm(reason.trim())} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
             {busy ? 'Saving…' : action === 'reject' ? 'Reject' : 'Remove approval'}
           </button>
-          <button type="button" onClick={onClose} disabled={busy} className={lightBtn}>
+          <button type="button" onClick={onClose} disabled={busy} title={busy ? 'Please wait…' : undefined} className={lightBtn}>
             Cancel
           </button>
         </div>
@@ -527,7 +529,7 @@ const ApplicationsTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listApplications(status);
+    const res = await latest('applications', () => listApplications(status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the applications.');
   }, [status]);
@@ -538,7 +540,7 @@ const ApplicationsTab: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
       <div className="space-y-3">
         <StatusFilter label="Status" value={status} options={APPLICATION_STATUSES} onChange={setStatus} />
         {error ? (
@@ -568,7 +570,7 @@ const ApplicationsTab: React.FC = () => {
         )}
       </div>
       {active ? <ApplicationDetail key={active} id={active} onChanged={load} /> : <Empty text="Choose an application to read it." />}
-    </div>
+    </Panels>
   );
 };
 
@@ -652,7 +654,7 @@ const COMMUNITY_STATUSES = { open: 'Open', closed: 'Closed', removed: 'Removed' 
 
 const CommunitiesTab: React.FC = () => {
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const query = useDebounced(search.trim());
   const [status, setStatus] = useState<CommunityStatus | ''>('');
   const [rows, setRows] = useState<AdminCommunity[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -662,13 +664,12 @@ const CommunitiesTab: React.FC = () => {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await listCommunities(query, status);
+    const res = await latest('communities', () => listCommunities(query, status));
     if (res.data) setRows(res.data);
     else setError(res.error ?? 'Couldn’t load the communities.');
   }, [query, status]);
 
   useEffect(() => {
-    setRows(null);
     load();
   }, [load]);
 
@@ -690,7 +691,6 @@ const CommunitiesTab: React.FC = () => {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            setQuery(search.trim());
           }}
           className="relative"
         >
@@ -702,7 +702,7 @@ const CommunitiesTab: React.FC = () => {
             placeholder="Search communities"
             aria-label="Search communities"
             maxLength={100}
-            className={`${select} pl-9 w-64`}
+            className={`${select} pl-9 w-full sm:w-64`}
           />
         </form>
         <StatusFilter label="Status" value={status} options={COMMUNITY_STATUSES} onChange={setStatus} />
