@@ -4,6 +4,10 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../core/services/api_client.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../models/profile_data.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/step_progress_bar.dart';
 import '../../widgets/motion/motion.dart';
@@ -40,7 +44,19 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
 
   Future<void> _finishSetup(OnboardingProvider provider) async {
     setState(() => _submitting = true);
-    await provider.finishSetup();
+    final data = provider.data;
+    final profile = context.read<ProfileProvider>();
+    try {
+      final known = await profile.specializations();
+      final error = await profile.saveHistory(MentalHealthHistory(
+        concerns: [for (final s in known) if (data.concerns.any((c) => c.toLowerCase() == s.name.toLowerCase())) s],
+        previousTherapy: data.therapistHistory == 'Never' ? HistoryAnswer.no : HistoryAnswer.yes,
+        currentMedication: data.onMedication ? HistoryAnswer.yes : HistoryAnswer.no,
+      ));
+      if (error != null && mounted) showMessage(context, "Your answers weren't saved. You can add them in Me → Mental health history.");
+    } on ApiException catch (_) {
+      if (mounted) showMessage(context, "Your answers weren't saved. You can add them in Me → Mental health history.");
+    }
     if (!mounted) return;
     setState(() => _submitting = false);
     Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);

@@ -1,33 +1,15 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../models/program_data.dart';
 import '../../providers/program_provider.dart';
 
-int _durationToSeconds(String duration) {
-  final parts = duration.split(':');
-  if (parts.length != 2) return 60;
-  final minutes = int.tryParse(parts[0]) ?? 0;
-  final seconds = int.tryParse(parts[1]) ?? 0;
-  return minutes * 60 + seconds;
-}
-
-class AudioPlayerScreen extends StatefulWidget {
+/// Playback from this screen is not available yet, so nothing advances.
+class AudioPlayerScreen extends StatelessWidget {
   const AudioPlayerScreen({super.key, required this.track});
   final AudioTrack track;
-
-  @override
-  State<AudioPlayerScreen> createState() => _AudioPlayerScreenState();
-}
-
-class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
-  Timer? _timer;
-  int _elapsed = 0;
-  bool _isPlaying = true;
-  late final int _totalSeconds;
 
   static const _barHeights = [
     10,
@@ -57,42 +39,9 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _totalSeconds = _durationToSeconds(widget.track.duration);
-    _startTimer();
-  }
-
-  void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_isPlaying) return;
-      setState(() {
-        if (_elapsed >= _totalSeconds) {
-          _isPlaying = false;
-        } else {
-          _elapsed++;
-        }
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  String _format(int seconds) {
-    final m = (seconds ~/ 60).toString().padLeft(2, '0');
-    final s = (seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  @override
   Widget build(BuildContext context) {
     final program = context.watch<ProgramProvider>();
-    final bookmarked = program.isTrackBookmarked(widget.track.id);
-    final progressRatio = _totalSeconds == 0 ? 0.0 : _elapsed / _totalSeconds;
+    final bookmarked = program.isTrackBookmarked(track.id);
 
     return Scaffold(
       body: Container(
@@ -118,7 +67,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                     IconButton(
                       onPressed: () => context
                           .read<ProgramProvider>()
-                          .toggleTrackBookmark(widget.track.id),
+                          .toggleTrackBookmark(track.id),
                       icon: Icon(
                         bookmarked ? Icons.bookmark : Icons.bookmark_border,
                         color: Colors.white,
@@ -127,9 +76,9 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   ],
                 ),
                 const Spacer(),
-                if (widget.track.tag.isNotEmpty) ...[
+                if (track.tag.isNotEmpty) ...[
                   Text(
-                    widget.track.tag,
+                    track.tag,
                     style: const TextStyle(
                       color: Colors.white54,
                       letterSpacing: 1,
@@ -140,7 +89,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   const SizedBox(height: 10),
                 ],
                 Text(
-                  widget.track.title,
+                  track.title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
@@ -149,9 +98,9 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (widget.track.arabic != null) ...[
+                if (track.arabic != null) ...[
                   Text(
-                    widget.track.arabic!,
+                    track.arabic!,
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -162,9 +111,9 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                if (widget.track.translation.isNotEmpty)
+                if (track.translation.isNotEmpty)
                   Text(
-                    widget.track.translation,
+                    track.translation,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white60,
@@ -178,15 +127,12 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: List.generate(_barHeights.length, (i) {
-                      final played = (i / _barHeights.length) < progressRatio;
                       return Expanded(
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 1.5),
                           height: _barHeights[i].toDouble(),
                           decoration: BoxDecoration(
-                            color: played
-                                ? Colors.white
-                                : Colors.white.withOpacity(0.25),
+                            color: Colors.white.withValues(alpha: 0.25),
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -198,15 +144,15 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      _format(_elapsed),
-                      style: const TextStyle(
+                    const Text(
+                      'Playback not available yet',
+                      style: TextStyle(
                         color: Colors.white54,
                         fontSize: 12,
                       ),
                     ),
                     Text(
-                      widget.track.duration,
+                      track.duration,
                       style: const TextStyle(
                         color: Colors.white54,
                         fontSize: 12,
@@ -216,7 +162,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                 ),
                 const SizedBox(height: 30),
                 GestureDetector(
-                  onTap: () => setState(() => _isPlaying = !_isPlaying),
+                  onTap: () => showMessage(context, 'Audio playback is not available yet.'),
                   child: Container(
                     width: 72,
                     height: 72,
@@ -224,8 +170,8 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                       color: Colors.white,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      _isPlaying ? Icons.pause : Icons.play_arrow,
+                    child: const Icon(
+                      Icons.play_arrow,
                       color: AppColors.audioCardEnd,
                       size: 32,
                     ),

@@ -15,24 +15,30 @@ class ProfileHeader extends StatelessWidget {
     super.key,
     required this.name,
     this.gender,
+    this.loading = false,
     this.photoUrl,
     this.onPhotoTap,
     this.joinedInfo,
     required this.levelBadge,
     required this.streak,
     required this.sessions,
-    required this.exercises,
+    this.exercises,
   });
 
   final String name;
   final Gender? gender;
+
+  /// The profile is on its way: the photo shimmers until it arrives.
+  final bool loading;
   final String? photoUrl;
   final VoidCallback? onPhotoTap;
   final String? joinedInfo;
   final String levelBadge;
   final int streak;
   final int sessions;
-  final int exercises;
+
+  /// Null while the backend has no exercise count.
+  final int? exercises;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +51,7 @@ class ProfileHeader extends StatelessWidget {
             children: [
               BreathingGlow(
                 color: AppColors.moodHopeful,
-                child: ProfilePhoto(photoUrl: photoUrl, gender: gender, size: 76, onTap: onPhotoTap),
+                child: ProfilePhoto(photoUrl: photoUrl, gender: gender, size: 76, busy: loading, onTap: onPhotoTap),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -101,7 +107,7 @@ class _StatPill extends StatelessWidget {
   const _StatPill({required this.icon, required this.color, required this.value, required this.label, this.format});
   final IconData icon;
   final Color color;
-  final int value;
+  final int? value;
   final String label;
   final String Function(int)? format;
 
@@ -123,11 +129,13 @@ class _StatPill extends StatelessWidget {
             const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: CountUp(
-                value: value,
-                format: format,
-                style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700),
-              ),
+              child: value == null
+                  ? Text('—', style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700))
+                  : CountUp(
+                      value: value!,
+                      format: format,
+                      style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700),
+                    ),
             ),
             const SizedBox(height: 2),
             Text(label, style: AppTextStyles.body(size: 12)),

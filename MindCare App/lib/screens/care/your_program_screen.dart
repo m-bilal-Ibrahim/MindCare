@@ -1,3 +1,5 @@
+import '../../main.dart';
+import 'request_change_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/share_service.dart';
@@ -317,6 +319,14 @@ class _PsychologistCard extends StatelessWidget {
                   week == null ? 'Your psychologist reviews it with you in sessions.' : '$week% of tasks done in the last 7 days',
                   style: AppTextStyles.body(size: 12),
                 ),
+                if (plan.canTrack)
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: RequestChangeScreen(therapistName: plan.psychologist.name)))),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('Request a change →', style: AppTextStyles.body(size: 12, color: AppColors.textDark, weight: FontWeight.w600)),
+                    ),
+                  ),
                 if (otherPlans != null)
                   GestureDetector(
                     onTap: otherPlans,

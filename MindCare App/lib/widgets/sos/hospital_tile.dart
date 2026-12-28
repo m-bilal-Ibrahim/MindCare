@@ -37,7 +37,7 @@ class HospitalTile extends StatelessWidget {
                   Text(hospital.address, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 4),
                   Text(
-                    '${hospital.distanceKm.toStringAsFixed(1)} km away${hospital.isOpen24h ? ' · Open 24h' : ''}',
+                    hospital.phoneNumber,
                     style: const TextStyle(fontSize: 12, color: AppColors.progressActive, fontWeight: FontWeight.w600),
                   ),
                 ],

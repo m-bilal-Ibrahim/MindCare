@@ -3,12 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/utils/date_labels.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/care/day_chip.dart';
 import '../../widgets/care/slot_tile.dart';
+import '../../widgets/common/async_view.dart';
 import '../../widgets/common/primary_button.dart';
 
+/// The backend can't move a session yet, so the request button stays off.
 class RescheduleScreen extends StatefulWidget {
   const RescheduleScreen({super.key});
 
@@ -18,47 +19,19 @@ class RescheduleScreen extends StatefulWidget {
 
 class _RescheduleScreenState extends State<RescheduleScreen> {
   int _dayIndex = 0;
-  String? _slotTime;
-  bool _saving = false;
-  bool _done = false;
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<TherapyProvider>();
-    final selectedDay = TherapyProvider.weekDays[_dayIndex];
-    final slots = provider.availabilityFor(selectedDay.day);
+    return AsyncView<void>(
+      load: () => context.read<TherapyProvider>().loadSchedule(),
+      builder: (context, _, __) => _buildBody(context),
+    );
+  }
 
-    if (_done) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: const BoxDecoration(color: AppColors.progressActive, shape: BoxShape.circle),
-                  child: const Icon(Icons.check, color: Colors.white, size: 36),
-                ),
-                const SizedBox(height: 24),
-                Text('Request sent.', style: AppTextStyles.heading(size: 26)),
-                const SizedBox(height: 8),
-                Text(
-                  'Your session stays as it is until your therapist accepts the new time.',
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body(size: 15),
-                ),
-                const SizedBox(height: 32),
-                PrimaryButton(label: 'Done', icon: null, onPressed: () => Navigator.of(context).pop()),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+  Widget _buildBody(BuildContext context) {
+    final provider = context.watch<TherapyProvider>();
+    final weekDays = TherapyProvider.weekDays;
+    final slots = provider.availabilityFor(weekDays[_dayIndex].day);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -92,24 +65,20 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text('Pick a new day and time.', style: AppTextStyles.heading(size: 22)),
+                  const SizedBox(height: 8),
+                  Text('Moving a session is not available yet. To change the time, cancel it and request a new one.', style: AppTextStyles.body(size: 13)),
                   const SizedBox(height: 20),
                   SizedBox(
                     height: 74,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      itemCount: TherapyProvider.weekDays.length,
-                      itemBuilder: (context, index) {
-                        final day = TherapyProvider.weekDays[index];
-                        return DayChip(
-                          label: day.label,
-                          date: day.date,
-                          selected: index == _dayIndex,
-                          onTap: () => setState(() {
-                            _dayIndex = index;
-                            _slotTime = null;
-                          }),
-                        );
-                      },
+                      itemCount: weekDays.length,
+                      itemBuilder: (context, index) => DayChip(
+                        label: weekDays[index].label,
+                        date: weekDays[index].date,
+                        selected: index == _dayIndex,
+                        onTap: () => setState(() => _dayIndex = index),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -119,7 +88,7 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(18)),
-                      child: Text('No open times shown for this day yet.', style: AppTextStyles.body(size: 13)),
+                      child: Text('No open times shown for this day.', style: AppTextStyles.body(size: 13)),
                     )
                   else
                     GridView.count(
@@ -129,37 +98,14 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
                       childAspectRatio: 2.6,
-                      children: slots.map((slot) {
-                        return SlotTile(
-                          slot: slot,
-                          selected: _slotTime == slot.time,
-                          onTap: slot.status == 'free' ? () => setState(() => _slotTime = slot.time) : () {},
-                        );
-                      }).toList(),
+                      children: [for (final slot in slots) SlotTile(slot: slot, selected: false, onTap: () {})],
                     ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-              child: PrimaryButton(
-                label: _slotTime == null
-                    ? 'Select a time'
-                    : 'Request ${selectedDay.label}, ${DateLabels.monthShort(selectedDay.day)} ${selectedDay.date} · $_slotTime',
-                icon: null,
-                loading: _saving,
-                onPressed: _slotTime == null
-                    ? null
-                    : () async {
-                        setState(() => _saving = true);
-                        await context.read<TherapyProvider>().rescheduleSession(selectedDay, _slotTime!);
-                        if (!mounted) return;
-                        setState(() {
-                          _saving = false;
-                          _done = true;
-                        });
-                      },
-              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: PrimaryButton(label: 'Rescheduling not available yet', icon: null, onPressed: null),
             ),
           ],
         ),

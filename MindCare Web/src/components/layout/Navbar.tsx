@@ -11,6 +11,8 @@ import Button from '../common/Button';
 import { NAV_ITEMS, ROUTES } from '../../constants';
 import { useScrolledPast } from '../../hooks/useScrolledPast';
 import { cn } from '../../utils/cn';
+import { useAuth } from '../../utils/auth';
+import { SessionLink } from '../console/SessionStatus';
 
 interface NavLink {
   label: string;
@@ -31,6 +33,7 @@ const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const { pathname } = useLocation();
+  const signedIn = !!useAuth().session;
 
   return (
     <header
@@ -89,19 +92,27 @@ const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
 
         {/* Right side */}
         <div className="hidden lg:flex items-center gap-3">
-          {secondary && (
+          {signedIn && <SessionLink />}
+          {!signedIn && secondary && (
             <Link to={secondary.to} className="px-3 py-2 text-sm font-semibold text-gray-700 hover:text-gray-900 transition-colors">
               {secondary.label}
             </Link>
           )}
-          <Link to={cta.to}>
-            <Button size="sm" variant="primary" className="rounded-full px-5">
-              {cta.label}
-            </Button>
-          </Link>
+          {!signedIn && (
+            <Link to={cta.to}>
+              <Button size="sm" variant="primary" className="rounded-full px-5">
+                {cta.label}
+              </Button>
+            </Link>
+          )}
         </div>
 
         {/* Mobile menu toggle */}
+        {signedIn && (
+          <div className="lg:hidden ml-auto mr-2">
+            <SessionLink />
+          </div>
+        )}
         <button
           className="lg:hidden p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
           onClick={() => setMobileOpen((v) => !v)}
@@ -138,7 +149,8 @@ const Navbar: React.FC<NavbarProps> = ({ cta = DEFAULT_CTA, secondary }) => {
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex flex-col gap-3">
+          {/* While signed in, the session button is already in the bar above */}
+          <div className={signedIn ? 'hidden' : 'mt-4 flex flex-col gap-3'}>
             <Link to={cta.to} onClick={() => setMobileOpen(false)}>
               <Button variant="primary" fullWidth size="md">
                 {cta.label}

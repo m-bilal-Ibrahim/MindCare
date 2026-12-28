@@ -62,8 +62,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   String? _codeSentTo;
   String? _verifiedFor;
 
-  /// The backend doesn't offer email codes yet (404): sign up without one.
-  // shortcut: remove once the email-code endpoints are live everywhere.
+  /// The server has the code switched off (404): sign up without one.
   bool _codeUnavailable = false;
   bool _codeBusy = false;
   String? _codeError;

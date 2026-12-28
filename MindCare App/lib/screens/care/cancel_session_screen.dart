@@ -2,29 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../providers/therapy_provider.dart';
 import '../../widgets/common/primary_button.dart';
 
 class CancelSessionScreen extends StatefulWidget {
-  const CancelSessionScreen({super.key});
+  const CancelSessionScreen({super.key, required this.session});
+  final Map<String, dynamic> session;
 
   @override
   State<CancelSessionScreen> createState() => _CancelSessionScreenState();
 }
 
 class _CancelSessionScreenState extends State<CancelSessionScreen> {
-  final _noteController = TextEditingController();
   bool _saving = false;
 
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
+  Future<void> _cancel() async {
+    setState(() => _saving = true);
+    final navigator = Navigator.of(context);
+    final therapy = context.read<TherapyProvider>();
+    final ok = await runAction(context, () => therapy.cancelSession(widget.session['id'] as int), success: 'Session cancelled. Your therapist has been notified.');
+    if (!mounted) return;
+    if (ok) {
+      navigator.pop();
+    } else {
+      setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<TherapyProvider>();
+    final free = DateTime.tryParse(widget.session['free_cancellation_until'] as String? ?? '');
+    final late = free != null && DateTime.now().isAfter(free);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -53,46 +62,29 @@ class _CancelSessionScreenState extends State<CancelSessionScreen> {
                 child: ListView(
                   children: [
                     const SizedBox(height: 8),
-                    Text('Cancel ${provider.nextConfirmedLabel ?? 'this session'}?', style: AppTextStyles.heading(size: 24)),
+                    Text('Cancel ${sessionTimeLabel(widget.session['starts_at'] as String)}?', style: AppTextStyles.heading(size: 24)),
                     const SizedBox(height: 8),
-                    Text('A short note helps your therapist plan around it — totally optional.', style: AppTextStyles.body()),
+                    Text(late ? 'It is close to the start, so this will count as a late cancellation.' : 'The time is released for someone else.', style: AppTextStyles.body()),
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(color: AppColors.insightBoltBg, borderRadius: BorderRadius.circular(16)),
                       child: Text(
-                        "If you've paid and cancel late, the payment isn't refunded. Otherwise you get it all back automatically.",
+                        "If you've paid and cancel late, the payment isn't refunded. Otherwise you get it all back.",
                         style: AppTextStyles.body(size: 13, color: AppColors.textDark),
                       ),
                     ),
                     const SizedBox(height: 20),
                     Container(
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                      child: TextField(
-                        controller: _noteController,
+                      child: const TextField(
+                        enabled: false,
                         maxLines: 4,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.all(16),
-                          hintText: 'e.g. Something came up at work, can we do next week instead?',
+                          hintText: 'A note to your therapist: not available yet.',
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(16)),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline, size: 16, color: AppColors.infoBoxText),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Cancelling within 24 hours may count toward your monthly session limit, per your plan\'s policy.',
-                              style: TextStyle(fontSize: 12, color: AppColors.infoBoxText, height: 1.4),
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ],
@@ -114,23 +106,7 @@ class _CancelSessionScreenState extends State<CancelSessionScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: PrimaryButton(
-                        label: 'Cancel session',
-                        icon: null,
-                        loading: _saving,
-                        onPressed: () async {
-                          setState(() => _saving = true);
-                          await context.read<TherapyProvider>().cancelSession(_noteController.text.trim());
-                          if (!mounted) return;
-                          setState(() => _saving = false);
-                          Navigator.of(context).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Session cancelled. Your therapist has been notified.')),
-                          );
-                        },
-                      ),
-                    ),
+                    Expanded(child: PrimaryButton(label: 'Cancel session', icon: null, loading: _saving, onPressed: _cancel)),
                   ],
                 ),
               ),

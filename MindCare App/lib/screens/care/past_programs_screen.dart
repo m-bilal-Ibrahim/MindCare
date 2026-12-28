@@ -36,7 +36,7 @@ class PastProgramsScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Where you\'ve been.', style: AppTextStyles.heading(size: 26)),
             const SizedBox(height: 6),
-            Text('${programs.length} previous programs.', style: AppTextStyles.body()),
+            Text(programs.isEmpty ? 'Not available yet.' : '${programs.length} previous programs.', style: AppTextStyles.body()),
             const SizedBox(height: 20),
             if (programs.isEmpty)
               Container(
@@ -46,7 +46,7 @@ class PastProgramsScreen extends StatelessWidget {
                   children: [
                     const Icon(Icons.history, size: 32, color: AppColors.textMuted),
                     const SizedBox(height: 12),
-                    Text('No past programs yet.', style: AppTextStyles.body()),
+                    Text('Past programs are not available yet.', style: AppTextStyles.body()),
                   ],
                 ),
               )

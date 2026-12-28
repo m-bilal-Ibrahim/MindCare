@@ -16,7 +16,6 @@ import '../../widgets/home/vitals_card.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/profile/profile_widgets.dart';
 import '../care/breathing_player_screen.dart';
-import '../care/browse_therapists_screen.dart';
 import '../care/motivation_screen.dart';
 import '../care/schedule_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -44,28 +43,23 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _openSchedule(BuildContext context) {
-    final therapy = context.read<TherapyProvider>();
-    if (therapy.selectedTherapist != null) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ScheduleScreen())));
-    } else {
-      // No therapist chosen yet — send them to pick one first, rather
-      // than opening a Schedule screen with nothing to show.
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: BrowseTherapistsScreen())));
-    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ScheduleScreen())));
   }
 
   @override
   Widget build(BuildContext context) {
     final unread = context.watch<NotificationsProvider>().unreadCount;
     final session = context.watch<UserSessionProvider>();
-    final me = context.watch<ProfileProvider>().profile.data;
+    final profile = context.watch<ProfileProvider>().profile;
+    final me = profile.data;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
+          // Room to scroll the last cards clear of the SOS button.
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 164),
           children: [
             Reveal(
               index: 0,
@@ -121,7 +115,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProgressScreen()))),
-                    child: ProfilePhoto(photoUrl: me?.photoUrl, gender: me?.gender, size: 44),
+                    child: ProfilePhoto(photoUrl: me?.photoUrl, gender: me?.gender, size: 44, busy: me == null && profile.loading),
                   ),
                 ],
               ),
@@ -185,7 +179,7 @@ class HomeScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('YOUR BODY TODAY', style: AppTextStyles.label()),
+                  Flexible(child: Text('YOUR BODY TODAY', style: AppTextStyles.label())),
                   Consumer<CheckinProvider>(
                     builder: (_, provider, __) {
                       final vitals = provider.vitals;
@@ -212,7 +206,7 @@ class HomeScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('FOR YOU, TODAY', style: AppTextStyles.label()),
+                  Flexible(child: Text('FOR YOU, TODAY', style: AppTextStyles.label())),
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProgressScreen()))),
                     child: Text(

@@ -72,7 +72,12 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(widget.label, style: AppTextStyles.button()),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(widget.label, style: AppTextStyles.button()),
+                          ),
+                        ),
                         if (widget.icon != null) ...[
                           const SizedBox(width: 8),
                           AnimatedSlide(

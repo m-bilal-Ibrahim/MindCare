@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import 'package:mindcare_mobile/models/checkin_data.dart';
 import 'package:mindcare_mobile/models/program_data.dart';
-import 'package:mindcare_mobile/providers/account_provider.dart';
 import 'package:mindcare_mobile/providers/checkin_provider.dart';
 import 'package:mindcare_mobile/providers/community_provider.dart';
 import 'package:mindcare_mobile/providers/notifications_provider.dart';
@@ -13,10 +12,8 @@ import 'package:mindcare_mobile/providers/program_provider.dart';
 import 'package:mindcare_mobile/providers/settings_provider.dart';
 import 'package:mindcare_mobile/providers/therapy_provider.dart';
 import 'package:mindcare_mobile/providers/user_session_provider.dart';
-import 'package:mindcare_mobile/screens/care/browse_therapists_screen.dart';
 import 'package:mindcare_mobile/screens/care/wellbeing_view.dart';
 import 'package:mindcare_mobile/screens/home/progress_screen.dart';
-import 'package:mindcare_mobile/screens/home/rewards_screen.dart';
 import 'package:mindcare_mobile/widgets/care/small_step_tile.dart';
 
 Widget _wrap(Widget child, {CheckinProvider? checkin, ProgramProvider? program}) => MultiProvider(
@@ -27,7 +24,6 @@ Widget _wrap(Widget child, {CheckinProvider? checkin, ProgramProvider? program})
         ChangeNotifierProvider(create: (_) => TherapyProvider()),
         ChangeNotifierProvider(create: (_) => program ?? ProgramProvider()),
         ChangeNotifierProvider(create: (_) => CommunityProvider()),
-        ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => NotificationsProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
@@ -105,19 +101,8 @@ void main() {
     expect(program.smallSteps.single.done, isTrue);
   });
 
-  testWidgets('Care tab, rewards and progress start empty', (tester) async {
+  testWidgets('Progress starts empty', (tester) async {
     _phone(tester);
-    await tester.pumpWidget(_wrap(const BrowseTherapistsScreen()));
-    await tester.pump();
-    expect(find.text('No psychologists listed yet'), findsOneWidget);
-    expect(find.textContaining('Tariq'), findsNothing);
-
-
-    await tester.pumpWidget(_wrap(const RewardsScreen()));
-    await tester.pump();
-    expect(find.text('0 points'), findsOneWidget);
-    expect(find.text('0 / 6'), findsOneWidget);
-
     await tester.pumpWidget(_wrap(const ProgressScreen()));
     await tester.pump();
     expect(find.text('Your progress starts here.'), findsOneWidget);

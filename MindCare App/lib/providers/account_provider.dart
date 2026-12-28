@@ -1,195 +1,132 @@
 import 'package:flutter/material.dart';
+
+import '../core/services/api_client.dart';
+import '../core/utils/app_feedback.dart';
+import '../core/utils/date_labels.dart';
 import '../models/account_data.dart';
 
-/// Rewards, profile details, therapist, sessions and SOS contacts.
-///
-/// Nothing here is made up: counts start at zero, lists start empty and
-/// the therapist is unknown until the backend says otherwise. The badge
-/// and daily-task catalogues are part of the app's design, so they are
-/// listed, but none is earned or done until real activity is recorded.
+/// Rewards, past sessions and emergency contacts, all from the backend.
 class AccountProvider extends ChangeNotifier {
+  AccountProvider([ApiClient? api]) : _api = api ?? ApiClient.instance;
+
+  final ApiClient _api;
+
   // ----- Rewards -----
+  bool rewardsEnabled = true;
   int levelNumber = 1;
   int currentPoints = 0;
-
-  /// Points needed for the next level, once the rewards rules exist.
   int? nextLevelPoints;
-
   int checkinStreak = 0;
+  int longestStreak = 0;
   int statsSessions = 0;
-  int statsExercises = 0;
   int statsJournals = 0;
-
-  /// Every badge that can be earned. [RewardBadge.unlocked] and
-  /// [RewardBadge.unlockedDate] come from the backend.
-  List<RewardBadge> badges = const [
-    RewardBadge(
-      icon: Icons.directions_walk,
-      iconColor: Color(0xFFCB8B57),
-      name: 'First step',
-      unlocked: false,
-      description: 'Awarded for completing your very first check-in on MindCare.',
-      criteria: 'Complete 1 daily check-in.',
-    ),
-    RewardBadge(
-      icon: Icons.chat_bubble,
-      iconColor: Color(0xFF3FA79A),
-      name: '7-day calm',
-      unlocked: false,
-      description: 'You showed up for seven days in a row, even on the harder ones.',
-      criteria: 'Check in 7 days in a row.',
-    ),
-    RewardBadge(
-      icon: Icons.favorite,
-      iconColor: Color(0xFFB85E4E),
-      name: 'First session',
-      unlocked: false,
-      description: 'You took the step of completing your first therapy session.',
-      criteria: 'Complete 1 therapy session.',
-    ),
-    RewardBadge(
-      icon: Icons.nightlight_round,
-      iconColor: Color(0xFF6B6FC7),
-      name: 'Night owl',
-      unlocked: false,
-      description: 'Five check-ins logged after 10 PM — MindCare is there whenever you need it.',
-      criteria: 'Check in after 10 PM, 5 times.',
-    ),
-    RewardBadge(
-      icon: Icons.visibility_outlined,
-      iconColor: Color(0xFF7CA891),
-      name: 'Open heart',
-      unlocked: false,
-      description: 'For sharing a journal entry with your therapist for the first time.',
-      criteria: 'Share 1 journal entry with your therapist.',
-    ),
-    RewardBadge(
-      icon: Icons.terrain,
-      iconColor: Color(0xFF8A79EA),
-      name: 'Mountain',
-      unlocked: false,
-      description: 'For completing 30 days of check-ins, consecutive or not, over any span.',
-      criteria: 'Complete 30 total check-ins.',
-    ),
-  ];
+  List<RewardBadge> badges = const [];
+  List<EarnTask> earnTasks = const [];
+  List<Map<String, dynamic>> vouchers = const [];
+  bool paymentsAvailable = false;
 
   int get badgesUnlocked => badges.where((b) => b.unlocked).length;
   int get badgesTotal => badges.length;
 
-  /// Ways to earn points today. A task is marked done only when the
-  /// activity really happens (reported by the backend), not by tapping it.
-  List<EarnTask> earnTasks = const [
-    EarnTask(title: 'Daily check-in', subtitle: 'Pick a mood, anything.', points: 10, done: false),
-    EarnTask(title: 'Complete an exercise', subtitle: 'Any breath or body scan.', points: 15, done: false),
-    EarnTask(title: 'Journal an entry', subtitle: 'A few lines is enough.', points: 20, done: false),
-  ];
+  static RewardBadge _badge(Map<String, dynamic> b) {
+    final earned = DateTime.tryParse(b['earned_at'] as String? ?? '')?.toLocal();
+    return RewardBadge(
+      icon: Icons.emoji_events_outlined,
+      iconColor: const Color(0xFF3FA79A),
+      name: '${b['title']}',
+      unlocked: earned != null,
+      description: '${b['description']}',
+      criteria: '${b['description']}',
+      unlockedDate: earned == null ? null : '${earned.day}/${earned.month}/${earned.year}',
+    );
+  }
 
-  void setRewards({
-    required int level,
-    required int points,
-    int? pointsForNextLevel,
-    required int streak,
-    required int sessions,
-    required int exercises,
-    required int journals,
-    List<RewardBadge>? badgeStates,
-    List<EarnTask>? todayTasks,
-  }) {
-    levelNumber = level;
-    currentPoints = points;
-    nextLevelPoints = pointsForNextLevel;
-    checkinStreak = streak;
-    statsSessions = sessions;
-    statsExercises = exercises;
-    statsJournals = journals;
-    if (badgeStates != null) badges = badgeStates;
-    if (todayTasks != null) earnTasks = todayTasks;
+  Future<void> loadRewards() async {
+    final me = await _api.get('/rewards/me/') as Map<String, dynamic>;
+    rewardsEnabled = me['enabled'] == true;
+    if (!rewardsEnabled) return notifyListeners();
+    levelNumber = me['level'] as int? ?? 1;
+    currentPoints = me['xp'] as int? ?? 0;
+    nextLevelPoints = me['next_level_xp'] as int?;
+    checkinStreak = me['current_streak'] as int? ?? 0;
+    longestStreak = me['longest_streak'] as int? ?? 0;
+    badges = rowsOf(await _api.get('/rewards/me/badges/')).map(_badge).toList();
+    final v = await _api.get('/rewards/me/vouchers/') as Map<String, dynamic>;
+    vouchers = rowsOf(v['vouchers']);
+    paymentsAvailable = v['payments_available'] == true;
+
+    final now = DateTime.now();
+    bool recent(String? iso) => now.difference(DateTime.parse(iso!)).inDays < 30;
+    statsSessions = rowsOf(await _api.get('/appointments/sessions/', query: {'page_size': '50'}))
+        .where((s) => s['status'] == 'completed' && recent(s['starts_at'] as String))
+        .length;
+    final entries = rowsOf(await _api.get('/journals/entries/', query: {'page_size': '50'}));
+    statsJournals = entries.where((e) => recent(e['created_at'] as String)).length;
+    final checkedIn = (await _api.get('/journals/check-ins/today/') as Map<String, dynamic>);
+    earnTasks = [
+      EarnTask(title: 'Daily check-in', subtitle: 'Pick a mood, anything.', points: 10, done: checkedIn['check_in'] != null),
+      const EarnTask(title: 'Complete an exercise', subtitle: 'Any wellness practice or routine.', points: 5, done: false),
+      EarnTask(
+        title: 'Journal an entry',
+        subtitle: 'A few lines is enough.',
+        points: 5,
+        done: entries.any((e) => DateUtils.isSameDay(DateTime.parse(e['created_at'] as String).toLocal(), now)),
+      ),
+    ];
     notifyListeners();
   }
 
-  // ----- Profile -----
-  /// e.g. "Joined Oct 2026 · Islamabad", from the patient profile.
-  String? joinedInfo;
-
-  void setJoinedInfo(String? info) {
-    joinedInfo = info;
-    notifyListeners();
-  }
-
-  /// The patient's current psychologist (GET /relationships/current/), or
-  /// null when they have none yet.
-  TherapistProfile? therapistProfile;
-
-  void setTherapist(TherapistProfile? therapist) {
-    therapistProfile = therapist;
-    notifyListeners();
-  }
-
-  bool wearableConnected = false;
-  final bool notificationsOn = true;
-
-  void setWearableConnected(bool connected) {
-    wearableConnected = connected;
-    notifyListeners();
+  Future<void> setRewardsEnabled(bool on) async {
+    await _api.patch('/rewards/me/settings/', {'enabled': on});
+    await loadRewards();
   }
 
   // ----- Circle contacts (people SOS can notify) -----
   List<CircleContact> circleContacts = const [];
 
-  void setCircleContacts(List<CircleContact> contacts) {
-    circleContacts = contacts;
+  Future<void> loadContacts() async {
+    circleContacts = [
+      for (final c in rowsOf(await _api.get('/emergency/contacts/')))
+        CircleContact(name: '${c['name']}', relation: '${c['relationship']}', avatarColor: const Color(0xFFB85E4E)),
+    ];
     notifyListeners();
   }
-
-  Future<void> notifyCircle(List<String> names) async {
-    // The backend sends the actual messages; this records who was notified.
-    circleContacts = circleContacts.map((c) => names.contains(c.name) ? c.copyWith(notified: true) : c).toList();
-    notifyListeners();
-  }
-
-  // ----- Aida personality options -----
-  final List<AidaPersonalityOption> aidaPersonalityOptions = const [
-    AidaPersonalityOption(
-      name: 'Gentle',
-      tagline: 'Soft, patient, never rushes you',
-      description: 'Aida checks in slowly, uses warm language, and gives you space before offering suggestions. Good if directness feels like pressure.',
-      icon: Icons.spa_outlined,
-      color: Color(0xFF7CA891),
-    ),
-    AidaPersonalityOption(
-      name: 'Direct',
-      tagline: 'Clear, to the point, practical',
-      description: 'Aida gets straight to what might help, with fewer check-in questions and more concrete next steps. Good if you prefer efficiency.',
-      icon: Icons.bolt_outlined,
-      color: Color(0xFFCB8B57),
-    ),
-    AidaPersonalityOption(
-      name: 'Playful',
-      tagline: 'Light, a little humor, still caring',
-      description: 'Aida keeps things a little lighter when appropriate, without minimizing what you\'re going through. Good if heaviness feels like too much some days.',
-      icon: Icons.emoji_emotions_outlined,
-      color: Color(0xFFB85E4E),
-    ),
-    AidaPersonalityOption(
-      name: 'Analytical',
-      tagline: 'Structured, explains the \'why\'',
-      description: 'Aida walks through the reasoning behind suggestions — what\'s happening physiologically, why an exercise helps. Good if understanding the mechanism helps you engage.',
-      icon: Icons.insights_outlined,
-      color: Color(0xFF6B6FC7),
-    ),
-  ];
 
   // ----- Past sessions and programs -----
   List<PastSession> pastSessions = const [];
 
   int get pastSessionsCount => pastSessions.length;
 
-  /// Earlier care plans: title, period and who set them.
+  /// No endpoint for earlier care plans yet, so this stays empty.
   List<PastProgram> pastPrograms = const [];
 
-  void setHistory({List<PastSession> sessions = const [], List<PastProgram> programs = const []}) {
-    pastSessions = sessions;
-    pastPrograms = programs;
+  static const _outcomes = {'completed': 'Completed.', 'no_show': 'Missed.', 'cancelled': 'Cancelled.', 'expired': 'Expired before it was confirmed.'};
+
+  Future<void> loadPastSessions() async {
+    pastSessions = [
+      for (final s in rowsOf(await _api.get('/appointments/sessions/', query: {'page_size': '50'})))
+        if (_outcomes.containsKey(s['status']))
+          PastSession(
+            therapistName: (s['psychologist'] as Map<String, dynamic>)['full_name'] as String,
+            date: DateLabels.long(DateTime.parse(s['starts_at'] as String).toLocal()),
+            durationMinutes: s['duration_minutes'] as int? ?? 0,
+            summary: _outcomes[s['status']]!,
+          ),
+    ];
+    notifyListeners();
+  }
+
+  /// Forget everything on sign-out.
+  void reset() {
+    levelNumber = 1;
+    currentPoints = 0;
+    nextLevelPoints = null;
+    checkinStreak = longestStreak = statsSessions = statsJournals = 0;
+    badges = const [];
+    earnTasks = const [];
+    vouchers = const [];
+    circleContacts = const [];
+    pastSessions = const [];
     notifyListeners();
   }
 }

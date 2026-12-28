@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/app_feedback.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +9,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
 import '../../models/wellness_data.dart';
 import '../../providers/wellness_provider.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/motivation/recitation_player.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
@@ -107,7 +109,7 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
           borderRadius: BorderRadius.circular(22),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: color.withValues(alpha: 0.16))),
+            child: Image.network(item.imageUrl!, fit: BoxFit.cover, loadingBuilder: skeletonWhileLoading, errorBuilder: (_, __, ___) => Container(color: color.withValues(alpha: 0.16))),
           ),
         )
       else
@@ -217,6 +219,14 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
       if (d.source != null) ...[
         const SizedBox(height: 16),
         Text('Source: ${d.source}', style: AppTextStyles.body(size: 12, color: AppColors.textLabel)),
+      ],
+      if (item.kind?.name != 'article') ...[
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.check),
+          label: const Text('I did this'),
+          onPressed: () => runAction(context, () => ApiClient.instance.post('/rewards/me/wellness/${item.id}/done/', const {}), success: 'Nice work. Saved to your progress.'),
+        ),
       ],
       if (d.disclaimer.isNotEmpty) ...[
         const SizedBox(height: 24),

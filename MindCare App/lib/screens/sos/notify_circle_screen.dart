@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
 import '../../providers/account_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/sos/circle_contact_tile.dart';
@@ -15,8 +14,13 @@ class NotifyCircleScreen extends StatefulWidget {
 
 class _NotifyCircleScreenState extends State<NotifyCircleScreen> {
   final Set<String> _selected = {};
-  bool _sending = false;
-  bool _sent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A failure leaves the list empty; SOS itself does not depend on it.
+    context.read<AccountProvider>().loadContacts().catchError((_) {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,35 +101,13 @@ class _NotifyCircleScreenState extends State<NotifyCircleScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              if (_sent)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.check_circle, color: AppColors.progressActive),
-                      SizedBox(width: 12),
-                      Expanded(child: Text('Sent. They should see it shortly.', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600))),
-                    ],
-                  ),
-                )
-              else
-                PrimaryButton(
-                  label: _selected.isEmpty ? 'Select at least one person' : 'Notify ${_selected.length} ${_selected.length == 1 ? 'person' : 'people'}',
-                  icon: null,
-                  loading: _sending,
-                  onPressed: _selected.isEmpty
-                      ? null
-                      : () async {
-                          setState(() => _sending = true);
-                          await context.read<AccountProvider>().notifyCircle(_selected.toList());
-                          if (!mounted) return;
-                          setState(() {
-                            _sending = false;
-                            _sent = true;
-                          });
-                        },
-                ),
+              const PrimaryButton(label: 'Notifying one person is not available yet', icon: null, onPressed: null),
+              const SizedBox(height: 10),
+              const Text(
+                'In an emergency, press SOS: it alerts your emergency contacts.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFFC17A63), fontSize: 13),
+              ),
               const SizedBox(height: 20),
             ],
           ),

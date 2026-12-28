@@ -14,7 +14,8 @@ class StreakStatsRow extends StatelessWidget {
 
   final int streak;
   final int sessions;
-  final int exercises;
+  /// Null while the backend has no count for it.
+  final int? exercises;
   final int journals;
 
   @override
@@ -82,7 +83,7 @@ class StreakStatsRow extends StatelessWidget {
 
 class _Stat extends StatelessWidget {
   const _Stat({required this.value, required this.label});
-  final int value;
+  final int? value;
   final String label;
 
   @override
@@ -91,7 +92,7 @@ class _Stat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$value', style: AppTextStyles.heading(size: 22)),
+        Text(value == null ? '—' : '$value', style: AppTextStyles.heading(size: 22)),
         Text(label, style: AppTextStyles.body(size: 11)),
       ],
     );

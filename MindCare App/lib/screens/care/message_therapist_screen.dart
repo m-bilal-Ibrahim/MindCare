@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/utils/validators.dart';
+import '../../main.dart';
+import '../../providers/therapy_provider.dart';
 import '../../widgets/common/primary_button.dart';
+import '../messaging/messages_screen.dart';
 
 class MessageTherapistScreen extends StatefulWidget {
   const MessageTherapistScreen({super.key, required this.therapistName});
@@ -21,6 +27,20 @@ class _MessageTherapistScreenState extends State<MessageTherapistScreen> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    final problem = Validators.chatMessage(text);
+    if (problem != null) return showMessage(context, problem);
+    setState(() => _sending = true);
+    final therapy = context.read<TherapyProvider>();
+    final ok = await runAction(context, () => therapy.sendMessage(text));
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _sent = ok;
+    });
   }
 
   @override
@@ -43,11 +63,7 @@ class _MessageTherapistScreenState extends State<MessageTherapistScreen> {
                 const SizedBox(height: 24),
                 Text('Sent.', style: AppTextStyles.heading(size: 26)),
                 const SizedBox(height: 8),
-                Text(
-                  '${widget.therapistName} will reply as soon as they can.',
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body(),
-                ),
+                Text('${widget.therapistName} will reply as soon as they can.', textAlign: TextAlign.center, style: AppTextStyles.body()),
                 const SizedBox(height: 32),
                 PrimaryButton(label: 'Done', icon: null, onPressed: () => Navigator.of(context).pop()),
               ],
@@ -96,6 +112,7 @@ class _MessageTherapistScreenState extends State<MessageTherapistScreen> {
                       child: TextField(
                         controller: _controller,
                         maxLines: 6,
+                        maxLength: 1000,
                         onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
                         decoration: const InputDecoration(
                           border: InputBorder.none,
@@ -103,6 +120,10 @@ class _MessageTherapistScreenState extends State<MessageTherapistScreen> {
                           hintText: "What's on your mind?",
                         ),
                       ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: MessagesScreen()))),
+                      child: const Text('View conversation', style: TextStyle(color: AppColors.textDark)),
                     ),
                     const SizedBox(height: 16),
                     Container(
@@ -114,7 +135,7 @@ class _MessageTherapistScreenState extends State<MessageTherapistScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'For anything urgent, use the SOS button instead — messages aren\'t monitored in real time.',
+                              "For anything urgent, use the SOS button instead — messages aren't monitored in real time.",
                               style: TextStyle(fontSize: 12, color: AppColors.infoBoxText, height: 1.4),
                             ),
                           ),
@@ -127,22 +148,7 @@ class _MessageTherapistScreenState extends State<MessageTherapistScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-              child: PrimaryButton(
-                label: 'Send message',
-                icon: null,
-                loading: _sending,
-                onPressed: !_hasText
-                    ? null
-                    : () async {
-                        setState(() => _sending = true);
-                        await Future.delayed(const Duration(milliseconds: 500));
-                        if (!mounted) return;
-                        setState(() {
-                          _sending = false;
-                          _sent = true;
-                        });
-                      },
-              ),
+              child: PrimaryButton(label: 'Send message', icon: null, loading: _sending, onPressed: _hasText ? _send : null),
             ),
           ],
         ),

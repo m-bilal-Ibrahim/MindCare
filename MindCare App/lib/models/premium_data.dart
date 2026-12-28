@@ -4,32 +4,19 @@ import '../core/theme/app_colors.dart';
 // ----- Journal -----
 
 class JournalEntry {
-  const JournalEntry({
-    required this.id,
-    required this.createdAt,
-    required this.body,
-    this.title,
-    this.moodId,
-    this.sharedWithTherapist = false,
-  });
+  const JournalEntry({required this.id, required this.createdAt, required this.body, this.title});
+
+  factory JournalEntry.fromJson(Map<String, dynamic> j) => JournalEntry(
+        id: '${j['id']}',
+        createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+        title: (j['title'] as String? ?? '').isEmpty ? null : j['title'] as String,
+        body: j['body'] as String? ?? '',
+      );
 
   final String id;
   final DateTime createdAt;
   final String? title;
   final String body;
-
-  /// One of the daily mood ids ('bright', 'okay', 'wobbly', 'heavy', 'lost').
-  final String? moodId;
-  final bool sharedWithTherapist;
-
-  JournalEntry copyWith({bool? sharedWithTherapist}) => JournalEntry(
-        id: id,
-        createdAt: createdAt,
-        title: title,
-        body: body,
-        moodId: moodId,
-        sharedWithTherapist: sharedWithTherapist ?? this.sharedWithTherapist,
-      );
 }
 
 // ----- Outing activities -----

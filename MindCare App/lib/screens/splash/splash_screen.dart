@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../core/security/secure_storage_service.dart';
 import '../../main.dart';
 import '../onboarding/welcome_screen.dart';
 
@@ -77,6 +78,14 @@ class _SplashScreenState extends State<SplashScreen>
 
   Timer? _handOffTimer;
 
+  Future<bool> _hasSession() async {
+    try {
+      return await SecureStorageService.instance.getRefreshToken().timeout(const Duration(seconds: 2)) != null;
+    } catch (_) {
+      return false; // no secure storage (tests, unsupported platform)
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -87,8 +96,15 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) _breathe.repeat();
     });
 
-    _handOffTimer = Timer(_handOff, () {
+    // A stored refresh token means the patient is still signed in.
+    final signedIn = _hasSession();
+    _handOffTimer = Timer(_handOff, () async {
+      final resume = await signedIn;
       if (!mounted) return;
+      if (resume) {
+        Navigator.of(context).pushReplacementNamed('/home');
+        return;
+      }
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 700),

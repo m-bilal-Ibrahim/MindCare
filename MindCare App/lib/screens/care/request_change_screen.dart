@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import '../../core/services/api_client.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../providers/account_provider.dart';
 import '../../widgets/common/primary_button.dart';
 
 class RequestChangeScreen extends StatefulWidget {
-  const RequestChangeScreen({super.key});
+  const RequestChangeScreen({super.key, required this.therapistName});
+  final String therapistName;
 
   @override
   State<RequestChangeScreen> createState() => _RequestChangeScreenState();
@@ -31,7 +32,27 @@ class _RequestChangeScreenState extends State<RequestChangeScreen> {
     super.dispose();
   }
 
-  String _therapistName(BuildContext context) => context.watch<AccountProvider>().therapistProfile?.name ?? 'your therapist';
+  String _therapistName(BuildContext context) => widget.therapistName;
+
+  /// Goes to the psychologist as an ordinary message.
+  Future<void> _send() async {
+    setState(() => _sending = true);
+    final note = _noteController.text.trim();
+    final ok = await runAction(context, () async {
+      final conversations = rowsOf(await ApiClient.instance.get('/messaging/conversations/'));
+      final open = conversations.where((c) => c['can_send'] == true).firstOrNull;
+      if (open == null) throw const ApiException(404, 'You have no active psychologist to send this to.');
+      await ApiClient.instance.post('/messaging/conversations/${open['id']}/messages/', {
+        'body': 'Care plan change request: $_selectedReason.${note.isEmpty ? '' : ' $note'}',
+      });
+    });
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        _sent = ok;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +154,7 @@ class _RequestChangeScreenState extends State<RequestChangeScreen> {
                     );
                   }),
                   const SizedBox(height: 16),
-                  Text('TELL DR. TARIQ MORE (OPTIONAL)', style: AppTextStyles.label()),
+                  Text('TELL THEM MORE (OPTIONAL)', style: AppTextStyles.label()),
                   const SizedBox(height: 10),
                   Container(
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
@@ -158,15 +179,7 @@ class _RequestChangeScreenState extends State<RequestChangeScreen> {
                 label: 'Send request',
                 icon: null,
                 loading: _sending,
-                onPressed: () async {
-                  setState(() => _sending = true);
-                  await Future.delayed(const Duration(milliseconds: 600));
-                  if (!mounted) return;
-                  setState(() {
-                    _sending = false;
-                    _sent = true;
-                  });
-                },
+                onPressed: _send,
               ),
             ),
           ],
