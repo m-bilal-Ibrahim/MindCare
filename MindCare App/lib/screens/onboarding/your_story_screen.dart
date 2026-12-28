@@ -48,11 +48,13 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
     final profile = context.read<ProfileProvider>();
     try {
       final known = await profile.specializations();
-      final error = await profile.saveHistory(MentalHealthHistory(
+      final history = MentalHealthHistory(
         concerns: [for (final s in known) if (data.concerns.any((c) => c.toLowerCase() == s.name.toLowerCase())) s],
-        previousTherapy: data.therapistHistory == 'Never' ? HistoryAnswer.no : HistoryAnswer.yes,
-        currentMedication: data.onMedication ? HistoryAnswer.yes : HistoryAnswer.no,
-      ));
+        previousTherapy: switch (data.therapistHistory) { null => null, 'Never' => HistoryAnswer.no, _ => HistoryAnswer.yes },
+        currentMedication: switch (data.onMedication) { null => null, true => HistoryAnswer.yes, false => HistoryAnswer.no },
+      );
+      final skippedAll = history.concerns.isEmpty && history.previousTherapy == null && history.currentMedication == null;
+      final error = skippedAll ? null : await profile.saveHistory(history);
       if (error != null && mounted) showMessage(context, "Your answers weren't saved. You can add them in Me → Mental health history.");
     } on ApiException catch (_) {
       if (mounted) showMessage(context, "Your answers weren't saved. You can add them in Me → Mental health history.");
@@ -104,7 +106,7 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
                     child: Builder(
                       builder: (context) {
                         const options = ['Never', 'Yes, once or twice', 'In therapy now'];
-                        final at = options.indexOf(provider.data.therapistHistory);
+                        final at = options.indexWhere((o) => o == provider.data.therapistHistory);
                         return Stack(
                           children: [
                             if (at >= 0)
@@ -171,7 +173,7 @@ class _YourStoryScreenState extends State<YourStoryScreen> {
                           ),
                         ),
                         Switch(
-                          value: provider.data.onMedication,
+                          value: provider.data.onMedication ?? false,
                           activeColor: AppColors.primaryDark,
                           onChanged: (value) => context.read<OnboardingProvider>().setOnMedication(value),
                         ),

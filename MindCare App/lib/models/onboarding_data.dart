@@ -17,8 +17,9 @@ class OnboardingData {
   Set<String> selectedMoods;
   double intensity;
 
-  String therapistHistory;
-  bool onMedication;
+  /// Null until answered: a skipped question must never be saved as "no".
+  String? therapistHistory;
+  bool? onMedication;
   Set<String> concerns;
 
   OnboardingData({
@@ -32,8 +33,8 @@ class OnboardingData {
     this.password = '',
     Set<String>? selectedMoods,
     this.intensity = 0.5,
-    this.therapistHistory = 'Never',
-    this.onMedication = false,
+    this.therapistHistory,
+    this.onMedication,
     Set<String>? concerns,
   })  : selectedMoods = selectedMoods ?? <String>{},
         concerns = concerns ?? <String>{};
