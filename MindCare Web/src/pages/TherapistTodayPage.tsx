@@ -3,6 +3,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Video, FileText, Check, Pencil, ArrowRight, Plus } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -116,7 +117,7 @@ const TherapistTodayPage: React.FC = () => {
             {pending === 1 ? 'request' : 'requests'} · {data.unread} unread {data.unread === 1 ? 'message' : 'messages'}.
           </p>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
+          <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
             {/* Sessions list */}
             <div className="xl:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
               <div className="flex items-center justify-between mb-1">
@@ -272,7 +273,7 @@ const TherapistTodayPage: React.FC = () => {
                 </button>
               </div>
             </div>
-          </div>
+          </Panels>
 
           {/* Stat cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

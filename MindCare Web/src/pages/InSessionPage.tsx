@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Code, MessageSquare, Mic, MoreHorizontal, PhoneOff, Shield, Video } from 'lucide-react';
 import TherapistSidebar from '../components/therapist/TherapistSidebar';
@@ -176,9 +177,9 @@ const InSessionPage: React.FC = () => {
         </header>
 
         {/* Body */}
-        <div className="flex-1 flex flex-col xl:flex-row min-h-0">
+        <Panels gap={0} className="flex-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_24rem]">
           {/* Video area */}
-          <div className="flex-1 min-h-[38rem] relative flex flex-col items-center justify-center p-8">
+          <div className="min-h-[38rem] xl:min-h-[calc(100dvh-5rem)] relative flex flex-col items-center justify-center p-8">
             <div className="absolute top-6 left-6 right-6 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 bg-black/40 text-white text-xs font-semibold px-3 py-1.5 rounded-full">
                 <Code size={12} aria-hidden="true" /> Aida notes · Not available yet
@@ -261,7 +262,8 @@ const InSessionPage: React.FC = () => {
           </div>
 
           {/* Side panel */}
-          <aside className="w-full xl:w-96 shrink-0 bg-[#F5F0E8] flex flex-col border-l border-black/10">
+          <aside data-fill className="bg-[#F5F0E8] border-l border-black/10">
+            <div>
             <div className="flex border-b border-gray-200 px-4">
               {TABS.map((t) => (
                 <button
@@ -277,7 +279,7 @@ const InSessionPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="p-5">
               {/* Live sensors — shown on every tab except History, matching design */}
               {tab !== 'History' && (
                 <div className="grid grid-cols-3 gap-3 mb-5">
@@ -397,8 +399,9 @@ const InSessionPage: React.FC = () => {
                 </>
               )}
             </div>
+            </div>
           </aside>
-        </div>
+        </Panels>
       </div>
     </div>
   );

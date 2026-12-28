@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Mail, MapPin, Phone, RotateCw } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
@@ -227,7 +228,7 @@ const SafetyPage: React.FC = () => {
         follow up.
       </p>
 
-      <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)] items-start">
+      <Panels className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex items-center gap-2 text-sm text-gray-600">
@@ -310,7 +311,7 @@ const SafetyPage: React.FC = () => {
         ) : (
           <div className={`${card} p-12 text-center text-gray-500`}>Choose an alert to see how to reach the patient.</div>
         )}
-      </div>
+      </Panels>
     </AdminLayout>
   );
 };

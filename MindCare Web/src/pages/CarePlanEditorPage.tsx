@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { SkeletonLines } from '../components/common/Skeleton';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
@@ -740,7 +741,7 @@ const CarePlanEditorPage: React.FC = () => {
       ) : !plan ? (
         <LoadingPanel label="Loading care plan…" />
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
+        <Panels className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">
             <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-labelledby="adherence-title">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -833,7 +834,7 @@ const CarePlanEditorPage: React.FC = () => {
             <CompletionsPanel rel={rel} days={days} plan={plan} />
             {plan.id != null && <VersionsPanel rel={rel} planVersion={plan.version} />}
           </div>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );

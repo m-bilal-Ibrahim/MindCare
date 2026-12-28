@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -252,7 +253,7 @@ const ProfilePage: React.FC = () => {
       </div>
 
       {activeTab === 'Availability' || activeTab === 'Reviews' || activeTab === 'Earnings' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           {/* Main column */}
           <div className="xl:col-span-2 space-y-6 min-w-0">
             {activeTab === 'Availability' && <WeekCard />}
@@ -282,7 +283,7 @@ const ProfilePage: React.FC = () => {
               </div>
             </button>
           </aside>
-        </div>
+        </Panels>
       ) : (
       <div className="max-w-4xl">
         {activeTab === 'Profile' && profile && <ProfileEditForm profile={profile} onSaved={setProfile} />}

@@ -6,6 +6,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { useSearchParams } from 'react-router-dom';
 import { Check, ExternalLink, ShieldCheck, X } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -316,7 +317,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
           <p className="text-sm text-gray-500">{config.emptyHint}</p>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] items-start">
+        <Panels className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           {/* Queue */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <p className="px-5 py-3 text-xs font-semibold tracking-widest text-gray-500 uppercase border-b border-gray-100">
@@ -385,7 +386,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
               {config.renderDetail(active)}
             </div>
           )}
-        </div>
+        </Panels>
       )}
 
       <ConfirmSheet

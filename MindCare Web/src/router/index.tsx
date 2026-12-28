@@ -13,6 +13,7 @@ import { RequireTherapistAuth } from '../utils/authGuard';
 import { RequireAdminAuth } from '../utils/adminAuthGuard';
 import { AuthProvider } from '../utils/auth';
 import ScrollManager from './ScrollManager';
+import CardTilt from '../components/motion/CardTilt';
 import { SessionTabIcon } from '../components/console/SessionStatus';
 
 import LandingPage from '../pages/LandingPage';
@@ -65,6 +66,7 @@ import TherapistAiDraftPage from '../pages/TherapistAiDraftPage';
 const AppRouter: React.FC = () => (
   <BrowserRouter>
     <ScrollManager />
+    <CardTilt />
     <AuthProvider>
         <SessionTabIcon />
         <Routes>

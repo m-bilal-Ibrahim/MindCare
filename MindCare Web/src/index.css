@@ -270,9 +270,6 @@ img {
   background-position: 110% 0;
   background-repeat: no-repeat;
 }
-.bg-white:is(.rounded-2xl, .rounded-3xl) {
-  transition: box-shadow 0.3s, border-color 0.3s, translate 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
 :where(input, textarea, select) {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -293,20 +290,62 @@ img {
   :where(button, a).bg-gray-900:not(:disabled):hover {
     background-position: -30% 0;
   }
-  /* Cards lift; cards you type in only get a deeper shadow, so fields never move under the pointer. */
-  .bg-white:is(.rounded-2xl, .rounded-3xl):not(.absolute, .fixed):hover {
-    box-shadow: 0 14px 34px -14px rgb(120 53 15 / 0.28);
-    border-color: rgb(251 146 60 / 0.45);
-  }
-  .bg-white:is(.rounded-2xl, .rounded-3xl):not(.absolute, .fixed, :has(form, input, textarea, select, table)):hover {
-    translate: 0 -4px;
-  }
   .mc-console-main tbody tr:hover {
     background-color: rgb(255 247 237 / 0.8);
   }
   .mc-side-nav a:hover svg {
     scale: 1.2;
     rotate: -8deg;
+  }
+}
+
+/* ——— Cards: lift, tilt and a warm light under the pointer (components/motion/CardTilt.tsx) ——— */
+@layer components {
+  :is(.rounded-2xl, .rounded-3xl):is(.bg-white, .p-4, .p-5, .p-6, .p-8),
+  [data-card] {
+    position: relative; /* the same box for absolute children, tilted or not */
+  }
+}
+[data-tilt] {
+  transition: transform 0.25s ease-out, translate 0.4s cubic-bezier(0.34, 1.4, 0.64, 1), scale 0.4s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.3s, border-color 0.3s;
+}
+[data-tilt]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(380px circle at var(--light-x) var(--light-y), rgb(251 146 60 / 0.16), rgb(244 63 94 / 0.06) 40%, transparent 65%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+[data-tilt='on'] {
+  transform: perspective(var(--tilt-depth)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  translate: 0 var(--tilt-lift);
+  scale: var(--tilt-scale);
+  z-index: 1;
+  box-shadow: 0 28px 50px -18px rgb(124 45 18 / 0.35);
+}
+[data-tilt='on']::after {
+  opacity: 1;
+}
+
+/* ——— Side-by-side panels: the shorter one stays still (components/common/Panels.tsx) ——— */
+.mc-panels > *:not([data-fill]),
+.mc-panels > [data-fill] > :first-child {
+  position: sticky;
+  top: var(--panel-top, 6rem);
+  align-self: start;
+  min-width: 0;
+}
+.mc-panels > *:focus-within {
+  z-index: 1; /* an open list may hang over the next panel */
+}
+@media print {
+  .mc-panels > *,
+  .mc-panels > [data-fill] > :first-child {
+    position: static !important;
   }
 }
 
@@ -351,7 +390,7 @@ img {
   .mc-console-main .grid > * {
     animation: none;
   }
-  button, a, a svg, button svg, .bg-white {
+  button, a, a svg, button svg {
     transition: none !important;
     scale: none !important;
     translate: none !important;
