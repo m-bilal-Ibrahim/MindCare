@@ -401,17 +401,41 @@ export const HELP_POLICE_PHONE_TEL = 'tel:15';
 export const CONTACT_EMAIL = '';
 
 // ——— Pricing page ———
-export const PRICING_PLAN = {
-  name: 'Premium',
-  price: 'Rs 1,500',
-  period: '/month',
-  trial: '7-day free trial',
-  features: [
-    'Patient Journal',
-    'Outing activities',
-    'Games (coming soon)',
-  ],
-};
+// What the MindCare app gives everyone, and what its Premium page adds.
+export const PRICING_PLANS = [
+  {
+    name: 'Normal',
+    price: 'Rs 0',
+    period: 'free to use',
+    tagline: 'Everyday care for everyone',
+    cta: 'Get started',
+    premium: false,
+    features: [
+      'Mood check-ins',
+      'Chat with Aida, the AI companion',
+      'Find and book a psychologist (sessions are paid separately)',
+      'Messages with your psychologist',
+      'Your care plan',
+      'Peer circles',
+      'Wellness library and breathing exercises',
+      'Rewards and badges',
+      'SOS and emergency contacts',
+    ],
+  },
+  {
+    name: 'Premium',
+    price: 'Rs 1,500',
+    period: '/month',
+    tagline: 'Everything in Normal, plus:',
+    cta: 'Get started',
+    premium: true,
+    features: [
+      'Patient Journal: private entries with your mood',
+      'Outing activities: walks, coffee, meals and hikes with a volunteer companion',
+      'Games for focus and calm (coming soon)',
+    ],
+  },
+];
 
 export const PRICING_FEATURE_STRIPS: PricingFeatureStrip[] = [
   {
