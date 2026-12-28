@@ -119,7 +119,7 @@ class RegisterWithProfileAPITests(APITestCase):
         r = post_register(self.client, register_payload(role="psychologist"))
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
         self.assertEqual(r.data["approval_status"], "pending")
-        self.assertEqual(r.data["profile"]["license_number"], "PMDC-12345")
+        self.assertEqual(r.data["profile"]["license_number"], "AHP-12345")
 
     def test_patient_register_returns_pseudonym(self):
         r = self.client.post(

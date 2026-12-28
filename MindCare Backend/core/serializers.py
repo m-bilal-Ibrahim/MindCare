@@ -8,12 +8,14 @@ from rest_framework import serializers
 
 from core.validators import (
     ServiceNumberValidator,
+    CNIC_VALIDATOR,
     E164_VALIDATOR,
     FreeTextValidator,
     HttpsUrlValidator,
     IdentifierValidator,
     OrganisationNameValidator,
     PersonNameValidator,
+    normalize_cnic,
     normalize_identifier,
     normalize_multiline_text,
     normalize_phone,
@@ -109,6 +111,12 @@ def identifier_field(label, **kwargs):
         normaliser=normalize_identifier,
         validators=[IdentifierValidator(label)],
         **kwargs,
+    )
+
+
+def cnic_field(**kwargs):
+    return NormalizedCharField(
+        normaliser=normalize_cnic, validators=[CNIC_VALIDATOR], **kwargs
     )
 
 

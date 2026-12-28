@@ -5,10 +5,10 @@ filtering (e.g. scoping a psychologist's queries to their own patients)
 belongs here, not just in permission classes.
 """
 
-from django.db.models import F
+from django.db.models import Count, F
 
 from apps.accounts.models import ApprovalStatus, Role
-from apps.psychologists.models import PsychologistProfile
+from apps.psychologists.models import PsychologistCnic, PsychologistProfile
 
 
 def get_psychologist_profile_for_user(*, user):
@@ -20,6 +20,41 @@ def get_psychologist_profile_for_user(*, user):
         .filter(user=user)
         .first()
     )
+
+
+def ahpc_number_is_duplicate(profile):
+    """Another account (any status) has the same AHPC number: shown to the
+    reviewing admin."""
+    number = profile.ahpc_registration_number
+    return bool(number) and (
+        PsychologistProfile.objects.filter(ahpc_registration_number=number)
+        .exclude(pk=profile.pk)
+        .exists()
+    )
+
+
+def duplicated_ahpc_numbers(numbers):
+    """Which of these numbers more than one account has: the list form of
+    ahpc_number_is_duplicate(), in one query."""
+    numbers = [number for number in numbers if number]
+    if not numbers:
+        return set()
+    return set(
+        PsychologistProfile.objects.filter(ahpc_registration_number__in=numbers)
+        .values("ahpc_registration_number")
+        .annotate(total=Count("id"))
+        .filter(total__gt=1)
+        .order_by()
+        .values_list("ahpc_registration_number", flat=True)
+    )
+
+
+def has_cnic(profile):
+    """Without loading (and so decrypting) it. Lists prefetch the record with the
+    number deferred."""
+    if PsychologistProfile.cnic_record.is_cached(profile):
+        return hasattr(profile, "cnic_record")
+    return PsychologistCnic.objects.filter(profile=profile).exists()
 
 
 def visible_psychologists():

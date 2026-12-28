@@ -46,16 +46,42 @@ class PsychologistProfileAdmin(admin.ModelAdmin):
     inlines = [CredentialDocumentInline]
     list_display = [
         "user",
+        "ahpc_registration_number",
+        "verified_at",
         "license_number",
         "license_issuing_country",
         "country",
         "created_at",
     ]
     list_filter = ["license_issuing_country", "country"]
-    search_fields = ["user__email", "user__full_name", "license_number"]
+    search_fields = [
+        "user__email",
+        "user__full_name",
+        "license_number",
+        "ahpc_registration_number",
+    ]
     autocomplete_fields = ["license_issuing_country", "country", "city"]
     filter_horizontal = ["specializations", "languages"]
-    readonly_fields = ["user", "created_at", "updated_at"]
+    # The verification record is written only by the approval decision.
+    readonly_fields = [
+        "user",
+        "verification_method",
+        "verified_by",
+        "verified_at",
+        "registration_expiry_date",
+        "verification_failure_reason",
+        "created_at",
+        "updated_at",
+    ]
+
+    def save_model(self, request, obj, form, change):
+        # A corrected number hasn't been checked: drop the old verification.
+        if change and "ahpc_registration_number" in form.changed_data:
+            obj.verification_method = ""
+            obj.verified_by = None
+            obj.verified_at = None
+            obj.registration_expiry_date = None
+        super().save_model(request, obj, form, change)
 
     def has_add_permission(self, request):
         # Profiles are created only by register_user(), never in admin.

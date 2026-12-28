@@ -11,10 +11,13 @@ from django.utils.timezone import now
 from apps.accounts.models import ApprovalStatus, Role, User
 from apps.ngo.services import create_ngo_profile
 from apps.patients.services import create_patient_profile
+from apps.psychologists.models import PsychologistProfile
 from apps.psychologists.services import (
     create_psychologist_profile,
+    record_approval_decision,
     store_credential_documents,
 )
+from apps.psychologists.verification import Attestation
 from core.audit import log_admin_event, log_auth_event
 from core.exceptions import DomainValidationError
 from integrations.storage_client.client import delete_file
@@ -206,7 +209,7 @@ def _lock_user(user_id, *, roles=None):
     return user
 
 
-def review_pending_account(*, admin, user_id, decision, reason=None):
+def review_pending_account(*, admin, user_id, decision, reason=None, attestation=None):
     """Approve or reject a pending psychologist / NGO account.
 
     decision: ApprovalStatus.APPROVED or ApprovalStatus.REJECTED. Locks the row so
@@ -231,6 +234,7 @@ def review_pending_account(*, admin, user_id, decision, reason=None):
                     ]
                 }
             )
+        _record_verification(admin, user, decision, reason, attestation)
         user.approval_status = decision
         user.reviewed_at = now()
         user.save(update_fields=["approval_status", "reviewed_at", "updated_at"])
@@ -251,6 +255,29 @@ def review_pending_account(*, admin, user_id, decision, reason=None):
             )
         )
     return user
+
+
+def _record_verification(admin, user, decision, reason, attestation):
+    """Psychologists: the AHPC verification record and the CNIC wipe."""
+    attestation = attestation or Attestation()
+    profile = (
+        PsychologistProfile.objects.filter(user=user).first()
+        if user.role == Role.PSYCHOLOGIST
+        else None
+    )
+    if profile is None:
+        if attestation.checked_on_portal or attestation.expiry_date:
+            raise DomainValidationError(
+                {"checked_on_ahpc_portal": ["This field can't be set."]}
+            )
+        return
+    record_approval_decision(
+        admin=admin,
+        profile=profile,
+        approved=decision == ApprovalStatus.APPROVED,
+        attestation=attestation,
+        reason=reason,
+    )
 
 
 def _send_review_email(user, decision, reason):

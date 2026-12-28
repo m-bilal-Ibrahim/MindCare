@@ -215,7 +215,12 @@ class QueryCountTests(APITestCase):
         self.assertFlat(
             self.admin,
             "/api/v1/accounts/admin/pending/?role=psychologist",
-            lambda: make_psychologist(approval_status=ApprovalStatus.PENDING),
+            # A shared number and a CNIC, so both review flags are looked up.
+            lambda: make_psychologist(
+                approval_status=ApprovalStatus.PENDING,
+                ahpc_registration_number="AHPC-CP-001",
+                cnic="3520212345671",
+            ),
         )
 
     def test_admin_reports(self):

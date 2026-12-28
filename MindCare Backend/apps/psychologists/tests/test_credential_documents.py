@@ -190,7 +190,7 @@ class CredentialDocumentAPITests(APITestCase):
         )
 
     def test_files_are_removed_when_registration_fails_later(self):
-        make_psychologist(license_number="PMDC-12345")  # same license as the payload
+        make_psychologist(license_number="AHP-12345")  # same license as the payload
         r, payload = self.register(
             {"license_document": pdf(), "degree_document": pdf()}
         )

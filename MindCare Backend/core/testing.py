@@ -41,9 +41,9 @@ def psychologist_profile_data(**overrides):
 
     pakistan = Country.objects.get(code="PK")
     data = {
-        "license_number": "PMDC-12345",
+        "license_number": "AHP-12345",
         "license_issuing_country": pakistan,
-        "license_issuing_authority": "Pakistan Medical and Dental Council",
+        "license_issuing_authority": "Allied Health Professionals Council",
         "qualifications": "MS Clinical Psychology, University of the Punjab",
         "specializations": list(
             Specialization.objects.filter(slug__in=["anxiety", "depression"])
@@ -60,9 +60,9 @@ def psychologist_profile_data(**overrides):
 
 def psychologist_profile_payload(**overrides):
     data = {
-        "license_number": "PMDC-12345",
+        "license_number": "AHP-12345",
         "license_issuing_country": "PK",
-        "license_issuing_authority": "Pakistan Medical and Dental Council",
+        "license_issuing_authority": "Allied Health Professionals Council",
         "qualifications": "MS Clinical Psychology, University of the Punjab",
         "specializations": ["anxiety", "depression"],
         "years_of_experience": 5,

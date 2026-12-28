@@ -78,6 +78,15 @@ Used for: license number, NGO registration number.
 2. Length 3–64 → `{Label} must be between 3 and 64 characters.`
 3. At least one digit → `{Label} must contain at least one number.`
 
+The AHPC registration number uses this rule. AHPC doesn't publish its number
+format, so nothing stricter is assumed.
+
+### CNIC / NICOP
+Used for: psychologist registration. Written as `12345-1234567-1` or 13 digits;
+stored as the 13 digits, **encrypted**, and deleted after the approval decision.
+Anything else → `Enter a 13-digit CNIC or NICOP number (e.g. 12345-1234567-1).`
+The message never repeats what was typed, and the value is never logged.
+
 ### Phone
 Used for: patient phone number, NGO official phone.
 After normalisation, must be E.164: `+`, a non-zero digit, then 6–14 more digits
@@ -186,6 +195,10 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | history `previous_diagnosis`, `current_medication` | patient `me/history/` | — | Choice (`yes`, `no`, `prefer_not_to_say`) | no | |
 | history `previous_therapy` | patient `me/history/` | — | Choice (`yes`, `no`) | no | |
 | history `notes` | patient `me/history/` | Notes | Free text 10–1000 | no | |
+| `ahpc_registration_number` | psychologist register | AHPC registration number | Identifier | when `REQUIRE_AHPC_VERIFICATION` is on | missing → `Enter your AHPC registration number.`; locked after registration; a duplicate is accepted and flagged to the admin |
+| `cnic` | psychologist register | CNIC / NICOP number | CNIC / NICOP | when `REQUIRE_AHPC_VERIFICATION` is on | missing → `Enter your CNIC or NICOP number.`; write-only |
+| `checked_on_ahpc_portal` | admin approve | — | Choice (true/false) | psychologists, when the switch is on | `Tick 'Checked on AHPC portal' before approving a psychologist.`; `This application has no AHPC registration number.`; `Another verified psychologist already has this AHPC number.` |
+| `registration_expiry_date` | admin approve | — | Date: today to 30 years ahead | no; only with the tick | `Choose an expiry date from today up to 30 years ahead. An expired registration can't be approved.` |
 | `license_number` | psychologist register | License number | Identifier | yes | unique per issuing country; locked after registration |
 | `license_issuing_country` | psychologist register | Issuing country | Choice | yes | locked |
 | `license_issuing_authority` | psychologist register | Issuing authority | Organisation name | yes | locked |

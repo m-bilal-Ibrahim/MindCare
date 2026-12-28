@@ -10,11 +10,13 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from core.choices import Gender
+from core.encryption import EncryptedSingleLineField
 from core.fields import FreeTextField, IdentifierField, OrganisationNameField
 from core.models import ValidatedModelMixin
 from core.validators import validate_iana_timezone, whole_number_message
 
 CREDENTIAL_FIELDS = (
+    "ahpc_registration_number",
     "license_number",
     "license_issuing_country",
     "license_issuing_authority",
@@ -32,6 +34,11 @@ class NotAcceptingReason(models.TextChoices):
     FULLY_BOOKED = "fully_booked", "Fully booked"
     AWAY = "away", "Away / on leave"
     OTHER = "other", "Other"
+
+
+class VerificationMethod(models.TextChoices):
+    MANUAL_ADMIN = "manual_admin", "Checked by an admin on the AHPC portal"
+    API = "api", "Checked through an AHPC API"  # none exists yet
 
 
 class PsychologistProfile(ValidatedModelMixin, models.Model):
@@ -87,6 +94,29 @@ class PsychologistProfile(ValidatedModelMixin, models.Model):
     not_accepting_reason = models.CharField(
         max_length=20, choices=NotAcceptingReason.choices, null=True, blank=True
     )
+    # AHPC (Allied Health Professionals Council) registration. Admin and owner
+    # only; "" on accounts from before 2026-12-28 ("AHPC number missing").
+    ahpc_registration_number = IdentifierField(
+        max_length=64, label="AHPC registration number", blank=True, default=""
+    )
+    # The verification record (apps/psychologists/verification.py). Blank until
+    # someone has actually checked the registration.
+    verification_method = models.CharField(
+        max_length=20, choices=VerificationMethod.choices, blank=True, default=""
+    )
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    registration_expiry_date = models.DateField(null=True, blank=True)
+    # The reason code of a rejection ("" otherwise).
+    verification_failure_reason = models.CharField(
+        max_length=40, blank=True, default=""
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -95,11 +125,33 @@ class PsychologistProfile(ValidatedModelMixin, models.Model):
             models.UniqueConstraint(
                 fields=["license_issuing_country", "license_number"],
                 name="psychologists_unique_license_per_country",
-            )
+            ),
+            # Duplicates may be registered (an admin reviews them), but only one
+            # profile can ever be verified with a given AHPC number.
+            models.UniqueConstraint(
+                fields=["ahpc_registration_number"],
+                condition=models.Q(verified_at__isnull=False),
+                name="psychologists_unique_verified_ahpc_number",
+            ),
         ]
 
     def __str__(self):
         return f"Psychologist profile #{self.pk}"
+
+
+class PsychologistCnic(ValidatedModelMixin, models.Model):
+    """The CNIC / NICOP sent at registration, kept only until the approval
+    decision, then deleted. In its own table so that loading a profile never
+    decrypts it: the audited admin reveal is the only read."""
+
+    profile = models.OneToOneField(
+        PsychologistProfile, on_delete=models.CASCADE, related_name="cnic_record"
+    )
+    number = EncryptedSingleLineField(kind="cnic", label="CNIC / NICOP number")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"CNIC of psychologist profile #{self.profile_id}"
 
 
 class DocumentKind(models.TextChoices):

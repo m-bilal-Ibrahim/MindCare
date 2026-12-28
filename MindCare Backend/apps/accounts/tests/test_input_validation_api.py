@@ -82,9 +82,9 @@ class RegisterValidationTests(APITestCase):
 
     def test_psychologist_profile_fields(self):
         cases = {
-            "license_number": ("PMDC#1", ID_CHARS.format("License number")),
+            "license_number": ("AHP#1", ID_CHARS.format("License number")),
             "license_issuing_authority": (
-                "<b>PMDC</b>",
+                "<b>AHP</b>",
                 ORG_CHARS.format("Issuing authority"),
             ),
             "qualifications": (
@@ -113,9 +113,9 @@ class RegisterValidationTests(APITestCase):
         self.assertEqual(r.json()["profile"]["bio"], ["Bio can't contain HTML tags."])
 
     def test_psychologist_license_normalised(self):
-        r = self.post(Role.PSYCHOLOGIST, profile={"license_number": "  pmdc-  777 "})
+        r = self.post(Role.PSYCHOLOGIST, profile={"license_number": "  ahp-  777 "})
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.json())
-        self.assertEqual(r.json()["profile"]["license_number"], "PMDC- 777")
+        self.assertEqual(r.json()["profile"]["license_number"], "AHP- 777")
 
     def test_ngo_profile_fields(self):
         cases = {

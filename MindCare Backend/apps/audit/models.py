@@ -27,6 +27,11 @@ class AuditResource(models.TextChoices):
     PATIENT_IDENTITY = "patient_identity", "Patient identity"
     MENTAL_HEALTH_HISTORY = "mental_health_history", "Mental health history"
     CREDENTIAL_DOCUMENT = "credential_document", "Credential document"
+    PSYCHOLOGIST_CNIC = "psychologist_cnic", "Psychologist CNIC"
+    PSYCHOLOGIST_VERIFICATION = (
+        "psychologist_verification",
+        "Psychologist verification",
+    )
     REPORT_DESCRIPTION = "report_description", "Report description"
     EMERGENCY_CONTACT = "emergency_contact", "Emergency contact"
     SOS_EVENT = "sos_event", "SOS event"

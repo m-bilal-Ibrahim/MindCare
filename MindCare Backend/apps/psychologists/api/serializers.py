@@ -1,5 +1,6 @@
 """DRF serializers for the psychologists API."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -16,6 +17,8 @@ from apps.psychologists.services import (
     CREDENTIAL_FILE_MAX_MB,
     MAX_OTHER_DOCUMENTS,
 )
+from apps.psychologists.selectors import ahpc_number_is_duplicate, has_cnic
+from apps.psychologists.verification import AHPC_VERIFICATION_URL
 from apps.reference.api.serializers import (
     CitySerializer,
     CountrySerializer,
@@ -30,6 +33,7 @@ from integrations.storage_client.client import url_or_none
 from apps.psychologists.models import MAX_YEARS_OF_EXPERIENCE, MIN_YEARS_OF_EXPERIENCE
 from core.serializers import (
     RejectUnknownFieldsMixin,
+    cnic_field,
     free_text_field,
     identifier_field,
     organisation_name_field,
@@ -47,6 +51,11 @@ class PsychologistRegistrationProfileSerializer(
     partial=True for PATCH /me/ (credential fields accepted, checked by the
     service's lock)."""
 
+    # Required at registration when REQUIRE_AHPC_VERIFICATION is on (validate()).
+    ahpc_registration_number = identifier_field(
+        "AHPC registration number", required=False
+    )
+    cnic = cnic_field(required=False, write_only=True)
     license_number = identifier_field("License number")
     license_issuing_country = serializers.SlugRelatedField(
         slug_field="code", queryset=Country.objects.all()
@@ -78,6 +87,22 @@ class PsychologistRegistrationProfileSerializer(
     )
     bio = free_text_field("Bio", 30, 2000, required=False, allow_blank=True)
 
+    AHPC_REQUIRED = {
+        "ahpc_registration_number": "Enter your AHPC registration number.",
+        "cnic": "Enter your CNIC or NICOP number.",
+    }
+
+    def validate(self, attrs):
+        if settings.REQUIRE_AHPC_VERIFICATION and not self.partial:
+            missing = {
+                field: [message]
+                for field, message in self.AHPC_REQUIRED.items()
+                if not attrs.get(field)
+            }
+            if missing:
+                raise serializers.ValidationError(missing)
+        return attrs
+
 
 class CredentialDocumentSerializer(serializers.ModelSerializer):
     """What the owner sees: never the storage key or a URL."""
@@ -97,11 +122,18 @@ class PsychologistProfileOwnerSerializer(serializers.ModelSerializer):
     city = CitySerializer(read_only=True)
     documents = serializers.SerializerMethodField()
     photo_url = serializers.SerializerMethodField()
+    ahpc_number_missing = serializers.SerializerMethodField()
 
     class Meta:
         model = PsychologistProfile
         fields = [
             "full_name",
+            "ahpc_registration_number",
+            "ahpc_number_missing",
+            "verification_method",
+            "verified_at",
+            "registration_expiry_date",
+            "verification_failure_reason",
             "license_number",
             "license_issuing_country",
             "license_issuing_authority",
@@ -124,9 +156,50 @@ class PsychologistProfileOwnerSerializer(serializers.ModelSerializer):
     def get_photo_url(self, obj) -> str | None:
         return url_or_none(obj.photo_key)
 
+    def get_ahpc_number_missing(self, obj) -> bool:
+        return not obj.ahpc_registration_number
+
     @extend_schema_field(CredentialDocumentSerializer(many=True))
     def get_documents(self, obj):
         return CredentialDocumentSerializer(obj.documents.all(), many=True).data
+
+
+class PsychologistProfileReviewSerializer(PsychologistProfileOwnerSerializer):
+    """What an admin sees when reviewing. Never the CNIC itself: that has its
+    own audited endpoint."""
+
+    verified_by = serializers.IntegerField(
+        source="verified_by_id", read_only=True, allow_null=True
+    )
+    ahpc_number_duplicate = serializers.SerializerMethodField(
+        help_text="Another psychologist account has the same AHPC number."
+    )
+    cnic_available = serializers.SerializerMethodField(
+        help_text="True while the CNIC can be revealed (until the decision)."
+    )
+    ahpc_verification_url = serializers.SerializerMethodField()
+
+    class Meta(PsychologistProfileOwnerSerializer.Meta):
+        fields = [
+            *PsychologistProfileOwnerSerializer.Meta.fields,
+            "verified_by",
+            "ahpc_number_duplicate",
+            "cnic_available",
+            "ahpc_verification_url",
+        ]
+        read_only_fields = fields
+
+    def get_ahpc_number_duplicate(self, obj) -> bool:
+        duplicates = self.context.get("ahpc_duplicates")
+        if duplicates is not None:
+            return obj.ahpc_registration_number in duplicates
+        return ahpc_number_is_duplicate(obj)
+
+    def get_cnic_available(self, obj) -> bool:
+        return has_cnic(obj)
+
+    def get_ahpc_verification_url(self, obj) -> str:
+        return AHPC_VERIFICATION_URL
 
 
 DIRECTORY_CARD_FIELDS = [
@@ -310,8 +383,6 @@ class CredentialDocumentsSerializer(RejectUnknownFieldsMixin, serializers.Serial
         return [self._check(f, "other_documents") for f in value]
 
     def validate(self, attrs):
-        from django.conf import settings
-
         if settings.REQUIRE_CREDENTIAL_DOCS:
             missing = {
                 field: [message]

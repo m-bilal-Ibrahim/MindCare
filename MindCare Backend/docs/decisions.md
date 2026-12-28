@@ -2137,6 +2137,33 @@ show the feature); another free provider (2026-12-11 rejected Gemini's free tier
 **Alternatives considered:** a paid email-verification service; a DNS package (new dependency);
 blocking sign-up when the lookup fails; hard deletion (breaks the care and payment record).
 
+## 2026-12-28 - AHPC verification is a manual admin check behind a provider interface
+**Decision:**
+- Psychologists are licensed under the **AHPC Act 2022** (Allied Health Professionals
+  Council), not by PMDC. AHPC has **no official public API**, so an admin checks the
+  number on https://accounts.ahpc.org.pk/verification and ticks that they did. Nothing
+  calls, scrapes or reverse-engineers any AHPC or PMDC endpoint.
+- `apps/psychologists/verification.py` defines `VerificationProvider`; the only
+  implementation is the manual one. No stub answers "verified". An official API would be
+  a second provider (`method = api`); `docs/ahpc-api-request.md` asks for one.
+- **One switch, `REQUIRE_AHPC_VERIFICATION` (default off)**, for the required sign-up
+  fields and the required tick at approval, because the live Web sends neither. While it
+  is off an approval without the tick records **no** verification.
+- **CNIC / NICOP** lives encrypted in its own table (loading a profile never decrypts it;
+  the scheduler role has no grant), is shown only to admins through an audited endpoint,
+  and is deleted by either decision.
+- **Duplicates:** registration accepts a number already in use (saying otherwise would
+  reveal who is registered); the admin sees a flag, and a database constraint allows one
+  **verified** profile per number.
+- **Existing psychologists** are unchanged and read as "AHPC number missing". An admin can
+  type a number in Django admin, which also clears any earlier verification.
+- Psychiatrists are not supported yet.
+**Known limits:** overseas psychologists without an AHPC number and CNIC / NICOP cannot
+register once the switch is on; an expired registration does not suspend anyone
+automatically; there is no re-verification screen.
+**Alternatives considered:** automating the portal (not authorised); requiring the fields
+immediately (breaks live sign-up); a CNIC column on the profile (decrypted on every load).
+
 ## 2026-12-28 - Psychologist calendar, meeting providers and joining
 Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
 - **Per-date hours** (`DateOverride`) replace the weekly windows for one date; a
