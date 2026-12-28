@@ -2,11 +2,13 @@
 // MindCare — Therapist Console Layout (sidebar + topbar shell)
 // ============================================================
 
-import React, { type ReactNode } from 'react';
+import React, { useState, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import TherapistSidebar from './TherapistSidebar';
 import { SignedInChip } from '../console/SessionStatus';
+import { CONSOLE_ROUTES } from '../../constants/therapistConsole';
 
 interface TherapistLayoutProps {
   breadcrumb: string[];
@@ -15,6 +17,16 @@ interface TherapistLayoutProps {
 }
 
 const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAction, children }) => {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get('search') ?? '');
+  // The backend searches patients only (by name).
+  const findPatients = (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = search.trim();
+    navigate(query ? `${CONSOLE_ROUTES.PATIENTS}?search=${encodeURIComponent(query)}` : CONSOLE_ROUTES.PATIENTS);
+  };
+
   return (
     <div className="mc-console min-h-screen bg-[#F5F0E8] flex flex-col lg:flex-row">
       <TherapistSidebar />
@@ -32,20 +44,19 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
             ))}
           </nav>
 
-          {/* No search endpoint yet. */}
-          <form role="search" onSubmit={(e) => e.preventDefault()} className="flex-1 min-w-[11rem] max-w-md xl:ml-4">
+          <form role="search" onSubmit={findPatients} className="flex-1 min-w-[11rem] max-w-md xl:ml-4">
             <label htmlFor="console-search" className="sr-only">
-              Search patients, sessions, notes
+              Search your patients by name
             </label>
             <div className="relative">
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
               <input
                 id="console-search"
                 type="search"
-                disabled
-                title="Not available yet"
-                placeholder="Search patients, sessions, notes…"
-                className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+                value={search}
+                onChange={(e) => setSearch(e.target.value.slice(0, 100))}
+                placeholder="Search your patients…"
+                className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-gray-900"
               />
             </div>
           </form>

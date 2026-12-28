@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
+import '../../providers/checkin_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../widgets/premium/premium_widgets.dart';
@@ -58,7 +59,16 @@ class JournalEntryScreen extends StatelessWidget {
               '${DateLabels.long(entry.createdAt)} · ${DateLabels.time(entry.createdAt)}'.toUpperCase(),
               style: AppTextStyles.label(),
             ),
-            const SizedBox(height: 10),
+            if (entry.mood != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Container(width: 12, height: 12, decoration: BoxDecoration(color: CheckinProvider.moodFor(entry.mood!).color, shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                  Text('Feeling ${CheckinProvider.moodFor(entry.mood!).label.toLowerCase()}', style: AppTextStyles.body(size: 13)),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             if (entry.title != null) ...[
               Text(entry.title!, style: AppTextStyles.heading(size: 26)),

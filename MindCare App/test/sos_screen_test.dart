@@ -18,9 +18,10 @@ void main() {
     expect(find.text('Rescue 1122'), findsOneWidget);
     expect(find.text('1122'), findsOneWidget);
 
+    // The hospital list has its own screen now.
+    expect(find.text('Nearby hospitals'), findsOneWidget);
     // Nothing without a backend yet.
     expect(find.textContaining('Notify your circle'), findsNothing);
-    expect(find.textContaining('Nearby hospitals'), findsNothing);
     expect(find.textContaining('Aida'), findsNothing);
   });
 }

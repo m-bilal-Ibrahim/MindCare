@@ -48,7 +48,8 @@ class ReferenceAPITests(APITestCase):
         city = City.objects.create(country=Country.objects.get(code="GB"), name="Leeds")
         params = {"country": "GB", "search": "lee"}
         self.assertEqual(self.client.get(f"{BASE}/cities/", params).data, [])
-        City.objects.filter(pk=city.pk).update(is_verified=True)
+        city.is_verified = True
+        city.save()  # clears the cached dropdown
         r = self.client.get(f"{BASE}/cities/", params)
         self.assertEqual([c["name"] for c in r.data], ["Leeds"])
 

@@ -28,7 +28,10 @@ class CheckinProvider extends ChangeNotifier {
   /// The backend's mood is 1 (very low) to 5 (great); [dailyMoods] is listed
   /// best first.
   static int moodValue(String id) => 5 - dailyMoods.indexWhere((m) => m.id == id);
-  static String _moodId(int value) => dailyMoods[(5 - value).clamp(0, 4)].id;
+  static String _moodId(int value) => moodFor(value).id;
+
+  /// The swatch for a backend mood value (1 to 5).
+  static DailyMoodOption moodFor(int value) => dailyMoods[(5 - value).clamp(0, 4)];
 
   /// Saves today's check-in (edits it if there is one). Returns null when it
   /// worked, otherwise the backend's message.

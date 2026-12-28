@@ -18,6 +18,8 @@ import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from core.circuit import CircuitBreaker
+
 logger = logging.getLogger("mindcare.integrations.ai_service")
 
 # /patient-summary returns a strict superset of /predict's fields (its response is
@@ -31,6 +33,9 @@ SERVICE_TOKEN_HEADER = "X-Service-Token"
 # Statuses that mean "this input was refused". Any other 4xx (404 from a wrong
 # URL or a missing Render service, 429, ...) is a service problem, not the input's.
 REJECTION_STATUSES = {400, 422}
+
+# Five failures in a row and calls stop for 60 s (core/circuit.py).
+breaker = CircuitBreaker("ai-service", threshold=5, retry_after=60)
 
 
 class AIServiceUnavailable(Exception):
@@ -72,6 +77,9 @@ def _post_json(*, base_url, path, payload, timeout, token=""):
         logger.warning("AI_SERVICE_URL is not set")
         raise AIServiceUnavailable("AI_SERVICE_URL is not set")
 
+    if breaker.is_open():
+        raise AIServiceUnavailable("circuit open")
+
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if token:
         headers[SERVICE_TOKEN_HEADER] = token
@@ -87,19 +95,25 @@ def _post_json(*, base_url, path, payload, timeout, token=""):
     except HTTPError as exc:
         with exc:  # closes the error's response body
             if exc.code in REJECTION_STATUSES:
+                breaker.success()  # the service answered
                 logger.info("AI service rejected input: HTTP %s", exc.code)
                 raise AIServiceRejected(_detail_message(exc.read())) from None
+            breaker.failure()
             logger.warning("AI service error: HTTP %s", exc.code)
             raise AIServiceUnavailable(f"HTTP {exc.code}") from None
     except (URLError, TimeoutError, OSError) as exc:
+        breaker.failure()
         logger.warning("AI service unreachable: %s", type(exc).__name__)
         raise AIServiceUnavailable(type(exc).__name__) from None
 
     try:
-        return json.loads(body)
+        answer = json.loads(body)
     except ValueError:
+        breaker.failure()
         logger.warning("AI service returned a non-JSON answer")
         raise AIServiceUnavailable("non-JSON answer") from None
+    breaker.success()
+    return answer
 
 
 def predict(*, base_url, features, timeout):

@@ -1,16 +1,14 @@
 // ============================================================
 // MindCare — Admin Console: content (live)
-// Quotes, duas, surahs and wellness items. Helplines and hospitals
-// have no admin API, so that tab links to Django admin.
+// Quotes, duas, surahs, wellness items, SOS helplines and hospitals.
 // ============================================================
 
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import ContentList from '../components/admin/content/ContentList';
+import DirectoryList from '../components/admin/content/DirectoryList';
 import { CONTENT_KINDS } from '../components/admin/content/kinds';
-import { DJANGO_ADMIN_URL } from '../services/content.service';
 
 const HELP_TAB = 'helplines';
 const TABS = [...CONTENT_KINDS.map((k) => ({ key: k.key, label: k.label })), { key: HELP_TAB, label: 'Helplines & hospitals' }];
@@ -53,25 +51,9 @@ const AdminContentPage: React.FC = () => {
       {kind ? (
         <ContentList key={kind.key} kind={kind} />
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <p className="text-sm text-gray-700 mb-3">Helplines and hospitals are managed in Django admin.</p>
-          <ul className="space-y-2">
-            {[
-              ['emergency/helpline/', 'Manage helplines'],
-              ['emergency/hospital/', 'Manage hospitals'],
-            ].map(([path, label]) => (
-              <li key={path}>
-                <a
-                  href={`${DJANGO_ADMIN_URL}${path}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900 underline"
-                >
-                  {label} <ExternalLink size={13} aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
+        <div className="space-y-10">
+          <DirectoryList kind="helplines" />
+          <DirectoryList kind="hospitals" />
         </div>
       )}
     </AdminLayout>

@@ -19,15 +19,27 @@ from django.db import models
 from django.db.models import Func, Q
 from django.utils import timezone
 
-from core.fields import HttpsUrlField
-from core.encryption import EncryptedFreeTextField
+from core.encryption import EncryptedFreeTextField, EncryptedUrlField
 from core.models import ValidatedModelMixin
 from core.validators import whole_number_message
 
 GAP_MINUTES = 10
 MIN_FEE_PKR, MAX_FEE_PKR = 100, 100_000
 FEE_MESSAGE = whole_number_message("Session fee", MIN_FEE_PKR, MAX_FEE_PKR)
-VIDEO_DOMAINS = ["zoom.us", "meet.google.com"]
+ZOOM_DOMAINS = ["zoom.us"]
+GOOGLE_MEET_DOMAINS = ["meet.google.com"]
+TEAMS_DOMAINS = ["teams.microsoft.com", "teams.live.com"]
+# `video_link`, the pre-2026-12-28 field, still takes either of these.
+VIDEO_DOMAINS = ZOOM_DOMAINS + GOOGLE_MEET_DOMAINS
+# Teams join links are far longer than the usual 200.
+TEAMS_LINK_MAX = 500
+
+
+class MeetingProvider(models.TextChoices):
+    ZOOM = "zoom", "Zoom"
+    GOOGLE_MEET = "google_meet", "Google Meet"
+    TEAMS = "teams", "Microsoft Teams"
+    JITSI = "jitsi", "Jitsi Meet"
 
 
 class SessionLength(models.IntegerChoices):
@@ -47,8 +59,9 @@ class Weekday(models.IntegerChoices):
 
 
 class BookingSettings(ValidatedModelMixin, models.Model):
-    """A psychologist's fee, session length and video link. Bookable once the
-    fee and link are set and at least one working window exists."""
+    """A psychologist's fee, session length, meeting provider and saved links.
+    Bookable once the fee is set, the default provider can make a link and
+    there are working hours."""
 
     psychologist = models.OneToOneField(
         "psychologists.PsychologistProfile",
@@ -66,9 +79,28 @@ class BookingSettings(ValidatedModelMixin, models.Model):
             MaxValueValidator(MAX_FEE_PKR, message=FEE_MESSAGE),
         ],
     )
-    # Shown to the patient only on confirmed sessions.
-    video_link = HttpsUrlField(
-        label="Video link", allowed_domains=VIDEO_DOMAINS, blank=True, default=""
+    default_provider = models.CharField(
+        max_length=20,
+        choices=MeetingProvider.choices,
+        default=MeetingProvider.JITSI,
+    )
+    # The psychologist's own rooms. A session's link is copied from here when it
+    # is confirmed; patients see that copy only.
+    zoom_link = EncryptedUrlField(
+        label="Zoom link", allowed_domains=ZOOM_DOMAINS, blank=True, default=""
+    )
+    google_meet_link = EncryptedUrlField(
+        label="Google Meet link",
+        allowed_domains=GOOGLE_MEET_DOMAINS,
+        blank=True,
+        default="",
+    )
+    teams_link = EncryptedUrlField(
+        label="Teams link",
+        allowed_domains=TEAMS_DOMAINS,
+        url_max_length=TEAMS_LINK_MAX,
+        blank=True,
+        default="",
     )
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -122,6 +154,65 @@ class DayOff(models.Model):
 
     def __str__(self):
         return f"Day off {self.date}"
+
+
+class DateOverride(models.Model):
+    """One local date's open hours, replacing the weekly windows for that date.
+    A closed date is a DayOff instead."""
+
+    psychologist = models.ForeignKey(
+        "psychologists.PsychologistProfile",
+        on_delete=models.CASCADE,
+        related_name="date_overrides",
+    )
+    date = models.DateField()
+    # [{"start_time": "09:00", "end_time": "12:00"}, ...], sorted, validated in
+    # services.set_date_override().
+    intervals = models.JSONField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["psychologist", "date"],
+                name="appointments_one_override_per_date",
+            )
+        ]
+
+    def __str__(self):
+        return f"Hours on {self.date}"
+
+
+class BlockedSlot(models.Model):
+    """A stretch of time the psychologist has closed: no slot overlapping it is
+    offered."""
+
+    psychologist = models.ForeignKey(
+        "psychologists.PsychologistProfile",
+        on_delete=models.CASCADE,
+        related_name="blocked_slots",
+    )
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["starts_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(starts_at__lt=models.F("ends_at")),
+                name="appointments_block_start_before_end",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["psychologist", "starts_at"], name="appointments_block_start"
+            )
+        ]
+
+    def __str__(self):
+        return f"Blocked {self.starts_at:%Y-%m-%d %H:%M}"
 
 
 class SessionStatus(models.TextChoices):
@@ -194,6 +285,19 @@ class Session(models.Model):
         label="Note", min_length=2, rule_max_length=500, blank=True, default=""
     )
     outcome_marked_at = models.DateTimeField(null=True, blank=True)
+    # Blank until the psychologist picks one (confirm or propose); then the
+    # default in their settings applies.
+    meeting_provider = models.CharField(
+        max_length=20, choices=MeetingProvider.choices, blank=True, default=""
+    )
+    # Set on confirmation, cleared when the session stops being confirmed. The
+    # reminder scheduler has no encryption key: it must never load this column.
+    meeting_link = EncryptedUrlField(
+        label="Meeting link",
+        url_max_length=2000,
+        blank=True,
+        default="",
+    )
     # Set at confirmation while online payments are on (6.11); sessions
     # confirmed before that are never charged.
     payment_required = models.BooleanField(default=False)

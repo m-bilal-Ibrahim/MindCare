@@ -8,6 +8,7 @@ import '../../core/utils/app_feedback.dart';
 import '../../core/utils/date_labels.dart';
 import '../../main.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/load_more.dart';
 import '../sos/sos_screen.dart';
 
 /// Conversations with psychologists (/messaging/), current one first.
@@ -84,15 +85,38 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final conversation = _conversation ?? await ApiClient.instance.get('$_base/') as Map<String, dynamic>;
       final page = await ApiClient.instance.get('$_base/messages/', query: {'limit': '50'}) as Map<String, dynamic>;
       final messages = rowsOf(page);
+      if (_messages.isEmpty) _olderCursor = page['next_before'];
       if (messages.any((m) => m['is_mine'] != true && m['read_at'] == null)) await ApiClient.instance.post('$_base/read/', const {});
       if (!mounted) return;
       setState(() {
         _conversation = conversation;
-        _messages = messages;
+        // Keeps the older pages the patient has scrolled back to.
+        final oldest = messages.isEmpty ? null : messages.last['id'] as int;
+        _messages = [...messages, if (oldest != null) ..._messages.where((m) => (m['id'] as int) < oldest)];
         _error = null;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Object? _olderCursor;
+  bool _loadingOlder = false;
+
+  Future<void> _loadOlder() async {
+    if (_olderCursor == null || _loadingOlder) return;
+    _loadingOlder = true;
+    try {
+      final page = await ApiClient.instance.get('$_base/messages/', query: {'limit': '50', 'before': '$_olderCursor'}) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _messages = [..._messages, ...rowsOf(page)];
+        _olderCursor = page['next_before'];
+      });
+    } on ApiException catch (_) {
+      // Scrolling again retries.
+    } finally {
+      _loadingOlder = false;
     }
   }
 
@@ -107,7 +131,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> _delete(Map<String, dynamic> m) async {
     if (m['can_delete'] != true) return;
-    if (await runAction(context, () => ApiClient.instance.delete('$_base/messages/${m['id']}/'), success: 'Message deleted.')) await _load();
+    if (await runAction(context, () => ApiClient.instance.delete('$_base/messages/${m['id']}/'), success: 'Message deleted.')) {
+      m['is_deleted'] = true; // older pages aren't fetched again
+      await _load();
+    }
   }
 
   @override
@@ -125,7 +152,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   Expanded(
                     child: _messages.isEmpty
                         ? const Center(child: MessageView(text: 'No messages yet. Say hello.', icon: Icons.chat_bubble_outline))
-                        : ListView.builder(
+                        : LoadMore(onLoadMore: _loadOlder, child: ListView.builder(
                             reverse: true, // newest first from the server
                             padding: const EdgeInsets.all(16),
                             itemCount: _messages.length,
@@ -153,7 +180,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                 ),
                               );
                             },
-                          ),
+                          )),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

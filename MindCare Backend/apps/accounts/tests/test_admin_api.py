@@ -277,11 +277,13 @@ class MonitoringTests(AdminTestCase):
         make_psychologist()
         self.register_applicant()
         body = self.client.get("/api/v1/accounts/admin/overview/").json()
-        self.assertEqual(body["users"]["patient"]["total"], 1)
-        self.assertEqual(body["users"]["psychologist"]["total"], 2)
+        # 1-4 is shown as "<5"; queues the admin acts on stay exact.
+        self.assertEqual(body["users"]["patient"]["total"], "<5")
+        self.assertEqual(body["users"]["psychologist"]["total"], "<5")
+        self.assertEqual(body["users"]["ngo"]["total"], 0)
         self.assertEqual(body["pending_approvals"], {"psychologist": 1, "ngo": 0})
         self.assertEqual(body["open_reports"], 0)
-        self.assertEqual(sum(w["psychologist"] for w in body["weekly_signups"]), 2)
+        self.assertEqual([w["psychologist"] for w in body["weekly_signups"]], ["<5"])
 
     def test_users_list_hides_private_patients(self):
         private = make_patient()

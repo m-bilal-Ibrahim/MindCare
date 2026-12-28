@@ -12,7 +12,6 @@ import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { AlertTriangle, ArrowRight, Bell as BellIcon, Download } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
-import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview } from '../services/admin.service';
@@ -91,6 +90,7 @@ const initialsOf = (name: string) =>
     .join('') || '?';
 
 type GrowthRange = '90d' | '1y' | 'All';
+const RANGE_WEEKS = { '90d': 12, '1y': 52 } as const;
 
 const AdminOverviewPage: React.FC = () => {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -100,14 +100,18 @@ const AdminOverviewPage: React.FC = () => {
   const [alerts, setAlerts] = useState<SosAlert[] | null | undefined>(undefined);
   const [openCases, setOpenCases] = useState<number | null | undefined>(undefined);
 
+  const [range, setRange] = useState<'90d' | '1y'>('90d');
+  const [days, setDays] = useState<7 | 30 | 90>(30);
+
+  // A range change keeps the old figures on screen until the new ones arrive.
   const load = useCallback(async () => {
     setError(null);
-    const res = await getAdminOverview();
-    if (!res.data) {
-      setError(res.error ?? 'Couldn’t load the overview.');
-      return;
-    }
-    setData(res.data);
+    const res = await getAdminOverview({ days, weeks: RANGE_WEEKS[range] });
+    if (res.data) setData(res.data);
+    else setError(res.error ?? 'Couldn’t load the overview.');
+  }, [days, range]);
+
+  const loadCards = useCallback(() => {
     Promise.all([getPendingPsychologists(), getPendingNgos()]).then(([p, n]) => {
       if (!p.data || !n.data) return setQueue(null);
       setQueue(
@@ -127,11 +131,16 @@ const AdminOverviewPage: React.FC = () => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    loadCards();
+  }, [loadCards]);
+
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const sos = data?.open_sos_count ?? 0;
   const waiting = data ? data.pending_approvals.psychologist + data.pending_approvals.ngo : 0;
   const statuses = Object.entries(data?.relationships ?? {});
-  const [range] = useState<GrowthRange>('90d');
+  const sessions = data?.sessions_per_day ?? [];
+  const sessions7 = sessions.slice(-7).reduce((t, d) => t + d.sessions, 0);
   const weeks = data?.weekly_signups ?? [];
   // listCases returns at most 50.
   const casesLabel = openCases == null ? '—' : openCases >= 50 ? '50+' : String(openCases);
@@ -209,7 +218,7 @@ const AdminOverviewPage: React.FC = () => {
               meta={`${data.pending_approvals.psychologist} verifying`}
               trend={weeks.map((w) => w.psychologist)}
             />
-            <TrendStat label="Sessions · 7d" meta="Not available yet" />
+            <TrendStat label="Sessions · 7d" value={sessions7} meta="booked (confirmed, done or missed)" trend={sessions.map((d) => d.sessions)} />
             <TrendStat
               label="SOS · 30d"
               value={alerts?.length}
@@ -234,14 +243,15 @@ const AdminOverviewPage: React.FC = () => {
           <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
             <div className={`xl:col-span-2 ${card} p-6`}>
               <div className="flex items-center justify-between mb-1">
-                <p className={eyebrow}>Growth · 90 days</p>
+                <p className={eyebrow}>Growth · {range === '1y' ? '1 year' : '90 days'}</p>
                 <div className="flex gap-1">
                   {(['90d', '1y', 'All'] as GrowthRange[]).map((r) => (
                     <button
                       key={r}
                       type="button"
-                      disabled={r !== '90d'}
-                      title={r !== '90d' ? 'Not available yet' : undefined}
+                      disabled={r === 'All'}
+                      title={r === 'All' ? 'Not available yet' : undefined}
+                      onClick={() => r !== 'All' && setRange(r)}
                       className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
                         range === r ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed'
                       }`}
@@ -252,7 +262,7 @@ const AdminOverviewPage: React.FC = () => {
                 </div>
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-1">Users, sessions, retention</h2>
-              <p className="text-xs text-gray-500 mb-4">New accounts per week, last 12 weeks · sessions: Not available yet</p>
+              <p className="text-xs text-gray-500 mb-4">New accounts per week, last {RANGE_WEEKS[range]} weeks</p>
               {data.weekly_signups.length === 0 ? (
                 <p className="text-sm text-gray-500">No sign-ups yet.</p>
               ) : (
@@ -276,6 +286,32 @@ const AdminOverviewPage: React.FC = () => {
                   </div>
                 </>
               )}
+              <div className="flex items-center justify-between gap-3 mt-6 mb-2">
+                <p className={eyebrow}>Sessions per day · last {days} days</p>
+                <div className="flex gap-1">
+                  {([7, 30, 90] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDays(d)}
+                      aria-pressed={days === d}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-full ${days === d ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{ height: 120 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={sessions.map((d) => ({ ...d, label: weekLabel(d.date) }))} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={24} tick={{ fontSize: 11, fill: '#9ca3af' }} />
+                    <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9ca3af' }} />
+                    <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                    <Bar dataKey="sessions" fill="#f97316" name="Sessions" maxBarSize={24} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
               <p className="text-sm text-gray-700 text-right mt-3">
                 Retention W4: <span className="font-bold text-gray-900">—</span> <span className="text-xs text-gray-400">Not available yet</span>
               </p>
@@ -335,8 +371,21 @@ const AdminOverviewPage: React.FC = () => {
             </Link>
             <div className={`${card} p-6`}>
               <p className={`${eyebrow} mb-1`}>Community · Top circles</p>
-              <h3 className="text-lg font-bold text-gray-900 mb-3">What&apos;s alive this week</h3>
-              <NotAvailable className="!py-0 !text-left" />
+              <h3 className="text-lg font-bold text-gray-900 mb-3">Biggest open circles</h3>
+              {data.top_communities.length === 0 ? (
+                <p className="text-sm text-gray-500">No open circles yet.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {data.top_communities.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-gray-700 truncate">{c.name}</span>
+                      <span className="text-gray-500 shrink-0">
+                        {c.members} {c.members === 1 ? 'member' : 'members'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 

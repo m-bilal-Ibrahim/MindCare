@@ -420,7 +420,7 @@ const TherapistNotesPage: React.FC = () => {
       ) : !notes ? (
         <LoadingPanel label="Loading notes…" />
       ) : (
-        <Panels className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">
             {creating ? (
               <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-label="New note">

@@ -16,12 +16,21 @@ class CancelSessionScreen extends StatefulWidget {
 
 class _CancelSessionScreenState extends State<CancelSessionScreen> {
   bool _saving = false;
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
 
   Future<void> _cancel() async {
+    final note = _note.text.trim();
+    if (note.length == 1 || note.length > 500) return showMessage(context, 'Note must be between 2 and 500 characters.');
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
     final therapy = context.read<TherapyProvider>();
-    final ok = await runAction(context, () => therapy.cancelSession(widget.session['id'] as int), success: 'Session cancelled. Your therapist has been notified.');
+    final ok = await runAction(context, () => therapy.cancelSession(widget.session['id'] as int, note: note), success: 'Session cancelled. Your therapist has been notified.');
     if (!mounted) return;
     if (ok) {
       navigator.pop();
@@ -77,13 +86,14 @@ class _CancelSessionScreenState extends State<CancelSessionScreen> {
                     const SizedBox(height: 20),
                     Container(
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                      child: const TextField(
-                        enabled: false,
+                      child: TextField(
+                        controller: _note,
                         maxLines: 4,
-                        decoration: InputDecoration(
+                        maxLength: 500,
+                        decoration: const InputDecoration(
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.all(16),
-                          hintText: 'A note to your therapist: not available yet.',
+                          hintText: 'A note to your therapist (optional)',
                         ),
                       ),
                     ),

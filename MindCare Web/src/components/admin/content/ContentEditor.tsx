@@ -216,7 +216,7 @@ const ContentEditor: React.FC<{
                 ) : (
                   <>
                     {url && which === 'audio' && <audio controls src={url} className="w-full my-2" />}
-                    {url && which === 'image' && <img src={url} alt="Current cover" className="max-h-40 rounded-xl my-2" />}
+                    {url && which === 'image' && <img src={url} alt="Current cover" loading="lazy" className="max-h-40 rounded-xl my-2" />}
                     {!url && <p className="text-sm text-gray-500 my-1">None yet.</p>}
                     <input
                       type="file"

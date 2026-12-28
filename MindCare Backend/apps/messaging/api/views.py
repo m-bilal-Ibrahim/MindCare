@@ -26,6 +26,7 @@ from apps.messaging.api.serializers import (
     SendMessageSerializer,
 )
 from core.exceptions import DomainValidationError
+from core.pagination import list_response
 
 NOT_FOUND = OpenApiResponse(description="Not a conversation you can open.")
 
@@ -78,11 +79,17 @@ class ConversationListView(MessagingView):
     )
     def get(self, request):
         user = request.user
-        rows = [
-            selectors.conversation_summary(user=user, conversation=c)
-            for c in selectors.visible_conversations(user=user)
-        ]
-        return Response(ConversationSerializer(rows, many=True).data)
+        return list_response(
+            self,
+            request,
+            selectors.visible_conversations(user=user),
+            lambda conversations: ConversationSerializer(
+                selectors.conversation_summaries(
+                    user=user, conversations=conversations
+                ),
+                many=True,
+            ).data,
+        )
 
 
 class ConversationDetailView(MessagingView):

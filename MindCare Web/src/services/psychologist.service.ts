@@ -43,6 +43,8 @@ export interface InboxItem {
 
 export interface AssignedPatient {
   relationship_id: number;
+  /** Patient profile id, as used by messaging. */
+  patient_id: number;
   accepted_at: string | null;
   full_name: string;
   pseudonym: string;
@@ -114,9 +116,10 @@ export async function declineRequest(id: number, reason: DeclineReason | null) {
 
 // ——— Patients ———
 
-/** GET /relationships/patients/ — accepted patients, with real identity. */
-export async function getPatients() {
-  return explain(await reusedGet<AssignedPatient[]>('/relationships/patients/'));
+/** GET /relationships/patients/ — accepted patients, with real identity. `search` matches the name. */
+export async function getPatients(search = '') {
+  const q = search ? `?${new URLSearchParams({ search })}` : '';
+  return explain(await reusedGet<AssignedPatient[]>(`/relationships/patients/${q}`));
 }
 
 /** POST /relationships/patients/{id}/end/ — a reason is required. */

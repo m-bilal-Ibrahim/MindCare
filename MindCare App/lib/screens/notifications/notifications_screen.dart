@@ -6,8 +6,10 @@ import '../../models/notification_data.dart';
 import '../../providers/notifications_provider.dart';
 import '../../widgets/circles/circle_tag_card.dart' show CircleRowsSkeleton;
 import '../../widgets/notifications/notification_tile.dart';
+import '../../widgets/common/load_more.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError;
 import '../care/browse_therapists_screen.dart';
+import '../care/reminded_session_screen.dart';
 import '../care/schedule_screen.dart';
 import '../care/therapist_detail_screen.dart';
 import '../care/your_program_screen.dart';
@@ -45,6 +47,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'community_post' when id != null => PostDetailScreen(postId: id),
       'community_activity' when id != null => ActivityDetailScreen(id: id),
       'community_application' => const CreatorApplicationScreen(),
+      'session' when item.type == 'session_reminder' && id != null => RemindedSessionScreen(sessionId: id),
       'session' => const ScheduleScreen(),
       'conversation' when id != null => ConversationScreen(id: id),
       'care_relationship' when item.type == 'care_accepted' => const TherapistDetailScreen(),
@@ -60,7 +63,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LoadMore(onLoadMore: () => context.read<NotificationsProvider>().loadMore(), child: _page(context));
+
+  Widget _page(BuildContext context) {
     final provider = context.watch<NotificationsProvider>();
 
     return Scaffold(

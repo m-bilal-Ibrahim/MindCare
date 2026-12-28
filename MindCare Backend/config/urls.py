@@ -38,6 +38,7 @@ API_V1_APPS = [
     "emergency",
     "messaging",
     "chat",
+    "dashboard",
 ]
 
 api_v1_patterns = [

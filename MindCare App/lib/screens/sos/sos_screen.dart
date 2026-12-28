@@ -7,6 +7,7 @@ import '../../core/services/chat_api.dart' show EmergencyResources;
 import '../../core/utils/app_feedback.dart';
 import '../../main.dart';
 import 'emergency_contacts_screen.dart';
+import 'nearby_hospitals_screen.dart';
 
 /// SOS: helplines, nearby help and the alert to the patient's psychologist
 /// and emergency contacts, all from /emergency/. The verified national
@@ -210,6 +211,10 @@ class _SosScreenState extends State<SosScreen> {
             TextButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: EmergencyContactsScreen()))),
               child: const Text('Emergency contacts', style: TextStyle(color: Color(0xFFB0503C), fontWeight: FontWeight.w700)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: NearbyHospitalsScreen()))),
+              child: const Text('Nearby hospitals', style: TextStyle(color: Color(0xFFB0503C), fontWeight: FontWeight.w700)),
             ),
             if (_loadError != null)
               TextButton(onPressed: _load, child: Text('$_loadError Tap to try again.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A6D65), fontSize: 12))),

@@ -144,7 +144,7 @@ const DraftReview: React.FC<{
   const noteError = validateFreeText(note, 'Note', 10, 500);
 
   return (
-    <Panels className="grid gap-8 xl:grid-cols-[380px_minmax(0,1fr)]">
+    <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[380px_minmax(0,1fr)]">
       {/* First in the page, so the caveat is read before the suggestions. */}
       <ResultCard result={draft.assessment} />
 
@@ -418,7 +418,7 @@ const TherapistAiDraftPage: React.FC = () => {
           }}
         />
       ) : (
-        <Panels className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
           <AssessmentForm
             submitLabel="Generate AI draft"
             onSubmit={generate}

@@ -443,7 +443,7 @@ const AiAssessmentPage: React.FC = () => {
       {notApproved ? (
         <ErrorPanel message={NOT_APPROVED_MESSAGE} />
       ) : (
-        <Panels className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
           <AssessmentForm withAge submitLabel="Get assessment" onSubmit={assess} onReset={() => setResult(null)} />
 
           <aside

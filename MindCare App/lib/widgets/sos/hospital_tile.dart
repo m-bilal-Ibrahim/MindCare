@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/hospital_data.dart';
@@ -35,11 +36,20 @@ class HospitalTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(hospital.address, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  if (hospital.openingHours.isNotEmpty) Text(hospital.openingHours, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 4),
                   Text(
                     hospital.phoneNumber,
                     style: const TextStyle(fontSize: 12, color: AppColors.progressActive, fontWeight: FontWeight.w600),
                   ),
+                  if (hospital.mapUrl != null)
+                    InkWell(
+                      onTap: () => launchUrl(hospital.mapUrl!, mode: LaunchMode.externalApplication),
+                      child: const Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: Text('Open in Maps', style: TextStyle(fontSize: 12, color: AppColors.textDark, decoration: TextDecoration.underline)),
+                      ),
+                    ),
                 ],
               ),
             ),

@@ -36,8 +36,9 @@ from apps.emergency.api.serializers import (
 )
 from apps.emergency.models import Helpline, Hospital
 from apps.patients.selectors import get_patient_display_identity
+from apps.relationships.selectors import assigned_patient_ids
 from core.exceptions import DomainValidationError
-from core.pagination import StandardPagination
+from core.pagination import StandardPagination, list_response
 from core.permissions import IsApprovedPsychologist, IsPatient, IsPsychologist
 
 
@@ -103,7 +104,12 @@ class SOSView(PatientView):
         events = selectors.events_for_patient(
             patient_profile=request.user.patient_profile
         )
-        return Response(SOSEventSerializer(events, many=True).data)
+        return list_response(
+            self,
+            request,
+            events,
+            lambda page: SOSEventSerializer(page, many=True).data,
+        )
 
 
 class CancelSOSView(PatientView):
@@ -212,6 +218,9 @@ class PsychologistAlertsView(APIView):
         events, relationship_by_patient = services.read_events_for_psychologist(
             psychologist_user=request.user, ip=_ip(request)
         )
+        assigned = assigned_patient_ids(
+            viewer=request.user, patient_ids=[e.patient_id for e in events]
+        )
         rows = [
             {
                 "id": event.pk,
@@ -219,7 +228,9 @@ class PsychologistAlertsView(APIView):
                 "status": event.status,
                 "relationship_id": relationship_by_patient[event.patient_id],
                 "patient_name": get_patient_display_identity(
-                    patient_profile=event.patient, viewer=request.user
+                    patient_profile=event.patient,
+                    viewer=request.user,
+                    assigned_ids=assigned,
                 )["display_name"],
             }
             for event in events

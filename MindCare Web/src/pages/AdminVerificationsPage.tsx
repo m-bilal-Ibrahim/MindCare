@@ -317,7 +317,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
           <p className="text-sm text-gray-500">{config.emptyHint}</p>
         </div>
       ) : (
-        <Panels className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <Panels className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           {/* Queue */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <p className="px-5 py-3 text-xs font-semibold tracking-widest text-gray-500 uppercase border-b border-gray-100">

@@ -275,7 +275,7 @@ const BillingPage: React.FC = () => {
                       <td className="px-5 py-3 text-gray-700">{row.psychologist.full_name}</td>
                       <td className="px-5 py-3">
                         <Link to={`${ADMIN_ROUTES.USERS}?user=${row.patient_user_id}`} className="text-gray-700 underline hover:text-gray-900">
-                          User #{row.patient_user_id}
+                          {row.patient.display_name}
                         </Link>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
