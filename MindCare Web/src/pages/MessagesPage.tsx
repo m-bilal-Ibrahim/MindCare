@@ -2,16 +2,17 @@
 // MindCare — Therapist Console: Messages
 // MindCare Backend/docs/handoff/messaging.md. The open thread is polled
 // every 10 s. ?conversation=<id> or ?patient=<patient profile id> preselects.
+// Laid out like WhatsApp: chat list on the left, the chat on the right (one at a
+// time on phones). One tick = sent, two blue ticks = read.
 // ============================================================
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Code, FileText, Link2, MoreHorizontal, Send, Video } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, ChevronDown, Clock, FileText, MessageCircle, Search, SendHorizontal, ShieldAlert, Smile, Trash2, Video } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
-import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
 import Avatar from '../components/common/Avatar';
-import NotAvailable from '../components/common/NotAvailable';
 import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { listSessions } from '../services/booking.service';
 import { usePolling } from '../hooks/usePolling';
@@ -37,8 +38,29 @@ const initials = (name: string) =>
     .map((w) => w[0].toUpperCase())
     .join('');
 
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const daysAgo = (iso: string) => {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((midnight(new Date()) - midnight(new Date(iso))) / 86_400_000);
+};
+const dayLabel = (iso: string) => {
+  const n = daysAgo(iso);
+  if (n <= 0) return 'Today';
+  if (n === 1) return 'Yesterday';
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+};
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** In the chat list: the time today, then "Yesterday", then the date. */
+const listTime = (iso: string | null) => {
+  if (!iso) return '';
+  const n = daysAgo(iso);
+  return n <= 0 ? timeLabel(iso) : n === 1 ? 'Yesterday' : new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' });
+};
+
+const AVATAR_COLORS = ['bg-teal-600', 'bg-orange-600', 'bg-violet-600', 'bg-rose-600', 'bg-sky-600', 'bg-amber-600', 'bg-emerald-700'];
+const colorOf = (id: number) => AVATAR_COLORS[id % AVATAR_COLORS.length];
+
+const EMOJIS = ['🙂', '😊', '😄', '🤗', '😌', '😔', '😢', '😮', '👍', '👏', '🙏', '💪', '🤝', '❤️', '💚', '🌿', '🌸', '☀️', '🌙', '⭐', '🎉', '✅', '📅', '📝'];
 
 /** Oldest first; the newer copy of a message wins. */
 const merge = (old: Message[], next: Message[]) =>
@@ -46,7 +68,7 @@ const merge = (old: Message[], next: Message[]) =>
 
 // ——— Open conversation (remounted per conversation id) ———
 
-const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> = ({ id, onRead, onSent }) => {
+const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void; onBack: () => void; onLatest: (m: Message) => void }> = ({ id, onRead, onSent, onBack, onLatest }) => {
   const navigate = useNavigate();
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -61,6 +83,13 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const loaded = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const atBottom = useRef(true);
+  /** Distance from the end before older messages were added on top. */
+  const keep = useRef<number | null>(null);
+  const [away, setAway] = useState(false);
+  const [unseen, setUnseen] = useState(0);
+  const [emojis, setEmojis] = useState(false);
 
   const refresh = usePolling(async () => {
     const [c, page] = await Promise.all([getConversation(id), getMessages(id)]);
@@ -83,11 +112,60 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     return page.status;
   }, 10_000);
 
-  const newestId = messages?.[messages.length - 1]?.id;
+  const newest = messages?.[messages.length - 1];
+  const toBottom = (behavior: ScrollBehavior = 'smooth') => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior });
+    setUnseen(0);
+  };
+
+  // New message: follow it, unless the reader has scrolled up to read older ones.
+  const first = useRef(true);
+  const lastId = useRef<number | null>(null);
   useEffect(() => {
+    if (!newest) return;
+    onLatest(newest);
+    if (lastId.current === newest.id) return; // the same message, now deleted
+    lastId.current = newest.id;
+    if (first.current || atBottom.current || newest.is_mine) toBottom(first.current ? 'instant' : 'smooth');
+    else setUnseen((n) => n + 1);
+    first.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newest?.id, newest?.is_deleted]);
+  useEffect(() => {
+    if (sending !== null) toBottom();
+  }, [sending]);
+  // Older messages arrive on top: stay on the message being read.
+  useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [newestId, sending]);
+    if (el && keep.current !== null) el.scrollTop = el.scrollHeight - keep.current;
+    keep.current = null;
+  }, [messages]);
+
+  const onScroll = () => {
+    const el = scroller.current!;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setAway(!atBottom.current);
+    if (atBottom.current) setUnseen(0);
+    if (el.scrollTop < 60 && !loadingOlder) loadOlder();
+  };
+
+  // The box grows with the text, up to about six lines.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [draft]);
+
+  const addEmoji = (emoji: string) => {
+    const el = box.current;
+    const at = el?.selectionStart ?? draft.length;
+    setDraft((d) => (d.slice(0, at) + emoji + d.slice(el?.selectionEnd ?? at)).slice(0, MESSAGE_MAX));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + emoji.length, at + emoji.length);
+    });
+  };
 
   const loadOlder = async () => {
     if (!nextBefore) return;
@@ -97,6 +175,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     if (!res.data) return setNotice(res.error ?? 'Couldn’t load older messages.');
     setNotice(null);
     const rows = res.data.results;
+    if (scroller.current) keep.current = scroller.current.scrollHeight - scroller.current.scrollTop;
     setMessages((prev) => merge(rows, prev ?? []));
     setNextBefore(res.data.next_before);
   };
@@ -107,6 +186,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     const text = draft;
     setSending(text); // shown in the chat straight away
     setDraft('');
+    setEmojis(false);
     setNotice(null);
     const res = await sendMessage(id, text);
     setSending(null);
@@ -163,167 +243,186 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     else setNotice(res.error ?? 'No confirmed session with this patient.');
   };
 
+  const headerButton =
+    'inline-flex items-center gap-2 h-10 px-3 rounded-full text-sm font-semibold text-gray-700 hover:bg-black/5 disabled:opacity-40';
+
   return (
     <>
-      <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-100">
-        <Avatar initials={initials(name)} />
+      <div className="flex items-center gap-3 px-3 sm:px-5 py-2.5 bg-[#F7F3EC] border-b border-black/5">
+        <button type="button" onClick={onBack} aria-label="Back to chats" className="lg:hidden w-9 h-9 rounded-full flex items-center justify-center text-gray-700">
+          <ArrowLeft size={20} />
+        </button>
+        <Avatar initials={initials(name)} color={colorOf(detail.other_party.id)} />
         <div className="flex-1 min-w-0">
           <p className="font-bold text-gray-900 truncate">{name}</p>
-          <p className="text-xs text-gray-500">Online status · Not available yet</p>
+          <p className="text-xs text-gray-500">{detail.can_send ? 'Your patient' : 'Care has ended'}</p>
         </div>
-        <div className="flex gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={!rel}
-            title={rel ? undefined : 'Care has ended'}
-            onClick={() => rel && navigate(buildPatientNotesRoute(rel))}
-            className="inline-flex items-center gap-1.5 border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40"
-          >
-            <FileText size={13} aria-hidden="true" /> Notes
-          </button>
-          <button
-            type="button"
-            disabled={!rel} title={!rel ? 'Choose a conversation first' : undefined}
-            onClick={startSession}
-            className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-40"
-          >
-            <Video size={13} aria-hidden="true" /> Start session
-          </button>
-          <button
-            type="button"
-            disabled
-            title="Not available yet"
-            aria-label="More options"
-            className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40"
-          >
-            <MoreHorizontal size={14} />
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={!rel}
+          title={rel ? 'Therapy notes' : 'Care has ended'}
+          aria-label="Therapy notes"
+          onClick={() => rel && navigate(buildPatientNotesRoute(rel))}
+          className={headerButton}
+        >
+          <FileText size={18} aria-hidden="true" /> <span className="max-md:hidden">Notes</span>
+        </button>
+        <button
+          type="button"
+          disabled={!rel}
+          title={rel ? 'Open the video session' : 'Care has ended'}
+          aria-label="Start session"
+          onClick={startSession}
+          className={headerButton}
+        >
+          <Video size={19} aria-hidden="true" /> <span className="max-md:hidden">Start session</span>
+        </button>
       </div>
 
-      <div ref={scroller} className="flex-1 min-h-[16rem] overflow-y-auto px-6 py-6 space-y-4">
-        {nextBefore && (
-          <div className="text-center">
-            <button type="button" onClick={loadOlder} disabled={loadingOlder} title={loadingOlder ? 'Please wait…' : undefined} className="text-xs font-semibold text-gray-600 border border-gray-200 px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50">
-              {loadingOlder ? 'Loading…' : 'Load older'}
-            </button>
-          </div>
-        )}
-        {messages.length === 0 && <p className="text-center text-sm text-gray-500">No messages yet.</p>}
-        {messages.map((m, i) => {
-          const date = dayLabel(m.created_at);
-          return (
-            <React.Fragment key={m.id}>
-              {(i === 0 || dayLabel(messages[i - 1].created_at) !== date) && (
-                <p className="text-center text-xs font-semibold tracking-widest text-gray-400 uppercase py-2">{date}</p>
-              )}
-              <div className={`flex ${m.is_mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-md ${m.is_mine ? 'items-end' : 'items-start'} flex flex-col`}>
-                  <div
-                    className={`px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words ${
-                      m.is_mine ? 'bg-gray-900 text-white' : 'bg-[#F5F0E8] text-gray-800'
-                    }`}
-                  >
-                    {m.is_deleted ? <span className="italic opacity-70">Message deleted</span> : m.body}
-                  </div>
-                  <p className="text-xs text-gray-400 mt-1 px-1">
-                    {timeLabel(m.created_at)}
-                    {m.is_mine && m.read_at && !m.is_deleted && ' · Read'}
-                    {m.can_delete && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteError(null);
-                          setToDelete(m);
-                        }}
-                        className="ml-2 font-semibold text-gray-500 hover:text-red-600"
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </p>
-                </div>
-              </div>
-            </React.Fragment>
-          );
-        })}
-
-        {sending !== null && (
-          <div className="flex justify-end" role="status">
-            <div className="max-w-md">
-              <p className="bg-gray-900 text-white text-sm rounded-2xl px-4 py-3 whitespace-pre-wrap break-words opacity-70">{sending}</p>
-              <p className="text-xs text-gray-400 mt-1 text-right">Sending…</p>
+      <div className="relative flex-1 min-h-0 flex flex-col mc-chat-paper">
+        <div ref={scroller} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-10 xl:px-16 py-4">
+          {nextBefore && (
+            <div className="text-center mb-3">
+              <button type="button" onClick={loadOlder} disabled={loadingOlder} className="text-xs font-semibold text-gray-700 bg-white shadow-sm px-3 py-1.5 rounded-full disabled:opacity-60">
+                {loadingOlder ? 'Loading older messages…' : 'Older messages'}
+              </button>
             </div>
-          </div>
-        )}
-
-        <div className="bg-[#EFE9DF] border border-gray-200 rounded-2xl p-4 max-w-md">
-          <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
-            <Code size={12} aria-hidden="true" /> Aida draft reply
-          </p>
-          <NotAvailable className="!py-3" />
-          <div className="flex gap-2">
-            <button type="button" disabled title="Not available yet" className="bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40">
-              Use
-            </button>
-            <button type="button" disabled title="Not available yet" className="bg-white border border-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40">
-              Tweak
-            </button>
-          </div>
+          )}
+          {messages.length === 0 && (
+            <p className="mx-auto w-fit text-center text-sm text-gray-700 bg-white shadow-sm rounded-xl px-4 py-2.5">No messages yet. Say hello 👋</p>
+          )}
+          {messages.map((m, i) => {
+            const before = messages[i - 1];
+            const newDay = !before || dayLabel(before.created_at) !== dayLabel(m.created_at);
+            // The first of a run gets the little tail and more space above.
+            const starts = newDay || before.is_mine !== m.is_mine;
+            return (
+              <React.Fragment key={m.id}>
+                {newDay && (
+                  <p className="mx-auto w-fit text-xs font-semibold text-gray-600 bg-white shadow-sm rounded-lg px-3 py-1.5 my-4">{dayLabel(m.created_at)}</p>
+                )}
+                <div className={`mc-chat-in group flex ${m.is_mine ? 'justify-end' : 'justify-start'} ${starts ? 'mt-3' : 'mt-1'}`}>
+                  {m.can_delete && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setToDelete(m);
+                      }}
+                      aria-label="Delete this message"
+                      title="Delete"
+                      className="self-center mr-2 w-8 h-8 rounded-full bg-white/80 text-gray-500 hover:text-red-600 flex items-center justify-center lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                  <div className={`mc-bubble ${m.is_mine ? 'mc-bubble-mine' : 'mc-bubble-theirs'} ${starts ? 'mc-bubble-tail' : ''}`}>
+                    {m.is_deleted ? <span className="italic text-gray-500">🚫 Message deleted</span> : m.body}
+                    <span className="mc-bubble-meta">
+                      {timeLabel(m.created_at)}
+                      {m.is_mine &&
+                        !m.is_deleted &&
+                        (m.read_at ? (
+                          <CheckCheck size={15} className="text-sky-500" role="img" aria-label="Read" />
+                        ) : (
+                          <Check size={15} role="img" aria-label="Sent" />
+                        ))}
+                    </span>
+                  </div>
+                </div>
+              </React.Fragment>
+            );
+          })}
+          {sending !== null && (
+            <div className="mc-chat-in flex justify-end mt-1" role="status">
+              <div className="mc-bubble mc-bubble-mine">
+                {sending}
+                <span className="mc-bubble-meta">
+                  <Clock size={12} role="img" aria-label="Sending" />
+                </span>
+              </div>
+            </div>
+          )}
         </div>
+
+        {away && (
+          <button
+            type="button"
+            onClick={() => toBottom()}
+            aria-label={unseen ? `${unseen} new messages. Go to the latest` : 'Go to the latest message'}
+            className="absolute bottom-4 right-5 w-11 h-11 rounded-full bg-white shadow-lg text-gray-600 flex items-center justify-center"
+          >
+            <ChevronDown size={22} />
+            {unseen > 0 && (
+              <span className="absolute -top-1.5 min-w-5 h-5 px-1 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center">{unseen}</span>
+            )}
+          </button>
+        )}
       </div>
 
-      <form onSubmit={submit} className="border-t border-gray-100 p-4">
-        {error && (
-          <p role="alert" className="text-xs text-red-600 mb-2">
-            Couldn’t refresh: {error}
+      <form onSubmit={submit} className="bg-[#F7F3EC] px-3 sm:px-4 pt-2 pb-3">
+        <p className="flex items-start gap-2 text-xs text-amber-900 mb-2 px-1">
+          <ShieldAlert size={14} className="shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+          <span>
+            {detail.safety_notice}{' '}
+            <Link to={CONSOLE_ROUTES.ALERTS} className="font-semibold underline">
+              SOS alerts
+            </Link>
+          </span>
+        </p>
+        {(notice || error) && (
+          <p role="alert" className="text-xs text-red-700 mb-2 px-1">
+            {notice ?? `Couldn’t refresh: ${error}`}
           </p>
         )}
-        <p className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2 mb-2">
-          {detail.safety_notice}{' '}
-          <Link to={CONSOLE_ROUTES.ALERTS} className="font-semibold underline">
-            SOS alerts
-          </Link>
-        </p>
         {detail.can_send ? (
           <>
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={MESSAGE_MAX}
-              rows={2}
-              aria-label={`Message to ${name}`}
-              placeholder={`Write to ${name.split(' ')[0]}…`}
-              className="w-full px-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-900 bg-white resize-none mb-2"
-            />
-            {notice && (
-              <p role="alert" className="text-xs text-red-600 mb-2">
-                {notice}
-              </p>
+            {emojis && (
+              <div className="mc-chat-in bg-white rounded-xl shadow-lg p-2 mb-2 grid grid-cols-8 sm:grid-cols-12 gap-1" aria-label="Emoji">
+                {EMOJIS.map((e) => (
+                  <button key={e} type="button" onClick={() => addEmoji(e)} aria-label={`Add ${e}`} className="h-10 text-2xl rounded-lg hover:bg-gray-100">
+                    {e}
+                  </button>
+                ))}
+              </div>
             )}
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-400">
-                {draft.length}/{MESSAGE_MAX} · Typing indicator not available yet
-              </p>
-              <div className="flex items-center gap-2">
-              <button type="button" disabled title="Not available yet" aria-label="Attach video" className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40">
-                <Video size={14} />
-              </button>
-              <button type="button" disabled title="Not available yet" aria-label="Attach link" className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 disabled:opacity-40">
-                <Link2 size={14} />
-              </button>
+            <div className="flex items-end gap-2">
+              <div className="flex-1 min-w-0 flex items-end bg-white rounded-3xl shadow-sm pl-1.5 pr-4 focus-within:ring-2 focus-within:ring-emerald-600">
+                <button
+                  type="button"
+                  onClick={() => setEmojis((v) => !v)}
+                  aria-label="Emoji"
+                  aria-expanded={emojis}
+                  className={`w-10 h-12 flex items-center justify-center shrink-0 ${emojis ? 'text-emerald-600' : 'text-gray-500'}`}
+                >
+                  <Smile size={22} />
+                </button>
+                <textarea
+                  ref={box}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={MESSAGE_MAX}
+                  rows={1}
+                  aria-label={`Message to ${name}`}
+                  placeholder="Type a message"
+                  className="flex-1 min-w-0 py-3.5 pl-1 text-[15px] leading-5 bg-transparent resize-none"
+                  style={{ outline: 'none' }} // the rounded frame shows the focus
+                />
+                {draft.length > MESSAGE_MAX - 200 && <span className="self-center pl-2 text-xs text-gray-500">{MESSAGE_MAX - draft.length}</span>}
+              </div>
               <button
                 type="submit"
-                disabled={!draft.trim() || sending !== null} title={(!draft.trim() || sending !== null) ? sending !== null ? 'Sending…' : 'Write a message first' : undefined}
-                className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                disabled={!draft.trim() || sending !== null}
+                aria-label="Send"
+                title={draft.trim() ? 'Send' : 'Write a message first'}
+                className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm hover:bg-emerald-700 disabled:bg-gray-300"
               >
-                <Send size={14} aria-hidden="true" /> {sending ? 'Sending…' : 'Send'}
+                <SendHorizontal size={20} />
               </button>
-              </div>
             </div>
           </>
         ) : (
-          <p className="text-sm text-gray-500">This conversation is read-only because care with this patient has ended.</p>
+          <p className="text-sm text-gray-600 text-center bg-white rounded-xl py-3">You can read this chat, but not write: care with this patient has ended.</p>
         )}
       </form>
 
@@ -349,6 +448,11 @@ const MessagesPage: React.FC = () => {
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  // On phones the list and the chat take turns.
+  const [chatOpen, setChatOpen] = useState(() => params.has('conversation') || params.has('patient'));
+  // The backend never sends message text in the list, so a preview shows only for chats opened on this visit.
+  const [latest, setLatest] = useState<Record<number, Message>>({});
 
   const reload = usePolling(async () => {
     const res = await listConversations();
@@ -371,68 +475,112 @@ const MessagesPage: React.FC = () => {
   }, [requested, activeId, setParams]);
 
   const query = search.trim().toLowerCase();
-  const filtered = conversations?.filter((c) => c.other_party.name.toLowerCase().includes(query)) ?? [];
+  const filtered = conversations?.filter((c) => c.other_party.name.toLowerCase().includes(query) && (!unreadOnly || c.unread_count > 0)) ?? [];
+  const unreadChats = conversations?.filter((c) => c.unread_count > 0).length ?? 0;
+
+  const preview = (c: Conversation) => {
+    const m = latest[c.id];
+    if (c.unread_count > 0) return c.unread_count === 1 ? 'New message' : `${c.unread_count} new messages`;
+    if (m) return m.is_deleted ? 'Message deleted' : m.body;
+    return c.can_send ? 'Open the chat' : 'Read only: care has ended';
+  };
 
   return (
     <TherapistLayout breadcrumb={['Practice', 'Messages']}>
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-10rem)]">
-        {/* Thread list */}
-        <div className="bg-[#F5F0E8] flex flex-col min-h-0">
-          <h1 className="text-4xl font-black text-gray-900 mb-1">Inbox</h1>
-          <p className="text-sm text-gray-500 mb-4">Between-session chat with your patients</p>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value.slice(0, 100))}
-            placeholder="Search by name…"
-            aria-label="Search conversations by name"
-            className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-900 bg-white mb-4"
-          />
+      <div className="flex overflow-hidden rounded-[1.25rem] border border-black/5 shadow-xl shadow-gray-900/10 bg-white h-[calc(100dvh-12rem)] lg:h-[calc(100dvh-9rem)] min-h-[30rem]">
+        {/* Chat list */}
+        <div className={`${chatOpen ? 'max-lg:hidden' : ''} w-full lg:w-80 xl:w-[24rem] shrink-0 flex flex-col min-h-0 border-r border-black/5`}>
+          <div className="px-4 pt-4 pb-3">
+            <h1 className="text-2xl font-black text-gray-900 mb-3">Chats</h1>
+            <div className="relative">
+              <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value.slice(0, 100))}
+                placeholder="Search a patient"
+                aria-label="Search chats by name"
+                className="w-full pl-11 pr-4 py-2.5 text-sm rounded-full bg-[#F5F0E8] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+            </div>
+            <div className="flex gap-2 mt-3" role="group" aria-label="Show">
+              {[false, true].map((only) => (
+                <button
+                  key={String(only)}
+                  type="button"
+                  aria-pressed={unreadOnly === only}
+                  onClick={() => setUnreadOnly(only)}
+                  className={`text-xs font-semibold px-3.5 py-1.5 rounded-full ${unreadOnly === only ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}
+                >
+                  {only ? `Unread${unreadChats ? ` ${unreadChats}` : ''}` : 'All'}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <div className="flex-1 overflow-y-auto -mx-1 px-1 space-y-1">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {error && conversations && (
-              <p role="alert" className="text-xs text-red-600">
+              <p role="alert" className="text-xs text-red-600 px-4 py-2">
                 Couldn’t refresh: {error}
               </p>
             )}
             {conversations?.length === 0 && (
-              <p className="text-sm text-gray-500">No conversations yet. One appears when you accept a patient’s request.</p>
+              <p className="text-sm text-gray-500 px-4 py-6 text-center">No chats yet. One appears when you accept a patient’s request.</p>
             )}
-            {!!conversations?.length && filtered.length === 0 && <p className="text-sm text-gray-500">No match.</p>}
-            {filtered.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setParams({ conversation: String(c.id) })}
-                aria-current={c.id === activeId}
-                className={`w-full text-left px-3 py-3 rounded-xl border-l-4 transition-colors ${
-                  c.id === activeId ? 'bg-white border-gray-900' : 'border-transparent hover:bg-white/60'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <Avatar initials={initials(c.other_party.name)} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-gray-900 truncate">{c.other_party.name}</p>
-                      <span className="text-xs text-gray-400 shrink-0">{relativeTime(c.last_message_at)}</span>
-                    </div>
-                    <p className="text-sm text-gray-500 truncate">{c.can_send ? 'Preview not available yet' : 'Read-only'}</p>
-                  </div>
-                  {c.unread_count > 0 && (
-                    <span className="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                      {c.unread_count}
+            {!!conversations?.length && filtered.length === 0 && (
+              <p className="text-sm text-gray-500 px-4 py-6 text-center">{unreadOnly && !query ? 'Nothing unread.' : 'No match.'}</p>
+            )}
+            {filtered.map((c) => {
+              const mine = latest[c.id]?.is_mine && !latest[c.id].is_deleted && c.unread_count === 0;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setParams({ conversation: String(c.id) });
+                    setChatOpen(true);
+                  }}
+                  aria-current={c.id === activeId}
+                  className={`w-full text-left flex items-center gap-3 px-4 ${c.id === activeId ? 'bg-[#F5F0E8]' : 'hover:bg-[#FBF8F3]'}`}
+                >
+                  <Avatar initials={initials(c.other_party.name)} color={colorOf(c.other_party.id)} />
+                  <span className="flex-1 min-w-0 py-3.5 border-b border-gray-100">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold text-gray-900 truncate">{c.other_party.name}</span>
+                      <span className={`text-xs shrink-0 ${c.unread_count ? 'text-emerald-700 font-semibold' : 'text-gray-500'}`}>{listTime(c.last_message_at)}</span>
                     </span>
-                  )}
-                </div>
-              </button>
-            ))}
+                    <span className="flex items-center gap-1.5 mt-0.5">
+                      {mine &&
+                        (latest[c.id].read_at ? (
+                          <CheckCheck size={15} className="text-sky-500 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Check size={15} className="text-gray-400 shrink-0" aria-hidden="true" />
+                        ))}
+                      <span className={`flex-1 text-sm truncate ${c.unread_count ? 'text-gray-900 font-medium' : 'text-gray-500'}`}>{preview(c)}</span>
+                      {c.unread_count > 0 && (
+                        <span className="min-w-5 h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                          {c.unread_count}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Conversation */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col min-h-0">
+        {/* The chat */}
+        <div className={`${chatOpen ? '' : 'max-lg:hidden'} flex-1 min-w-0 flex flex-col min-h-0`}>
           {activeId ? (
-            <Thread key={activeId} id={activeId} onRead={reload} onSent={reload} />
+            <Thread
+              key={activeId}
+              id={activeId}
+              onRead={reload}
+              onSent={reload}
+              onBack={() => setChatOpen(false)}
+              onLatest={(m) => setLatest((prev) => ({ ...prev, [activeId]: m }))}
+            />
           ) : !conversations ? (
             <div className="p-6">
               {error ? (
@@ -449,6 +597,7 @@ const MessagesPage: React.FC = () => {
             </div>
           ) : (
             <p className="m-auto p-12 text-center text-sm text-gray-500">
+              <MessageCircle size={40} className="mx-auto mb-4 text-emerald-600" aria-hidden="true" />
               {noneForPatient ? 'There is no conversation with this patient.' : 'No conversation to show.'}{' '}
               <Link to={CONSOLE_ROUTES.PATIENTS} className="font-semibold underline">
                 Patients

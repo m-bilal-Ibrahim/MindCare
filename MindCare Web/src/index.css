@@ -408,31 +408,123 @@ li:nth-child(3n) .mc-ico svg { animation-delay: -3.4s; }
 @keyframes mc-t-eat { 0%, 15%, 85%, 100% { transform: none; } 40%, 60% { transform: translate(-17px, -30px); } }
 @keyframes mc-t-chew { 0%, 30% { transform: none; } 40%, 58%, 74%, 90% { transform: scaleY(1.7); } 49%, 66%, 82%, 100% { transform: scaleY(0.5); } }
 
-/* ——— For Therapists film (components/sections/TherapistFilm.tsx). Each scene plays once in 5 s ——— */
-.mc-film-pop { animation: mc-f-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
-.mc-film-slide { animation: mc-f-slide 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-.mc-film-press { animation: mc-f-press 0.4s 2.2s ease-in-out; }
-.mc-film-cursor { animation: mc-f-cursor 3.2s ease-in-out forwards; }
-.mc-film-wave { animation: mc-f-wave 0.9s ease-in-out infinite; }
-.mc-film-write { animation: mc-f-write 0.7s ease-out backwards; transform-origin: left; }
-.mc-film-draw { stroke-dasharray: 1; animation: mc-f-draw 2.4s ease-in-out backwards; }
-.mc-film-ring { animation: mc-f-ring 1.6s ease-out infinite backwards; }
-.mc-film-progress { animation: mc-f-progress linear forwards; }
-.mc-film-glow { background: radial-gradient(circle, rgb(249 115 22 / 0.35), transparent 65%); animation: mc-f-glow 9s ease-in-out infinite; }
-.mc-film-hold *, .mc-film-hold { animation-play-state: paused; }
-@keyframes mc-f-pop { from { opacity: 0; transform: scale(0.6); } }
-@keyframes mc-f-slide { from { opacity: 0; transform: translateX(-40px); } }
-@keyframes mc-f-press { 50% { transform: scale(0.9); } }
-@keyframes mc-f-cursor { 0%, 30% { transform: translate(70px, 60px); opacity: 0; } 45% { opacity: 1; } 68%, 85% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
-@keyframes mc-f-wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
-@keyframes mc-f-write { from { transform: scaleX(0); } }
-@keyframes mc-f-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes mc-f-ring { from { transform: scale(0.8); opacity: 0.6; } to { transform: scale(1.9); opacity: 0; } }
-@keyframes mc-f-progress { from { transform: scaleX(0); } }
-@keyframes mc-f-glow { 50% { transform: translate(220px, 60px); } }
+/* ——— For Therapists film (components/sections/TherapistFilm.tsx). Each scene plays once in 7 s.
+   fx-* are small building blocks; the time and distance come from the element. ——— */
+.fx { transform-box: fill-box; transform-origin: center; }
+.fx-pop { animation: fx-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.fx-in { animation: fx-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.fx-draw { stroke-dasharray: 1; animation: fx-draw 2.6s ease-in-out backwards; }
+.fx-dash { animation: fx-dash 1s linear infinite; }
+.fx-write { transform-origin: left center; animation: fx-write 0.8s ease-out backwards; }
+.fx-stamp { animation: fx-stamp 0.55s cubic-bezier(0.3, 0, 0.3, 1.4) backwards; }
+.fx-shake { animation: fx-shake 0.4s linear; }
+.fx-float { animation: fx-float 5s ease-in-out infinite; }
+.fx-sway { transform-origin: center bottom; animation: fx-sway 3.4s ease-in-out infinite; }
+.fx-swing { transform-origin: center top; animation: fx-swing 0.9s ease-in-out infinite; }
+.fx-spin { animation: fx-spin 6s linear infinite; }
+.fx-breathe { transform-origin: center bottom; animation: fx-breathe 3.2s ease-in-out infinite; }
+.fx-nod { transform-origin: center bottom; animation: fx-nod 2.6s ease-in-out infinite; }
+.fx-blink { animation: fx-blink 3.8s linear infinite; }
+.fx-talk { animation: fx-talk 0.36s ease-in-out infinite; }
+.fx-beat { animation: fx-beat 1.1s ease-in-out infinite; }
+.fx-ring { animation: fx-ring 2s ease-out infinite backwards; }
+.fx-bar { transform-origin: center; animation: fx-bar 0.8s ease-in-out infinite; }
+.fx-confetti { animation: fx-confetti 1.8s cubic-bezier(0.15, 0.7, 0.4, 1) both; }
+.fx-rise { animation: fx-rise 2.6s ease-out infinite backwards; }
+.fx-flash { animation: fx-flash 1s steps(2) infinite; }
+.fx-camera { transform-origin: 50% 55%; animation: fx-camera 7s ease-in-out both; }
+.fx-journey { animation: fx-journey 6.4s cubic-bezier(0.6, 0, 0.3, 1) both; }
+.fx-post { animation: fx-post 1.6s 1s cubic-bezier(0.5, 0, 0.3, 1) both; }
+.fx-pen { animation: fx-pen 4.4s 0.8s linear both; }
+.fx-turn-a { animation: fx-turn 3.4s step-end infinite; }
+.fx-turn-b { animation: fx-turn 3.4s -1.7s step-end infinite; }
+.fx-leg-a, .fx-leg-b { transform-box: view-box; animation: fx-leg 0.8s ease-in-out infinite; }
+.fx-leg-b { animation-delay: -0.4s; }
+.fx-step { animation: fx-step 0.4s ease-in-out infinite; }
+.fx-ground { animation: fx-ground 7s linear infinite; }
+.fx-hills { animation: fx-ground 18s linear infinite; }
+.fx-wipe { animation: fx-wipe 0.9s cubic-bezier(0.7, 0, 0.3, 1) both; }
+.fx-word { display: inline-block; animation: fx-word 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.fx-hold *, .fx-hold { animation-play-state: paused; }
+.mc-film-progress { animation: fx-write linear forwards; }
+@keyframes fx-pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes fx-in { from { opacity: 0; transform: translate(var(--x, 0), var(--y, 0)); } }
+@keyframes fx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fx-dash { to { stroke-dashoffset: -16; } }
+@keyframes fx-write { from { transform: scaleX(0); } }
+@keyframes fx-stamp { from { opacity: 0; transform: scale(3.2) rotate(14deg); } }
+@keyframes fx-shake { 20%, 60% { transform: translate(-4px, 2px); } 40%, 80% { transform: translate(4px, -2px); } }
+@keyframes fx-float { 50% { transform: translate(8px, -14px); } }
+@keyframes fx-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+@keyframes fx-swing { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+@keyframes fx-breathe { 50% { transform: scale(1.012, 1.03); } }
+@keyframes fx-nod { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg) translateY(1px); } }
+@keyframes fx-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.1); } }
+@keyframes fx-talk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1.15); } }
+@keyframes fx-beat { 0%, 40%, 100% { transform: none; } 15% { transform: scale(1.22); } 28% { transform: scale(0.94); } }
+@keyframes fx-ring { from { transform: scale(0.5); opacity: 0.8; } to { transform: scale(2.3); opacity: 0; } }
+@keyframes fx-bar { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(1); } }
+@keyframes fx-confetti { from { transform: none; opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(540deg); opacity: 0; } }
+@keyframes fx-rise { from { transform: scale(0.4); opacity: 0; } 25% { opacity: 1; } to { transform: translateY(-62px) scale(1.1); opacity: 0; } }
+@keyframes fx-flash { 50% { opacity: 0.25; } }
+@keyframes fx-camera { from { transform: scale(1.09); } to { transform: none; } }
+@keyframes fx-journey { 0%, 10% { transform: translate(242px, 60px) scale(0); opacity: 0; } 22%, 32% { transform: translate(242px, 56px); opacity: 1; } 46%, 66% { transform: translate(66px, -30px); } 84%, 100% { transform: translate(424px, -30px); } }
+@keyframes fx-post { from { transform: translate(-150px, 90px) scale(0.5) rotate(-20deg); opacity: 0; } 30% { opacity: 1; } 85% { transform: none; opacity: 1; } to { transform: scale(0.6); opacity: 0; } }
+@keyframes fx-pen { 0% { transform: translate(0, 0); } 20% { transform: translate(104px, 0); } 25% { transform: translate(0, 38px); } 45% { transform: translate(82px, 38px); } 50% { transform: translate(0, 76px); } 70% { transform: translate(96px, 76px); } 75% { transform: translate(0, 114px); } 95% { transform: translate(66px, 114px); } 100% { transform: translate(82px, 124px); } }
+@keyframes fx-turn { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fx-leg { 0%, 100% { transform: rotate(26deg); } 50% { transform: rotate(-26deg); } }
+@keyframes fx-step { 50% { transform: translateY(-4px); } }
+@keyframes fx-ground { to { transform: translateX(-640px); } }
+@keyframes fx-wipe { from { transform: translateX(-110%) skewX(-14deg); } to { transform: translateX(130%) skewX(-14deg); } }
+@keyframes fx-word { from { opacity: 0; transform: translateY(110%) rotate(6deg); } }
 /* The list beside it: the icon of the scene on screen moves */
 .mc-feature-icon svg { transition: transform 0.3s; }
 .mc-feature-on .mc-feature-icon svg { animation: mc-i-swing 2.4s ease-in-out infinite; }
+
+/* ——— Messages (pages/MessagesPage.tsx) ——— */
+.mc-chat-paper {
+  background-color: #efe7db;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23a08a6c' stroke-opacity='.2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M28 34c-6-9-18-2-13 7 3 5 13 12 13 12s10-7 13-12c5-9-7-16-13-7z'/%3E%3Cpath d='M92 22a13 13 0 1 0 12 19 10 10 0 0 1-12-19z'/%3E%3Cpath d='M142 24h20a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-9l-7 6v-6h-4a5 5 0 0 1-5-5V29a5 5 0 0 1 5-5z'/%3E%3Cpath d='M22 116c14-16 30-10 30-10s0 18-18 20c-6 1-12-3-12-10zm0 14c4-9 11-14 18-17'/%3E%3Ccircle cx='98' cy='96' r='9'/%3E%3Cpath d='M98 80v-5M98 117v-5M82 96h-5M119 96h-5M87 85l-4-4M113 111l-4-4M109 85l4-4M83 111l4-4'/%3E%3Cpath d='M140 92h26v18a8 8 0 0 1-8 8h-10a8 8 0 0 1-8-8zM166 97h4a5 5 0 0 1 0 10h-4M147 85c0-4 4-4 4-8M157 85c0-4 4-4 4-8'/%3E%3Cpath d='M70 146l4 8 9 1-6 7 1 9-8-4-8 4 1-9-6-7 9-1zM128 150c6-8 12 8 18 0s12 8 18 0'/%3E%3C/svg%3E");
+}
+.mc-bubble {
+  position: relative;
+  max-width: min(78%, 34rem);
+  padding: 0.45rem 0.7rem 0.4rem;
+  border-radius: 0.85rem;
+  font-size: 0.94rem;
+  line-height: 1.4;
+  color: #111b21;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px 1px rgb(17 24 39 / 0.14);
+}
+.mc-bubble-mine { background: #d9fdd3; }
+.mc-bubble-theirs { background: #fff; }
+.mc-bubble-meta {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0.5rem 0 -0.15rem 0.8rem;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: #5b6b70;
+}
+.mc-bubble-tail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 0.7rem;
+  height: 0.8rem;
+  background: inherit;
+}
+.mc-bubble-mine.mc-bubble-tail { border-top-right-radius: 0; }
+.mc-bubble-mine.mc-bubble-tail::before { left: 100%; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.mc-bubble-theirs.mc-bubble-tail { border-top-left-radius: 0; }
+.mc-bubble-theirs.mc-bubble-tail::before { right: 100%; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.mc-chat-in { animation: mc-chat-in 0.25s ease-out; }
+@keyframes mc-chat-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* ——— Side-by-side panels: the shorter one stays still (components/common/Panels.tsx) ——— */
 .mc-panels > *:not([data-fill]),
@@ -510,6 +602,8 @@ li:nth-child(3n) .mc-ico svg { animation-delay: -3.4s; }
 @media (prefers-reduced-motion: reduce) {
   .mc-ico svg,
   [class*='mc-toon-'],
+  .fx,
+  [class*='fx-'],
   [class*='mc-film-'],
   .mc-feature-icon svg {
     animation: none !important;
