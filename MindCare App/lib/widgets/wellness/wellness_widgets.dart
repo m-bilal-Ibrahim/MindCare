@@ -192,7 +192,14 @@ class WellnessCover extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: item.imageUrl == null ? fallback : CachedNetworkImage(imageUrl: item.imageUrl!, fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
+        child: item.imageUrl == null
+            ? fallback
+            : CachedNetworkImage(
+                imageUrl: item.imageUrl!,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => const Shimmer(child: SkeletonBox(height: double.infinity, radius: 0)),
+                errorWidget: (_, __, ___) => fallback,
+              ),
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../main.dart';
 import '../../models/wellness_data.dart';
 import '../../providers/wellness_provider.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/motivation/recitation_player.dart';
 import '../../widgets/wellness/wellness_widgets.dart';
@@ -112,7 +113,7 @@ class _WellnessDetailScreenState extends State<WellnessDetailScreen> {
             child: CachedNetworkImage(
               imageUrl: item.imageUrl!,
               fit: BoxFit.cover,
-              placeholder: (_, __) => Container(color: color.withValues(alpha: 0.16)),
+              placeholder: (_, __) => const Shimmer(child: SkeletonBox(height: double.infinity, radius: 0)),
               errorWidget: (_, __, ___) => Container(color: color.withValues(alpha: 0.16)),
             ),
           ),

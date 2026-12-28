@@ -154,7 +154,10 @@ class ChoicePill extends StatelessWidget {
 }
 
 class DropdownField<T> extends StatelessWidget {
-  const DropdownField({super.key, required this.value, required this.items, required this.labelOf, required this.onChanged, required this.hint, this.error});
+  const DropdownField({super.key, required this.value, required this.items, required this.labelOf, required this.onChanged, required this.hint, this.error, this.loading = false});
+
+  /// [items] are still on their way: shows a skeleton of the field.
+  final bool loading;
   final T? value;
   final List<T> items;
   final String Function(T) labelOf;
@@ -164,6 +167,7 @@ class DropdownField<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (loading && value == null) return const Shimmer(child: SkeletonBox(height: 50, radius: 14));
     // Keep a value that isn't in the (possibly still loading) list visible.
     final list = [if (value != null && !items.contains(value)) value as T, ...items];
     return DropdownButtonFormField<T>(
@@ -198,7 +202,12 @@ class ProfilePhoto extends StatelessWidget {
         height: size,
         child: photoUrl == null
             ? fallback
-            : CachedNetworkImage(imageUrl: photoUrl!, fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
+            : CachedNetworkImage(
+                imageUrl: photoUrl!,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => const Shimmer(child: SkeletonBox(height: double.infinity, radius: 0)),
+                errorWidget: (_, __, ___) => fallback,
+              ),
       ),
     );
     if (busy) {

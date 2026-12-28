@@ -3,11 +3,15 @@
 // SessionTabIcon: the browser tab's icon gets a green dot while signed in and a
 // red one once the session has ended; the tab title says the same in words.
 // SignedInChip: the same status inside the console header.
+// SessionLink: takes the place of "Get started" on the public pages while signed in;
+//   opens the person's own dashboard.
 // SessionEndedNotice: why the sign-in page is showing.
 // ============================================================
 
 import React, { useEffect } from 'react';
-import { useAuth } from '../../utils/auth';
+import { Link } from 'react-router-dom';
+import Avatar from '../common/Avatar';
+import { homeForRole, useAuth } from '../../utils/auth';
 
 const BASE_ICON = '/mindcare-mark.png';
 const BASE_TITLE = document.title;
@@ -61,6 +65,28 @@ export const SignedInChip: React.FC = () => (
     <span className="lg:max-xl:sr-only">Signed in</span>
   </span>
 );
+
+export const SessionLink: React.FC<{ onClick?: () => void }> = ({ onClick }) => {
+  const { session } = useAuth();
+  if (!session) return null;
+  return (
+    <Link
+      to={homeForRole(session.role)}
+      onClick={onClick}
+      aria-label={`You are signed in as ${session.name}. Open your dashboard`}
+      className="flex items-center gap-2.5 rounded-full bg-white border border-emerald-300 shadow-sm p-1 sm:pr-4 text-left hover:shadow-md"
+    >
+      <span className="relative shrink-0">
+        <Avatar initials={session.initials} color="bg-orange-600" size="sm" />
+        <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true" />
+      </span>
+      <span className="leading-tight min-w-0 max-sm:sr-only">
+        <span className="block text-sm font-bold text-gray-900 truncate max-w-[8rem]">{session.name}</span>
+        <span className="block text-[11px] font-semibold text-emerald-700">In session</span>
+      </span>
+    </Link>
+  );
+};
 
 export const SessionEndedNotice: React.FC = () =>
   useAuth().sessionEnded ? (
