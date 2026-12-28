@@ -4,7 +4,7 @@
 // ============================================================
 
 import { API_BASE_URL } from '../constants';
-import { getAccessToken, getRefreshToken, isExpired, saveTokens, setMustChangePassword } from './tokens';
+import { getAccessToken, getRefreshToken, isExpired, saveTokens, setMustChangePassword, decodeClaims } from './tokens';
 
 /** The backend's 403 for an admin still on a temporary password (code password_change_required). */
 export const PASSWORD_CHANGE_REQUIRED_DETAIL = 'Change your temporary password before continuing.';
@@ -79,6 +79,27 @@ export function refreshTokens(): Promise<boolean> {
   return refreshing;
 }
 
+// Recent answers of reads that many screens repeat, so going back to a page is instant.
+const REUSE_MS = 60_000;
+const recent = new Map<string, { at: number; answer: Promise<ApiResponse<unknown>> }>();
+
+/**
+ * GET that reuses an answer from the last minute (and shares one that is still loading).
+ * Any change sent to the backend forgets them all. Not for data that must be live
+ * (SOS alerts, requests, messages, notes).
+ */
+export function reusedGet<T>(endpoint: string): Promise<ApiResponse<T>> {
+  const key = `${decodeClaims(getAccessToken())?.userId ?? ''} ${endpoint}`;
+  const hit = recent.get(key);
+  if (hit && Date.now() - hit.at < REUSE_MS) return hit.answer as Promise<ApiResponse<T>>;
+  const answer = apiFetch<T>(endpoint);
+  recent.set(key, { at: Date.now(), answer });
+  answer.then((res) => {
+    if (res.error && recent.get(key)?.answer === answer) recent.delete(key); // let "Try again" really try
+  });
+  return answer;
+}
+
 async function apiFetch<T>(
   endpoint: string,
   options: RequestInit & { skipAuth?: boolean } = {}
@@ -87,6 +108,8 @@ async function apiFetch<T>(
     return { data: null, error: 'API base URL is not configured (VITE_API_BASE_URL).', loading: false };
   }
   const { skipAuth, ...init } = options;
+  const changes = !!init.method && init.method !== 'GET';
+  if (changes) recent.clear();
 
   const send = async () => {
     const token = skipAuth ? null : getAccessToken();
@@ -110,6 +133,7 @@ async function apiFetch<T>(
     }
 
     const body = await response.json().catch(() => null);
+    if (changes) recent.clear(); // drop reads that raced with the change
     if (response.status === 403 && (body as { detail?: unknown } | null)?.detail === PASSWORD_CHANGE_REQUIRED_DETAIL) {
       setMustChangePassword(true);
       window.dispatchEvent(new Event(PASSWORD_CHANGE_REQUIRED_EVENT));

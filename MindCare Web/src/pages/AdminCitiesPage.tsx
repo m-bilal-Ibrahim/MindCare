@@ -5,6 +5,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { X } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Pager from '../components/admin/Pager';
@@ -330,7 +331,7 @@ const MergeForm: React.FC<{ city: AdminCity; onDone: (message: string) => void }
       )}
       <ul className="my-3 max-h-56 overflow-y-auto space-y-1">
         {options === null ? (
-          <li className="text-sm text-gray-500">Loading…</li>
+          <li><SkeletonLines /></li>
         ) : options.length === 0 ? (
           <li className="text-sm text-gray-500">No verified city found.</li>
         ) : (

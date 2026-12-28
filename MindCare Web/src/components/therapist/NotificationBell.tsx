@@ -9,6 +9,8 @@ import { Bell, Trash2 } from 'lucide-react';
 import { WakingHint, relativeTime } from './ApiStates';
 import { CONSOLE_ROUTES } from '../../constants/therapistConsole';
 import { usePolling } from '../../hooks/usePolling';
+import { useAuth } from '../../utils/auth';
+import { SkeletonLines } from '../common/Skeleton';
 import {
   deleteNotification,
   getUnreadNotificationCount,
@@ -34,39 +36,58 @@ function routeFor(n: AppNotification): string | null {
   }
 }
 
+// Every console page has its own header, so the last state is kept here: the bell is
+// right at once on the next page. `user` stops it leaking to another account.
+let kept: { user: string; count: number; items: AppNotification[] | null } = { user: '', count: 0, items: null };
+
 const NotificationBell: React.FC = () => {
   const navigate = useNavigate();
-  const [count, setCount] = useState(0);
+  const user = useAuth().session?.userId ?? '';
+  if (kept.user !== user) kept = { user, count: 0, items: null };
+  const [count, setCount] = useState(kept.count);
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<AppNotification[] | null>(null);
+  const [items, setItems] = useState<AppNotification[] | null>(kept.items);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  const refreshCount = usePolling(async () => {
-    const res = await getUnreadNotificationCount();
-    if (res.data) setCount(res.data.count);
-    return res.status;
-  }, 60_000);
+  // Bumped by every tap, so an answer that was already on its way can't undo it.
+  const changes = useRef(0);
+
+  useEffect(() => {
+    if (user) kept = { user, count, items };
+  }, [user, count, items]);
 
   const load = async (p: number) => {
+    const before = changes.current;
     setBusy(true);
-    setError(null);
     const res = await listNotifications(p);
     setBusy(false);
     if (!res.data) return setError(res.error ?? 'Couldn’t load notifications.');
+    if (before !== changes.current) return;
     const rows = res.data.results;
     setItems((prev) => (p === 1 || !prev ? rows : [...prev, ...rows.filter((r) => !prev.some((x) => x.id === r.id))]));
     setPage(p);
     setHasMore(!!res.data.next);
   };
 
+  // The list is fetched before anyone taps the bell, and again when the count changes.
+  const refreshCount = usePolling(async () => {
+    const before = changes.current;
+    const res = await getUnreadNotificationCount();
+    if (res.data && before === changes.current) {
+      if (!kept.items || res.data.count !== kept.count) load(1);
+      setCount(res.data.count);
+    }
+    return res.status;
+  }, 60_000);
+
   const toggle = () => {
     if (!open) {
+      setError(null);
       load(1);
-      refreshCount();
     }
     setOpen(!open);
   };
@@ -83,13 +104,23 @@ const NotificationBell: React.FC = () => {
     };
   }, [open]);
 
-  const openItem = async (n: AppNotification) => {
+  /** Show the result at once, then tell the backend; if it refuses, show what is really there. */
+  const apply = async (items_: (prev: AppNotification[]) => AppNotification[], unread: number, send: () => Promise<{ status?: number; error: string | null }>, failed: string) => {
+    changes.current += 1;
+    setError(null);
+    setItems((prev) => prev && items_(prev));
+    setCount(Math.max(0, unread));
+    const res = await send();
+    if (res.error && res.status !== 404) {
+      await load(1);
+      refreshCount();
+      setError(res.error || failed);
+    }
+  };
+
+  const openItem = (n: AppNotification) => {
     if (!n.is_read) {
-      const res = await markNotificationRead(n.id);
-      if (res.data) {
-        setItems((prev) => prev?.map((x) => (x.id === n.id ? res.data! : x)) ?? null);
-        setCount((c) => Math.max(0, c - 1));
-      }
+      apply((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)), count - 1, () => markNotificationRead(n.id), 'Couldn’t mark it as read.');
     }
     const to = routeFor(n);
     if (to) {
@@ -98,25 +129,11 @@ const NotificationBell: React.FC = () => {
     }
   };
 
-  const markAll = async () => {
-    setBusy(true);
-    const res = await markAllNotificationsRead();
-    setBusy(false);
-    if (!res.data) return setError(res.error ?? 'Couldn’t mark them as read.');
-    setError(null);
-    setItems((prev) => prev?.map((x) => ({ ...x, is_read: true })) ?? null);
-    setCount(0);
-  };
+  const markAll = () =>
+    apply((prev) => prev.map((x) => ({ ...x, is_read: true })), 0, markAllNotificationsRead, 'Couldn’t mark them as read.');
 
-  const remove = async (n: AppNotification) => {
-    setBusy(true);
-    const res = await deleteNotification(n.id);
-    setBusy(false);
-    if (res.status !== 204 && res.status !== 404) return setError(res.error ?? 'Couldn’t delete it.');
-    setError(null);
-    setItems((prev) => prev?.filter((x) => x.id !== n.id) ?? null);
-    refreshCount();
-  };
+  const remove = (n: AppNotification) =>
+    apply((prev) => prev.filter((x) => x.id !== n.id), n.is_read ? count : count - 1, () => deleteNotification(n.id), 'Couldn’t delete it.');
 
   return (
     <div ref={box} className="relative shrink-0">
@@ -143,14 +160,21 @@ const NotificationBell: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-100">
             <p className="font-bold text-gray-900">Notifications</p>
-            <button type="button" onClick={markAll} disabled={busy || count === 0} className="text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40">
+            <button type="button" onClick={markAll} disabled={count === 0} className="text-xs font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40">
               Mark all as read
             </button>
           </div>
           {error && (
             <p role="alert" className="text-sm text-red-600 px-4 py-2">
               {error}{' '}
-              <button type="button" onClick={() => load(1)} className="font-semibold underline">
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  load(1);
+                }}
+                className="font-semibold underline"
+              >
                 Reload
               </button>
             </p>
@@ -158,8 +182,8 @@ const NotificationBell: React.FC = () => {
           <div className="max-h-[60vh] overflow-y-auto">
             {!items ? (
               !error && (
-                <div className="p-6 text-center text-sm text-gray-500" role="status">
-                  Loading…
+                <div className="p-5 text-center">
+                  <SkeletonLines lines={4} label="Loading notifications…" />
                   <WakingHint active />
                 </div>
               )
@@ -177,7 +201,7 @@ const NotificationBell: React.FC = () => {
                       <span className="block text-sm text-gray-600">{n.body}</span>
                       <span className="block text-xs text-gray-400 mt-1">{relativeTime(n.created_at)}</span>
                     </button>
-                    <button type="button" onClick={() => remove(n)} disabled={busy} aria-label={`Delete notification: ${n.title}`} className="mt-3 p-1.5 text-gray-400 hover:text-red-600 disabled:opacity-40">
+                    <button type="button" onClick={() => remove(n)} aria-label={`Delete notification: ${n.title}`} className="mt-3 p-1.5 text-gray-400 hover:text-red-600 disabled:opacity-40">
                       <Trash2 size={14} />
                     </button>
                   </li>

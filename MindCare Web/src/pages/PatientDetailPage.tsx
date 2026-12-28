@@ -4,6 +4,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { SkeletonLines } from '../components/common/Skeleton';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Video, MessageSquare, Plus, X, Zap, Code } from 'lucide-react';
@@ -457,7 +458,7 @@ const PatientDetailPage: React.FC = () => {
             {draftsError ? (
               <p role="alert" className="text-xs text-red-600">{draftsError}</p>
             ) : !drafts ? (
-              <p className="text-sm text-gray-400">Loading drafts…</p>
+              <SkeletonLines label="Loading drafts…" />
             ) : pending.length === 0 ? (
               <p className="text-sm text-gray-400">No draft waiting for review.</p>
             ) : (

@@ -45,12 +45,19 @@ const ContentList: React.FC<{ kind: ContentKind }> = ({ kind }) => {
   }, [load]);
 
   const toggle = async (item: ContentItem) => {
+    // Moves at once; goes back if the backend refuses.
+    const show = (live: unknown) =>
+      setData((prev) => prev && { ...prev, results: prev.results.map((x) => (x.id === item.id ? { ...x, [kind.liveField]: live } : x)) });
+    const was = item[kind.liveField];
     setBusy(item.id);
     setActionError(null);
-    const res = await saveContent(kind.base, item.id, { [kind.liveField]: !item[kind.liveField] });
-    if (res.data) await load(true);
-    else setActionError(res.error);
+    show(!was);
+    const res = await saveContent(kind.base, item.id, { [kind.liveField]: !was });
     setBusy(null);
+    if (!res.data) {
+      show(was);
+      setActionError(res.error);
+    } else if (visibility) load(true); // it may no longer belong in this filtered list
   };
 
   const remove = async () => {
@@ -131,9 +138,9 @@ const ContentList: React.FC<{ kind: ContentKind }> = ({ kind }) => {
                     role="switch"
                     aria-checked={live}
                     aria-label={`Published: ${kind.title(item)}`}
-                    disabled={busy !== null}
+                    disabled={busy === item.id}
                     onClick={() => toggle(item)}
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full disabled:opacity-40 ${live ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}`}
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-full ${live ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}`}
                   >
                     {live ? 'Published' : 'Hidden'}
                   </button>

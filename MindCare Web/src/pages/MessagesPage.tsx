@@ -53,7 +53,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [toDelete, setToDelete] = useState<Message | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -86,7 +86,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [newestId]);
+  }, [newestId, sending]);
 
   const loadOlder = async () => {
     if (!nextBefore) return;
@@ -103,11 +103,14 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim() || sending) return;
-    setSending(true);
+    const text = draft;
+    setSending(text); // shown in the chat straight away
+    setDraft('');
     setNotice(null);
-    const res = await sendMessage(id, draft);
-    setSending(false);
+    const res = await sendMessage(id, text);
+    setSending(null);
     if (!res.data) {
+      setDraft((typed) => typed || text); // nothing typed is lost
       const fields = res.status === 400 && res.errorBody ? flattenFieldErrors(res.errorBody) : null;
       setNotice(fields?.body ?? fields?._ ?? res.error ?? 'Couldn’t send your message.');
       if (res.status === 403) refresh(); // care ended: becomes read-only
@@ -115,7 +118,6 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
     }
     const sent = res.data;
     setMessages((prev) => merge(prev ?? [], [sent]));
-    setDraft('');
     onSent();
   };
 
@@ -233,6 +235,15 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
           );
         })}
 
+        {sending !== null && (
+          <div className="flex justify-end" role="status">
+            <div className="max-w-md">
+              <p className="bg-gray-900 text-white text-sm rounded-2xl px-4 py-3 whitespace-pre-wrap break-words opacity-70">{sending}</p>
+              <p className="text-xs text-gray-400 mt-1 text-right">Sending…</p>
+            </div>
+          </div>
+        )}
+
         <div className="bg-[#EFE9DF] border border-gray-200 rounded-2xl p-4 max-w-md">
           <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
             <Code size={12} aria-hidden="true" /> Aida draft reply
@@ -290,7 +301,7 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void }> =
               </button>
               <button
                 type="submit"
-                disabled={!draft.trim() || sending}
+                disabled={!draft.trim() || sending !== null}
                 className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Send size={14} aria-hidden="true" /> {sending ? 'Sending…' : 'Send'}
