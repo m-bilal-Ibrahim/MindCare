@@ -779,7 +779,8 @@ const CarePlanEditorPage: React.FC = () => {
                 Share of recurring tasks done when scheduled. One-off tasks show done / not done instead.
                 {plan.id != null && ` Version ${plan.version}, updated ${dateTime(plan.updated_at)}.`}
               </p>
-              {!plan.can_track && (
+              {/* A plan that doesn't exist yet also says can_track: false, but nothing is paused. */}
+              {plan.id != null && !plan.can_track && (
                 <p className="text-sm text-amber-800 bg-amber-50 rounded-xl px-4 py-3 mt-3">
                   The patient can’t mark tasks done right now (care is paused or has ended).
                 </p>

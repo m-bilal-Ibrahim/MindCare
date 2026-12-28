@@ -273,6 +273,14 @@ img {
 :where(input, textarea, select) {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
+/* iPhones zoom the whole page in, and stay there, when a field's text is under 16px. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
 .mc-console-main tbody tr {
   transition: background-color 0.2s;
 }
