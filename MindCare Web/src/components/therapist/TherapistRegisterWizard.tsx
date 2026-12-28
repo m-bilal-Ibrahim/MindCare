@@ -240,10 +240,12 @@ const TherapistRegisterWizard: React.FC = () => {
   const [code, setCode] = useState('');
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [verifiedFor, setVerifiedFor] = useState<string | null>(null);
+  // The backend answers 404 while sign-up codes are switched off: register without one.
+  const [codeOff, setCodeOff] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0);
-  const codeOpen = codeSentTo === email && verifiedFor !== email;
-  const emailVerified = verifiedFor === email;
+  const codeOpen = !codeOff && codeSentTo === email && verifiedFor !== email;
+  const emailVerified = !codeOff && verifiedFor === email;
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -251,10 +253,16 @@ const TherapistRegisterWizard: React.FC = () => {
     return () => clearTimeout(t);
   }, [resendIn]);
 
+  const skipCode = () => {
+    setCodeOff(true);
+    goToStep('credentials');
+  };
+
   const sendCode = async () => {
     setCodeBusy(true);
     const res = await sendSignupEmailCode(email, 'psychologist');
     setCodeBusy(false);
+    if (res.status === 404) return skipCode();
     if (!res.data && res.status !== 200) {
       const fe = flattenFieldErrors(res.errorBody);
       setErrors((prev) => ({ ...prev, email: fe.email ?? (fe._ || res.error || 'Couldn’t send the code. Please try again.') }));
@@ -274,6 +282,7 @@ const TherapistRegisterWizard: React.FC = () => {
     setCodeBusy(true);
     const res = await verifySignupEmailCode(email, value);
     setCodeBusy(false);
+    if (res.status === 404) return skipCode();
     if (res.data?.verified) {
       setVerifiedFor(email);
       setErrors((prev) => ({ ...prev, email_code: undefined }));
@@ -289,7 +298,7 @@ const TherapistRegisterWizard: React.FC = () => {
     const found = Object.fromEntries(Object.entries(checkIdentity()).filter(([, v]) => v)) as Errors;
     setErrors((prev) => ({ ...prev, ...checkIdentity(), ...found }));
     if (Object.keys(found).length) return;
-    if (emailVerified) goToStep('credentials');
+    if (codeOff || emailVerified) goToStep('credentials');
     else if (codeOpen) checkCode();
     else sendCode();
   };
@@ -367,7 +376,7 @@ const TherapistRegisterWizard: React.FC = () => {
       goToStep(firstBad);
       return;
     }
-    if (!emailVerified) {
+    if (!codeOff && !emailVerified) {
       goToStep('identity');
       return;
     }
@@ -399,7 +408,12 @@ const TherapistRegisterWizard: React.FC = () => {
       // "qualifications" is built from degree/university/year
       if (fieldErrors['profile.qualifications']) fieldErrors.degree = fieldErrors['profile.qualifications'];
       setErrors(fieldErrors);
-      if (fieldErrors.email_code) setVerifiedFor(null); // expired or used: verify again
+      if (fieldErrors.email_code) {
+        // Expired or used code, or codes were switched on since we asked: start again.
+        setVerifiedFor(null);
+        setCodeSentTo(null);
+        setCodeOff(false);
+      }
       const unplaced = Object.entries(fieldErrors).filter(([k]) => !STEP_OF[k]);
       setFormError(
         unplaced.length
