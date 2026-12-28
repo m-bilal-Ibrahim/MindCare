@@ -132,6 +132,39 @@ class EncryptedSingleLineField(EncryptedTextField):
         return name, path, args, kwargs
 
 
+class EncryptedUrlField(EncryptedTextField):
+    """An https link (optionally on some domains) validated in plain form and
+    stored encrypted: a meeting link lets whoever holds it join."""
+
+    def __init__(
+        self, *args, label="Link", allowed_domains=None, url_max_length=200, **kwargs
+    ):
+        from core.validators import HttpsUrlValidator
+
+        self.label = label
+        self.allowed_domains = allowed_domains
+        self.url_max_length = url_max_length
+        super().__init__(*args, **kwargs)
+        self.validators.append(
+            HttpsUrlValidator(label, allowed_domains, url_max_length)
+        )
+
+    def to_python(self, value):
+        from core.validators import normalize_single_line
+
+        value = super().to_python(value)
+        if isinstance(value, str):
+            value = normalize_single_line(value)
+        return value
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs.update(label=self.label, url_max_length=self.url_max_length)
+        if self.allowed_domains:
+            kwargs["allowed_domains"] = self.allowed_domains
+        return name, path, args, kwargs
+
+
 class EncryptedFreeTextField(EncryptedTextField):
     """Free text that is validated in plain form (normalised, the free-text rule
     in docs/validation-rules.md) and then stored encrypted."""

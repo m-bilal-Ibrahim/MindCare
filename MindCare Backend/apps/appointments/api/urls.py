@@ -29,6 +29,26 @@ urlpatterns = [
         name="psychologist-day-off",
     ),
     path(
+        "psychologist/calendar/",
+        views.CalendarView.as_view(),
+        name="psychologist-calendar",
+    ),
+    path(
+        "psychologist/calendar/overrides/<str:date>/",
+        views.DateOverrideView.as_view(),
+        name="psychologist-calendar-override",
+    ),
+    path(
+        "psychologist/calendar/blocks/",
+        views.BlocksView.as_view(),
+        name="psychologist-calendar-blocks",
+    ),
+    path(
+        "psychologist/calendar/blocks/<int:block_id>/",
+        views.BlockDetailView.as_view(),
+        name="psychologist-calendar-block",
+    ),
+    path(
         "psychologist/slots/",
         views.PsychologistSlotsView.as_view(),
         name="psychologist-slots",

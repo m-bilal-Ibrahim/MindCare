@@ -358,13 +358,14 @@ class ServiceNumberValidator:
 
 @deconstructible
 class HttpsUrlValidator:
-    """A valid https:// URL, at most 200 characters, optionally restricted to
-    some domains (and their subdomains)."""
+    """A valid https:// URL, at most 200 characters unless `max_length` says
+    otherwise, optionally restricted to some domains (and their subdomains)."""
 
     MAX_LENGTH = 200
 
-    def __init__(self, label, allowed_domains=None):
+    def __init__(self, label, allowed_domains=None, max_length=MAX_LENGTH):
         self.label = label
+        self.max_length = max_length
         self.allowed_domains = list(allowed_domains) if allowed_domains else None
 
     def __call__(self, value):
@@ -380,9 +381,9 @@ class HttpsUrlValidator:
                 "(e.g. https://example.org).",
                 code="https",
             )
-        if len(value) > self.MAX_LENGTH:
+        if len(value) > self.max_length:
             raise ValidationError(
-                f"{self.label} must be at most {self.MAX_LENGTH} characters.",
+                f"{self.label} must be at most {self.max_length} characters.",
                 code="length",
             )
         if self.allowed_domains:
@@ -401,7 +402,8 @@ class HttpsUrlValidator:
         return isinstance(other, HttpsUrlValidator) and (
             self.label,
             self.allowed_domains,
-        ) == (other.label, other.allowed_domains)
+            self.max_length,
+        ) == (other.label, other.allowed_domains, other.max_length)
 
 
 COUNTRY_CODE_VALIDATOR = RegexValidator(

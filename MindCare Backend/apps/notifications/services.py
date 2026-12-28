@@ -231,7 +231,10 @@ CHECK_IN_HOUR = 20
 SESSION_24H_MAX = timedelta(hours=24)
 SESSION_24H_MIN = timedelta(hours=2)
 SESSION_1H_MAX = timedelta(minutes=90)
-SESSION_1H_MIN = timedelta(minutes=5)
+SESSION_1H_MIN = timedelta(minutes=25)
+# "About 15 minutes before": the cron runs every 15 minutes and is often late,
+# so the window is wider than that.
+SESSION_SOON_MAX = timedelta(minutes=25)
 CARE_REQUEST_WINDOW = timedelta(hours=5)
 DEFAULT_TZ = "Asia/Karachi"
 
@@ -294,8 +297,9 @@ def _claim(*, user_id, kind, target_id=0, slot=""):
 
 def send_session_reminders(*, now):
     """~24 h (2-24 h before; only for sessions confirmed at least 24 h ahead,
-    the others just got the confirmation) and ~1 h (5-90 min before) to the
-    patient and the psychologist. The 24-hour one also goes by email unless the
+    the others just got the confirmation), ~1 h (25-90 min before) and ~15 min
+    (under 25 min, in-app, linking to the session) to the patient and the
+    psychologist. The 24-hour one also goes by email unless the
     recipient turned that off. No quiet hours: it's about a session they booked."""
     from apps.notifications import emails, selectors
     from apps.notifications.models import NotificationType, ReminderKind
@@ -308,7 +312,9 @@ def send_session_reminders(*, now):
     prefs = selectors.reminder_preferences_by_user(user_ids=user_ids)
     for session in sessions:
         remaining = session.starts_at - now
-        if SESSION_1H_MIN < remaining <= SESSION_1H_MAX:
+        if remaining <= SESSION_SOON_MAX:
+            kind = ReminderKind.SESSION_SOON
+        elif SESSION_1H_MIN < remaining <= SESSION_1H_MAX:
             kind = ReminderKind.SESSION_1H
         elif SESSION_24H_MIN < remaining <= SESSION_24H_MAX and (
             session.confirmed_at is None

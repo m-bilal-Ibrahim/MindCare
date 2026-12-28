@@ -168,6 +168,7 @@ class ReminderPreference(models.Model):
 class ReminderKind(models.TextChoices):
     SESSION_24H = "session_24h", "Session in about 24 hours"
     SESSION_1H = "session_1h", "Session in about 1 hour"
+    SESSION_SOON = "session_soon", "Session in about 15 minutes"
     CARE_REQUEST_EXPIRING = "care_request_expiring", "Care request expiring"
     CARE_PLAN_DAILY = "care_plan_daily", "Care-plan tasks today"
     CHECK_IN_DAILY = "check_in_daily", "No check-in today"

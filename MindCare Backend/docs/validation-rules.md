@@ -102,7 +102,7 @@ Used for: NGO website; later video links (allowed domains `zoom.us`,
 `meet.google.com`, including subdomains).
 1. Valid URL starting with `https://`
    → `{Label} must be a full https:// address (e.g. https://example.org).`
-2. Max 200 characters → `{Label} must be at most 200 characters.`
+2. Max 200 characters (Teams link: 500) → `{Label} must be at most 200 characters.`
 3. Where domains are restricted: host is one of them or a subdomain
    → `{Label} must be a link on one of: {domains}.`
 
@@ -287,7 +287,12 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | `days` | `journals/psychologist/patients/{id}/moods/` (query) | — | Choice (7, 30, 90) | no | default 30 |
 | `session_minutes` | `appointments/psychologist/settings/` | — | Choice (30, 50, 60) | no | default 50 |
 | `fee_pkr` | `appointments/psychologist/settings/` | Session fee | Number 100–100000 (PKR) | needed to be bookable | `Session fee must be a whole number between 100 and 100000.` |
-| `video_link` | `appointments/psychologist/settings/` | Video link | HTTPS URL, domains `zoom.us`, `meet.google.com` | needed to confirm or propose | empty clears it; missing on confirm → `Add your Zoom or Google Meet link before confirming sessions.` |
+| `video_link` (old field) | `appointments/psychologist/settings/` | Video link | HTTPS URL, domains `zoom.us`, `meet.google.com` | no | saved under that provider |
+| `zoom_link`, `google_meet_link`, `teams_link` | `appointments/psychologist/settings/` | Zoom link / Google Meet link / Teams link | HTTPS URL on `zoom.us` / `meet.google.com` / `teams.microsoft.com`, `teams.live.com` (Teams: up to 500 characters) | no | encrypted; empty clears |
+| `default_provider`, `provider` | settings; `sessions/{id}/confirm/`, `/propose/` | — | Choice (`zoom`, `google_meet`, `teams`, `jitsi`) | no | no link for it → `Add your {provider} link before confirming sessions, or choose Jitsi.` |
+| `from`, `to` | `appointments/psychologist/calendar/` (query) | — | Date; `to` ≥ `from`, at most 62 days | yes | `The end date can't be before the start date.`, `Ask for at most 62 days at a time.` |
+| `closed`, `intervals` | `appointments/psychologist/calendar/overrides/{date}/` (PUT) | — | `closed: true` or 1-3 intervals (`HH:MM`, window rules); date today to 365 days ahead | one of them | `Send either closed: true or at least one interval.`, `That date is in the past.` |
+| `starts_at`, `ends_at` | `appointments/psychologist/calendar/blocks/` (POST) | — | Future date-time within 365 days; 15 minutes to 12 hours | `starts_at` | `You can only block a future time.`, `A blocked slot must be between 15 minutes and 12 hours.`, `You have a session at that time. Cancel or move it first.`, `That time is already blocked.` |
 | `windows[]` | `appointments/psychologist/working-hours/` (PUT) | — | at most 21; `weekday` Choice 0–6 (Monday = 0), `start_time` / `end_time` `HH:MM` | yes (may be empty) | `Times must be on the quarter hour (e.g. 09:00, 09:15).`, `End time must be after the start time.`, `Each window must fit at least one session.`, `Working hours on the same day can't overlap.`, `You can set at most 3 windows per day.` |
 | `date` | `appointments/psychologist/days-off/` | — | Date (psychologist's local day) | yes | `A day off can't be in the past.`, `Choose a day within the next 365 days.`, `That day is already a day off.`, `You have sessions on that day. Cancel or move them first.` |
 | `starts_at` | `appointments/sessions/` (POST), `psychologist/sessions/{id}/propose/` | — | ISO 8601 date-time with offset; one of the free slots | yes | `Book at least 12 hours ahead.`, `You can book up to 30 days ahead.`, `That time isn't available any more. Pick another slot.`, `Choose a different time from the current one.` |

@@ -318,6 +318,7 @@ SPECTACULAR_SETTINGS = {
     # Several request bodies have a `reason` field with different choice sets;
     # name each enum explicitly so the schema has no naming collisions.
     "ENUM_NAME_OVERRIDES": {
+        "MeetingProviderEnum": "apps.appointments.models.MeetingProvider",
         "DeletionStatusEnum": "apps.patients.models.DeletionStatus",
         "DeclineReasonEnum": "apps.relationships.models.DeclineReason",
         "NotAcceptingReasonEnum": "apps.psychologists.models.NotAcceptingReason",
@@ -405,8 +406,13 @@ PAYMENTS_ENABLED = env.bool("PAYMENTS_ENABLED", default=False)
 # uploads a screenshot and an admin confirms. Off until switched on; also needs at
 # least one active payment method (Django admin). Demo details only for now.
 MANUAL_PAYMENTS_ENABLED = env.bool("MANUAL_PAYMENTS_ENABLED", default=False)
-ZOOM_API_KEY = env("ZOOM_API_KEY", default="")
-ZOOM_API_SECRET = env("ZOOM_API_SECRET", default="")
+# Server-to-Server OAuth app. Unset: Zoom sessions use the psychologist's own
+# saved link (apps/appointments/meetings.py).
+ZOOM_ACCOUNT_ID = env("ZOOM_ACCOUNT_ID", default="")
+ZOOM_CLIENT_ID = env("ZOOM_CLIENT_ID", default="")
+ZOOM_CLIENT_SECRET = env("ZOOM_CLIENT_SECRET", default="")
+# Who hosts the meetings: a Zoom user's email, or "me" (the account owner).
+ZOOM_USER_ID = env("ZOOM_USER_ID", default="me")
 FCM_SERVER_KEY = env("FCM_SERVER_KEY", default="")
 FCM_CREDENTIALS_FILE = env("FCM_CREDENTIALS_FILE", default="")
 

@@ -130,9 +130,10 @@ def service_number_field(label, **kwargs):
     return NormalizedCharField(validators=[ServiceNumberValidator(label)], **kwargs)
 
 
-def https_url_field(label, allowed_domains=None, **kwargs):
+def https_url_field(label, allowed_domains=None, url_max_length=200, **kwargs):
     return NormalizedCharField(
-        validators=[HttpsUrlValidator(label, allowed_domains)], **kwargs
+        validators=[HttpsUrlValidator(label, allowed_domains, url_max_length)],
+        **kwargs,
     )
 
 
