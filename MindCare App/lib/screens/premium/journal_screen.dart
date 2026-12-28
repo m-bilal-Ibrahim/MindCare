@@ -5,8 +5,10 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
 import '../../main.dart';
 import '../../models/premium_data.dart';
+import '../../providers/checkin_provider.dart';
 import '../../providers/journal_provider.dart';
 import '../../widgets/common/async_view.dart';
+import '../../widgets/common/load_more.dart';
 import '../../widgets/premium/premium_widgets.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
@@ -42,7 +44,9 @@ class _JournalBody extends StatelessWidget {
   final VoidCallback onWrite;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LoadMore(onLoadMore: () => context.read<JournalProvider>().loadMore(), child: _page(context));
+
+  Widget _page(BuildContext context) {
     final journal = context.watch<JournalProvider>();
     final entries = journal.entries;
 
@@ -199,12 +203,12 @@ class _EntryTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Grey until entries can carry a mood.
+            // Grey when the entry has no mood.
             Container(
               width: 12,
               height: 12,
               margin: const EdgeInsets.only(top: 4),
-              decoration: const BoxDecoration(color: AppColors.border, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: entry.mood == null ? AppColors.border : CheckinProvider.moodFor(entry.mood!).color, shape: BoxShape.circle),
             ),
             const SizedBox(width: 12),
             Expanded(

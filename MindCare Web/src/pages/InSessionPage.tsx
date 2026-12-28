@@ -7,16 +7,19 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Code, MessageSquare, Mic, MoreHorizontal, PhoneOff, Shield, Video } from 'lucide-react';
 import TherapistSidebar from '../components/therapist/TherapistSidebar';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import JoinButton from '../components/therapist/JoinButton';
 import { CONSOLE_ROUTES, buildPatientDetailRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { flattenFieldErrors } from '../services/api.service';
-import { getSettings, listSessions, type BookingSession } from '../services/booking.service';
+import { listSessions, type BookingSession } from '../services/booking.service';
 import { createNote, listNotes, updateNote, type NoteInput, type RiskLevel, type TherapyNote } from '../services/notes.service';
 import { initialsOf } from '../services/patientFile.service';
+import { useUnsavedWarning } from '../hooks/useUnsavedWarning';
 
 const SECTIONS = [
   { key: 'observations', label: 'Observations' },
@@ -39,7 +42,6 @@ const NOTE_STATUSES = ['confirmed', 'completed', 'no_show'];
 
 interface RoomData {
   session: BookingSession | null;
-  videoLink: string;
   note: TherapyNote | null;
   /** Every note for this patient, newest first. */
   notes: TherapyNote[];
@@ -57,8 +59,7 @@ const InSessionPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const fill = (note: TherapyNote | null) =>
-    setForm(
+  const toForm = (note: TherapyNote | null) =>
       note
         ? {
             observations: note.observations,
@@ -67,17 +68,17 @@ const InSessionPage: React.FC = () => {
             progress_rating: note.progress_rating?.toString() ?? '',
             risk_level: note.risk_level ?? '',
           }
-        : EMPTY
-    );
+        : EMPTY;
+  const fill = (note: TherapyNote | null) => setForm(toForm(note));
+  useUnsavedWarning(!!data && JSON.stringify(form) !== JSON.stringify(toForm(data.note)));
 
   const load = useCallback(async () => {
     setError(null);
     setData(null);
     setFieldErrors({});
     setSaved(false);
-    const [upcoming, settings] = await Promise.all([listSessions('upcoming'), getSettings()]);
-    const failed = upcoming.error ?? settings.error;
-    if (failed) return setError(failed);
+    const upcoming = await listSessions('upcoming');
+    if (upcoming.error) return setError(upcoming.error);
     const ahead = [...upcoming.data!].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     let session = wanted ? ahead.find((s) => s.id === wanted) : ahead[0];
     if (!session && wanted) {
@@ -97,7 +98,7 @@ const InSessionPage: React.FC = () => {
       note = history.find((n) => n.session_id === session!.id) ?? null;
     }
     fill(note);
-    setData({ session: session ?? null, videoLink: settings.data!.video_link, note, notes: history });
+    setData({ session: session ?? null, note, notes: history });
   }, [wanted]);
 
   useEffect(() => {
@@ -158,7 +159,7 @@ const InSessionPage: React.FC = () => {
           {session && <span className="text-sm text-gray-500 shrink-0">— / {session.duration_minutes} min</span>}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button type="button" onClick={openPatient} disabled={!session} className={TOP_BUTTON}>
+            <button type="button" onClick={openPatient} disabled={!session} title={!session ? 'No session is open' : undefined} className={TOP_BUTTON}>
               Open patient file
             </button>
             <button type="button" disabled title="Not available yet" className={TOP_BUTTON}>
@@ -176,9 +177,9 @@ const InSessionPage: React.FC = () => {
         </header>
 
         {/* Body */}
-        <div className="flex-1 flex flex-col xl:flex-row min-h-0">
+        <Panels gap={0} className="flex-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_24rem]">
           {/* Video area */}
-          <div className="flex-1 min-h-[38rem] relative flex flex-col items-center justify-center p-8">
+          <div className="min-h-[38rem] xl:min-h-[calc(100dvh-5rem)] relative flex flex-col items-center justify-center p-8">
             <div className="absolute top-6 left-6 right-6 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 bg-black/40 text-white text-xs font-semibold px-3 py-1.5 rounded-full">
                 <Code size={12} aria-hidden="true" /> Aida notes · Not available yet
@@ -204,23 +205,8 @@ const InSessionPage: React.FC = () => {
                 <Link to={CONSOLE_ROUTES.SCHEDULE} className="text-sm font-semibold text-white underline">
                   Open schedule
                 </Link>
-              ) : data.videoLink ? (
-                <a
-                  href={data.videoLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-white text-gray-900 text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-100"
-                >
-                  <Video size={16} aria-hidden="true" /> Open video call
-                </a>
               ) : (
-                <p className="text-sm text-amber-300 text-center">
-                  No video link yet. Add it in your{' '}
-                  <Link to={CONSOLE_ROUTES.SCHEDULE} className="underline">
-                    booking settings
-                  </Link>
-                  .
-                </p>
+                <JoinButton session={session} big />
               ))}
 
             {/* Self view */}
@@ -261,7 +247,8 @@ const InSessionPage: React.FC = () => {
           </div>
 
           {/* Side panel */}
-          <aside className="w-full xl:w-96 shrink-0 bg-[#F5F0E8] flex flex-col border-l border-black/10">
+          <aside data-fill className="bg-[#F5F0E8] border-l border-black/10">
+            <div>
             <div className="flex border-b border-gray-200 px-4">
               {TABS.map((t) => (
                 <button
@@ -277,7 +264,7 @@ const InSessionPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="p-5">
               {/* Live sensors — shown on every tab except History, matching design */}
               {tab !== 'History' && (
                 <div className="grid grid-cols-3 gap-3 mb-5">
@@ -309,7 +296,7 @@ const InSessionPage: React.FC = () => {
                 {data.note?.is_locked && (
                   <p className="text-sm text-amber-700">This note is locked (24 hours after it was written). Add an addendum from All notes.</p>
                 )}
-                <fieldset disabled={saving || data.note?.is_locked} className="space-y-4 disabled:opacity-60">
+                <fieldset disabled={saving || data.note?.is_locked} title={(saving || data.note?.is_locked) ? data.note?.is_locked ? 'This note is locked' : 'Saving…' : undefined} className="space-y-4 disabled:opacity-60">
                   {SECTIONS.map((s) => (
                     <label key={s.key} className="block text-sm font-semibold text-gray-700">
                       {s.label}
@@ -397,8 +384,9 @@ const InSessionPage: React.FC = () => {
                 </>
               )}
             </div>
+            </div>
           </aside>
-        </div>
+        </Panels>
       </div>
     </div>
   );

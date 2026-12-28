@@ -423,6 +423,7 @@ class ReviewTests(DraftTestCase):
             self.draft_call(services.approve_draft, data["id"])
 
 
+@mock.patch("core.privacy.K", 1)
 class ConsentAndExportTests(DraftTestCase):
     def finalise(self, approve=True):
         data = self.create()
@@ -473,7 +474,7 @@ class ConsentAndExportTests(DraftTestCase):
         rows = list(selectors.training_export_rows())
         again = list(selectors.training_export_rows())
         row = rows[0]
-        self.assertEqual(row["schema_version"], 2)
+        self.assertEqual(row["schema_version"], 3)
         self.assertNotIn(secret, json.dumps(row, default=str))
         final = row["final_items"]
         self.assertEqual([f["status"] for f in final], ["kept", "edited", "added"])
@@ -502,6 +503,15 @@ class ConsentAndExportTests(DraftTestCase):
         ):
             with self.assertRaises(DomainValidationError):
                 self.draft_call(services.update_draft_items, data["id"], items=items)
+
+    def test_rare_combinations_are_dropped_and_age_is_a_band(self):
+        services.set_training_consent(patient_profile=self.patient, granted=True)
+        self.finalise()
+        with mock.patch("core.privacy.K", 5):
+            self.assertEqual(list(selectors.training_export_rows()), [])
+        [row] = selectors.training_export_rows()
+        self.assertNotIn("Age", row["input"])
+        self.assertRegex(row["input"]["age_band"], r"^\d\d-\d\d$")
 
     def test_no_consent_means_no_export(self):
         self.finalise()
@@ -539,6 +549,7 @@ class ConsentAndExportTests(DraftTestCase):
         self.assertNotIn("Secret", json.dumps(rows[0]))
 
 
+@mock.patch("core.privacy.K", 1)
 class ExportCommandTests(DraftTestCase):
     def test_command_writes_one_json_line_per_consented_triple(self):
         from io import StringIO

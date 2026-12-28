@@ -36,6 +36,7 @@ LOCAL_APPS = [
     "apps.clinical_notes",
     "apps.journals",
     "apps.chat",
+    "apps.dashboard",
     "apps.recommendations",
     "apps.wearables",
     "apps.reports",
@@ -71,7 +72,11 @@ DJANGO_APPS = [
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
+    # First, so the logged time covers every other middleware.
+    "core.middleware.RequestLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # JSON only; see core/middleware.py for what is never compressed.
+    "core.middleware.JSONGZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     # Must sit above CommonMiddleware so CORS headers are added to every response,
     # including CommonMiddleware's own redirects.
@@ -107,6 +112,19 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": env.db("DATABASE_URL"),
 }
+# An unreachable database fails in seconds instead of hanging the worker.
+DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 10)
+
+# Argon2id for new passwords; PBKDF2 stays so older hashes still verify, and
+# Django re-hashes them with Argon2id at the next successful login.
+# Admin overview counts of 1-4 are shown as "<5" (core/privacy.py).
+ADMIN_SUPPRESS_SMALL_COUNTS = env.bool("ADMIN_SUPPRESS_SMALL_COUNTS", default=True)
+
+PASSWORD_HASHERS = [
+    "core.hashers.MindCareArgon2Hasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+]
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -160,6 +178,8 @@ EMAIL_DOMAIN_CHECK = env.bool("EMAIL_DOMAIN_CHECK", default=True)
 # Turned on by the SUPABASE_S3_* variables, in any environment (so `seed_demo` run
 # locally against production writes demo files to the real bucket).
 if env("SUPABASE_S3_BUCKET", default=""):
+    from botocore.config import Config as BotoConfig
+
     STORAGES = {
         **STORAGES,
         "default": {
@@ -174,8 +194,13 @@ if env("SUPABASE_S3_BUCKET", default=""):
                 "querystring_auth": True,
                 "querystring_expire": SIGNED_URL_EXPIRY_SECONDS,
                 "file_overwrite": False,
-                "signature_version": "s3v4",
-                "addressing_style": "path",
+                "client_config": BotoConfig(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                    connect_timeout=5,
+                    read_timeout=20,
+                    retries={"max_attempts": 2},
+                ),
             },
         },
     }
@@ -214,6 +239,7 @@ REST_FRAMEWORK = {
         "ai_prediction": "20/min",
         "motivation": "60/min",
         "admin": "120/min",
+        "dashboard": "60/min",
         "reports": "10/day",
         "uploads": "20/hour",
         "password_change": "10/hour",
@@ -386,6 +412,8 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": env("REDIS_URL"),
+        # A stuck Redis must not hang requests.
+        "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2},
     }
 }
 
@@ -430,6 +458,12 @@ LOGGING = {
             "propagate": False,
         },
         # Template name and failure kind only: never addresses or bodies.
+        # One JSON line per request: method, route, status, ms.
+        "mindcare.request": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "mindcare.email": {
             "handlers": ["console"],
             "level": "INFO",

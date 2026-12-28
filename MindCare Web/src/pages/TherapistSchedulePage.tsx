@@ -1,9 +1,9 @@
 // ============================================================
 // MindCare — Therapist Console: Schedule (live)
-// Session requests / upcoming / past with confirm, propose another
+// Calendar; session requests / upcoming / past with confirm, propose another
 // time, cancel and completed / no-show; plus booking settings (fee,
-// length, video link), weekly hours and days off.
-// Backend: MindCare Backend/docs/handoff/booking-fees.md.
+// length, meeting links), weekly hours and days off.
+// Backend: MindCare Backend/docs/handoff/booking-fees.md, calendar-meetings.md.
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -12,11 +12,14 @@ import { Check, Plus, Trash2, X } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import Sheet from '../components/common/Sheet';
+import CalendarTab from '../components/therapist/CalendarTab';
+import JoinButton from '../components/therapist/JoinButton';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
-import { flattenFieldErrors } from '../services/api.service';
+import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
 import { SESSION_PAYMENT_LABELS } from '../services/payments.service';
 import {
+  PROVIDER_LABELS,
   addDayOff,
   cancelSession,
   confirmSession,
@@ -34,6 +37,7 @@ import {
   type BookingSettings,
   type DayOff,
   type HoursWindow,
+  type MeetingProvider,
   type SessionView,
 } from '../services/booking.service';
 
@@ -50,7 +54,7 @@ const STATUS_STYLES: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = { no_show: 'No-show' };
 const REASONS: Record<string, string> = {
   no_fee: 'Set your session fee',
-  no_video_link: 'Add your Zoom or Google Meet link',
+  no_video_link: 'Add a link for your default meeting app, or choose Jitsi',
   no_working_hours: 'Add your weekly hours',
 };
 
@@ -78,6 +82,21 @@ const Banner: React.FC<{ tone: 'ok' | 'err'; text: string; onClose: () => void }
   </div>
 );
 
+const PROVIDERS = Object.keys(PROVIDER_LABELS) as MeetingProvider[];
+
+/** '' = the psychologist's default. */
+const ProviderSelect: React.FC<{ value: string; onChange: (v: MeetingProvider | '') => void }> = ({ value, onChange }) => (
+  <label className="block mt-4">
+    <span className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Meeting app</span>
+    <select value={value} onChange={(e) => onChange(e.target.value as MeetingProvider | '')} className={`${input} w-full`}>
+      <option value="">My default</option>
+      {PROVIDERS.map((p) => (
+        <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>
+      ))}
+    </select>
+  </label>
+);
+
 // ——— Sessions ———
 
 type Action = { kind: 'confirm' | 'cancel' | 'completed' | 'no_show'; session: BookingSession } | null;
@@ -89,11 +108,12 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [proposing, setProposing] = useState<BookingSession | null>(null);
+  const [provider, setProvider] = useState<MeetingProvider | ''>('');
 
   const load = useCallback(async () => {
     setError(null);
     setSessions(null);
-    const res = await listSessions(view);
+    const res = await latest('sessions-view', () => listSessions(view));
     if (res.data) setSessions(res.data);
     else setError(res.error ?? 'Couldn’t load sessions.');
   }, [view]);
@@ -109,7 +129,7 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
     const { kind, session } = action;
     const res =
       kind === 'confirm'
-        ? await confirmSession(session.id)
+        ? await confirmSession(session.id, provider || undefined)
         : kind === 'cancel'
         ? await cancelSession(session.id)
         : await markOutcome(session.id, kind);
@@ -160,11 +180,12 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
                 {s.status === 'requested' && (
                   <>
                     <SmallButton onClick={() => setProposing(s)}>Propose another time</SmallButton>
-                    <SmallButton dark onClick={() => { setActionError(null); setAction({ kind: 'confirm', session: s }); }}>
+                    <SmallButton dark onClick={() => { setActionError(null); setProvider(''); setAction({ kind: 'confirm', session: s }); }}>
                       <Check size={12} aria-hidden="true" /> Confirm
                     </SmallButton>
                   </>
                 )}
+                {s.status === 'confirmed' && !ended && <JoinButton session={s} />}
                 {s.status === 'confirmed' && ended && !s.outcome_marked_at && (
                   <>
                     <SmallButton onClick={() => { setActionError(null); setAction({ kind: 'no_show', session: s }); }}>No-show</SmallButton>
@@ -194,9 +215,14 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
               ? 'Mark this session as completed?'
               : 'Mark this session as a no-show?'
           }
-          body={`${when(action.session.starts_at)} · ${action.session.duration_minutes} min.${
-            action.kind === 'confirm' ? ' The patient sees your video link once it’s confirmed.' : action.kind === 'cancel' ? ' The patient is told by email.' : ''
-          }`}
+          body={
+            <>
+              {when(action.session.starts_at)} · {action.session.duration_minutes} min.
+              {action.kind === 'confirm' && ' The patient sees the meeting link once it’s confirmed.'}
+              {action.kind === 'cancel' && ' The patient is told by email.'}
+              {action.kind === 'confirm' && <ProviderSelect value={provider} onChange={setProvider} />}
+            </>
+          }
           confirmLabel={action.kind === 'confirm' ? 'Confirm session' : action.kind === 'cancel' ? 'Cancel session' : 'Save'}
           tone={action.kind === 'cancel' ? 'danger' : 'default'}
           busy={busy}
@@ -224,6 +250,7 @@ const SmallButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { da
   <button
     type="button"
     {...rest}
+    title={rest.disabled ? (rest.title ?? 'Please wait…') : rest.title}
     className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border transition-colors disabled:opacity-50 ${
       dark ? 'bg-gray-900 border-gray-900 text-white hover:bg-gray-800' : danger ? 'border-red-200 text-red-700 bg-red-50 hover:bg-red-100' : 'border-gray-200 text-gray-700 bg-white hover:border-gray-400'
     } ${className ?? ''}`}
@@ -234,6 +261,7 @@ const SmallButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { da
 const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => void; onDone: () => void; onError: (m: string) => void }> = ({ session, onClose, onDone }) => {
   const [slots, setSlots] = useState<string[] | null>(null);
   const [chosen, setChosen] = useState('');
+  const [provider, setProvider] = useState<MeetingProvider | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -248,6 +276,7 @@ const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => vo
   useEffect(() => {
     if (session) {
       setError(null);
+      setProvider('');
       loadSlots();
     }
   }, [session, loadSlots]);
@@ -256,11 +285,11 @@ const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => vo
     if (!session || !chosen) return;
     setBusy(true);
     setError(null);
-    const res = await proposeSession(session.id, chosen);
+    const res = await proposeSession(session.id, chosen, provider || undefined);
     setBusy(false);
     if (res.data) return onDone();
     setError(messageOf(res));
-    if (res.status === 400) loadSlots(); // "That time isn't available any more": someone took it
+    if (res.status === 400 && !flattenFieldErrors(res.errorBody).provider) loadSlots(); // "That time isn't available any more": someone took it
   };
 
   return (
@@ -287,16 +316,17 @@ const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => vo
             </select>
           </label>
         )}
+        {!!slots?.length && <ProviderSelect value={provider} onChange={setProvider} />}
         {error && (
           <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mt-4">
             {error}
           </p>
         )}
         <div className="flex gap-3 justify-end mt-6">
-          <button type="button" onClick={onClose} disabled={busy} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={busy} title={busy ? 'Please wait…' : undefined} className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50">
             Cancel
           </button>
-          <button type="button" onClick={submit} disabled={busy || !chosen} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-40">
+          <button type="button" onClick={submit} disabled={busy || !chosen} title={(busy || !chosen) ? busy ? 'Please wait…' : 'Choose a time first' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-40">
             {busy ? 'Sending…' : 'Propose this time'}
           </button>
         </div>
@@ -309,7 +339,7 @@ const ProposeSheet: React.FC<{ session: BookingSession | null; onClose: () => vo
 
 const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) => {
   const [settings, setSettings] = useState<BookingSettings | null>(null);
-  const [form, setForm] = useState({ session_minutes: '50', fee_pkr: '', video_link: '' });
+  const [form, setForm] = useState({ session_minutes: '50', fee_pkr: '', default_provider: 'jitsi', zoom_link: '', google_meet_link: '', teams_link: '' });
   const [windows, setWindows] = useState<HoursWindow[] | null>(null);
   const [timezone, setTimezone] = useState('');
   const [daysOff, setDaysOff] = useState<DayOff[] | null>(null);
@@ -323,7 +353,15 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
     const [s, h, d] = await Promise.all([getSettings(), getHours(), getDaysOff()]);
     if (!s.data || !h.data || !d.data) return setLoadError(s.error ?? h.error ?? d.error ?? 'Couldn’t load your booking settings.');
     setSettings(s.data);
-    setForm({ session_minutes: String(s.data.session_minutes), fee_pkr: s.data.fee_pkr?.toString() ?? '', video_link: s.data.video_link ?? '' });
+    const d0 = s.data;
+    setForm({
+      session_minutes: String(d0.session_minutes),
+      fee_pkr: d0.fee_pkr?.toString() ?? '',
+      default_provider: d0.default_provider,
+      zoom_link: d0.zoom_link,
+      google_meet_link: d0.google_meet_link,
+      teams_link: d0.teams_link,
+    });
     setWindows(h.data.windows);
     setTimezone(h.data.timezone);
     setDaysOff(d.data);
@@ -341,7 +379,10 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
     const res = await saveSettings({
       session_minutes: Number(form.session_minutes) as 30 | 50 | 60,
       fee_pkr: form.fee_pkr.trim() === '' ? null : Number(form.fee_pkr),
-      video_link: form.video_link.trim(),
+      default_provider: form.default_provider as MeetingProvider,
+      zoom_link: form.zoom_link.trim(),
+      google_meet_link: form.google_meet_link.trim(),
+      teams_link: form.teams_link.trim(),
     });
     setBusy(null);
     if (!res.data) return fail(res);
@@ -397,7 +438,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
       {errors._ && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{errors._}</p>}
 
       <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-labelledby="basics-title">
-        <h2 id="basics-title" className="font-bold text-gray-900 mb-4">Fee, length and video link</h2>
+        <h2 id="basics-title" className="font-bold text-gray-900 mb-4">Fee, length and meeting links</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Session length</span>
@@ -414,14 +455,30 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
             {errors.fee_pkr && <p role="alert" className="text-xs text-red-600 mt-1.5">{errors.fee_pkr}</p>}
           </label>
           <label className="block sm:col-span-2">
-            <span className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Zoom or Google Meet link</span>
-            <input type="url" value={form.video_link} onChange={(e) => setForm((f) => ({ ...f, video_link: e.target.value }))} placeholder="https://zoom.us/j/…" className={`${input} w-full`} />
-            <span className="block text-xs text-gray-500 mt-1.5">Patients see it only on confirmed sessions.</span>
-            {errors.video_link && <p role="alert" className="text-xs text-red-600 mt-1.5">{errors.video_link}</p>}
+            <span className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Default meeting app</span>
+            <select value={form.default_provider} onChange={(e) => setForm((f) => ({ ...f, default_provider: e.target.value }))} className={`${input} w-full`}>
+              {PROVIDERS.map((p) => (
+                <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>
+              ))}
+            </select>
+            <span className="block text-xs text-gray-500 mt-1.5">Jitsi needs no link: each session gets its own room. Patients see a link only on confirmed sessions.</span>
+            {errors.default_provider && <span role="alert" className="block text-xs text-red-600 mt-1.5">{errors.default_provider}</span>}
           </label>
+          {([
+            ['zoom_link', 'Zoom link', 'https://zoom.us/j/…'],
+            ['google_meet_link', 'Google Meet link', 'https://meet.google.com/…'],
+            ['teams_link', 'Microsoft Teams link', 'https://teams.microsoft.com/…'],
+          ] as const).map(([name, label, placeholder]) => (
+            <label key={name} className="block sm:col-span-2">
+              <span className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">{label}</span>
+              <input type="url" value={form[name]} onChange={(e) => setForm((f) => ({ ...f, [name]: e.target.value }))} placeholder={placeholder} className={`${input} w-full`} />
+              {name === 'zoom_link' && settings.zoom_automatic && <span className="block text-xs text-gray-500 mt-1.5">Zoom meetings are created automatically; this link is only the backup.</span>}
+              {errors[name] && <span role="alert" className="block text-xs text-red-600 mt-1.5">{errors[name]}</span>}
+            </label>
+          ))}
         </div>
         <div className="flex justify-end mt-4">
-          <button type="button" onClick={saveBasics} disabled={busy === 'basics'} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={saveBasics} disabled={busy === 'basics'} title={(busy === 'basics') ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
             {busy === 'basics' ? 'Saving…' : 'Save'}
           </button>
         </div>
@@ -453,7 +510,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
           <button type="button" onClick={() => setWindows((x) => [...x!, { weekday: 0, start_time: '09:00', end_time: '13:00' }])} className="inline-flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:border-gray-400">
             <Plus size={14} aria-hidden="true" /> Add hours
           </button>
-          <button type="button" onClick={saveWindows} disabled={busy === 'hours'} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={saveWindows} disabled={busy === 'hours'} title={(busy === 'hours') ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50">
             {busy === 'hours' ? 'Saving…' : 'Save hours'}
           </button>
         </div>
@@ -466,7 +523,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
           {daysOff.map((d) => (
             <li key={d.id} className="flex items-center justify-between border border-gray-100 rounded-xl px-4 py-2.5">
               <span className="text-sm text-gray-800">{formatDate(d.date)}</span>
-              <button type="button" onClick={() => deleteDay(d)} disabled={busy === `day-${d.id}`} aria-label={`Remove ${formatDate(d.date)}`} className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 disabled:opacity-50">
+              <button type="button" onClick={() => deleteDay(d)} disabled={busy === `day-${d.id}`} title={(busy === `day-${d.id}`) ? 'Please wait…' : undefined} aria-label={`Remove ${formatDate(d.date)}`} className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 disabled:opacity-50">
                 <Trash2 size={14} />
               </button>
             </li>
@@ -474,7 +531,7 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
         </ul>
         <div className="flex flex-wrap gap-2">
           <input aria-label="Day off" type="date" value={newDay} onChange={(e) => setNewDay(e.target.value)} className={input} />
-          <button type="button" onClick={addDay} disabled={!newDay || busy === 'day'} className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40">
+          <button type="button" onClick={addDay} disabled={!newDay || busy === 'day'} title={(!newDay || busy === 'day') ? !newDay ? 'Pick a date first' : 'Please wait…' : undefined} className="inline-flex items-center gap-1.5 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-40">
             <Plus size={14} aria-hidden="true" /> Add day off
           </button>
         </div>
@@ -486,8 +543,9 @@ const SettingsTab: React.FC<{ onSaved: (msg: string) => void }> = ({ onSaved }) 
 
 // ——— Page ———
 
-type Tab = SessionView | 'settings';
+type Tab = SessionView | 'calendar' | 'settings';
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'calendar', label: 'Calendar' },
   { id: 'requests', label: 'Requests' },
   { id: 'upcoming', label: 'Upcoming' },
   { id: 'past', label: 'Past' },
@@ -524,7 +582,9 @@ const TherapistSchedulePage: React.FC = () => {
         ))}
       </div>
 
-      {tab === 'settings' ? (
+      {tab === 'calendar' ? (
+        <CalendarTab />
+      ) : tab === 'settings' ? (
         <SettingsTab onSaved={(text) => setBanner({ tone: 'ok', text })} />
       ) : (
         <SessionsTab key={tab} view={tab} onChanged={(text) => setBanner({ tone: 'ok', text })} onError={(text) => setBanner({ tone: 'err', text })} />

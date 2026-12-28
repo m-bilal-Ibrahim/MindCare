@@ -27,6 +27,7 @@ import {
 import { ROUTES } from '../../constants';
 import { useTherapistAuth } from '../../utils/authGuard';
 import type { TherapistNavItem } from '../../types/therapistConsole';
+import { confirmLeave } from '../../hooks/useUnsavedWarning';
 
 const ICON_MAP: Record<TherapistNavItem['icon'], LucideIcon> = {
   home: Home,
@@ -47,6 +48,7 @@ const TherapistSidebar: React.FC = () => {
   const { therapist, logout } = useTherapistAuth();
 
   const handleSignOut = () => {
+    if (!confirmLeave()) return;
     logout();
     navigate(ROUTES.THERAPIST_LOGIN, { replace: true });
   };

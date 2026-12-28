@@ -431,12 +431,12 @@ const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (
               <button
                 type="button"
                 onClick={close}
-                disabled={busy}
+                disabled={busy} title={busy ? 'Please wait…' : undefined}
                 className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button type="submit" disabled={busy} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-50">
+              <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-50">
                 {busy ? 'Adding…' : 'Add admin'}
               </button>
             </div>

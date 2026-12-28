@@ -3,6 +3,7 @@
 // ============================================================
 
 import React, { useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import Logo from '../components/common/Logo';
@@ -76,9 +77,9 @@ const TherapistLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F0E8] grid grid-cols-1 lg:grid-cols-2">
+    <Panels gap={0} className="min-h-screen bg-[#F5F0E8] grid grid-cols-1 lg:grid-cols-2">
       {/* Left — form */}
-      <div className="flex flex-col px-4 sm:px-10 py-8">
+      <div className="flex flex-col lg:min-h-dvh px-4 sm:px-10 py-8">
         <div className="flex items-center justify-between mb-10">
           <Logo />
           <Link to={ROUTES.HOME} className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
@@ -213,7 +214,8 @@ const TherapistLoginPage: React.FC = () => {
       </div>
 
       {/* Right — about panel */}
-      <div className="hidden lg:flex flex-col justify-center gap-12 bg-gray-900 px-16 py-12 relative overflow-hidden">
+      <div data-fill className="hidden lg:block bg-gray-900">
+      <div className="flex flex-col justify-center gap-12 min-h-dvh px-16 py-12 overflow-hidden">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-orange-600/20 rounded-full blur-3xl" aria-hidden="true" />
 
         <div className="relative">
@@ -247,7 +249,8 @@ const TherapistLoginPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </Panels>
   );
 };
 

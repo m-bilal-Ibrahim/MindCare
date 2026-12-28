@@ -205,7 +205,7 @@ same either way. Withdrawing is allowed at any time. The psychologist never sees
 ## Learning export (backend owner)
 
 `python manage.py export_ai_training_triples --output triples.jsonl` writes one de-identified
-JSON object per consented, approved or rejected draft (`schema_version` 2): `input`, `ai_response`,
+JSON object per consented, approved or rejected draft (`schema_version` 3: `input.Age` is now `input.age_band`, and groups of fewer than 5 patients are left out): `input`, `ai_response`,
 `suggested_items` (each with `source_index`), `outcome`, `final_items`, `change_summary`,
 `reject_reason`, `finalised_month`, and `patient_key`.
 - `patient_key` is random and **new for every export run**: one patient's drafts share it within a

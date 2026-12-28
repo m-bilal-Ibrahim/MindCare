@@ -56,9 +56,10 @@ const PricingPage: React.FC = () => (
             {CARDS.map(({ pill, price, period, tagline, cta, dark }) => (
               <RevealItem key={pill} className="h-full">
                 <section
+                  data-card
                   aria-label={pill}
                   className={cn(
-                    'h-full flex flex-col rounded-[2rem] overflow-hidden shadow-xl shadow-gray-900/15 transition-[translate,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-2xl',
+                    'h-full flex flex-col rounded-[2rem] overflow-hidden shadow-xl shadow-gray-900/15',
                     dark ? 'bg-gray-900 text-white' : 'bg-white text-gray-900'
                   )}
                 >

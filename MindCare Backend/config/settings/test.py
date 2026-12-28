@@ -80,3 +80,6 @@ ZOOM_USER_ID = "me"
 # switched on where they are tested.
 EMAIL_DOMAIN_CHECK = False
 REQUIRE_SIGNUP_EMAIL_CODE = False
+
+# Keep the request log out of test output (assertLogs still captures it).
+LOGGING["loggers"]["mindcare.request"]["level"] = "CRITICAL"  # noqa: F405

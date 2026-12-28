@@ -3,9 +3,8 @@
 Found while wiring the patient App to the real API. Nothing here is worked around in
 the App: the feature is hidden, says it isn't available, or shows an empty state.
 
-The backend has since added reschedule, cancel note, journal mood, exercise count, past
-care plans, hospital hours and location, data export and account deletion (see
-`MindCare Backend/docs/handoff/integration-gaps.md`). The App does not use them yet.
+The App now uses reschedule, cancel note, journal mood, exercise count, past care plans,
+hospital hours and location, data export and account deletion.
 
 ## Missing in the backend
 
@@ -13,19 +12,16 @@ care plans, hospital hours and location, data export and account deletion (see
 |---|---|---|
 | Peer talk | none | Listener requests. The screen says it isn't available. |
 | Outings, Premium, wearables | none | Endpoints, or remove the screens. |
-| My sessions (reschedule) | no patient reschedule route | The patient cancels and books again. |
-| Privacy and data | none | Sharing switches, data export and account deletion for patients. |
+| Privacy and data | none | Sharing switches. |
 | Join call | none | In-call chat, captions and issue reports. The App only opens the video link. |
 | Therapist list and profile | none | Ratings, reviews, free trial, monthly and yearly plans. |
-| Cancel session | `/appointments/sessions/{id}/cancel/` | No field for a note to the psychologist. |
 | Past sessions | none | Session notes shared with the patient. |
-| Past programs | none | Earlier care plans and programs. |
+| Past programs | `/recommendations/care-plans/` | No program title or date range; the App shows "Care plan", the psychologist and the last update. |
 | Audio player, bookmarks | none | Audio tracks and saved tracks. |
 | Notify your circle | none | Notifying chosen contacts without raising SOS. |
-| Journal | `/journals/entries/` | A mood on an entry, and sharing an entry with the psychologist. |
+| Journal | `/journals/entries/` | Sharing an entry with the psychologist. |
 | Notifications | `/notifications/preferences/` | Settings for Aida check-ins, streaks, circles and product updates. |
-| Rewards, profile | `/rewards/me/` | A count of completed exercises. |
-| Nearby hospitals | `/emergency/resources/` | Distance and opening hours. |
+| Nearby hospitals | `/emergency/resources/` | Nothing: coordinates and hours are served. Distance needs device location, which the App does not ask for. |
 
 ## Needs setup before the demo (production data or settings)
 
@@ -44,6 +40,7 @@ care plans, hospital hours and location, data export and account deletion (see
 - The journal is private: no share-with-psychologist option, by design.
 
 ## Web
+- Calendar (Web, psychologist): `psychologist/calendar/` sessions carry no `video_link` or `joinable_from`, so the Join button on the calendar comes from the upcoming-sessions list (first 20 only).
 - Circles (Web, psychologist): every communities endpoint is patients-only (403). The Circles screen is kept and says "Not available yet".
 - Today / In-session / Patient detail (Web): no wearables/sensor API for psychologists and no live-session telemetry or transcript; those panels are kept and say "Not available yet".
 - Console top search (Web, psychologist): only patients can be searched (by name); there is no search for sessions or notes.
@@ -55,3 +52,5 @@ care plans, hospital hours and location, data export and account deletion (see
 - Overview (Web, admin): no API for retention, weekly report export or an all-time range.
 - Stories (Web, public): no API to submit, review or publish stories. A submitted story stays in that browser only; the page says none are published yet.
 - For NGOs (Web, public): no API for partner listings or routing figures; the page says no partners are listed yet.
+
+- Web sign-up has a hidden honeypot field, checked in the browser only; the register and email-code endpoints do not check one.

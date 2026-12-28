@@ -206,6 +206,29 @@ def patient_sessions(*, patient_profile):
     )
 
 
+def patient_next_sessions(*, patient_profile, limit=3, now=None):
+    """The next sessions still ahead (requested, proposed or confirmed)."""
+    return _psych_related(
+        Session.objects.filter(
+            patient=patient_profile,
+            status__in=BLOCKING_STATUSES,
+            ends_at__gt=now or timezone.now(),
+        )
+    ).order_by("starts_at", "id")[:limit]
+
+
+def psychologist_sessions_on(*, psychologist_profile, start, end):
+    """Confirmed sessions starting in [start, end), earliest first."""
+    return _psych_related(
+        Session.objects.filter(
+            psychologist=psychologist_profile,
+            status=SessionStatus.CONFIRMED,
+            starts_at__gte=start,
+            starts_at__lt=end,
+        )
+    ).order_by("starts_at", "id")
+
+
 def patient_upcoming_count(*, patient_profile, now=None):
     return Session.objects.filter(
         patient=patient_profile,

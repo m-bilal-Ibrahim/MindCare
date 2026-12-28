@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -201,7 +202,12 @@ class ProfilePhoto extends StatelessWidget {
         height: size,
         child: photoUrl == null
             ? fallback
-            : Image.network(photoUrl!, fit: BoxFit.cover, loadingBuilder: skeletonWhileLoading, errorBuilder: (_, __, ___) => fallback),
+            : CachedNetworkImage(
+                imageUrl: photoUrl!,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => const Shimmer(child: SkeletonBox(height: double.infinity, radius: 0)),
+                errorWidget: (_, __, ___) => fallback,
+              ),
       ),
     );
     if (busy) {

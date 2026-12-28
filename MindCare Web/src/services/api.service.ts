@@ -90,6 +90,8 @@ const recent = new Map<string, { at: number; answer: Promise<ApiResponse<unknown
  */
 export function reusedGet<T>(endpoint: string): Promise<ApiResponse<T>> {
   const key = `${decodeClaims(getAccessToken())?.userId ?? ''} ${endpoint}`;
+  // A cancellable read is never shared: cancelling it would leave the others waiting.
+  if (latestKey) return apiFetch<T>(endpoint);
   const hit = recent.get(key);
   if (hit && Date.now() - hit.at < REUSE_MS) return hit.answer as Promise<ApiResponse<T>>;
   const answer = apiFetch<T>(endpoint);
@@ -98,6 +100,23 @@ export function reusedGet<T>(endpoint: string): Promise<ApiResponse<T>> {
     if (res.error && recent.get(key)?.answer === answer) recent.delete(key); // let "Try again" really try
   });
   return answer;
+}
+
+// Set while a `latest()` call starts its request.
+let latestKey: string | null = null;
+const inFlight = new Map<string, AbortController>();
+
+/**
+ * Runs a list read and cancels the earlier one with the same key (a search or filter
+ * that was changed). The cancelled call's promise never settles, so stale rows can't land.
+ */
+export function latest<T>(key: string, call: () => Promise<T>): Promise<T> {
+  latestKey = key;
+  try {
+    return call(); // apiFetch reads the key before its first await
+  } finally {
+    latestKey = null;
+  }
 }
 
 async function apiFetch<T>(
@@ -110,6 +129,17 @@ async function apiFetch<T>(
   const { skipAuth, ...init } = options;
   const changes = !!init.method && init.method !== 'GET';
   if (changes) recent.clear();
+
+  const key = changes ? null : latestKey;
+  latestKey = null;
+  let cancel: AbortController | undefined;
+  if (key) {
+    inFlight.get(key)?.abort();
+    cancel = new AbortController();
+    inFlight.set(key, cancel);
+    init.signal = cancel.signal;
+  }
+  const cancelled = () => new Promise<never>(() => {});
 
   const send = async () => {
     const token = skipAuth ? null : getAccessToken();
@@ -133,6 +163,7 @@ async function apiFetch<T>(
     }
 
     const body = await response.json().catch(() => null);
+    if (cancel?.signal.aborted) return cancelled();
     if (changes) recent.clear(); // drop reads that raced with the change
     if (response.status === 403 && (body as { detail?: unknown } | null)?.detail === PASSWORD_CHANGE_REQUIRED_DETAIL) {
       setMustChangePassword(true);
@@ -143,6 +174,7 @@ async function apiFetch<T>(
     }
     return { data: body as T, error: null, status: response.status, loading: false };
   } catch {
+    if (cancel?.signal.aborted) return cancelled();
     return {
       data: null,
       error: 'Couldn’t reach MindCare’s servers. Check your connection and try again.',

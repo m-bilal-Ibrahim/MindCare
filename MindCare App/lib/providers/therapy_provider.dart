@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/services/api_client.dart';
@@ -35,22 +37,14 @@ class TherapyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSearchQuery(String query) {
-    searchQuery = query;
-    notifyListeners();
-  }
-
   void setSortMode(String mode) {
     sortMode = mode;
     notifyListeners();
   }
 
   List<Therapist> get filteredTherapists {
-    final q = searchQuery.trim().toLowerCase();
-    final results = therapists.where((t) {
-      final matchesFilter = selectedFilter == 'All' || t.specialty.toLowerCase().contains(selectedFilter.toLowerCase());
-      return matchesFilter && (q.isEmpty || '${t.name} ${t.specialty} ${t.languages}'.toLowerCase().contains(q));
-    }).toList();
+    // The search box is answered by the server; only the chips filter here.
+    final results = therapists.where((t) => selectedFilter == 'All' || t.specialty.toLowerCase().contains(selectedFilter.toLowerCase())).toList();
     if (sortMode == 'price_low') results.sort((a, b) => (a.fee ?? 1 << 30).compareTo(b.fee ?? 1 << 30));
     return results;
   }
@@ -67,23 +61,71 @@ class TherapyProvider extends ChangeNotifier {
   Map<String, dynamic>? pendingCare;
 
   Future<void> loadCare() async {
-    final relationship = (await _api.get('/relationships/current/') as Map<String, dynamic>)['relationship'] as Map<String, dynamic>?;
+    final results = await Future.wait([_api.get('/relationships/current/'), _api.get('/relationships/requests/')]);
+    final relationship = (results[0] as Map<String, dynamic>)['relationship'] as Map<String, dynamic>?;
     current = relationship == null ? null : Therapist.fromJson(relationship['psychologist'] as Map<String, dynamic>);
     currentSince = DateTime.tryParse(relationship?['responded_at'] as String? ?? '')?.toLocal();
-    pendingCare = rowsOf(await _api.get('/relationships/requests/')).where((r) => r['status'] == 'pending').firstOrNull;
+    pendingCare = rowsOf(results[1]).where((r) => r['status'] == 'pending').firstOrNull;
     notifyListeners();
   }
 
+  int _directoryPage = 1;
+  bool directoryHasMore = false;
+  bool _loadingMore = false;
+
+  Future<Map<String, dynamic>> _directory(int page) async {
+    final search = searchQuery.trim();
+    return await _api.get('/psychologists/directory/', query: {
+      'page': '$page',
+      'page_size': '20',
+      if (search.isNotEmpty) 'search': search,
+    }) as Map<String, dynamic>;
+  }
+
   Future<void> loadDirectory() async {
-    await loadCare();
-    final all = <Therapist>[];
-    for (var page = 1; page <= 5; page++) {
-      final body = await _api.get('/psychologists/directory/', query: {'page': '$page', 'page_size': '50'}) as Map<String, dynamic>;
-      all.addAll(rowsOf(body).map(Therapist.fromJson));
-      if (body['next'] == null) break;
-    }
-    therapists = all;
+    await Future.wait([loadCare(), _loadFirstPage()]);
+  }
+
+  Future<void> _loadFirstPage() async {
+    final query = searchQuery;
+    final body = await _directory(1);
+    if (query != searchQuery) return; // a newer search is on its way
+    therapists = rowsOf(body).map(Therapist.fromJson).toList();
+    _directoryPage = 1;
+    directoryHasMore = body['next'] != null;
     notifyListeners();
+  }
+
+  /// The next page, for infinite scroll. A failure leaves the list as it is.
+  Future<void> loadMoreDirectory() async {
+    if (!directoryHasMore || _loadingMore) return;
+    _loadingMore = true;
+    final query = searchQuery;
+    try {
+      final body = await _directory(_directoryPage + 1);
+      if (query != searchQuery) return;
+      therapists = [...therapists, ...rowsOf(body).map(Therapist.fromJson)];
+      _directoryPage++;
+      directoryHasMore = body['next'] != null;
+      notifyListeners();
+    } on ApiException catch (_) {
+    } finally {
+      _loadingMore = false;
+    }
+  }
+
+  Timer? _searchDebounce;
+
+  /// Searches the whole directory on the server once typing pauses.
+  void searchDirectory(String query) {
+    searchQuery = query;
+    notifyListeners();
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        await _loadFirstPage();
+      } on ApiException catch (_) {}
+    });
   }
 
   Future<void> requestCare(int id) async {
@@ -176,8 +218,7 @@ class TherapyProvider extends ChangeNotifier {
   ScheduleSlot? selectedSlot;
 
   Future<void> loadSchedule() async {
-    await loadCare();
-    await _loadSessions();
+    await Future.wait([loadCare(), _loadSessions()]);
     slotInfo = current == null ? null : await _api.get('/appointments/slots/') as Map<String, dynamic>;
     selectedSlot = null;
     notifyListeners();
@@ -214,10 +255,16 @@ class TherapyProvider extends ChangeNotifier {
     await loadSchedule();
   }
 
-  Future<void> cancelSession(int id) async {
-    await _api.post('/appointments/sessions/$id/cancel/', const {});
+  Future<void> cancelSession(int id, {String note = ''}) async {
+    await _api.post('/appointments/sessions/$id/cancel/', {if (note.isNotEmpty) 'note': note});
     await _loadSessions();
     notifyListeners();
+  }
+
+  /// Asks for a new time; the session goes back to "requested".
+  Future<void> rescheduleSession(int id, String startsAt) async {
+    await _api.post('/appointments/sessions/$id/reschedule/', {'starts_at': startsAt});
+    await loadSchedule();
   }
 
   /// Forget everything on sign-out.
@@ -231,6 +278,9 @@ class TherapyProvider extends ChangeNotifier {
     upcomingSession = null;
     slotInfo = null;
     selectedSlot = null;
+    _searchDebounce?.cancel();
+    searchQuery = '';
+    directoryHasMore = false;
     notifyListeners();
   }
 }

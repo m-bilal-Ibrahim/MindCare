@@ -190,6 +190,9 @@ class PsychologistProfileReviewSerializer(PsychologistProfileOwnerSerializer):
         read_only_fields = fields
 
     def get_ahpc_number_duplicate(self, obj) -> bool:
+        duplicates = self.context.get("ahpc_duplicates")
+        if duplicates is not None:
+            return obj.ahpc_registration_number in duplicates
         return ahpc_number_is_duplicate(obj)
 
     def get_cnic_available(self, obj) -> bool:

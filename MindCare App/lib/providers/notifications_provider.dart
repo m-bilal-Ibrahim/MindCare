@@ -24,7 +24,9 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final body = await _api.get('/notifications/', query: {'page_size': '50'}) as Map<String, dynamic>;
-      _items = (body['results'] as List? ?? const []).whereType<Map<String, dynamic>>().map(NotificationItem.fromJson).toList();
+      _items = _parse(body);
+      _page = 1;
+      hasMore = body['next'] != null;
       error = null;
       loaded = true;
     } on ApiException catch (e) {
@@ -33,6 +35,30 @@ class NotificationsProvider extends ChangeNotifier {
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  int _page = 1;
+  bool hasMore = false;
+  bool _loadingMore = false;
+
+  static List<NotificationItem> _parse(Map<String, dynamic> body) =>
+      (body['results'] as List? ?? const []).whereType<Map<String, dynamic>>().map(NotificationItem.fromJson).toList();
+
+  Future<void> loadMore() async {
+    if (!hasMore || _loadingMore || loading) return;
+    _loadingMore = true;
+    try {
+      final body = await _api.get('/notifications/', query: {'page': '${_page + 1}', 'page_size': '50'}) as Map<String, dynamic>;
+      final seen = {for (final n in _items) n.id};
+      _items = [..._items, ..._parse(body).where((n) => !seen.contains(n.id))];
+      _page++;
+      hasMore = body['next'] != null;
+      notifyListeners();
+    } on ApiException catch (_) {
+      // Scrolling again retries.
+    } finally {
+      _loadingMore = false;
     }
   }
 
@@ -70,6 +96,7 @@ class NotificationsProvider extends ChangeNotifier {
   void reset() {
     _items = [];
     loaded = false;
+    hasMore = false;
     error = null;
     notifyListeners();
   }

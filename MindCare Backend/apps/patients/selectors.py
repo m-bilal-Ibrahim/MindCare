@@ -36,10 +36,13 @@ def list_display_identity(*, patient_profile):
     return get_patient_display_identity(patient_profile=patient_profile, viewer=None)
 
 
-def get_patient_display_identity(*, patient_profile, viewer):
+def get_patient_display_identity(*, patient_profile, viewer, assigned_ids=None):
     """The ONE place that decides whether a viewer sees a patient's real name or
     pseudonym. Phases 3 and 11 must call this, not reimplement it. Never add
-    gender, age or city here: re-identification risk (docs/decisions.md)."""
+    gender, age or city here: re-identification risk (docs/decisions.md).
+
+    Lists pass `assigned_ids` (relationships.assigned_patient_ids for this
+    viewer) so the assigned-psychologist check isn't one query per row."""
     real = {"display_name": patient_profile.user.full_name, "is_real_name": True}
     pseudonymous = {"display_name": patient_profile.pseudonym, "is_real_name": False}
 
@@ -50,10 +53,15 @@ def get_patient_display_identity(*, patient_profile, viewer):
         return real
     if not authenticated:
         return pseudonymous
-    if viewer.role == Role.PSYCHOLOGIST and _is_assigned_psychologist(
-        viewer=viewer, patient_profile=patient_profile
-    ):
-        return real
+    if viewer.role == Role.PSYCHOLOGIST:
+        if assigned_ids is not None:
+            assigned = patient_profile.pk in assigned_ids
+        else:
+            assigned = _is_assigned_psychologist(
+                viewer=viewer, patient_profile=patient_profile
+            )
+        if assigned:
+            return real
     if viewer.role == Role.ADMIN:
         # Fail closed: no audit row, no real name (docs/decisions.md, 2026-10-11).
         from apps.audit.models import AuditAction, AuditResource

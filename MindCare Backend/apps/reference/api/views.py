@@ -13,6 +13,7 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.reference import selectors
+from core import caching
 from apps.reference.api.serializers import (
     CityQuerySerializer,
     CitySerializer,
@@ -35,7 +36,13 @@ class _PublicReferenceView(APIView):
 class CountryListView(_PublicReferenceView):
     @extend_schema(responses=CountrySerializer(many=True))
     def get(self, request):
-        return Response(CountrySerializer(selectors.list_countries(), many=True).data)
+        return Response(
+            caching.cached(
+                caching.REFERENCE,
+                "countries",
+                lambda: CountrySerializer(selectors.list_countries(), many=True).data,
+            )
+        )
 
 
 class CityListView(_PublicReferenceView):
@@ -59,22 +66,39 @@ class CityListView(_PublicReferenceView):
     def get(self, request):
         query = CityQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        cities = selectors.search_cities(
-            country_code=query.validated_data["country"],
-            search=query.validated_data.get("search"),
+        country = query.validated_data["country"]
+        search = query.validated_data.get("search")
+
+        def compute():
+            cities = selectors.search_cities(country_code=country, search=search)
+            return CitySerializer(cities, many=True).data
+
+        return Response(
+            caching.cached(caching.REFERENCE, f"cities:{country}:{search}", compute)
         )
-        return Response(CitySerializer(cities, many=True).data)
 
 
 class LanguageListView(_PublicReferenceView):
     @extend_schema(responses=LanguageSerializer(many=True))
     def get(self, request):
-        return Response(LanguageSerializer(selectors.list_languages(), many=True).data)
+        return Response(
+            caching.cached(
+                caching.REFERENCE,
+                "languages",
+                lambda: LanguageSerializer(selectors.list_languages(), many=True).data,
+            )
+        )
 
 
 class SpecializationListView(_PublicReferenceView):
     @extend_schema(responses=SpecializationSerializer(many=True))
     def get(self, request):
         return Response(
-            SpecializationSerializer(selectors.list_specializations(), many=True).data
+            caching.cached(
+                caching.REFERENCE,
+                "specializations",
+                lambda: SpecializationSerializer(
+                    selectors.list_specializations(), many=True
+                ).data,
+            )
         )

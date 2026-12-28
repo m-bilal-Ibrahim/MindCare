@@ -8,6 +8,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -233,7 +234,7 @@ const ReportBody: React.FC<{ r: PatientReport }> = ({ r }) => {
         )}
       </Section>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <Panels className="grid gap-6 md:grid-cols-2">
         <Section title="SOS alerts">
           <p className="text-2xl font-black text-gray-900">{r.sos.count}</p>
           {r.sos.alerts.length > 0 && (
@@ -249,7 +250,7 @@ const ReportBody: React.FC<{ r: PatientReport }> = ({ r }) => {
         <Section title="Sensors">
           <p className="text-sm text-gray-500">{r.sensors.available ? 'Wearable data is available.' : 'Wearable data isn’t available yet.'}</p>
         </Section>
-      </div>
+      </Panels>
 
       <p className="text-xs text-gray-400">Generated {new Date(r.generated_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Every report is recorded in the access log.</p>
     </div>
@@ -318,7 +319,7 @@ const WeeklyReportPage: React.FC = () => {
         <button
           type="button"
           onClick={() => window.print()}
-          disabled={!report}
+          disabled={!report} title={!report ? 'Loading the report…' : undefined}
           className="print:hidden inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 disabled:opacity-50"
         >
           <Printer size={15} aria-hidden="true" /> Print / Save as PDF
@@ -348,13 +349,13 @@ const WeeklyReportPage: React.FC = () => {
         </div>
         {period !== 'custom' ? (
           <div className="inline-flex items-center gap-1">
-            <button type="button" onClick={() => step(-1)} disabled={!report} aria-label={`Previous ${period}`} className="p-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 disabled:opacity-50">
+            <button type="button" onClick={() => step(-1)} disabled={!report} title={!report ? 'Loading the report…' : undefined} aria-label={`Previous ${period}`} className="p-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 disabled:opacity-50">
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => step(1)}
-              disabled={!report || report.period.is_partial}
+              disabled={!report || report.period.is_partial} title={(!report || report.period.is_partial) ? !report ? 'Loading the report…' : 'This period isn’t over yet' : undefined}
               aria-label={`Next ${period}`}
               className="p-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 disabled:opacity-50"
             >

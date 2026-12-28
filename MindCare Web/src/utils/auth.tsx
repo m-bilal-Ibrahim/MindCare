@@ -53,7 +53,8 @@ interface AuthContextValue {
   /** The last session expired or was revoked (not a deliberate sign-out). */
   sessionEnded: boolean;
   signIn: (email: string, password: string, opts?: { remember?: boolean }) => Promise<SignInResult>;
-  signOut: () => void;
+  /** `idle` = signed out for inactivity (the session shows as ended). */
+  signOut: (opts?: { idle?: boolean }) => void;
   /** After POST /accounts/password/change/: store the new token pair and clear the flag. */
   passwordChanged: (access: string, refresh: string) => void;
 }
@@ -65,6 +66,9 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: () => {},
   passwordChanged: () => {},
 });
+
+/** localStorage: "userId:time" of the last activity in any tab. */
+export const IDLE_KEY = 'mc.activity';
 
 export const useAuth = () => useContext(AuthContext);
 
@@ -159,6 +163,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { ok: false, error: ROLE_NOT_ON_WEB[claims.role] ?? 'This account can’t use the web dashboard.' };
     }
 
+    localStorage.removeItem(IDLE_KEY);
     saveTokens(res.data.access, res.data.refresh, {
       remember: claims.role === 'admin' ? false : !!opts?.remember,
       email,
@@ -194,9 +199,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setSession(readSession());
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((opts?: { idle?: boolean }) => {
     logoutRequest().finally(clearTokens); // tell the backend, but never block the user
-    setSessionEnded(false);
+    localStorage.removeItem(IDLE_KEY);
+    setSessionEnded(!!opts?.idle);
     setSession(null);
   }, []);
 

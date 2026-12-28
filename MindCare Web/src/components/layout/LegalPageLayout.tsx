@@ -4,6 +4,7 @@
 // ============================================================
 
 import React from 'react';
+import Panels from '../common/Panels';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import Reveal from '../motion/Reveal';
@@ -35,10 +36,10 @@ const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
         <p className="text-xs text-gray-400 mb-8">Last updated · {lastUpdated}</p>
       </Reveal>
 
-      <div className="grid lg:grid-cols-[220px_1fr] gap-12">
-        {/* Sticky in-page nav */}
+      <Panels className="grid lg:grid-cols-[220px_1fr] gap-12">
+        {/* In-page nav */}
         <nav aria-label="Sections" className="hidden lg:block">
-          <ul className="space-y-1 sticky top-28" role="list">
+          <ul className="space-y-1" role="list">
             {sections.map((s) => (
               <li key={s.id}>
                 <a
@@ -69,7 +70,7 @@ const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
             </Reveal>
           ))}
         </div>
-      </div>
+      </Panels>
     </main>
 
     <Footer />

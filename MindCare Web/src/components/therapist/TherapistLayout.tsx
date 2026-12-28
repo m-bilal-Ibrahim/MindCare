@@ -6,9 +6,11 @@ import React, { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import NotificationBell from './NotificationBell';
+import MeetingPopup from './MeetingPopup';
 import TherapistSidebar from './TherapistSidebar';
 import { SignedInChip } from '../console/SessionStatus';
 import { CONSOLE_ROUTES } from '../../constants/therapistConsole';
+import { confirmLeave } from '../../hooks/useUnsavedWarning';
 
 interface TherapistLayoutProps {
   breadcrumb: string[];
@@ -23,6 +25,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
   // The backend searches patients only (by name).
   const findPatients = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!confirmLeave()) return;
     const query = search.trim();
     navigate(query ? `${CONSOLE_ROUTES.PATIENTS}?search=${encodeURIComponent(query)}` : CONSOLE_ROUTES.PATIENTS);
   };
@@ -30,6 +33,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ breadcrumb, headerAct
   return (
     <div className="mc-console min-h-screen bg-[#F5F0E8] flex flex-col lg:flex-row">
       <TherapistSidebar />
+      <MeetingPopup />
 
       {/* Main column */}
       <div className="flex-1 flex flex-col min-w-0">

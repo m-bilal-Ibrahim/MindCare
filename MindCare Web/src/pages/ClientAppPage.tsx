@@ -7,6 +7,7 @@
 
 import { SessionLink } from '../components/console/SessionStatus';
 import React, { useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
 import Logo from '../components/common/Logo';
@@ -119,9 +120,9 @@ const ClientAppPage: React.FC = () => (
     </header>
 
     {/* Split layout */}
-    <main className="flex-1 grid lg:grid-cols-2">
+    <Panels as="main" gap={0} className="flex-1 grid lg:grid-cols-2">
       {/* Left — patients: get the app */}
-      <Reveal className="px-4 sm:px-14 py-10 lg:sticky lg:top-0 lg:self-start" y={16}>
+      <Reveal className="px-4 sm:px-14 py-10" y={16}>
         <div className="max-w-xl mx-auto lg:mx-0">
           {/* On small screens the registration sits below — offer a shortcut */}
           <button
@@ -184,7 +185,7 @@ const ClientAppPage: React.FC = () => (
       </Reveal>
 
       {/* Right — psychologists: register */}
-      <section className="bg-[#EDEAE0] px-4 sm:px-10 py-10 scroll-mt-4" aria-labelledby="apply-heading">
+      <section data-fill className="bg-[#EDEAE0] px-4 sm:px-10 py-10 scroll-mt-4" aria-labelledby="apply-heading">
         <div className="max-w-2xl mx-auto">
           <p className="text-[10px] font-black tracking-[0.25em] text-gray-500 uppercase mb-6">
             For psychologists · Apply to practice
@@ -207,7 +208,7 @@ const ClientAppPage: React.FC = () => (
           </p>
         </div>
       </section>
-    </main>
+    </Panels>
   </div>
 );
 

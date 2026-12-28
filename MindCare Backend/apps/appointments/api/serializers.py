@@ -32,6 +32,7 @@ from apps.appointments.selectors import (
 from apps.appointments.services import OUTCOMES
 from apps.patients.selectors import get_patient_display_identity
 from apps.payments.selectors import SessionPaymentStatus, session_payment_status
+from apps.relationships.selectors import assigned_patient_ids
 from core.serializers import (
     RejectUnknownFieldsMixin,
     free_text_field,
@@ -317,8 +318,18 @@ class PsychologistSessionSerializer(_SessionBase):
         }
     )
     def get_patient(self, obj):
+        viewer = self.context["request"].user
+        # Once per response: every row of a list at once. A nested list has no
+        # instance here; its caller passes `assigned_ids` in the context.
+        rows = self.parent.instance if self.parent else [obj]
+        if "assigned_ids" not in self.context and rows is not None:
+            self.context["assigned_ids"] = assigned_patient_ids(
+                viewer=viewer, patient_ids=[row.patient_id for row in rows]
+            )
         return get_patient_display_identity(
-            patient_profile=obj.patient, viewer=self.context["request"].user
+            patient_profile=obj.patient,
+            viewer=viewer,
+            assigned_ids=self.context.get("assigned_ids"),
         )
 
     def get_video_link(self, obj) -> str | None:

@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -19,6 +20,7 @@ import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/Ap
 import { getMyProfile, type MyPsychologistProfile } from '../services/psychologist.service';
 import { getHours, listSessions, type BookingSession, type HoursWindow } from '../services/booking.service';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
+import { confirmLeave } from '../hooks/useUnsavedWarning';
 
 const TABS = ['Availability', 'Profile', 'Reviews', 'Earnings', 'Session logs', 'Credentials', 'Settings'] as const;
 type ProfileTab = (typeof TABS)[number];
@@ -241,7 +243,7 @@ const ProfilePage: React.FC = () => {
           <button
             key={tab}
             type="button"
-            onClick={() => setActiveTab(tab)}
+            onClick={() => confirmLeave() && setActiveTab(tab)}
             className={`pb-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab ? 'text-gray-900 border-gray-900' : 'text-gray-400 border-transparent hover:text-gray-600'
             }`}
@@ -252,7 +254,7 @@ const ProfilePage: React.FC = () => {
       </div>
 
       {activeTab === 'Availability' || activeTab === 'Reviews' || activeTab === 'Earnings' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           {/* Main column */}
           <div className="xl:col-span-2 space-y-6 min-w-0">
             {activeTab === 'Availability' && <WeekCard />}
@@ -264,7 +266,7 @@ const ProfilePage: React.FC = () => {
           <aside className="space-y-6">
             <button
               type="button"
-              onClick={() => setActiveTab('Reviews')}
+              onClick={() => confirmLeave() && setActiveTab('Reviews')}
               className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-6 text-left hover:border-gray-300 transition-colors"
             >
               <div className="flex items-center justify-between">
@@ -282,7 +284,7 @@ const ProfilePage: React.FC = () => {
               </div>
             </button>
           </aside>
-        </div>
+        </Panels>
       ) : (
       <div className="max-w-4xl">
         {activeTab === 'Profile' && profile && <ProfileEditForm profile={profile} onSaved={setProfile} />}

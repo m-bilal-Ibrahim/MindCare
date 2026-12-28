@@ -2,6 +2,7 @@
 real identities appear only where an admin opens one record, through
 get_patient_display_identity() (audited for private profiles)."""
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import Role, User
@@ -12,6 +13,8 @@ from apps.patients.selectors import (
     list_display_identity,
 )
 from apps.psychologists.api.serializers import PsychologistProfileReviewSerializer
+from apps.psychologists.selectors import duplicated_ahpc_numbers
+from core.privacy import SUPPRESSED, small_count
 from core.serializers import (
     RejectUnknownFieldsMixin,
     RejectUnknownQueryKeysMixin,
@@ -50,7 +53,19 @@ class PendingAccountSerializer(serializers.ModelSerializer):
     def get_psychologist_profile(self, obj) -> PsychologistProfileReviewSerializer:
         if obj.role != Role.PSYCHOLOGIST:
             return None
-        return PsychologistProfileReviewSerializer(obj.psychologist_profile).data
+        return PsychologistProfileReviewSerializer(
+            obj.psychologist_profile,
+            context={"ahpc_duplicates": self._ahpc_duplicates()},
+        ).data
+
+    def _ahpc_duplicates(self):
+        """Looked up once for the whole list, not per row."""
+        if "_ahpc_duplicates" not in self.context:
+            rows = self.parent.instance if self.parent else [self.instance]
+            self.context["_ahpc_duplicates"] = duplicated_ahpc_numbers(
+                [row.psychologist_profile.ahpc_registration_number for row in rows]
+            )
+        return self.context["_ahpc_duplicates"]
 
     def get_ngo_profile(self, obj) -> NGOProfileOwnerSerializer:
         if obj.role != Role.NGO:
@@ -252,12 +267,22 @@ class AdminUserDetailSerializer(serializers.ModelSerializer):
         return NGOProfileOwnerSerializer(obj.ngo_profile).data
 
 
+@extend_schema_field(
+    {"oneOf": [{"type": "integer"}, {"type": "string", "enum": [SUPPRESSED]}]}
+)
+class _CountField(serializers.Field):
+    """A count, with 1-4 shown as "<5"."""
+
+    def to_representation(self, value):
+        return small_count(value)
+
+
 class _RoleCounts(serializers.Serializer):
-    total = serializers.IntegerField()
-    active = serializers.IntegerField()
+    total = _CountField()
+    active = _CountField()
     pending = serializers.IntegerField()
-    rejected = serializers.IntegerField()
-    deactivated = serializers.IntegerField()
+    rejected = _CountField()
+    deactivated = _CountField()
 
 
 class _UsersByRole(serializers.Serializer):
@@ -273,9 +298,9 @@ class _PendingApprovals(serializers.Serializer):
 
 class _WeeklySignups(serializers.Serializer):
     week_start = serializers.DateField()
-    patient = serializers.IntegerField()
-    psychologist = serializers.IntegerField()
-    ngo = serializers.IntegerField()
+    patient = _CountField()
+    psychologist = _CountField()
+    ngo = _CountField()
 
 
 class _RecentAction(PartySerializer):
@@ -294,20 +319,20 @@ class OverviewQuerySerializer(RejectUnknownQueryKeysMixin, serializers.Serialize
 
 class _SessionsOnDay(serializers.Serializer):
     date = serializers.DateField()
-    sessions = serializers.IntegerField()
+    sessions = _CountField()
 
 
 class _TopCommunity(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
-    members = serializers.IntegerField()
+    members = _CountField()
 
 
 class OverviewSerializer(serializers.Serializer):
     users = _UsersByRole()
     pending_approvals = _PendingApprovals()
     relationships = serializers.DictField(
-        child=serializers.IntegerField(),
+        child=_CountField(),
         help_text="Count per relationship status (pending, accepted, ended, ...).",
     )
     open_reports = serializers.IntegerField()

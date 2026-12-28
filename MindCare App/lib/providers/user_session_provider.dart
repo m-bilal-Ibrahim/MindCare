@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/security/secure_storage_service.dart';
+import '../core/services/api_client.dart';
 import '../core/services/auth_api.dart';
 
 /// Holds the signed-in person's identity for display across the app —
@@ -48,6 +49,7 @@ class UserSessionProvider extends ChangeNotifier {
     _fullName = null;
     await AuthApi.instance.logout();
     await SecureStorageService.instance.clearAll();
+    ApiClient.instance.clearCache();
     notifyListeners();
   }
 }

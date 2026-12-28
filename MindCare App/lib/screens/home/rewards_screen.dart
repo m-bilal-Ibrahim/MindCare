@@ -81,7 +81,7 @@ class RewardsScreen extends StatelessWidget {
                 StreakStatsRow(
                   streak: provider.checkinStreak,
                   sessions: provider.statsSessions,
-                  exercises: null,
+                  exercises: provider.statsExercises,
                   journals: provider.statsJournals,
                 ),
                 const SizedBox(height: 22),

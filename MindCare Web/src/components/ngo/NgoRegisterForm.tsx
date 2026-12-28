@@ -245,7 +245,7 @@ const NgoRegisterForm: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setForm((prev) => ({ ...prev, service_areas: prev.service_areas.filter((_, j) => j !== i) }))}
-                disabled={form.service_areas.length === 1}
+                disabled={form.service_areas.length === 1} title={(form.service_areas.length === 1) ? 'At least one service area is needed' : undefined}
                 aria-label={`Remove area ${i + 1}`}
                 className="mt-7 p-3 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400"
               >

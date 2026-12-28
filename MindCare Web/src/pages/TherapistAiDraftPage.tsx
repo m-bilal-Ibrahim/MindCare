@@ -7,6 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -143,7 +144,7 @@ const DraftReview: React.FC<{
   const noteError = validateFreeText(note, 'Note', 10, 500);
 
   return (
-    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[380px_minmax(0,1fr)] items-start">
+    <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[380px_minmax(0,1fr)]">
       {/* First in the page, so the caveat is read before the suggestions. */}
       <ResultCard result={draft.assessment} />
 
@@ -240,21 +241,21 @@ const DraftReview: React.FC<{
         <ErrorText msg={errors.items ?? errors._} />
 
         <div className="flex flex-wrap items-center gap-3 mt-6 pt-5 border-t border-gray-100">
-          <button type="button" onClick={save} disabled={busy || !dirty} className={lightBtn}>
+          <button type="button" onClick={save} disabled={busy || !dirty} title={(busy || !dirty) ? busy ? 'Please wait…' : 'No changes to save' : undefined} className={lightBtn}>
             {busy && !action ? 'Saving…' : 'Save edits'}
           </button>
-          <button type="button" onClick={() => openSheet('approve')} disabled={busy} className={primaryBtn}>
+          <button type="button" onClick={() => openSheet('approve')} disabled={busy} title={busy ? 'Please wait…' : undefined} className={primaryBtn}>
             Approve
           </button>
           <button
             type="button"
             onClick={() => openSheet('reject')}
-            disabled={busy}
+            disabled={busy} title={busy ? 'Please wait…' : undefined}
             className="text-sm font-semibold text-red-700 border border-red-200 bg-red-50 px-4 py-2.5 rounded-xl hover:bg-red-100 disabled:opacity-50"
           >
             Reject
           </button>
-          <button type="button" onClick={() => openSheet('discard')} disabled={busy} className="text-sm font-semibold text-gray-500 underline hover:text-gray-900 disabled:opacity-50">
+          <button type="button" onClick={() => openSheet('discard')} disabled={busy} title={busy ? 'Please wait…' : undefined} className="text-sm font-semibold text-gray-500 underline hover:text-gray-900 disabled:opacity-50">
             Discard (wrong form)
           </button>
           <span className="text-xs text-gray-500" aria-live="polite">
@@ -306,7 +307,7 @@ const DraftReview: React.FC<{
         onConfirm={confirm}
         onClose={() => setAction(null)}
       />
-    </div>
+    </Panels>
   );
 };
 
@@ -417,7 +418,7 @@ const TherapistAiDraftPage: React.FC = () => {
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px] items-start">
+        <Panels className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
           <AssessmentForm
             submitLabel="Generate AI draft"
             onSubmit={generate}
@@ -447,7 +448,7 @@ const TherapistAiDraftPage: React.FC = () => {
               </ul>
             )}
           </section>
-        </div>
+        </Panels>
       )}
     </TherapistLayout>
   );

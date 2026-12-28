@@ -92,7 +92,7 @@ const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            disabled={busy}
+            disabled={busy} title={busy ? 'Please wait…' : undefined}
             className="border border-gray-200 bg-white text-gray-700 text-sm font-semibold px-5 py-3 rounded-xl hover:border-gray-400 disabled:opacity-50"
           >
             Cancel
@@ -100,7 +100,7 @@ const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
           <button
             type="button"
             onClick={() => onConfirm(reason)}
-            disabled={blocked}
+            disabled={blocked} title={blocked ? busy ? 'Please wait…' : 'Choose a reason first' : undefined}
             className={`text-sm font-semibold px-5 py-3 rounded-xl text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               tone === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-900 hover:bg-gray-800'
             }`}

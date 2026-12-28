@@ -22,6 +22,7 @@ import {
   type HistoryItem,
 } from '../services/psychologist.service';
 import { useDebounced } from '../hooks/useDebounced';
+import { latest } from '../services/api.service';
 
 const AVATAR_COLORS = ['bg-amber-600', 'bg-emerald-700', 'bg-sky-600', 'bg-rose-500', 'bg-violet-600', 'bg-orange-500'];
 
@@ -70,7 +71,7 @@ const TherapistPatientsPage: React.FC = () => {
   useEffect(() => {
     if (!query) return;
     let alive = true;
-    getPatients(query).then((res) => {
+    latest('patient-search', () => getPatients(query)).then((res) => {
       if (!alive) return;
       if (res.data) setMatches({ query, rows: res.data });
       else setError(res.error ?? 'Couldn’t search patients.');

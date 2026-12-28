@@ -8,13 +8,14 @@ belongs here, not just in permission classes.
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.db.models.functions import TruncDate, TruncWeek
 from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import ApprovalStatus, Role, User
+from apps.psychologists.models import PsychologistCnic
 
 
 def get_user_from_refresh_token(refresh_token):
@@ -49,17 +50,22 @@ def pending_accounts(*, role):
         .select_related(
             "psychologist_profile__license_issuing_country",
             "psychologist_profile__country",
-            "psychologist_profile__city",
+            "psychologist_profile__city__country",
             "ngo_profile__registration_country",
             "ngo_profile__country",
-            "ngo_profile__city",
+            "ngo_profile__city__country",
         )
         .prefetch_related(
             "psychologist_profile__specializations",
             "psychologist_profile__languages",
             "psychologist_profile__documents",
+            # Only whether one exists: the number stays deferred, so encrypted.
+            Prefetch(
+                "psychologist_profile__cnic_record",
+                queryset=PsychologistCnic.objects.only("id", "profile_id"),
+            ),
             "ngo_profile__service_areas__country",
-            "ngo_profile__service_areas__city",
+            "ngo_profile__service_areas__city__country",
         )
         .order_by("created_at", "id")
     )

@@ -75,10 +75,10 @@ const EarningsPanel: React.FC = () => {
         )}
         {(data.previous || data.next) && (
           <div className="flex justify-end gap-2 mt-4 text-sm">
-            <button type="button" disabled={!data.previous} onClick={() => setPage((n) => n - 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
+            <button type="button" disabled={!data.previous} title={!data.previous ? 'This is the first page' : undefined} onClick={() => setPage((n) => n - 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
               Previous
             </button>
-            <button type="button" disabled={!data.next} onClick={() => setPage((n) => n + 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
+            <button type="button" disabled={!data.next} title={!data.next ? 'This is the last page' : undefined} onClick={() => setPage((n) => n + 1)} className="border border-gray-200 bg-white px-3 py-1.5 rounded-lg disabled:opacity-50">
               Next
             </button>
           </div>

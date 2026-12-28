@@ -63,6 +63,7 @@ const Button: React.FC<ButtonProps> = ({
         className
       )}
       {...props}
+      title={isDisabled ? (props.title ?? (loading ? 'Please wait…' : undefined)) : props.title}
     >
       {loading && (
         <span
