@@ -8,7 +8,7 @@ import { FEATURES } from '../../constants';
 import Reveal, { RevealGroup, RevealItem } from '../motion/Reveal';
 import RiseText from '../motion/RiseText';
 import TiltCard, { hoverPop } from '../motion/TiltCard';
-import FEATURE_ICONS from './FeatureIcons';
+import { imgSkeleton } from '../common/Skeleton';
 
 const FeaturesSection: React.FC = () => (
   <section
@@ -47,24 +47,26 @@ const FeaturesSection: React.FC = () => (
 
       {/* Feature grid */}
       <RevealGroup className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.08}>
-        {FEATURES.map((feature) => {
-          const Icon = FEATURE_ICONS[feature.icon];
-          return (
-            <RevealItem key={feature.id}>
-              <TiltCard className="bg-white rounded-2xl p-6 border border-gray-100">
-                <motion.div
-                  variants={hoverPop}
-                  className={`w-24 h-24 rounded-3xl p-2.5 mb-5 bg-gradient-to-br ${feature.color}`}
-                  aria-hidden="true"
-                >
-                  <Icon />
-                </motion.div>
-                <h3 className="text-base font-bold text-gray-900 mb-2">{feature.title}</h3>
-                <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
-              </TiltCard>
-            </RevealItem>
-          );
-        })}
+        {FEATURES.map((feature) => (
+          <RevealItem key={feature.id}>
+            <TiltCard className="bg-white rounded-2xl p-6 border border-gray-100">
+              <motion.div variants={hoverPop} className="mc-skeleton w-28 h-28 rounded-3xl overflow-hidden mb-5 shadow-lg shadow-gray-900/15">
+                <img
+                  src={feature.image}
+                  alt=""
+                  width={112}
+                  height={112}
+                  loading="lazy"
+                  decoding="async"
+                  {...imgSkeleton}
+                  className="w-full h-full object-cover"
+                />
+              </motion.div>
+              <h3 className="text-base font-bold text-gray-900 mb-2">{feature.title}</h3>
+              <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
+            </TiltCard>
+          </RevealItem>
+        ))}
       </RevealGroup>
     </div>
   </section>

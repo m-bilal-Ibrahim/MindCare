@@ -21,14 +21,12 @@ export interface PlatformStats {
   cities: number;
 }
 
-export type FeatureIcon = 'therapist' | 'aida' | 'mindband' | 'journal' | 'circles' | 'sos';
-
 export interface Feature {
   id: string;
-  icon: FeatureIcon;
   title: string;
   description: string;
-  color: string;
+  /** Square photo, decorative: the title says what it is. */
+  image: string;
 }
 
 export interface HowItWorksStep {
