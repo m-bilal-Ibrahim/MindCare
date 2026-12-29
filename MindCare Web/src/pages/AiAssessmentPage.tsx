@@ -462,14 +462,21 @@ const AiAssessmentPage: React.FC = () => {
 
       <Sheet open={open && !!result} onClose={() => setOpen(false)} labelledBy="ai-result-title" wide>
         {result && (
-          <div className="p-6 sm:p-8">
+          <div className="p-6 sm:p-8 lg:py-6 lg:flex lg:flex-col lg:max-h-[92dvh]">
             <h2 id="ai-result-title" className="text-3xl font-black text-gray-900 mb-1 pr-10">
               Assessment <span className="italic font-serif font-normal">result.</span>
             </h2>
-            <p className="text-sm text-gray-500 mb-6">Not saved, and never shown to the patient.</p>
-            <div className={result.recommendation_bundle ? 'grid gap-6 lg:grid-cols-2 items-start' : ''}>
-              <ResultCard result={result} />
-              {result.recommendation_bundle && <RecommendationsCard result={result} />}
+            <p className="text-sm text-gray-500 mb-6 lg:mb-4">Not saved, and never shown to the patient.</p>
+            {/* On a computer only the suggestions scroll; the result stays in view (and scrolls itself only if it can't fit). */}
+            <div className={`grid gap-6 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${result.recommendation_bundle ? 'lg:grid-cols-2' : ''}`}>
+              <div className="min-w-0 lg:overflow-y-auto">
+                <ResultCard result={result} />
+              </div>
+              {result.recommendation_bundle && (
+                <div className="min-w-0 lg:overflow-y-auto lg:pr-2" tabIndex={0} role="region" aria-label="Suggested recommendations">
+                  <RecommendationsCard result={result} />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -479,103 +486,141 @@ const AiAssessmentPage: React.FC = () => {
 };
 
 const REVIEW_REASONS: Record<string, string> = {
-  model_p_high: 'The model sees a meaningful chance of High social anxiety',
-  severe_sleep: 'Sleep under 5 hours (safety rule)',
-  abnormal_vital_signs: 'Abnormal heart or breathing rate (safety rule)',
+  model_p_high: 'The model sees a meaningful chance of High',
+  severe_sleep: 'Sleep under 5 hours',
+  abnormal_vital_signs: 'Abnormal vital sign: consider medical follow-up',
 };
+
+/** "Sleep: 2.5 hours" → ["Sleep", "2.5 hours"]; anything else stays whole. */
+const labelAndValue = (text: string): [string, string] => {
+  const m = /^([^:(]{2,40}): (.+)$/.exec(text);
+  return m ? [m[1], m[2]] : [text, ''];
+};
+
+const Fold: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <details className="mt-1">
+    <summary className="cursor-pointer w-fit text-xs font-semibold text-gray-600 underline underline-offset-2">{label}</summary>
+    <div className="mt-1.5 text-xs text-gray-700 leading-relaxed whitespace-pre-line">{children}</div>
+  </details>
+);
 
 export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
   const style = RISK_STYLES[result.predicted_class];
   const reviewReasons = (result.review_reasons ?? []).filter((r) => r in REVIEW_REASONS);
   // The AI's safety rule raised or adjusted the class.
   const setBySleepRule = result.borderline_reasons.some((r) => r.startsWith('severe sleep safety rule'));
+  // Not repeated when it is already listed under "What raised this result".
+  const facts = [
+    { feature: 'Stress Level (1-10)', name: 'Stress level', value: `${result.estimated_stress_level} / 10` },
+    { feature: 'Caffeine Intake (mg/day)', name: 'Caffeine', value: `${Math.round(result.estimated_caffeine_mg)} mg/day` },
+  ].filter((x) => !result.key_factors?.some((f) => f.feature === x.feature));
+  // The box above already gives a safety rule's reason: its long wording opens on a tap.
+  const isExplained = (w: string) => result.uncertainty_flag && reviewReasons.length > 0 && w.includes('safety rule');
+  const explained = result.warnings.filter(isExplained);
+  const warnings = result.warnings.filter((w) => !isExplained(w));
   return (
-    <div className={`rounded-2xl border p-6 ${style.card}`}>
-      {result.caveat && (
-        <div className="flex items-start gap-2 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs text-gray-700 mb-5">
-          <Info size={14} className="shrink-0 mt-0.5 text-gray-500" aria-hidden="true" />
-          <span className="whitespace-pre-line">{result.caveat}</span>
+    <div className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 ${style.card}`}>
+      {/* The caveat comes first; its full text is one tap away. */}
+      <div className="flex items-start gap-2 text-sm text-gray-800">
+        <Info size={15} className="shrink-0 mt-0.5 text-gray-500" aria-hidden="true" />
+        <div>
+          <strong>An estimate for your review,</strong> not validated clinical advice.
+          <Fold label="Read the full note">
+            {result.caveat && <p className="mb-2">{result.caveat}</p>}
+            <p>A result without “Borderline” means the model is sure of its top class, not that the patient is safe.</p>
+          </Fold>
         </div>
-      )}
-      <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Predicted social anxiety level</p>
-      <div className="mb-5">
-        <p className={`text-5xl font-black mb-1 ${style.text}`}>{result.predicted_class}</p>
-        {result.confidence_label === 'borderline' && <p className="text-sm font-semibold text-amber-700">Borderline</p>}
+      </div>
 
-        {result.key_factors && (
-          <div className="mt-4">
-            <h3 className="text-sm font-semibold text-gray-900 mb-1">What raised this result</h3>
-            {result.key_factors.length > 0 ? (
-              <ul className="list-disc pl-4 space-y-1 text-sm text-gray-700">
-                {result.key_factors.map((f) => (
-                  <li key={f.feature}>
-                    {f.text}
-                    {f.source === 'safety_rule' && ' (safety rule)'}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-gray-700">
-                No single answer stood out. This does not mean the patient is safe.
-              </p>
-            )}
-          </div>
+      <div>
+        <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Predicted social anxiety level</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className={`text-5xl leading-none font-black ${style.text}`}>{result.predicted_class}</p>
+          {result.confidence_label === 'borderline' && (
+            <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">Borderline</span>
+          )}
+        </div>
+        {setBySleepRule && (
+          <p className="text-sm font-semibold text-amber-800 mt-1">Set by the low-sleep safety rule, not by the model alone.</p>
         )}
       </div>
 
       {result.uncertainty_flag && (
-        <div className="flex items-start gap-2 bg-white border border-red-200 text-red-800 rounded-xl px-3 py-2.5 text-sm mb-3">
-          <AlertTriangle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            <span className="font-semibold">Priority review recommended</span>
-            {reviewReasons.map((r) => (
-              <span key={r} className="block">
-                {REVIEW_REASONS[r]}
-              </span>
-            ))}
-          </span>
+        <div className="flex items-start gap-2.5 bg-white border border-red-200 border-l-4 border-l-red-600 text-red-900 rounded-xl px-4 py-2.5 text-sm">
+          <AlertTriangle size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-bold">Priority review recommended</p>
+            <ul className="mt-1 space-y-0.5 text-gray-800">
+              {reviewReasons.map((r) => (
+                <li key={r}>{REVIEW_REASONS[r]}</li>
+              ))}
+            </ul>
+            {explained.length > 0 && <Fold label="Details">{explained.join('\n\n')}</Fold>}
+          </div>
         </div>
       )}
 
-      {setBySleepRule && (
-        <p className="text-sm font-semibold text-amber-800 mb-3">
-          Result set by the low-sleep safety rule, not by the model alone.
-        </p>
+      {result.key_factors && (
+        <div>
+          <h3 className="text-sm font-bold text-gray-900 mb-2">What raised this result</h3>
+          {result.key_factors.length > 0 ? (
+            <ul className="grid grid-cols-2 gap-2">
+              {result.key_factors.map((f) => {
+                const [name, value] = labelAndValue(f.text);
+                const rule = f.source === 'safety_rule';
+                return (
+                  <li key={f.feature} className={`bg-white rounded-xl border px-3 py-2 ${rule ? 'border-red-300' : 'border-gray-200'}`}>
+                    <p className="flex flex-wrap justify-between gap-x-2 text-xs text-gray-500">
+                      {name}
+                      {rule && <span className="font-semibold text-red-700">Safety rule</span>}
+                    </p>
+                    {value && <p className="font-bold text-gray-900 break-words">{value}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-gray-700">No single answer stood out. This does not mean the patient is safe.</p>
+          )}
+        </div>
       )}
 
-      {result.warnings.length > 0 && (
-        <div className="bg-white border border-amber-200 rounded-xl px-3 py-2.5 mb-3">
-          <p className="text-xs font-semibold tracking-widest text-amber-700 uppercase mb-1">Warnings</p>
-          <ul className="list-disc pl-4 space-y-1 text-sm text-amber-900">
-            {result.warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
+      {warnings.length > 0 && (
+        <div className="bg-white border border-amber-300 rounded-xl px-4 py-3">
+          <h3 className="text-sm font-bold text-amber-900 mb-1">{warnings.length === 1 ? 'Warning' : 'Warnings'}</h3>
+          <ul className="space-y-2 text-sm text-amber-900">
+            {warnings.map((w) => {
+              const [first, ...rest] = w.split(/(?<=\.) (?=[A-Z])/);
+              return (
+                <li key={w}>
+                  {first}
+                  {rest.length > 0 && <Fold label="More">{rest.join(' ')}</Fold>}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
 
-      <dl className="grid grid-cols-2 gap-3 pt-4 mt-1 border-t border-black/5 text-sm">
-        <div>
-          <dt className="text-xs text-gray-500">Estimated caffeine</dt>
-          <dd className="font-semibold text-gray-900">{Math.round(result.estimated_caffeine_mg)} mg/day</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-gray-500">Stress level used</dt>
-          <dd className="font-semibold text-gray-900">{result.estimated_stress_level} / 10</dd>
-        </div>
+      <dl className="grid grid-cols-2 gap-2 text-sm">
         {result.estimated_severity_tier && (
-          <div className="col-span-2">
-            <dt className="text-xs text-gray-500">Estimated severity tier</dt>
-            <dd className="font-semibold text-gray-900">{result.estimated_severity_tier}</dd>
-            <dd className="text-xs text-gray-500 mt-0.5">
-              {result.severity_tier_basis ? tierBasisText(result.severity_tier_basis) : 'Estimated, not predicted.'}
-            </dd>
+          <div className={`bg-white/70 rounded-xl px-3 py-2 ${facts.length === 1 ? '' : 'col-span-2'}`}>
+            <dt className="text-xs text-gray-500">Severity (estimated)</dt>
+            <dd className="font-bold text-gray-900">{result.estimated_severity_tier}</dd>
+            {result.severity_tier_basis && (
+              <dd>
+                <Fold label="How it was estimated">{tierBasisText(result.severity_tier_basis)}</Fold>
+              </dd>
+            )}
           </div>
         )}
+        {facts.map(({ name, value }) => (
+          <div key={name} className="bg-white/70 rounded-xl px-3 py-2">
+            <dt className="text-xs text-gray-500">{name}</dt>
+            <dd className="font-bold text-gray-900">{value}</dd>
+          </div>
+        ))}
       </dl>
-      <p className="text-xs text-gray-500 mt-4">
-        A result without “Borderline” means the model is sure of its top class, not that the patient is safe.
-      </p>
     </div>
   );
 };
@@ -587,37 +632,63 @@ function tierBasisText(b: NonNullable<AnxietyPrediction['severity_tier_basis']>)
 }
 
 const RECOMMENDATION_SECTIONS = [
-  { key: 'exercises', label: 'Exercise', icon: Dumbbell, Cartoon: ExerciseCartoon },
-  { key: 'sleep_schedule', label: 'Sleep schedule', icon: Moon, Cartoon: SleepCartoon },
-  { key: 'nutrition', label: 'Nutrition', icon: Apple, Cartoon: NutritionCartoon },
+  { key: 'exercises', label: 'Exercise', icon: Dumbbell, Cartoon: ExerciseCartoon, box: 'bg-orange-50 border-orange-200' },
+  { key: 'sleep_schedule', label: 'Sleep schedule', icon: Moon, Cartoon: SleepCartoon, box: 'bg-indigo-50 border-indigo-200' },
+  { key: 'nutrition', label: 'Nutrition', icon: Apple, Cartoon: NutritionCartoon, box: 'bg-emerald-50 border-emerald-200' },
 ] as const;
+
+/** One suggestion → its name and how much. Exercises: "Brisk Walking 30 min/day" → "Brisk Walking", "30 min/day". */
+function suggestionParts(text: string, exercise: boolean): [string, string] {
+  const [name, value] = labelAndValue(text);
+  if (value || !exercise) return [name, value];
+  const m = /^(.*?[A-Za-z)])\s+(\d.*|as needed|during .*)$/.exec(text);
+  return m ? [m[1], m[2]] : [text, ''];
+}
 
 const RecommendationsCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
   const bundle = result.recommendation_bundle!;
   return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" aria-labelledby="ai-recs-title">
-      <h2 id="ai-recs-title" className="font-bold text-gray-900">
+    <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
+      <h2 className="text-lg font-bold text-gray-900">
         Suggested recommendations
       </h2>
-      <p className="text-xs text-gray-500 mt-0.5 mb-4">
+      <p className="text-xs text-gray-500 mt-0.5 mb-5">
         For the {result.estimated_severity_tier ?? 'estimated'} tier. Review and adapt before sharing anything with the patient.
       </p>
-      <div className="space-y-4">
-        {RECOMMENDATION_SECTIONS.map(({ key, label, icon: Icon, Cartoon }, i) => (
-          <div key={key} className="mc-toon-in flex flex-col sm:flex-row gap-4" style={{ animationDelay: `${0.15 + i * 0.15}s` }}>
-            <div className="w-40 shrink-0">
-              <Cartoon />
+      <div className="space-y-6">
+        {RECOMMENDATION_SECTIONS.map(({ key, label, icon: Icon, Cartoon, box }, i) => {
+          // The AI sends one text per section, with ";" between the suggestions.
+          const items = (bundle[key] ?? '').split(/[;\n]/).map((x) => x.trim()).filter(Boolean);
+          return (
+            <div key={key} className="mc-toon-in" style={{ animationDelay: `${0.15 + i * 0.15}s` }}>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-20 shrink-0">
+                  <Cartoon />
+                </div>
+                <h3 className="flex items-center gap-2 font-bold text-gray-900">
+                  <Icon size={16} className="text-gray-500" aria-hidden="true" /> {label}
+                </h3>
+              </div>
+              {items.length > 0 ? (
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {items.map((item) => {
+                    const [name, amount] = suggestionParts(item, key === 'exercises');
+                    return (
+                      <li key={item} className={`rounded-xl border px-3.5 py-2.5 text-sm ${box}`}>
+                        <p className="font-semibold text-gray-900 break-words">{name}</p>
+                        {amount && <p className="text-gray-700 break-words">{amount}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-sm text-gray-500">No suggestions.</p>
+              )}
             </div>
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 mb-1">
-                <Icon size={15} className="text-gray-500" aria-hidden="true" /> {label}
-              </p>
-              <p className="text-sm text-gray-700 whitespace-pre-line">{bundle[key] || '—'}</p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-    </section>
+    </div>
   );
 };
 
