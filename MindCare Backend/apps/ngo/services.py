@@ -5,6 +5,7 @@ business rules themselves. Anything that mutates state belongs here.
 """
 
 from django.core.validators import URLValidator, validate_email
+from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from apps.accounts.models import Role
@@ -39,6 +40,7 @@ EDITABLE_FIELDS = {
 }
 
 HOME_COUNTRY = "PK"
+FIELD_REQUIRED = "This field is required."
 COVERAGE_REQUIRED = "Choose nationwide, at least one province or at least one city."
 COVERAGE_OR_AREAS = "Send either coverage or service_areas, not both."
 
@@ -252,9 +254,12 @@ def create_ngo_profile(
     _validate_max_length("website", website)
     _validate_max_length("description", description)
     official_phone = official_phone or ""
+    required = settings.REQUIRE_NGO_CONTACT
+    if not required and not (official_phone or contact_phone):
+        raise DomainValidationError({"official_phone": [FIELD_REQUIRED]})
     if contact_phone:
         contact_phone = _clean_contact_phone(contact_phone)
-    else:
+    elif required:
         # Clients that only send official_phone: it is the contact phone when
         # it is a Pakistani number.
         contact_phone = normalize_pk_phone(official_phone)
@@ -272,7 +277,9 @@ def create_ngo_profile(
         if not service_areas:
             raise DomainValidationError({"coverage": [COVERAGE_REQUIRED]})
         _validate_service_area_shape(service_areas)
-        if not any(a["country"].code == HOME_COUNTRY for a in service_areas):
+        if required and not any(
+            a["country"].code == HOME_COUNTRY for a in service_areas
+        ):
             raise DomainValidationError({"coverage": [COVERAGE_REQUIRED]})
 
     duplicate = NGOProfile.objects.filter(

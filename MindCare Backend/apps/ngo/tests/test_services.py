@@ -4,7 +4,7 @@ Per project convention, every new piece of business logic in services.py
 gets a test here before the feature is considered done.
 """
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.accounts.models import Role
 from apps.ngo import selectors
@@ -283,6 +283,7 @@ class UpdateNGOProfileTests(TestCase):
         self.assertEqual(self.profile.official_email, "contact@helpinghands.example")
 
 
+@override_settings(REQUIRE_NGO_CONTACT=True)
 class ContactPhoneAndCoverageTests(TestCase):
     def _coverage(self, **coverage):
         return _create(service_areas=None, coverage=coverage)

@@ -320,6 +320,10 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@mindcare.local"
 DEFAULT_FROM_NAME = env("DEFAULT_FROM_NAME", default="MindCare")
 # Shown in emails as the address to contact (e.g. after a rejection).
 SUPPORT_EMAIL = env("SUPPORT_EMAIL", default="")
+# Off: NGO sign-up asks for what it always did (official_phone, service_areas);
+# contact_phone and coverage are optional. On: a Pakistani contact number and
+# Pakistani coverage are required. Turn on once the sign-up forms send them.
+REQUIRE_NGO_CONTACT = env.bool("REQUIRE_NGO_CONTACT", default=False)
 # Off: a new admin gets a one-time temporary password, as before. On: they get an
 # emailed link instead. Turn on only once the Web has the page below.
 ADMIN_INVITES_ENABLED = env.bool("ADMIN_INVITES_ENABLED", default=False)

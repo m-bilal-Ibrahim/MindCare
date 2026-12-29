@@ -20,7 +20,11 @@ class Migration(migrations.Migration):
             model_name="ngoprofile",
             name="contact_phone",
             field=core.fields.PakistaniPhoneField(
-                blank=True, default="", max_length=20, verbose_name="Contact phone"
+                blank=True,
+                db_default="",
+                default="",
+                max_length=20,
+                verbose_name="Contact phone",
             ),
         ),
         migrations.AddField(

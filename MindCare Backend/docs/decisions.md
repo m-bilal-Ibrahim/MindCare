@@ -2303,13 +2303,13 @@ first (the Web has no join step); enquiries inside care conversations (they woul
 like care, and would need a relationship that doesn't exist yet).
 
 ## 2026-12-29 - Workflow pack: NGO coverage, SOS by location, admin invites, contact form, switches, journal sharing
-**NGO sign-up.** One required `contact_phone` (Pakistani mobile or landline, E.164) and
-coverage: nationwide, or provinces and / or cities from our reference data. Provinces are
+**NGO sign-up.** `contact_phone` (Pakistani mobile or landline, E.164) and coverage
+(nationwide, or provinces and / or cities from our reference data), required only with
+`REQUIRE_NGO_CONTACT` (default off, because the live Web form doesn't send them). Provinces are
 new reference data (7 for Pakistan); the 32 seeded cities got a province and an
-approximate centre. The live Web form keeps working: the phone falls back to a Pakistani
-`official_phone` and coverage to `service_areas`, which must include Pakistan (before,
-a foreign-only list was accepted). Existing NGOs aren't backfilled; admins see them as
-`missing` and fill them in.
+approximate centre.
+Off, sign-up behaves as before. NGOs without the new details aren't backfilled; admins
+see them as `missing` and fill them in.
 **SOS by location.** This replaces 2026-10-28 Q14 (coordinates not used). Coordinates
 are matched to the nearest known city within 200 km using our own table; nothing goes to
 a geocoder. Unknown location or a country with no helplines falls back to Pakistan's.

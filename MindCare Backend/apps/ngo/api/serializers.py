@@ -1,5 +1,8 @@
 """DRF serializers for the ngo API."""
 
+from collections.abc import Mapping
+
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
@@ -81,6 +84,30 @@ class NGORegistrationProfileSerializer(
     service_areas = ServiceAreaInputSerializer(
         many=True, allow_empty=False, required=False
     )
+
+    def to_internal_value(self, data):
+        # REQUIRE_NGO_CONTACT off: sign-up still needs official_phone and
+        # service_areas (or their new replacements), reported as before. On, the
+        # service asks for contact_phone and coverage.
+        errors = {}
+        if (
+            not self.partial
+            and not settings.REQUIRE_NGO_CONTACT
+            and isinstance(data, Mapping)
+        ):
+            for old, new in (
+                ("official_phone", "contact_phone"),
+                ("service_areas", "coverage"),
+            ):
+                if old not in data and new not in data:
+                    errors[old] = ["This field is required."]
+        try:
+            value = super().to_internal_value(data)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({**errors, **exc.detail}) from exc
+        if errors:
+            raise serializers.ValidationError(errors)
+        return value
 
     def validate_official_email(self, value):
         # PATCH passes the profile: an address resent unchanged isn't re-checked.

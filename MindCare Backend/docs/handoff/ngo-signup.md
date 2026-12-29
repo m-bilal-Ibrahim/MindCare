@@ -9,10 +9,12 @@
 
 - Province codes: `GET /api/v1/reference/provinces/` (public; `?country=PK` default).
   City ids: `GET /api/v1/reference/cities/?country=PK`.
-- **The current Web form keeps working:** without `contact_phone`, a Pakistani
-  `official_phone` is used; without `coverage`, `service_areas` is used (it must include
-  Pakistan). `official_phone` is now optional (defaults to the contact phone). Sending
-  both `coverage` and `service_areas` is a 400.
+- **`REQUIRE_NGO_CONTACT` (default `false`)** — off: both new fields are optional and
+  sign-up asks for what it always did (`official_phone`, `service_areas`, any country), so
+  the current Web form keeps working. Such NGOs show as `missing` for an admin to fill.
+  Either new field may replace its old one. On: a Pakistani contact number (`contact_phone`,
+  or a Pakistani `official_phone`) and Pakistani coverage are required. Turn it on once the
+  forms send them. Sending both `coverage` and `service_areas` is a 400.
 - Errors come back under `profile.contact_phone` / `profile.coverage`.
 
 ## The NGO's own profile (`GET/PATCH /api/v1/ngo/me/`)

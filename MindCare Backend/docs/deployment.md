@@ -35,6 +35,7 @@ To set up or check production, follow [production-setup.md](production-setup.md)
 | `DEFAULT_FROM_EMAIL` | the sender address verified with the provider |
 | `DEFAULT_FROM_NAME` | optional, default `MindCare` |
 | `SUPPORT_EMAIL` | address shown in emails for questions (e.g. after a rejection); also receives the Web contact form |
+| `REQUIRE_NGO_CONTACT` | optional, default `false`. `true` makes NGO sign-up require a Pakistani contact number and Pakistani coverage: only after the sign-up forms send them |
 | `ADMIN_INVITES_ENABLED` | optional, default `false` (a new admin gets a temporary password). `true` emails an invite link instead: only after the Web has `/activate-admin`, with a working email provider |
 | `ADMIN_ACTIVATION_URL` | optional; the Web page an admin invite link opens (default `https://mind-care-web-seven.vercel.app/activate-admin`). Used only when invites are on |
 | `FIELD_ENCRYPTION_PREVIOUS_KEYS` | optional, comma-separated old keys during a rotation; unset normally |

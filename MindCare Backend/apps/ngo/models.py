@@ -55,7 +55,11 @@ class NGOProfile(ValidatedModelMixin, models.Model):
     # The one number patients see (the SOS call badge). Blank only for NGOs that
     # registered before it existed; an admin fills those in.
     contact_phone = PakistaniPhoneField(
-        max_length=20, blank=True, default="", verbose_name="Contact phone"
+        max_length=20,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="Contact phone",
     )
     official_email = models.EmailField()
     website = HttpsUrlField(max_length=200, label="Website", blank=True, default="")
