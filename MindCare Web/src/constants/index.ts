@@ -81,45 +81,39 @@ export const HOW_IT_WORKS: HowItWorksStep[] = [
 export const FEATURES: Feature[] = [
   {
     id: 'therapist',
-    icon: 'therapist',
     title: 'A real therapist',
     description: 'Weekly 50-minute video sessions. Switch any time, no questions asked.',
-    color: 'from-emerald-50 to-emerald-100',
+    image: 'https://images.unsplash.com/photo-1655313719493-16ebe4906441?q=80&w=336&h=336&auto=format&fit=crop',
   },
   {
     id: 'aida',
-    icon: 'aida',
     title: 'Aida, your co-pilot',
     description: 'AI between sessions — your therapist shapes what it can say and recommend.',
-    color: 'from-purple-50 to-purple-100',
+    image: 'https://images.unsplash.com/photo-1531747118685-ca8fa6e08806?q=80&w=336&h=336&auto=format&fit=crop',
   },
   {
     id: 'mindband',
-    icon: 'mindband',
     title: 'MindBand sensors',
     description: 'Optional wearable. Heart, breath, sleep — picked up so you don\'t have to log.',
-    color: 'from-orange-50 to-orange-100',
+    image: '/mindcare-band-photo.jpg',
   },
   {
     id: 'journal',
-    icon: 'journal',
     title: 'Journaling that breathes',
     description: 'Prompts, freewrite, voice. Auto-summarised for your next session.',
-    color: 'from-amber-50 to-amber-100',
+    image: 'https://images.unsplash.com/photo-1677064061401-f77f966ff8a1?q=80&w=336&h=336&auto=format&fit=crop',
   },
   {
     id: 'circles',
-    icon: 'circles',
     title: 'Quiet peer circles',
     description: 'Anonymous, moderated. Anxiety, sober walks, grief, new parents.',
-    color: 'from-rose-50 to-rose-100',
+    image: 'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?q=80&w=336&h=336&auto=format&fit=crop',
   },
   {
     id: 'sos',
-    icon: 'sos',
     title: 'SOS, held by humans',
     description: 'One tap. Trained listener within 4 minutes, NGO escalation if needed.',
-    color: 'from-red-50 to-red-100',
+    image: 'https://images.unsplash.com/photo-1573958330021-4ebcaabc7ea2?q=80&w=336&h=336&auto=format&fit=crop',
   },
 ];
 
