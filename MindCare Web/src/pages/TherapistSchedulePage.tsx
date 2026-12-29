@@ -13,7 +13,7 @@ import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import Sheet from '../components/common/Sheet';
-import CalendarTab from '../components/therapist/CalendarTab';
+import TherapistCalendar from '../components/therapist/TherapistCalendar';
 import JoinButton from '../components/therapist/JoinButton';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
 import { latest, flattenFieldErrors } from '../services/api.service';
@@ -371,7 +371,7 @@ const TherapistSchedulePage: React.FC = () => {
       </div>
 
       {tab === 'calendar' ? (
-        <CalendarTab />
+        <TherapistCalendar />
       ) : (
         <SessionsTab key={tab} view={tab} onChanged={(text) => setBanner({ tone: 'ok', text })} onError={(text) => setBanner({ tone: 'err', text })} />
       )}

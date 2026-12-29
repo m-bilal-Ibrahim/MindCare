@@ -1,6 +1,6 @@
 // ============================================================
 // MindCare — Booking (psychologist side). Backend Phase 2 module 4,
-// MindCare Backend/docs/handoff/booking-fees.md and calendar-meetings.md.
+// MindCare Backend/docs/handoff/booking-fees.md, calendar-meetings.md and calendar-v2.md.
 // Base /appointments/psychologist/.
 // Times are UTC ISO from the API; slots are sent back exactly as received.
 // ============================================================
@@ -109,29 +109,54 @@ export const cancelSession = (id: number) => apiFetch<BookingSession>(`${P}/sess
 export const markOutcome = (id: number, outcome: 'completed' | 'no_show') =>
   apiFetch<BookingSession>(`${P}/sessions/${id}/outcome/`, json('POST', { outcome }));
 
-// ——— Calendar ———
+// ——— Calendar (docs/handoff/calendar-v2.md) ———
+// Dates and "HH:MM" times are in the psychologist's time zone.
 
-export interface Interval {
-  start_time: string; // "09:00", in the psychologist's time zone
+export type SettableStatus = 'open' | 'closed' | 'break';
+
+/** Time that isn't listed is closed. `end_time` can be "24:00". */
+export interface CalendarInterval {
+  start_time: string;
   end_time: string;
+  status: SettableStatus | 'booked';
+  session_id: number | null;
+}
+
+export type LeaveLabel = 'leave' | 'vacation' | 'sick';
+export interface Leave {
+  id: number;
+  start_date: string;
+  end_date: string;
+  label: LeaveLabel;
 }
 
 export interface CalendarDay {
   date: string;
+  /** Anything but "weekly" means this date has hours of its own. */
   source: 'weekly' | 'override' | 'day_off';
-  /** Working hours; blocks and sessions are not subtracted. */
-  open: Interval[];
-  blocked: { id: number; starts_at: string; ends_at: string }[];
+  leave: Leave | null;
+  intervals: CalendarInterval[];
   sessions: Pick<BookingSession, 'id' | 'status' | 'starts_at' | 'ends_at' | 'meeting_provider' | 'patient'>[];
 }
 
-/** At most 62 days. */
+export interface PatternSlot {
+  weekday: number; // Monday = 0
+  start_time: string;
+  end_time: string;
+  status: SettableStatus;
+}
+
+/** At most 13 months back and 6 months ahead. */
 export const getCalendar = (from: string, to: string) =>
   apiFetch<{ timezone: string; days: CalendarDay[] }>(`${P}/calendar/?from=${from}&to=${to}`);
-/** Replaces the weekly hours for one date. */
-export const setDateOverride = (date: string, body: { closed: true } | { intervals: Interval[] }) =>
-  apiFetch<null>(`${P}/calendar/overrides/${date}/`, json('PUT', body));
+/** Changes only this range of this date. */
+export const setSlot = (body: { date: string; start_time: string; end_time: string; status: SettableStatus }) =>
+  apiFetch<null>(`${P}/calendar/slots/`, json('PUT', body));
+/** Back to the weekly hours for this date. */
 export const clearDateOverride = (date: string) => apiFetch<null>(`${P}/calendar/overrides/${date}/`, json('DELETE'));
-export const addBlock = (startsAt: string, endsAt?: string) =>
-  apiFetch<{ id: number; starts_at: string; ends_at: string }>(`${P}/calendar/blocks/`, json('POST', { starts_at: startsAt, ends_at: endsAt }));
-export const removeBlock = (id: number) => apiFetch<null>(`${P}/calendar/blocks/${id}/`, json('DELETE'));
+/** Replaces each listed weekday for `weeks` weeks. All or nothing. */
+export const applyPattern = (body: { start_date: string; weeks: number; slots: PatternSlot[] }) =>
+  apiFetch<{ dates: string[] }>(`${P}/calendar/pattern/`, json('POST', body));
+export const getLeave = () => apiFetch<Leave[]>(`${P}/calendar/leave/`);
+export const addLeave = (body: Omit<Leave, 'id'>) => apiFetch<Leave>(`${P}/calendar/leave/`, json('POST', body));
+export const removeLeave = (id: number) => apiFetch<null>(`${P}/calendar/leave/${id}/`, json('DELETE'));

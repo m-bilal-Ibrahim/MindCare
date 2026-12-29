@@ -1,25 +1,26 @@
 // ============================================================
 // MindCare — Therapist Console: Profile & Availability
 // Profile (view / edit / photo), "accepting new patients", the
-// weekly hours (read-only here, edited on Schedule), past
+// calendar (the same one as on Schedule), past
 // sessions, earnings and the uploaded credential documents.
 // Ratings and reviews have no backend yet.
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../components/common/Panels';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import EarningsPanel from '../components/therapist/EarningsPanel';
 import ProfileHeader from '../components/therapist/ProfileHeader';
 import ProfileEditForm from '../components/therapist/ProfileEditForm';
+import TherapistCalendar from '../components/therapist/TherapistCalendar';
 import AvailabilityCard from '../components/therapist/AvailabilityCard';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import { Skeleton, SkeletonBox, SkeletonRows } from '../components/common/Skeleton';
 import { getMyProfile, type MyPsychologistProfile } from '../services/psychologist.service';
-import { getHours, listSessions, type BookingSession, type HoursWindow } from '../services/booking.service';
+import { listSessions, type BookingSession } from '../services/booking.service';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 import { confirmLeave } from '../hooks/useUnsavedWarning';
 
@@ -27,130 +28,6 @@ const TABS = ['Availability', 'Profile', 'Reviews', 'Earnings', 'Session logs', 
 type ProfileTab = (typeof TABS)[number];
 
 const DOC_KINDS = { license: 'License document', degree: 'Degree certificate', other: 'Other document' } as const;
-
-const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']; // API weekday 0 = Monday
-const DEFAULT_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-
-const minutes = (time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return h * 60 + m;
-};
-const endMinutes = (w: HoursWindow) => minutes(w.end_time) || 24 * 60;
-
-/** Read-only view of the real working hours; they are edited on the Schedule page. */
-const WeekCard: React.FC = () => {
-  const [data, setData] = useState<{ windows: HoursWindow[]; timezone: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-    const res = await getHours();
-    if (res.data) setData(res.data);
-    else setError(res.error ?? 'Couldn’t load your working hours.');
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!data) return (
-      <LoadingPanel label="Loading your week…">
-        <SkeletonBox>
-          <div className="grid grid-cols-7 gap-2">
-            {Array.from({ length: 42 }, (_, i) => (
-              <Skeleton key={i} className="h-7" />
-            ))}
-          </div>
-        </SkeletonBox>
-      </LoadingPanel>
-    );
-
-  // The usual 9–18 rows, stretched to cover any window outside them.
-  const hours = [...DEFAULT_HOURS];
-  data.windows.forEach((w) => {
-    for (let h = Math.floor(minutes(w.start_time) / 60); h * 60 < endMinutes(w); h += 1) {
-      if (!hours.includes(h)) hours.push(h);
-    }
-  });
-  hours.sort((a, b) => a - b);
-
-  return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">
-          Your week · Standard availability
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled
-            title="Not available yet"
-            className="border border-gray-200 text-gray-700 text-sm font-semibold px-3 py-2 rounded-xl disabled:opacity-50"
-          >
-            Apply for 4 weeks
-          </button>
-          <button
-            type="button"
-            disabled
-            title="Change your hours on the Schedule page"
-            className="bg-gray-900 text-white text-sm font-semibold px-3 py-2 rounded-xl disabled:opacity-50"
-          >
-            Save changes
-          </button>
-        </div>
-      </div>
-      <h2 className="text-2xl font-black text-gray-900 mb-6">When patients can request you</h2>
-
-      <div className="overflow-x-auto">
-        <div className="grid min-w-[420px]" style={{ gridTemplateColumns: '48px repeat(7, 1fr)' }}>
-          <div />
-          {DAYS.map((d) => (
-            <p key={d} className="text-xs font-semibold tracking-widest text-gray-400 text-center pb-2">
-              {d}
-            </p>
-          ))}
-
-          {hours.map((hour) => (
-            <React.Fragment key={hour}>
-              <p className="text-xs text-gray-400 flex items-center pr-2">{hour}:00</p>
-              {DAYS.map((day, dayIndex) => {
-                const open = data.windows.filter(
-                  (w) =>
-                    w.weekday === dayIndex && minutes(w.start_time) < (hour + 1) * 60 && endMinutes(w) > hour * 60
-                );
-                const label = open.map((w) => `${w.start_time.slice(0, 5)}–${w.end_time.slice(0, 5)}`).join(', ');
-                return (
-                  <div key={day} className="p-0.5">
-                    <div
-                      role="img"
-                      aria-label={`${day} ${hour}:00 — ${label ? `open ${label}` : 'closed'}`}
-                      title={label || undefined}
-                      className={`h-11 rounded-lg text-[11px] font-semibold flex items-center justify-center ${
-                        label ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-transparent'
-                      }`}
-                    >
-                      {label && 'OPEN'}
-                    </div>
-                  </div>
-                );
-              })}
-            </React.Fragment>
-          ))}
-        </div>
-      </div>
-
-      {data.windows.length === 0 && <p className="text-sm text-gray-500 mt-4">You haven’t set any working hours yet.</p>}
-      <p className="text-xs text-gray-400 mt-4">Times are in {data.timezone}. Patients can only request open hours.</p>
-      <Link
-        to={`${CONSOLE_ROUTES.SETTINGS}?tab=booking`}
-        className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-gray-900"
-      >
-        Set your weekly hours in Settings <ArrowRight size={14} aria-hidden="true" />
-      </Link>
-    </div>
-  );
-};
 
 const ReviewsCard: React.FC = () => (
   <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -285,11 +162,16 @@ const ProfilePage: React.FC = () => {
         ))}
       </div>
 
+      {activeTab === 'Availability' && (
+        <div className="mb-6">
+          <TherapistCalendar />
+        </div>
+      )}
+
       {activeTab === 'Availability' || activeTab === 'Reviews' || activeTab === 'Earnings' ? (
         <Panels className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           {/* Main column */}
-          <div className="xl:col-span-2 space-y-6 min-w-0">
-            {activeTab === 'Availability' && <WeekCard />}
+          <div className={`xl:col-span-2 space-y-6 min-w-0 ${activeTab === 'Availability' ? 'hidden' : ''}`}>
             {activeTab === 'Reviews' && <ReviewsCard />}
             {activeTab === 'Earnings' && <EarningsPanel />}
           </div>

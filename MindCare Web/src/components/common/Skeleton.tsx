@@ -202,28 +202,6 @@ export const SkeletonDetail: React.FC<{ rows?: number; avatar?: boolean }> = ({ 
   </div>
 );
 
-/** Seven days, each with its bookings. */
-export const SkeletonWeek: React.FC = () => (
-  <>
-    <div className="flex gap-2 mb-4">
-      {['w-10', 'w-20', 'w-10', 'w-40'].map((w, i) => (
-        <Skeleton key={i} className={cn('h-9 rounded-xl', w)} />
-      ))}
-    </div>
-    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
-      {times(7).map((d) => (
-        <div key={d} className="bg-white rounded-2xl border border-gray-100 p-3 space-y-2">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-3 w-24 mb-3" />
-          {times(1 + (d % 2)).map((i) => (
-            <Skeleton key={i} className="h-12 w-full rounded-xl" />
-          ))}
-        </div>
-      ))}
-    </div>
-  </>
-);
-
 /** Chat bubbles from both sides. */
 export const SkeletonChat: React.FC = () => (
   <div className="space-y-3">
