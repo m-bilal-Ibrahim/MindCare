@@ -13,6 +13,7 @@ import { ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { SkeletonBox, SkeletonFields, SkeletonRows } from '../components/common/Skeleton';
 import { sheetInputClass } from '../components/common/Sheet';
 import { CONSOLE_ROUTES, buildCarePlanRoute } from '../constants/therapistConsole';
 import { flattenFieldErrors } from '../services/api.service';
@@ -388,7 +389,21 @@ const TherapistAiDraftPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !drafts ? (
-        <LoadingPanel label="Loading AI drafts…" />
+        <LoadingPanel label="Loading AI drafts…">
+          <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="space-y-6">
+              <SkeletonBox>
+                <SkeletonFields n={6} />
+              </SkeletonBox>
+              <SkeletonBox>
+                <SkeletonFields n={4} />
+              </SkeletonBox>
+            </div>
+            <SkeletonBox>
+              <SkeletonRows bare rows={3} />
+            </SkeletonBox>
+          </div>
+        </LoadingPanel>
       ) : approved ? (
         <div role="status" className={`${card} text-center`}>
           <CheckCircle2 size={28} className="mx-auto mb-3 text-emerald-600" aria-hidden="true" />

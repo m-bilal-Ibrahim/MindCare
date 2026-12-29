@@ -5,7 +5,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { SkeletonLines, SkeletonTable } from '../components/common/Skeleton';
 import { X } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Pager from '../components/admin/Pager';
@@ -182,7 +182,9 @@ const AdminCitiesPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={() => setReloadKey((k) => k + 1)} />
       ) : !data ? (
-        <LoadingPanel label="Loading cities…" />
+        <LoadingPanel label="Loading cities…">
+          <SkeletonTable cols={5} />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <p className="text-gray-900 font-semibold">{status === 'unverified' ? 'No cities waiting for review.' : 'No cities match.'}</p>

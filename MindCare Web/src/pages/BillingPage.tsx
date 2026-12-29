@@ -13,6 +13,7 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { SkeletonStats, SkeletonTable } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
@@ -199,6 +200,7 @@ const BillingPage: React.FC = () => {
         </div>
       )}
 
+      {!t && !error && <SkeletonStats className="grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6" />}
       {t && (
         <dl className="grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6">
           {[
@@ -237,7 +239,9 @@ const BillingPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
-        <LoadingPanel label="Loading payments…" />
+        <LoadingPanel label="Loading payments…">
+          <SkeletonTable cols={7} />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-500">No payments here.</div>
       ) : (

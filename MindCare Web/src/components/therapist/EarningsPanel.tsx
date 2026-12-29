@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ErrorPanel, LoadingPanel, formatDate } from './ApiStates';
+import { SkeletonBox, SkeletonRows, SkeletonStats } from '../common/Skeleton';
 import { PAYMENT_STATUS_LABELS, REFUND_REASON_LABELS, getEarnings, pkr, type Earnings } from '../../services/payments.service';
 
 const EarningsPanel: React.FC = () => {
@@ -26,7 +27,16 @@ const EarningsPanel: React.FC = () => {
   }, [load]);
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!data) return <LoadingPanel label="Loading earnings…" />;
+  if (!data) return (
+      <LoadingPanel label="Loading earnings…">
+        <div className="space-y-6">
+          <SkeletonStats />
+          <SkeletonBox>
+            <SkeletonRows bare rows={4} pill />
+          </SkeletonBox>
+        </div>
+      </LoadingPanel>
+    );
   const t = data.totals;
 
   return (

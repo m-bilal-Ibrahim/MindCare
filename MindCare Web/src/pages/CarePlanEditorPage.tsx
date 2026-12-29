@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../components/common/Panels';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { Skeleton, SkeletonBox, SkeletonLines, SkeletonRows, SkeletonStats, SkeletonText } from '../components/common/Skeleton';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -744,7 +744,22 @@ const CarePlanEditorPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !plan ? (
-        <LoadingPanel label="Loading care plan…" />
+        <LoadingPanel label="Loading care plan…">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="space-y-4">
+              <SkeletonBox>
+                <SkeletonStats n={3} inner className="grid grid-cols-3 gap-4" />
+              </SkeletonBox>
+              <Skeleton className="h-11 w-32 rounded-xl" />
+              <SkeletonBox>
+                <SkeletonRows bare rows={3} pill buttons={1} />
+              </SkeletonBox>
+            </div>
+            <SkeletonBox>
+              <SkeletonText lines={5} />
+            </SkeletonBox>
+          </div>
+        </LoadingPanel>
       ) : (
         <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">

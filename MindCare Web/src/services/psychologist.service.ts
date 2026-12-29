@@ -265,7 +265,18 @@ export async function predictAnxiety(input: AnxietyPredictionInput) {
 
 // ——— Own profile ———
 
-export interface MyPsychologistProfile {
+/** AHPC registration, read-only. "Verified" only when verified_at is set. */
+export interface AhpcFields {
+  /** "" on accounts from before AHPC numbers were asked for */
+  ahpc_registration_number: string;
+  ahpc_number_missing: boolean;
+  verification_method: '' | 'manual_admin' | 'api';
+  verified_at: string | null;
+  registration_expiry_date: string | null;
+  verification_failure_reason: string;
+}
+
+export interface MyPsychologistProfile extends AhpcFields {
   full_name: string;
   license_number: string;
   license_issuing_country: CodeName | null;

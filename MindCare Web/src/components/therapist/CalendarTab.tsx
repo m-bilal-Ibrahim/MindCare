@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import Sheet from '../common/Sheet';
 import JoinButton from './JoinButton';
 import { ErrorPanel, LoadingPanel } from './ApiStates';
+import { SkeletonWeek } from '../common/Skeleton';
 import { flattenFieldErrors } from '../../services/api.service';
 import type { ApiResponse } from '../../types';
 import {
@@ -186,7 +187,11 @@ const CalendarTab: React.FC = () => {
   }, [load]);
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!data) return <LoadingPanel label="Loading your calendar…" />;
+  if (!data) return (
+      <LoadingPanel label="Loading your calendar…">
+        <SkeletonWeek />
+      </LoadingPanel>
+    );
 
   const zone = data.timezone;
   const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone });
