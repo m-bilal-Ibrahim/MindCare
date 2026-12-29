@@ -24,7 +24,7 @@ const PathBannerSection: React.FC = () => {
         <img
           src="https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?q=80&w=1800&auto=format&fit=crop"
           alt=""
-          loading="lazy"
+          loading="lazy" decoding="async"
           {...imgSkeleton}
           className="w-full h-full object-cover"
         />

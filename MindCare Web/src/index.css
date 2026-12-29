@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* short: a laptop screen with little height left under the browser bars */
+@custom-variant short (@media (max-height: 740px));
+
 /* ——— MindCare Global Styles ——— */
 
 :root {
@@ -154,38 +157,21 @@ img {
   animation: band-drift 7s ease-in-out infinite alternate;
 }
 
-/* Slow, drifting aurora blobs — two layers at different speeds/directions
-   so the flow never looks like an obvious loop. Warm palette, not purple. */
-@keyframes aurora-drift-a {
-  0%   { transform: translate(0%, 0%) scale(1) rotate(0deg); }
-  33%  { transform: translate(-6%, 5%) scale(1.12) rotate(6deg); }
-  66%  { transform: translate(5%, -4%) scale(0.95) rotate(-5deg); }
-  100% { transform: translate(-4%, -6%) scale(1.05) rotate(4deg); }
-}
-
-@keyframes aurora-drift-b {
-  0%   { transform: translate(0%, 0%) scale(1.05) rotate(0deg); }
-  50%  { transform: translate(6%, 6%) scale(0.92) rotate(-6deg); }
-  100% { transform: translate(-5%, 3%) scale(1.08) rotate(5deg); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .floating-card,
   .floating-text,
   .animate-text-shimmer,
   .animate-band-drift,
-  .animate-spin,
-  .mc-page-glow::before,
-  .mc-page-glow::after {
+  .animate-spin {
     animation: none;
   }
 }
 
 /* ——— Whole-page warm aura, behind the entire front page ———
-   A slow-flowing "aurora" of warm blobs (cream → orange → rose → amber
+   An "aurora" of warm blobs (cream → orange → rose → amber
    → a touch of emerald), pinned to the viewport so it reads as one
-   continuous, gently moving backdrop rather than a static image. */
+   continuous backdrop. */
 .mc-page-glow {
   position: relative;
   isolation: isolate;
@@ -199,9 +185,8 @@ img {
   inset: -15%;
   z-index: -1;
   pointer-events: none;
-  /* No blur() here: blurring two full-screen moving layers every frame made laptops stutter.
-     The wide gradient stops below give the same soft look for free. */
-  will-change: transform;
+  /* Stands still, on purpose: two full-screen layers moving behind the page dropped scrolling
+     to about 40 frames a second on a laptop. No blur() either: the wide stops give the soft look. */
 }
 
 .mc-page-glow::before {
@@ -211,7 +196,6 @@ img {
     radial-gradient(circle at 78% 18%, rgb(253 164 175 / 0.85) 0%, rgb(253 164 175 / 0.6) 18%, rgb(253 164 175 / 0.22) 36%, rgb(253 164 175 / 0) 55%),
     radial-gradient(circle at 55% 82%, rgb(252 211 77 / 0.85) 0%, rgb(252 211 77 / 0.6) 18%, rgb(252 211 77 / 0.22) 36%, rgb(252 211 77 / 0) 55%),
     radial-gradient(circle at 88% 72%, rgb(240 171 252 / 0.85) 0%, rgb(240 171 252 / 0.6) 16%, rgb(240 171 252 / 0.22) 32%, rgb(240 171 252 / 0) 49%);
-  animation: aurora-drift-a 32s ease-in-out infinite alternate;
 }
 
 .mc-page-glow::after {
@@ -219,7 +203,6 @@ img {
   background:
     radial-gradient(circle at 68% 55%, rgb(110 231 183 / 0.85) 0%, rgb(110 231 183 / 0.6) 16%, rgb(110 231 183 / 0.22) 32%, rgb(110 231 183 / 0) 49%),
     radial-gradient(circle at 15% 70%, rgb(251 146 60 / 0.85) 0%, rgb(251 146 60 / 0.6) 17%, rgb(251 146 60 / 0.22) 34%, rgb(251 146 60 / 0) 52%);
-  animation: aurora-drift-b 44s ease-in-out infinite alternate;
 }
 
 /* ——— Big monitors: every rem-based size grows a little, so pages don't look small and lost ——— */

@@ -4,7 +4,6 @@
 // ============================================================
 
 import React from 'react';
-import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import TherapistRegisterWizard from '../components/therapist/TherapistRegisterWizard';
 import { ROUTES } from '../constants';
@@ -31,8 +30,8 @@ const TherapistRegisterPage: React.FC = () => (
       </p>
     </header>
 
-    <Panels as="main" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 grid grid-cols-1 lg:grid-cols-3 gap-10">
-      <div className="lg:col-span-2">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 lg:pb-16 grid grid-cols-1 lg:grid-cols-3 gap-10">
+      <div className="lg:col-span-2 min-w-0">
         <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-4">
           Therapist · Apply to practice
         </p>
@@ -48,7 +47,8 @@ const TherapistRegisterPage: React.FC = () => (
       </div>
 
       {/* Right sidebar */}
-      <aside className="space-y-6">
+      {/* Pinned exactly where it starts, so it never moves while the form scrolls */}
+      <aside className="min-w-0 space-y-6 lg:sticky lg:top-19 lg:self-start">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <h3 className="text-xs font-bold tracking-widest text-gray-500 uppercase mb-5">What happens next</h3>
           <ol className="space-y-5">
@@ -78,7 +78,7 @@ const TherapistRegisterPage: React.FC = () => (
           </p>
         </div>
       </aside>
-    </Panels>
+    </main>
   </div>
 );
 

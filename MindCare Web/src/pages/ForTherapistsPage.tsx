@@ -3,7 +3,6 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Code, Calendar, FileText, Heart, Shield, type LucideIcon } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
@@ -38,27 +37,27 @@ const ForTherapistsPage: React.FC = () => {
         secondary={{ label: 'Sign in', to: ROUTES.THERAPIST_LOGIN }}
       />
 
-      <Panels as="main" gap={0} className="pt-16 grid grid-cols-1 lg:grid-cols-2">
+      <main className="pt-16 grid grid-cols-1 lg:grid-cols-2">
         {/* Left — pitch (stays in view while the list scrolls) */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12">
+        <div className="min-w-0 px-4 sm:px-6 lg:px-16 pt-12 pb-12 lg:short:pt-7 lg:short:pb-2 lg:sticky lg:top-16 lg:self-start">
           <Reveal>
-            <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6">
+            <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-6 lg:short:mb-3">
               For Therapists
             </p>
 
-            <h1 className="text-4xl sm:text-6xl font-black text-gray-900 leading-[1.05] mb-8">
+            <h1 className="text-4xl sm:text-6xl font-black text-gray-900 leading-[1.05] mb-8 lg:short:text-5xl lg:short:mb-5">
               Spend your <span className="italic font-serif font-normal">hour</span>
               <br />
               on the <span className="italic font-serif font-normal">person.</span>
             </h1>
 
-            <p className="text-gray-600 text-lg leading-relaxed max-w-xl mb-10">
+            <p className="text-gray-600 text-lg leading-relaxed max-w-xl mb-10 lg:short:text-base lg:short:mb-6">
               MindCare handles the rest — booking, billing, notes, between-session messaging, and a
               co-pilot named Aida you can shape per patient. You stay in charge. We stay in the back
               office.
             </p>
 
-            <div className="flex flex-wrap gap-4 mb-10">
+            <div className="flex flex-wrap gap-4 mb-10 lg:short:mb-6">
               <Link to={ROUTES.THERAPIST_REGISTER}>
                 <Button variant="primary" size="lg">
                   Apply to practice →
@@ -88,7 +87,7 @@ const ForTherapistsPage: React.FC = () => {
         </div>
 
         {/* Right — feature list */}
-        <div className="px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF]">
+        <div className="min-w-0 px-4 sm:px-6 lg:px-16 pt-12 pb-12 bg-[#EFE9DF]">
           <Reveal className="mb-6">
             <TherapistFilm features={THERAPIST_FEATURES} index={scene} onIndex={setScene} />
           </Reveal>
@@ -132,7 +131,7 @@ const ForTherapistsPage: React.FC = () => {
             </RevealItem>
           </RevealGroup>
         </div>
-      </Panels>
+      </main>
     </div>
   );
 };
