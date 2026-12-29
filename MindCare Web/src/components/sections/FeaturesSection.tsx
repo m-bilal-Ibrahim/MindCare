@@ -4,21 +4,11 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Stethoscope, Bot, Watch, NotebookPen, HeartHandshake, LifeBuoy, type LucideIcon } from 'lucide-react';
 import { FEATURES } from '../../constants';
 import Reveal, { RevealGroup, RevealItem } from '../motion/Reveal';
-import type { FeatureIcon } from '../../types';
 import RiseText from '../motion/RiseText';
 import TiltCard, { hoverPop } from '../motion/TiltCard';
-
-const ICON_MAP: Record<FeatureIcon, LucideIcon> = {
-  therapist: Stethoscope,
-  aida: Bot,
-  mindband: Watch,
-  journal: NotebookPen,
-  circles: HeartHandshake,
-  sos: LifeBuoy,
-};
+import FEATURE_ICONS from './FeatureIcons';
 
 const FeaturesSection: React.FC = () => (
   <section
@@ -58,16 +48,16 @@ const FeaturesSection: React.FC = () => (
       {/* Feature grid */}
       <RevealGroup className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.08}>
         {FEATURES.map((feature) => {
-          const Icon = ICON_MAP[feature.icon];
+          const Icon = FEATURE_ICONS[feature.icon];
           return (
             <RevealItem key={feature.id}>
               <TiltCard className="bg-white rounded-2xl p-6 border border-gray-100">
                 <motion.div
                   variants={hoverPop}
-                  className={`w-11 h-11 rounded-xl flex items-center justify-center mb-5 bg-gradient-to-br text-white shadow-sm ${feature.color}`}
+                  className={`w-24 h-24 rounded-3xl p-2.5 mb-5 bg-gradient-to-br ${feature.color}`}
                   aria-hidden="true"
                 >
-                  <Icon size={20} strokeWidth={2.25} />
+                  <Icon />
                 </motion.div>
                 <h3 className="text-base font-bold text-gray-900 mb-2">{feature.title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{feature.description}</p>
