@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/features.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/share_service.dart';
@@ -94,8 +95,10 @@ class PlanTrialScreen extends StatelessWidget {
                           Text(therapist.name, style: AppTextStyles.heading(size: 22)),
                           const SizedBox(height: 4),
                           Text(subtitle, style: AppTextStyles.body(size: 13)),
-                          const SizedBox(height: 6),
-                          Text('Ratings and reviews not available yet', style: AppTextStyles.body(size: 13)),
+                          if (Features.ratings) ...[
+                            const SizedBox(height: 6),
+                            Text('Ratings and reviews not available yet', style: AppTextStyles.body(size: 13)),
+                          ],
                         ],
                       ),
                     ),
@@ -106,7 +109,7 @@ class PlanTrialScreen extends StatelessWidget {
                   Text(therapist.bio, style: AppTextStyles.body(size: 13)),
                 ],
                 const SizedBox(height: 24),
-                Text('CHOOSE YOUR PLAN', style: AppTextStyles.label()),
+                Text(Features.monthlyPlans ? 'CHOOSE YOUR PLAN' : 'PRICE', style: AppTextStyles.label()),
                 const SizedBox(height: 12),
                 PlanOptionTile(
                   selected: true,
@@ -116,7 +119,7 @@ class PlanTrialScreen extends StatelessWidget {
                   priceUnit: '/ session',
                   onTap: () {},
                 ),
-                for (final plan in const ['Monthly', 'Yearly'])
+                for (final plan in Features.monthlyPlans ? const ['Monthly', 'Yearly'] : const <String>[])
                   PlanOptionTile(
                     selected: false,
                     title: plan,

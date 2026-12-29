@@ -176,7 +176,7 @@ class TherapistListSkeleton extends StatelessWidget {
                   children: [
                     const SkeletonBox(height: 52, circle: true),
                     const SizedBox(width: 14),
-                    Expanded(child: _titleAndLine(i, lines: 3)),
+                    Expanded(child: _titleAndLine(i, lines: 2)),
                     const SizedBox(width: 14),
                     const Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
