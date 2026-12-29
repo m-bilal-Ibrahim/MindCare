@@ -19,6 +19,7 @@ import { ADMIN_ROUTES } from '../constants/adminConsole';
 import {
   getAdminUser,
   getPendingNgos,
+  coverageText,
   listAllAdminUsers,
   type AdminUserRow,
   type PendingNgo,
@@ -135,8 +136,8 @@ const NgoPartnersPage: React.FC = () => {
           {partners.map(({ row, profile }, i) => {
             const name = profile?.organization_name || row.display_name;
             const typeLine = [profile?.representative_name, placeOf(profile)].filter(Boolean).join(' · ');
-            const areas = serviceAreasOf(profile);
-            const contact = [profile?.official_email || row.email, profile?.official_phone].filter(Boolean).join(' · ');
+            const areas = coverageText(profile?.coverage) || serviceAreasOf(profile);
+            const contact = [profile?.official_email || row.email, profile?.contact_phone || profile?.official_phone].filter(Boolean).join(' · ');
             return (
               <div key={row.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                 <div className="flex items-start gap-4 mb-4">
