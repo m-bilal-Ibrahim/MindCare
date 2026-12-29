@@ -39,6 +39,8 @@ class Circle {
     required this.memberCount,
     required this.isMember,
     required this.isCreator,
+    this.creatorIsPsychologist = false,
+    this.psychologistsNotice = '',
   });
 
   final int id;
@@ -52,6 +54,10 @@ class Circle {
   final int memberCount;
   final bool isMember;
   final bool isCreator;
+  final bool creatorIsPsychologist;
+
+  /// Who can read this circle, in the server's words. Shown to members.
+  final String psychologistsNotice;
 
   bool get isOpen => status == 'open';
 
@@ -65,11 +71,13 @@ class Circle {
         memberCount: j['member_count'] as int? ?? 0,
         isMember: j['is_member'] as bool? ?? false,
         isCreator: j['is_creator'] as bool? ?? false,
+        creatorIsPsychologist: j['creator_is_psychologist'] == true,
+        psychologistsNotice: j['psychologists_notice'] as String? ?? '',
       );
 }
 
 class Author {
-  const Author({required this.name, required this.isAnonymous, required this.isMine, required this.isCreator});
+  const Author({required this.name, required this.isAnonymous, required this.isMine, required this.isCreator, this.isPsychologist = false});
 
   /// Shown exactly as sent: a nickname like "Member-4f2a9c", or a real name.
   final String name;
@@ -77,11 +85,15 @@ class Author {
   final bool isMine;
   final bool isCreator;
 
+  /// A verified psychologist; [name] is then their real name.
+  final bool isPsychologist;
+
   factory Author.fromJson(Map<String, dynamic>? j) => Author(
         name: j?['name'] as String? ?? '',
         isAnonymous: j?['is_anonymous'] as bool? ?? true,
         isMine: j?['is_mine'] as bool? ?? false,
         isCreator: j?['is_creator'] as bool? ?? false,
+        isPsychologist: j?['is_psychologist'] == true,
       );
 }
 
@@ -213,6 +225,7 @@ class Activity {
     this.meetingPlace,
     this.publicNames,
     this.privateCount,
+    this.psychologistName,
   });
 
   final int id;
@@ -237,6 +250,9 @@ class Activity {
   final List<String>? publicNames;
   final int? privateCount;
 
+  /// Set when a verified psychologist organises it.
+  final String? psychologistName;
+
   bool get isCancelled => status == 'cancelled';
   bool get isFull => spotsTaken >= spots;
 
@@ -247,6 +263,7 @@ class Activity {
       id: j['id'] as int,
       circleId: j['community'] as int? ?? 0,
       type: ActivityType.fromApi(j['activity_type'] as String?),
+      psychologistName: j['organiser_is_psychologist'] == true ? j['organiser_name'] as String? : null,
       title: j['title'] as String? ?? '',
       description: j['description'] as String? ?? '',
       meetingPlace: j['meeting_place'] as String?,

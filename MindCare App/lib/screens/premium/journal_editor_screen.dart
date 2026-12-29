@@ -158,16 +158,12 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Material(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.all(Radius.circular(18)),
-                  child: SwitchListTile(
-                    secondary: Icon(Icons.visibility_outlined, size: 18, color: AppColors.textDark),
-                    title: Text('Share with my therapist', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                    subtitle: Text('Not available yet. Only you can read it.'),
-                    value: false,
-                    onChanged: null,
-                  ),
+                Row(
+                  children: [
+                    const Icon(Icons.lock_outline, size: 16, color: AppColors.textMuted),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Private to you. After saving, you can open an entry and share it with your psychologist.', style: AppTextStyles.body(size: 12))),
+                  ],
                 ),
               ]),
             ),

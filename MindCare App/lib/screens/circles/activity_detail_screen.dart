@@ -127,6 +127,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           padding: EdgeInsets.only(bottom: 12),
           child: WellnessMessage(icon: Icons.event_busy_outlined, title: 'This activity was cancelled'),
         ),
+      if (a.psychologistName != null) row(Icons.verified_outlined, 'Organised by ${a.psychologistName}, psychologist'),
       row(Icons.schedule, '${DateLabels.long(a.startsAt)}, ${DateLabels.time(a.startsAt)}'),
       row(Icons.location_city_outlined, a.cityName),
       row(Icons.place_outlined, a.meetingPlace ?? 'The meeting place is shared once you sign up.'),

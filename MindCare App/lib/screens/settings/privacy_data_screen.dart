@@ -142,7 +142,7 @@ class PrivacyDataScreen extends StatelessWidget {
               badge: Icons.lock_outline,
               badgeLabel: 'Private',
               rows: [
-                (Icons.auto_stories_outlined, 'Your journal', 'Every entry, title and mood in it'),
+                (Icons.auto_stories_outlined, 'Your journal', 'Except the entries you choose to share'),
                 (Icons.sticky_note_2_outlined, 'Check-in notes', 'What you write next to a mood'),
               ],
             ),

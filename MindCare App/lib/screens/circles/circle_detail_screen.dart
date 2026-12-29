@@ -216,11 +216,15 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
       ),
       const SizedBox(height: 10),
       Text(
-        '${c.topic.label} · ${c.memberCount == 1 ? '1 member' : '${c.memberCount} members'} · run by ${c.creatorName}',
+        '${c.topic.label} · ${c.memberCount == 1 ? '1 member' : '${c.memberCount} members'} · run by ${c.creatorName}${c.creatorIsPsychologist ? ', psychologist' : ''}',
         style: AppTextStyles.body(size: 13),
       ),
       const SizedBox(height: 8),
       Text(c.description, style: AppTextStyles.body(color: AppColors.textDark)),
+      if (c.psychologistsNotice.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        SafetyNoticeBox(text: c.psychologistsNotice),
+      ],
       if (!c.isOpen) ...[
         const SizedBox(height: 12),
         const WellnessMessage(icon: Icons.lock_outline, title: 'This circle is closed', body: 'You can still read it, but nothing new can be added.'),

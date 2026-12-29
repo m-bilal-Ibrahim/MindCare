@@ -66,7 +66,7 @@ class _JournalBody extends StatelessWidget {
                 const SizedBox(height: 10),
                 const PageBand(
                   title: 'Write it down.',
-                  subtitle: 'Only you can read your journal.',
+                  subtitle: 'Private, unless you share an entry.',
                   colors: BandColors.journal,
                   icons: [Icons.edit_outlined, Icons.auto_stories_outlined, Icons.lock_outline],
                 ),

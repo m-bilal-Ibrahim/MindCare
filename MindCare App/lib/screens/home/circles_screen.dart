@@ -136,6 +136,8 @@ class _CirclesScreenState extends State<CirclesScreen> {
   Widget _page(BuildContext context) {
     final p = context.watch<CirclesProvider>();
     final ban = p.me.data?.ban;
+    // The same for every circle, so once is enough here.
+    final notice = [...?p.mine.data, ...?p.discover.data].map((c) => c.psychologistsNotice).where((n) => n.isNotEmpty).firstOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -240,6 +242,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
                 const ListSkeleton(count: 1, leading: 44),
                 const SizedBox(height: 10),
               ],
+              if (notice != null) SafetyNoticeBox(text: notice),
               Text('YOUR CIRCLES', style: AppTextStyles.label()),
               const SizedBox(height: 12),
               _myCircles(p),

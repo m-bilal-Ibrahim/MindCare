@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
@@ -15,6 +13,7 @@ import '../../widgets/common/async_view.dart';
 import '../../widgets/common/load_more.dart';
 import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/messaging/chat_avatar.dart';
+import '../../widgets/messaging/message_composer.dart';
 import '../care/therapist_detail_screen.dart';
 import '../sos/sos_screen.dart';
 
@@ -102,23 +101,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
     await _load();
   }
 
-  /// Enter sends; Shift+Enter starts a new line.
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    final enter = event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter;
-    if (!enter || event is KeyUpEvent) return KeyEventResult.ignored;
-    if (!HardwareKeyboard.instance.isShiftPressed) {
-      if (event is KeyDownEvent) _send();
-      return KeyEventResult.handled;
-    }
-    final v = _input.value;
-    final at = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
-    _input.value = TextEditingValue(
-      text: v.text.replaceRange(at.start, at.end, '\n'),
-      selection: TextSelection.collapsed(offset: at.start + 1),
-    );
-    return KeyEventResult.handled;
-  }
-
   Future<void> _delete(Map<String, dynamic> m) async {
     if (m['can_delete'] != true) return;
     if (await runAction(context, () => _api.delete('$_base/messages/${m['id']}/'), success: 'Message deleted.')) {
@@ -196,9 +178,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                     if (newDay) _DayChip(day: at),
                                     // The newest one slides in.
                                     if (i == 0)
-                                      Reveal(key: ValueKey(m['id']), distance: 14, child: _Bubble(message: m, at: at, onLongPress: () => _delete(m)))
+                                      Reveal(key: ValueKey(m['id']), distance: 14, child: MessageBubble(message: m, at: at, onLongPress: () => _delete(m)))
                                     else
-                                      _Bubble(message: m, at: at, onLongPress: () => _delete(m)),
+                                      MessageBubble(message: m, at: at, onLongPress: () => _delete(m)),
                                   ],
                                 );
                               },
@@ -218,7 +200,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ),
                   ),
                   if (c['can_send'] == true)
-                    _composer()
+                    MessageComposer(controller: _input, sending: _sending, onSend: _send)
                   else
                     Container(
                       width: double.infinity,
@@ -238,56 +220,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   static DateTime _timeOf(Map<String, dynamic> m) => DateTime.parse(m['created_at'] as String).toLocal();
-
-  Widget _composer() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onKeyEvent: _onKey,
-                child: TextField(
-                controller: _input,
-                // Phones: "text" shows the keyboard's own Send key. Browsers
-                // need "multiline", or they drop the new line.
-                keyboardType: kIsWeb ? TextInputType.multiline : TextInputType.text,
-                textInputAction: TextInputAction.send,
-                onEditingComplete: () {}, // keeps the keyboard open
-                onSubmitted: (_) {
-                  if (!HardwareKeyboard.instance.isShiftPressed) _send();
-                },
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                // Only counts out loud once the limit is near.
-                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => currentLength < 1500 ? null : Text('$currentLength / $maxLength'),
-                decoration: InputDecoration(
-                  hintText: 'Write a message',
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                ),
-              ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ValueListenableBuilder(
-              valueListenable: _input,
-              builder: (_, value, __) => IconButton.filled(
-                tooltip: 'Send',
-                style: IconButton.styleFrom(backgroundColor: AppColors.primaryDark, foregroundColor: Colors.white, fixedSize: const Size(48, 48)),
-                onPressed: _sending || value.text.trim().isEmpty ? null : _send,
-                icon: const Icon(Icons.send_rounded, size: 20),
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class _DayChip extends StatelessWidget {
@@ -306,11 +238,11 @@ class _DayChip extends StatelessWidget {
 }
 
 /// Mine on the right with ticks (two once read), theirs on the left.
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.at, required this.onLongPress});
+class MessageBubble extends StatelessWidget {
+  const MessageBubble({super.key, required this.message, required this.at, this.onLongPress});
   final Map<String, dynamic> message;
   final DateTime at;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {

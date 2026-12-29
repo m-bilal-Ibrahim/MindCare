@@ -4,7 +4,8 @@ import '../core/services/api_client.dart';
 import '../core/utils/app_feedback.dart';
 import '../models/premium_data.dart';
 
-/// The patient's private journal (/journals/entries/). Only they can read it.
+/// The patient's journal (/journals/entries/). Private, except the entries
+/// they share with their current psychologist.
 class JournalProvider extends ChangeNotifier {
   JournalProvider([ApiClient? api]) : _api = api ?? ApiClient.instance;
 
@@ -69,6 +70,14 @@ class JournalProvider extends ChangeNotifier {
   Future<void> deleteEntry(String id) async {
     await _api.delete('$_base$id/');
     _entries = [for (final e in _entries) if (e.id != id) e];
+    notifyListeners();
+  }
+
+  /// Shares one entry with the current psychologist, or takes it back.
+  Future<void> setShared(String id, bool shared) async {
+    final path = '$_base$id/share/';
+    final saved = JournalEntry.fromJson(await (shared ? _api.post(path, const {}) : _api.delete(path)) as Map<String, dynamic>);
+    _entries = [for (final e in _entries) e.id == id ? saved : e];
     notifyListeners();
   }
 

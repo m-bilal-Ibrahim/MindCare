@@ -16,6 +16,7 @@ import '../../widgets/common/async_view.dart';
 import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/common/primary_button.dart';
 import '../messaging/conversation_screen.dart';
+import '../messaging/enquiry_screen.dart';
 import '../profile/personal_details_screen.dart';
 import 'browse_therapists_screen.dart';
 import 'past_sessions_screen.dart';
@@ -34,13 +35,19 @@ class TherapistDetailScreen extends StatefulWidget {
 class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
   bool _busy = false;
 
+  /// Only a psychologist with a public profile takes enquiries.
+  bool _public = false;
+
   Future<Therapist?> _load() async {
     final therapy = context.read<TherapyProvider>();
     await therapy.loadBookmarks();
     await therapy.loadCare();
     await Future.wait([therapy.load(), therapy.refreshConversations()]);
     final id = widget.psychologistId;
-    return id == null || id == therapy.current?.id ? therapy.current : therapy.fetchTherapist(id);
+    if (id == null || id == therapy.current?.id) return therapy.current;
+    _public = await therapy.hasPublicProfile(id);
+    if (_public) await runQuietly(therapy.loadEnquiries);
+    return therapy.fetchTherapist(id);
   }
 
   void _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screen)));
@@ -101,6 +108,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     final pendingHere = (therapy.pendingCare?['psychologist'] as Map<String, dynamic>?)?['id'] == therapist.id;
     final since = therapy.currentSince;
     final chat = therapy.conversationWith(therapist.id);
+    // A declined one can be sent again later, so it doesn't count.
+    final asked = therapy.enquiryWith(therapist.id);
+    final enquiry = asked?['status'] == 'open' ? asked : null;
     final sessionsWithYou = therapy.sessions
         .where((s) => s['status'] == 'completed' && (s['psychologist'] as Map<String, dynamic>)['id'] == therapist.id)
         .length;
@@ -169,6 +179,19 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
             ],
             if (!mine && chat != null) ...[
               _OutlineAction(icon: Icons.chat_bubble_outline, label: 'See your past messages', onPressed: () => _push(ConversationScreen(id: chat['id'] as int))),
+              const SizedBox(height: 24),
+            ],
+            if (!mine && _public) ...[
+              _OutlineAction(
+                icon: Icons.help_outline,
+                label: enquiry == null ? 'Send an enquiry' : 'Open your enquiry',
+                onPressed: () async {
+                  await Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MobileFrame(child: EnquiryScreen(id: enquiry?['id'] as int?, psychologistId: therapist.id, name: therapist.name)),
+                  ));
+                  await runQuietly(therapy.loadEnquiries);
+                },
+              ),
               const SizedBox(height: 24),
             ],
             Text('ABOUT', style: AppTextStyles.label()),

@@ -10,6 +10,7 @@ import '../../providers/circles_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/skeleton.dart';
 import '../../widgets/common/sos_button.dart';
+import 'circle_detail_screen.dart' show SafetyNoticeBox;
 
 /// Message rule from validation-rules.md (posts 1–2000, comments 1–1000).
 String? messageError(String text, {required String label, required int max}) {
@@ -183,6 +184,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     );
                   }).toList(),
                 ),
+              if ((_selected?.psychologistsNotice ?? '').isNotEmpty) ...[
+                const SizedBox(height: 14),
+                SafetyNoticeBox(text: _selected!.psychologistsNotice),
+              ],
               const SizedBox(height: 22),
               Text('YOUR POST', style: AppTextStyles.label()),
               const SizedBox(height: 10),

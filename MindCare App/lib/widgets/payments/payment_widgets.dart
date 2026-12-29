@@ -292,12 +292,25 @@ class PayMethodCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
+                      Icon(
+                        switch (method.kind) {
+                          'bank_transfer' => Icons.account_balance_outlined,
+                          'raast' => Icons.bolt_outlined,
+                          'nayapay' => Icons.credit_card_outlined,
+                          _ => Icons.smartphone_outlined, // JazzCash, Easypaisa
+                        },
+                        size: 20,
+                        color: ink,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(child: Text(method.kindLabel, style: const TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 16))),
                       if (method.isDemo)
-                        Container(
+                        Flexible(
+                          child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(12)),
                           child: const Text('Demo, no real money', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink)),
+                          ),
                         ),
                     ],
                   ),

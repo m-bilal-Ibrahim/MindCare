@@ -44,7 +44,7 @@ void main() {
   testWidgets('only what the server has gets a switch, and it saves', (tester) async {
     final patches = await open(tester, {'check_in_reminders': true, 'care_plan_reminders': true, 'session_reminder_emails': true});
     expect(find.byType(Switch), findsNWidgets(4)); // the three and "All"
-    expect(find.text('Coming later'), findsNWidgets(2));
+    expect(find.text('Coming soon'), findsNWidgets(2));
 
     await tester.tap(find.text('Check-in reminder'));
     await tester.pumpAndSettle();

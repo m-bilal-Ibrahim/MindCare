@@ -94,11 +94,11 @@ class _SosScreenState extends State<SosScreen> {
     final numbers = _numbers;
     final helpline = numbers.first;
     final resources = _resources;
-    final nearby = [
-      if (resources != null) ...[
-        for (final h in resources.hospitals) if (h.number.isNotEmpty) _number(h, Icons.local_hospital_outlined, const Color(0xFFB3201C)),
-        for (final n in resources.ngos) if (n.number.isNotEmpty) _number(n, Icons.volunteer_activism_outlined, const Color(0xFFBE4E0C)),
-      ],
+    final hospitals = [
+      for (final h in resources?.hospitals ?? const []) if (h.number.isNotEmpty) _number(h, Icons.local_hospital_outlined, const Color(0xFFB3201C)),
+    ];
+    final organisations = [
+      for (final n in resources?.ngos ?? const []) if (n.number.isNotEmpty) _number(n, Icons.volunteer_activism_outlined, const Color(0xFFBE4E0C)),
     ];
 
     return Scaffold(
@@ -225,12 +225,13 @@ class _SosScreenState extends State<SosScreen> {
             ),
             const SizedBox(height: 12),
             for (final number in numbers) _NumberTile(number: number, onTap: () => _call(context, number)),
-            if (nearby.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              const Text('NEARBY HELP', style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: Color(0xFF8A6D65))),
-              const SizedBox(height: 10),
-              for (final number in nearby) _NumberTile(number: number, onTap: () => _call(context, number)),
-            ],
+            for (final (title, list) in [('HOSPITALS NEAR YOU', hospitals), ('ORGANISATIONS THAT CAN HELP', organisations)])
+              if (list.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(title, style: const TextStyle(letterSpacing: 1, color: Color(0xFFB3201C), fontWeight: FontWeight.w700, fontSize: 12)),
+                const SizedBox(height: 12),
+                for (final number in list) _NumberTile(number: number, onTap: () => _call(context, number)),
+              ],
           ],
         ),
       ),
