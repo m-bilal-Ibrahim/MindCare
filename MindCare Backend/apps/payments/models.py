@@ -159,6 +159,7 @@ class PaymentMethodDetail(ValidatedModelMixin, models.Model):
     class Kind(models.TextChoices):
         JAZZCASH = "jazzcash", "JazzCash"
         EASYPAISA = "easypaisa", "Easypaisa"
+        NAYAPAY = "nayapay", "NayaPay"
         RAAST = "raast", "Raast"
         BANK = "bank_transfer", "Bank transfer"
 
