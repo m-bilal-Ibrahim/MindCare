@@ -462,14 +462,21 @@ const AiAssessmentPage: React.FC = () => {
 
       <Sheet open={open && !!result} onClose={() => setOpen(false)} labelledBy="ai-result-title" wide>
         {result && (
-          <div className="p-6 sm:p-8">
+          <div className="p-6 sm:p-8 lg:py-6 lg:flex lg:flex-col lg:max-h-[92dvh]">
             <h2 id="ai-result-title" className="text-3xl font-black text-gray-900 mb-1 pr-10">
               Assessment <span className="italic font-serif font-normal">result.</span>
             </h2>
-            <p className="text-sm text-gray-500 mb-6">Not saved, and never shown to the patient.</p>
-            <div className={result.recommendation_bundle ? 'grid gap-6 lg:grid-cols-2 items-start' : ''}>
-              <ResultCard result={result} />
-              {result.recommendation_bundle && <RecommendationsCard result={result} />}
+            <p className="text-sm text-gray-500 mb-6 lg:mb-4">Not saved, and never shown to the patient.</p>
+            {/* On a computer only the suggestions scroll; the result stays in view (and scrolls itself only if it can't fit). */}
+            <div className={`grid gap-6 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${result.recommendation_bundle ? 'lg:grid-cols-2' : ''}`}>
+              <div className="min-w-0 lg:overflow-y-auto">
+                <ResultCard result={result} />
+              </div>
+              {result.recommendation_bundle && (
+                <div className="min-w-0 lg:overflow-y-auto lg:pr-2" tabIndex={0} role="region" aria-label="Suggested recommendations">
+                  <RecommendationsCard result={result} />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -479,9 +486,9 @@ const AiAssessmentPage: React.FC = () => {
 };
 
 const REVIEW_REASONS: Record<string, string> = {
-  model_p_high: 'The model sees a meaningful chance of High social anxiety',
-  severe_sleep: 'Sleep under 5 hours (safety rule)',
-  abnormal_vital_signs: 'Abnormal heart or breathing rate: consider medical follow-up (safety rule)',
+  model_p_high: 'The model sees a meaningful chance of High',
+  severe_sleep: 'Sleep under 5 hours',
+  abnormal_vital_signs: 'Abnormal vital sign: consider medical follow-up',
 };
 
 /** "Sleep: 2.5 hours" → ["Sleep", "2.5 hours"]; anything else stays whole. */
@@ -502,12 +509,17 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
   const reviewReasons = (result.review_reasons ?? []).filter((r) => r in REVIEW_REASONS);
   // The AI's safety rule raised or adjusted the class.
   const setBySleepRule = result.borderline_reasons.some((r) => r.startsWith('severe sleep safety rule'));
+  // Not repeated when it is already listed under "What raised this result".
   const facts = [
-    ['Stress level', `${result.estimated_stress_level} / 10`],
-    ['Caffeine', `${Math.round(result.estimated_caffeine_mg)} mg/day`],
-  ];
+    { feature: 'Stress Level (1-10)', name: 'Stress level', value: `${result.estimated_stress_level} / 10` },
+    { feature: 'Caffeine Intake (mg/day)', name: 'Caffeine', value: `${Math.round(result.estimated_caffeine_mg)} mg/day` },
+  ].filter((x) => !result.key_factors?.some((f) => f.feature === x.feature));
+  // The box above already gives a safety rule's reason: its long wording opens on a tap.
+  const isExplained = (w: string) => result.uncertainty_flag && reviewReasons.length > 0 && w.includes('safety rule');
+  const explained = result.warnings.filter(isExplained);
+  const warnings = result.warnings.filter((w) => !isExplained(w));
   return (
-    <div className={`rounded-2xl border p-5 sm:p-6 space-y-5 ${style.card}`}>
+    <div className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 ${style.card}`}>
       {/* The caveat comes first; its full text is one tap away. */}
       <div className="flex items-start gap-2 text-sm text-gray-800">
         <Info size={15} className="shrink-0 mt-0.5 text-gray-500" aria-hidden="true" />
@@ -523,7 +535,7 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
       <div>
         <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1">Predicted social anxiety level</p>
         <div className="flex flex-wrap items-center gap-3">
-          <p className={`text-5xl font-black ${style.text}`}>{result.predicted_class}</p>
+          <p className={`text-5xl leading-none font-black ${style.text}`}>{result.predicted_class}</p>
           {result.confidence_label === 'borderline' && (
             <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">Borderline</span>
           )}
@@ -534,7 +546,7 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
       </div>
 
       {result.uncertainty_flag && (
-        <div className="flex items-start gap-2.5 bg-white border border-red-200 border-l-4 border-l-red-600 text-red-900 rounded-xl px-4 py-3 text-sm">
+        <div className="flex items-start gap-2.5 bg-white border border-red-200 border-l-4 border-l-red-600 text-red-900 rounded-xl px-4 py-2.5 text-sm">
           <AlertTriangle size={17} className="shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <p className="font-bold">Priority review recommended</p>
@@ -543,6 +555,7 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
                 <li key={r}>{REVIEW_REASONS[r]}</li>
               ))}
             </ul>
+            {explained.length > 0 && <Fold label="Details">{explained.join('\n\n')}</Fold>}
           </div>
         </div>
       )}
@@ -556,10 +569,12 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
                 const [name, value] = labelAndValue(f.text);
                 const rule = f.source === 'safety_rule';
                 return (
-                  <li key={f.feature} className={`bg-white rounded-xl border px-3 py-2.5 ${rule ? 'border-red-300' : 'border-gray-200'}`}>
-                    <p className="text-xs text-gray-500">{name}</p>
+                  <li key={f.feature} className={`bg-white rounded-xl border px-3 py-2 ${rule ? 'border-red-300' : 'border-gray-200'}`}>
+                    <p className="flex flex-wrap justify-between gap-x-2 text-xs text-gray-500">
+                      {name}
+                      {rule && <span className="font-semibold text-red-700">Safety rule</span>}
+                    </p>
                     {value && <p className="font-bold text-gray-900 break-words">{value}</p>}
-                    {rule && <p className="text-[11px] font-semibold text-red-700">Safety rule</p>}
                   </li>
                 );
               })}
@@ -570,11 +585,11 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         </div>
       )}
 
-      {result.warnings.length > 0 && (
+      {warnings.length > 0 && (
         <div className="bg-white border border-amber-300 rounded-xl px-4 py-3">
-          <h3 className="text-sm font-bold text-amber-900 mb-1">{result.warnings.length === 1 ? 'Warning' : 'Warnings'}</h3>
+          <h3 className="text-sm font-bold text-amber-900 mb-1">{warnings.length === 1 ? 'Warning' : 'Warnings'}</h3>
           <ul className="space-y-2 text-sm text-amber-900">
-            {result.warnings.map((w) => {
+            {warnings.map((w) => {
               const [first, ...rest] = w.split(/(?<=\.) (?=[A-Z])/);
               return (
                 <li key={w}>
@@ -589,8 +604,8 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
 
       <dl className="grid grid-cols-2 gap-2 text-sm">
         {result.estimated_severity_tier && (
-          <div className="col-span-2 bg-white/70 rounded-xl px-3 py-2.5">
-            <dt className="text-xs text-gray-500">Severity tier (estimated, not predicted)</dt>
+          <div className={`bg-white/70 rounded-xl px-3 py-2 ${facts.length === 1 ? '' : 'col-span-2'}`}>
+            <dt className="text-xs text-gray-500">Severity (estimated)</dt>
             <dd className="font-bold text-gray-900">{result.estimated_severity_tier}</dd>
             {result.severity_tier_basis && (
               <dd>
@@ -599,8 +614,8 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
             )}
           </div>
         )}
-        {facts.map(([name, value]) => (
-          <div key={name} className="bg-white/70 rounded-xl px-3 py-2.5">
+        {facts.map(({ name, value }) => (
+          <div key={name} className="bg-white/70 rounded-xl px-3 py-2">
             <dt className="text-xs text-gray-500">{name}</dt>
             <dd className="font-bold text-gray-900">{value}</dd>
           </div>
@@ -633,8 +648,8 @@ function suggestionParts(text: string, exercise: boolean): [string, string] {
 const RecommendationsCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) => {
   const bundle = result.recommendation_bundle!;
   return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6" aria-labelledby="ai-recs-title">
-      <h2 id="ai-recs-title" className="text-lg font-bold text-gray-900">
+    <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
+      <h2 className="text-lg font-bold text-gray-900">
         Suggested recommendations
       </h2>
       <p className="text-xs text-gray-500 mt-0.5 mb-5">
@@ -673,7 +688,7 @@ const RecommendationsCard: React.FC<{ result: AnxietyPrediction }> = ({ result }
           );
         })}
       </div>
-    </section>
+    </div>
   );
 };
 
