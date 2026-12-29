@@ -429,7 +429,7 @@ class NotificationsSkeleton extends StatelessWidget {
   );
 }
 
-/// Past sessions: header, then who and when, the summary and the notes line.
+/// Past sessions: header, then who, when and how it ended.
 class PastSessionsSkeleton extends StatelessWidget {
   const PastSessionsSkeleton({super.key});
 
@@ -446,9 +446,7 @@ class PastSessionsSkeleton extends StatelessWidget {
               children: [
                 Row(children: [const SkeletonBox(width: 38, height: 38, radius: 11), const SizedBox(width: 12), Expanded(child: _titleAndLine(i))]),
                 const SizedBox(height: 14),
-                const SkeletonLines(lines: 2, lineHeight: 11),
-                const SizedBox(height: 14),
-                const SkeletonBox(width: 170, height: 9),
+                const SkeletonBox(width: 90, height: 11, radius: 5),
               ],
             ),
           ),

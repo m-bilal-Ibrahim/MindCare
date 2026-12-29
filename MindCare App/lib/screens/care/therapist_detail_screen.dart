@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/care/report_psychologist_sheet.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
@@ -208,6 +209,12 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
               const Text('Not accepting new patients right now.', textAlign: TextAlign.center)
             else
               PrimaryButton(label: 'Send care request', icon: null, loading: _busy, onPressed: () => _request(therapist.id)),
+            // Only for someone they are or were in care with, like the server's rule.
+            if (mine || chat != null)
+              TextButton(
+                onPressed: () => showReportPsychologist(context, psychologistId: therapist.id),
+                child: const Text('Report this psychologist', style: TextStyle(color: AppColors.textMuted)),
+              ),
           ]),
         ),
       ),

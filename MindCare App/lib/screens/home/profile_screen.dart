@@ -112,7 +112,7 @@ class ProfileScreen extends StatelessWidget {
       ),
       const ProfileListItem(icon: Icons.bookmark_added_outlined, title: 'Saved psychologists', subtitle: 'Book or contact them again'),
       const ProfileListItem(icon: Icons.bookmark_border, title: 'My sessions', subtitle: 'Upcoming, past and payment'),
-      const ProfileListItem(icon: Icons.history, title: 'Past sessions & notes'),
+      const ProfileListItem(icon: Icons.history, title: 'Past sessions', subtitle: 'And what your psychologist wrote for you'),
       ProfileListItem(icon: Icons.chat_bubble_outline, title: 'Messages', subtitle: 'All your chats, past psychologists too', trailing: unreadMessages == 0 ? null : '$unreadMessages new'),
       const ProfileListItem(icon: Icons.event_note_outlined, title: 'My care plan', subtitle: 'Tasks from your psychologist'),
       const ProfileListItem(icon: Icons.menu_book_outlined, title: 'My journal', subtitle: 'Private to you'),
@@ -308,6 +308,7 @@ class _Header extends StatefulWidget {
 class _HeaderState extends State<_Header> {
   Map<String, dynamic> _rewards = const {};
   int _sessions = 0;
+  bool _loadingStats = true;
 
   @override
   void initState() {
@@ -327,8 +328,10 @@ class _HeaderState extends State<_Header> {
       setState(() {
         _rewards = rewards;
         _sessions = sessions.where((s) => s['status'] == 'completed').length;
+        _loadingStats = false;
       });
     } catch (_) {
+      if (mounted) setState(() => _loadingStats = false);
       // Decoration only; the screens behind each tile report errors.
     }
   }
@@ -343,6 +346,7 @@ class _HeaderState extends State<_Header> {
         levelBadge: 'Level ${_rewards['level'] ?? 1} · ${_rewards['xp'] ?? 0} points',
         streak: _rewards['current_streak'] as int? ?? 0,
         sessions: _sessions,
+        statsLoading: _loadingStats,
         exercises: _rewards['exercises_completed'] as int?,
       );
 }

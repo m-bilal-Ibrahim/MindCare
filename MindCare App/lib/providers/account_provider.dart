@@ -122,7 +122,19 @@ class AccountProvider extends ChangeNotifier {
 
   static const _outcomes = {'completed': 'Completed.', 'no_show': 'Missed.', 'cancelled': 'Cancelled.', 'expired': 'Expired before it was confirmed.'};
 
+  /// What the psychologist wrote for the patient to read; null until they do.
+  ({String text, String by, DateTime at})? therapistSummary;
+
   Future<void> loadPastSessions() async {
+    final progress = await _api.get('/clinical-notes/me/progress/') as Map<String, dynamic>;
+    final summary = progress['summary'] as Map<String, dynamic>?;
+    therapistSummary = summary == null
+        ? null
+        : (
+            text: summary['text'] as String,
+            by: (summary['psychologist'] as Map<String, dynamic>)['full_name'] as String,
+            at: DateTime.parse(summary['updated_at'] as String).toLocal(),
+          );
     pastSessions = [
       for (final s in rowsOf(await _api.get('/appointments/sessions/', query: {'page_size': '50'})))
         if (_outcomes.containsKey(s['status']))
@@ -143,6 +155,7 @@ class AccountProvider extends ChangeNotifier {
     nextLevelPoints = null;
     checkinStreak = longestStreak = statsSessions = statsJournals = 0;
     badges = const [];
+    therapistSummary = null;
     earnTasks = const [];
     vouchers = const [];
     circleContacts = const [];
