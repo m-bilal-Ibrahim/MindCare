@@ -24,13 +24,11 @@ class PurgeTests(TestCase):
 
     def post(self):
         return services.create_post(
-            patient_profile=self.author, community_id=self.group.pk, body=TEXT
+            member=self.author, community_id=self.group.pk, body=TEXT
         )
 
     def comment(self, post):
-        return services.create_comment(
-            patient_profile=self.author, post_id=post.pk, body=TEXT
-        )
+        return services.create_comment(member=self.author, post_id=post.pk, body=TEXT)
 
     def age(self, *items, days=31):
         for item in items:
@@ -40,12 +38,12 @@ class PurgeTests(TestCase):
 
     def report(self, target, item):
         return moderation.submit_content_report(
-            patient_profile=self.reader, target=target, item_id=item.pk, reason="spam"
+            member=self.reader, target=target, item_id=item.pk, reason="spam"
         )
 
     def test_erases_only_what_was_deleted_30_days_ago(self):
         old, recent, live = self.post(), self.post(), self.post()
-        services.react(patient_profile=self.reader, post_id=old.pk, kind="hug")
+        services.react(member=self.reader, post_id=old.pk, kind="hug")
         under_old = self.comment(old)
         old_comment = self.comment(live)
         self.age(old, old_comment)

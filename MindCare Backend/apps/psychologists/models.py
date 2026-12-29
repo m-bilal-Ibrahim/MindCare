@@ -94,6 +94,9 @@ class PsychologistProfile(ValidatedModelMixin, models.Model):
     not_accepting_reason = models.CharField(
         max_length=20, choices=NotAcceptingReason.choices, null=True, blank=True
     )
+    # Opt-in: anyone with the link may see name, photo, bio, specialisations,
+    # fee and languages, and patients may send an enquiry. Off by default.
+    is_profile_public = models.BooleanField(default=False)
     # AHPC (Allied Health Professionals Council) registration. Admin and owner
     # only; "" on accounts from before 2026-12-28 ("AHPC number missing").
     ahpc_registration_number = IdentifierField(

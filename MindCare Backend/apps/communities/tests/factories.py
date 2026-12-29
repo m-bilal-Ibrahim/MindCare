@@ -25,7 +25,7 @@ def creator(**extra):
     """A public patient with an approved creator application."""
     profile = member(public=True, **extra)
     application = services.apply_to_create(
-        patient_profile=profile, story=STORY, motivation=MOTIVATION
+        member=profile, story=STORY, motivation=MOTIVATION
     )
     services.approve_application(admin=make_admin(), application_id=application.pk)
     return profile
@@ -35,7 +35,7 @@ def community(*, owner=None, name=None):
     owner = owner or creator()
     tag = uuid.uuid4().hex[:6]
     return services.create_community(
-        patient_profile=owner,
+        member=owner,
         name=name or f"Quiet Circle {tag}",
         description=DESCRIPTION,
         topic="anxiety",
@@ -44,5 +44,5 @@ def community(*, owner=None, name=None):
 
 def joined(group, **extra):
     profile = member(**extra)
-    services.join_community(patient_profile=profile, community_id=group.pk)
+    services.join_community(member=profile, community_id=group.pk)
     return profile

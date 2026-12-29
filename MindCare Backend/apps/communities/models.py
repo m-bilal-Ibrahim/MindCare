@@ -1,7 +1,10 @@
 """Database models for the communities app (6.8 Community Support).
 
 docs/decisions.md, "6.8 Community Support":
-- Members are patients only. A patient with a public profile applies to create
+- Members are patients and, when COMMUNITY_PSYCHOLOGISTS_ENABLED, approved
+  psychologists. Each row below names exactly one of the two. Psychologists are
+  always shown by real name; patients are only ever a nickname to them.
+- A patient with a public profile (or a psychologist) applies to create
   communities; an admin approves.
 - Posts and comments are anonymous by default, under a nickname that is different
   in every community (Membership.nickname), never the app-wide pseudonym.
@@ -99,12 +102,34 @@ class ActivityStatus(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
 
 
+def one_of(first, second, name):
+    """A database check: exactly one of two nullable foreign keys is set."""
+    return models.CheckConstraint(
+        condition=models.Q(**{f"{first}__isnull": False, f"{second}__isnull": True})
+        | models.Q(**{f"{first}__isnull": True, f"{second}__isnull": False}),
+        name=name,
+    )
+
+
+def psychologist_fk(related_name, on_delete=models.PROTECT):
+    return models.ForeignKey(
+        "psychologists.PsychologistProfile",
+        on_delete=on_delete,
+        null=True,
+        blank=True,
+        related_name=related_name,
+    )
+
+
 class CreatorApplication(ValidatedModelMixin, models.Model):
     patient = models.ForeignKey(
         "patients.PatientProfile",
         on_delete=models.PROTECT,
         related_name="creator_applications",
+        null=True,
+        blank=True,
     )
+    psychologist = psychologist_fk("community_applications")
     # Encrypted: the story of a difficult time. Only the applicant and admins
     # read it; admin reads are audited.
     story = EncryptedFreeTextField(
@@ -146,8 +171,18 @@ class CreatorApplication(ValidatedModelMixin, models.Model):
                 fields=["patient"],
                 condition=models.Q(status="pending"),
                 name="communities_one_pending_application",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["psychologist"],
+                condition=models.Q(status="pending"),
+                name="communities_one_pending_psych_application",
+            ),
+            one_of("patient", "psychologist", "communities_application_one_applicant"),
         ]
+
+    @property
+    def applicant(self):
+        return self.psychologist if self.psychologist_id else self.patient
 
     def __str__(self):
         return f"Application #{self.pk} ({self.get_status_display()})"
@@ -158,7 +193,13 @@ class Community(ValidatedModelMixin, models.Model):
         "patients.PatientProfile",
         on_delete=models.PROTECT,
         related_name="created_communities",
+        null=True,
+        blank=True,
     )
+    creator_psychologist = psychologist_fk("created_communities")
+    # When psychologists could first read this community. Null until
+    # COMMUNITY_PSYCHOLOGISTS_ENABLED is switched on.
+    psychologists_visible_since = models.DateTimeField(null=True, blank=True)
     name = OrganisationNameField(
         label="Community name",
         rule_min_length=NAME_MIN,
@@ -182,8 +223,24 @@ class Community(ValidatedModelMixin, models.Model):
         verbose_name_plural = "communities"
         indexes = [models.Index(fields=["status", "topic"])]
         constraints = [
-            models.UniqueConstraint(Lower("name"), name="communities_unique_name_ci")
+            models.UniqueConstraint(Lower("name"), name="communities_unique_name_ci"),
+            one_of(
+                "creator", "creator_psychologist", "communities_community_one_creator"
+            ),
         ]
+
+    @property
+    def creator_profile(self):
+        return (
+            self.creator_psychologist if self.creator_psychologist_id else self.creator
+        )
+
+    def is_created_by(self, profile):
+        """`profile` is a patient or a psychologist profile; their ids overlap, so
+        the two columns are never mixed."""
+        if profile._meta.model_name == "psychologistprofile":
+            return self.creator_psychologist_id == profile.pk
+        return self.creator_id == profile.pk
 
     def __str__(self):
         return f"Community #{self.pk}"
@@ -197,7 +254,10 @@ class Membership(models.Model):
         "patients.PatientProfile",
         on_delete=models.PROTECT,
         related_name="community_memberships",
+        null=True,
+        blank=True,
     )
+    psychologist = psychologist_fk("community_memberships")
     # What anonymous posts and comments show. Server-generated, different in
     # every community, so it can't be linked to the pseudonym or a real name.
     nickname = models.CharField(max_length=20, editable=False)
@@ -217,7 +277,26 @@ class Membership(models.Model):
             models.UniqueConstraint(
                 fields=["community", "nickname"], name="communities_unique_nickname"
             ),
+            models.UniqueConstraint(
+                fields=["community", "psychologist"],
+                name="communities_one_psychologist_membership",
+            ),
+            one_of("patient", "psychologist", "communities_membership_one_person"),
         ]
+
+    @property
+    def profile(self):
+        return self.psychologist if self.psychologist_id else self.patient
+
+    @property
+    def patient_user_id(self):
+        """For the audit trail: null when a psychologist wrote it."""
+        return self.patient.user_id if self.patient_id else None
+
+    def is_of(self, profile):
+        if profile._meta.model_name == "psychologistprofile":
+            return self.psychologist_id == profile.pk
+        return self.patient_id == profile.pk
 
     def __str__(self):
         return f"Membership #{self.pk}"
@@ -315,8 +394,14 @@ class Block(models.Model):
         "patients.PatientProfile", on_delete=models.CASCADE, related_name="+"
     )
     blocked = models.ForeignKey(
-        "patients.PatientProfile", on_delete=models.CASCADE, related_name="+"
+        "patients.PatientProfile",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
     )
+    # A psychologist, who is always named.
+    blocked_psychologist = psychologist_fk("+", on_delete=models.CASCADE)
     is_anonymous = models.BooleanField()
     community = models.ForeignKey(
         Community, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
@@ -341,15 +426,23 @@ class Block(models.Model):
                 | models.Q(is_anonymous=False, community__isnull=True),
                 name="communities_block_scope",
             ),
+            models.UniqueConstraint(
+                fields=["blocker", "blocked_psychologist"],
+                name="communities_one_psychologist_block",
+            ),
+            one_of("blocked", "blocked_psychologist", "communities_block_one_person"),
         ]
 
 
 class Activity(ValidatedModelMixin, models.Model):
-    """A real-world meet-up organised by the community's creator."""
+    """A real-world meet-up organised by the community's creator, or by a
+    psychologist."""
 
     community = models.ForeignKey(
         Community, on_delete=models.PROTECT, related_name="activities"
     )
+    # Set when a psychologist organises it; null means the community's creator.
+    organiser_psychologist = psychologist_fk("organised_activities")
     activity_type = models.CharField(max_length=10, choices=ActivityType.choices)
     title = FreeTextField(
         label="Title", min_length=TITLE_MIN, rule_max_length=TITLE_MAX
@@ -397,6 +490,14 @@ class Activity(ValidatedModelMixin, models.Model):
                 name="communities_activity_spots",
             )
         ]
+
+    def is_organised_by(self, profile):
+        if self.organiser_psychologist_id:
+            return (
+                profile._meta.model_name == "psychologistprofile"
+                and self.organiser_psychologist_id == profile.pk
+            )
+        return self.community.is_created_by(profile)
 
     def __str__(self):
         return f"Activity #{self.pk}"

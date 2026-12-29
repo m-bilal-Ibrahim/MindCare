@@ -1514,20 +1514,30 @@ def _remove_demo_community_data(users):
     )
     from apps.moderation.models import CommunityBan, ContentCase, ContentReport
 
-    communities = Community.objects.filter(creator__user__in=users)
+    communities = Community.objects.filter(
+        Q(creator__user__in=users) | Q(creator_psychologist__user__in=users)
+    )
     cases = ContentCase.objects.filter(
         Q(community__in=communities) | Q(target_user__in=users)
     )
     CommunityBan.objects.filter(Q(case__in=cases) | Q(user__in=users)).delete()
     ContentReport.objects.filter(reporter__in=users).delete()
     cases.delete()
-    by_demo = Q(author__patient__user__in=users)
+    by_demo = Q(author__patient__user__in=users) | Q(
+        author__psychologist__user__in=users
+    )
     Comment.objects.filter(by_demo | Q(post__community__in=communities)).delete()
     Post.objects.filter(by_demo | Q(community__in=communities)).delete()
-    Activity.objects.filter(community__in=communities).delete()
-    Membership.objects.filter(patient__user__in=users).delete()
+    Activity.objects.filter(
+        Q(community__in=communities) | Q(organiser_psychologist__user__in=users)
+    ).delete()
+    Membership.objects.filter(
+        Q(patient__user__in=users) | Q(psychologist__user__in=users)
+    ).delete()
     communities.delete()
-    CreatorApplication.objects.filter(patient__user__in=users).delete()
+    CreatorApplication.objects.filter(
+        Q(patient__user__in=users) | Q(psychologist__user__in=users)
+    ).delete()
 
 
 @transaction.atomic
@@ -1553,6 +1563,11 @@ def remove_demo_accounts():
     from apps.messaging.models import Conversation
     from apps.recommendations.models import AIDraft, CarePlan
 
+    from apps.messaging.models import Enquiry
+
+    Enquiry.objects.filter(
+        Q(patient__user__in=users) | Q(psychologist__user__in=users)
+    ).delete()
     for model in (
         TherapyNote,
         ProgressSummary,

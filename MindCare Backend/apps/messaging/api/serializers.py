@@ -5,7 +5,13 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.messaging.models import DELETE_WINDOW, MESSAGE_MAX, Message
+from apps.messaging.models import (
+    DELETE_WINDOW,
+    ENQUIRY_MESSAGE_MAX,
+    MESSAGE_MAX,
+    EnquiryStatus,
+    Message,
+)
 from core.serializers import NormalizedCharField, RejectUnknownFieldsMixin
 from core.validators import MessageTextValidator, normalize_multiline_text
 
@@ -102,3 +108,56 @@ class EmptyBodySerializer(RejectUnknownFieldsMixin, serializers.Serializer):
 
 class CountSerializer(serializers.Serializer):
     count = serializers.IntegerField()
+
+
+# --- enquiries -----------------------------------------------------------------
+
+ENQUIRY_LENGTH = f"Message must be between 1 and {ENQUIRY_MESSAGE_MAX} characters."
+
+
+class EnquiryReplySerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    body = NormalizedCharField(
+        normaliser=normalize_multiline_text,
+        validators=[MessageTextValidator("Message", ENQUIRY_MESSAGE_MAX)],
+        error_messages={"blank": ENQUIRY_LENGTH, "required": "Write a message."},
+    )
+
+
+class EnquiryStartSerializer(EnquiryReplySerializer):
+    psychologist = serializers.IntegerField(
+        min_value=1, help_text="The id of a public psychologist profile."
+    )
+
+
+class EnquiryPartySerializer(serializers.Serializer):
+    psychologist_id = serializers.IntegerField(
+        allow_null=True, help_text="Null when the other party is a patient."
+    )
+    name = serializers.CharField(help_text="A patient is their pseudonym.")
+
+
+class EnquirySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=EnquiryStatus.choices)
+    other_party = EnquiryPartySerializer()
+    opened_at = serializers.DateTimeField()
+    last_message_at = serializers.DateTimeField()
+    can_send = serializers.BooleanField()
+
+
+class EnquiryMessageSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    body = serializers.CharField()
+    is_mine = serializers.BooleanField()
+    created_at = serializers.DateTimeField()
+
+
+class EnquiryDetailSerializer(EnquirySerializer):
+    messages = EnquiryMessageSerializer(many=True)
+    safety_notice = serializers.CharField()
+
+
+class CareRequestResultSerializer(serializers.Serializer):
+    relationship_id = serializers.IntegerField()
+    status = serializers.CharField()
+    expires_at = serializers.DateTimeField()

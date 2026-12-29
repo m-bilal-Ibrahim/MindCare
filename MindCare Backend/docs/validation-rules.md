@@ -433,3 +433,18 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | (one open request) | `patients/me/deletion-request/` | — | — | — | `You've already asked us to delete your account.` |
 | `confirm` | `patients/admin/deletion-requests/{id}/complete/` | — | Must be true | yes | `Confirm that this can't be undone.` |
 | `status` | `patients/admin/deletion-requests/` (query) | — | `open` (default), `completed`, `declined`, `withdrawn` | no | |
+
+### Psychologists in communities, public profiles and enquiries (2026-12-29)
+
+| Field | Where | Label | Rule | Required | Messages |
+|---|---|---|---|---|---|
+| `is_anonymous` | posts and comments, psychologist | — | omitted or `false` | no | `true` → `Psychologists always post under their real name.` |
+| `target` | `communities/reports/`, psychologist | — | Choice (`post`) | yes | `Psychologists can report posts.` |
+| `is_profile_public` | `psychologists/me/` (PATCH) | — | Choice (true/false) | no | default `false` |
+| `psychologist` | `messaging/enquiries/` (POST) | — | Number ≥ 1: a public profile | yes | `This psychologist isn't available.` |
+| `body` | `messaging/enquiries/`, `.../{id}/messages/` | Message | Message 1–1000 | yes | encrypted; missing → `Write a message.` |
+| open enquiry | `messaging/enquiries/` (POST) | — | one per psychologist | — | `You already have an open enquiry with this psychologist.`; in care → `You're already in care with this psychologist. Use your conversation.` |
+| new enquiries | `messaging/enquiries/` (POST) | — | at most 3 in 24 hours | — | `You can send at most 3 new enquiries a day.` |
+| after a decline | `messaging/enquiries/` (POST) | — | 30 days | — | `You can send this psychologist another enquiry on {date}.` |
+| patient replies | `.../{id}/messages/` | — | at most 3 without a reply; 30 per enquiry | — | `Wait for a reply before sending more.`, `This enquiry has reached its limit.`, declined / blocked / in care → `This enquiry is closed.` |
+| body | `.../{id}/decline/`, `/block/`, `/care-request/` | — | empty | — | any key → `This field can't be set.` |

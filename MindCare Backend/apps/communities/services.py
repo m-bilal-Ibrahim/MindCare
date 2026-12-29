@@ -1,8 +1,11 @@
 """Write-path business logic for communities (6.8).
 
 docs/decisions.md, "6.8 Community Support":
-- Patients only. Creating a community needs an admin-approved application and a
-  public profile; at most MAX_OPEN_COMMUNITIES open at once.
+- `member` is a patient profile or an approved psychologist's profile
+  (actors.py). Creating a community needs an admin-approved application (and, for
+  a patient, a public profile); at most MAX_OPEN_COMMUNITIES open at once.
+- A psychologist reads without joining, is joined on their first write, always
+  writes under their real name, and every read and write is audited.
 - A community ban (apps/moderation) stops applying, creating, posting, commenting,
   reacting, organising and signing up. Reading, joining, reporting and the rest of
   MindCare (therapy, SOS) are never affected.
@@ -14,13 +17,16 @@ docs/decisions.md, "6.8 Community Support":
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import ApprovalStatus
 from apps.audit.models import AuditAction, AuditResource
 from apps.audit.services import record_access
 from apps.communities import selectors
+from apps.communities.actors import active_creator, created_by, is_psychologist, own
 from apps.communities.exceptions import Forbidden, NotFound
 from apps.communities.models import (
     ACTIVITY_MAX_DAYS_AHEAD,
@@ -51,7 +57,6 @@ from apps.communities.models import (
 from apps.moderation.selectors import active_community_ban, ban_message
 from apps.notifications.models import Notification, NotificationType
 from apps.notifications.services import notify, notify_admins
-from apps.patients.models import PatientProfile
 from apps.reference.models import City
 from core.audit import log_admin_event
 from core.exceptions import DomainValidationError
@@ -84,6 +89,7 @@ OWNER_CANNOT_LEAVE = "You created this community. Close it instead of leaving."
 ALREADY_CLOSED = "This community is already closed."
 CLOSED_READ_ONLY = "This community is closed: you can read it but not add to it."
 PUBLIC_TO_NAME = "Make your profile public to post under your real name."
+ALWAYS_NAMED = "Psychologists always post under their real name."
 CANNOT_BLOCK_SELF = "You can't block yourself."
 CANNOT_REMOVE_SELF = "You can't remove yourself."
 UNKNOWN_REACTION = "Choose heart or hug."
@@ -99,15 +105,15 @@ ACTIVITY_STARTED = "This activity has already started."
 ORGANISER_SIGNUP = "You're organising this activity."
 
 
-def require_not_banned(patient_profile):
-    ban = active_community_ban(user=patient_profile.user)
+def require_not_banned(member):
+    ban = active_community_ban(user=member.user)
     if ban is not None:
         raise Forbidden(ban_message(ban), code="community_banned")
 
 
-def _lock_profile(patient_profile):
+def _lock_profile(member):
     """Serialises one person's writes so a limit can't be passed twice at once."""
-    PatientProfile.objects.select_for_update().filter(pk=patient_profile.pk).first()
+    type(member).objects.select_for_update().filter(pk=member.pk).first()
 
 
 def _audit(actor, action, resource_type, resource_id, patient_user_id, ip):
@@ -119,6 +125,36 @@ def _audit(actor, action, resource_type, resource_id, patient_user_id, ip):
         patient_user_id=patient_user_id,
         ip=ip,
     )
+
+
+def _subject(member):
+    """The audit row's patient_user_id: only ever a patient."""
+    return None if is_psychologist(member) else member.user_id
+
+
+def audit_psychologist_read(*, member, resource, items=None, ip=None):
+    """One row per post, comment or activity a psychologist was shown, naming the
+    patient who wrote it; one row for a list of communities. Call in the same
+    transaction as the read (fail closed). Patients' own reads aren't audited."""
+    if not is_psychologist(member):
+        return
+    for resource_id, patient_user_id in [("", None)] if items is None else items:
+        _audit(
+            member.user,
+            AuditAction.VIEW,
+            resource,
+            resource_id,
+            patient_user_id,
+            ip,
+        )
+
+
+def stamp_psychologist_visibility():
+    """Records, once per community, when psychologists could first read it."""
+    if settings.COMMUNITY_PSYCHOLOGISTS_ENABLED:
+        Community.objects.filter(psychologists_visible_since__isnull=True).update(
+            psychologists_visible_since=timezone.now()
+        )
 
 
 def _log(event, *, admin, target_user_id, ref_id, reason=None):
@@ -136,22 +172,22 @@ def _log(event, *, admin, target_user_id, ref_id, reason=None):
 # --- creator applications -----------------------------------------------------
 
 
-def is_approved_creator(patient_profile):
+def is_approved_creator(member):
     return CreatorApplication.objects.filter(
-        patient=patient_profile, status=ApplicationStatus.APPROVED
+        status=ApplicationStatus.APPROVED, **own(member)
     ).exists()
 
 
-def apply_to_create(*, patient_profile, story, motivation, ip=None, now=None):
+def apply_to_create(*, member, story, motivation, ip=None, now=None):
     now = now or timezone.now()
-    require_not_banned(patient_profile)
+    require_not_banned(member)
     try:
         with transaction.atomic():
-            _lock_profile(patient_profile)
-            if not patient_profile.is_profile_public:
+            _lock_profile(member)
+            if not is_psychologist(member) and not member.is_profile_public:
                 _refuse(PUBLIC_TO_APPLY)
             latest = (
-                CreatorApplication.objects.filter(patient=patient_profile)
+                CreatorApplication.objects.filter(**own(member))
                 .defer("story", "motivation")
                 .order_by("-created_at", "-id")
                 .first()
@@ -165,14 +201,14 @@ def apply_to_create(*, patient_profile, story, motivation, ip=None, now=None):
                 if now < again:
                     _refuse(REAPPLY_LATER.format(date=again.date().isoformat()))
             application = CreatorApplication.objects.create(
-                patient=patient_profile, story=story, motivation=motivation
+                story=story, motivation=motivation, **own(member)
             )
             _audit(
-                patient_profile.user,
+                member.user,
                 AuditAction.CREATE,
                 AuditResource.COMMUNITY_APPLICATION,
                 application.pk,
-                patient_profile.user_id,
+                _subject(member),
                 ip,
             )
             notify_admins(
@@ -191,7 +227,9 @@ def _refuse(message, field="non_field_errors"):
 def read_application_for_admin(*, admin, application_id, ip=None):
     with transaction.atomic():
         application = (
-            CreatorApplication.objects.select_related("patient__user")
+            CreatorApplication.objects.select_related(
+                "patient__user", "psychologist__user"
+            )
             .filter(pk=application_id)
             .first()
         )
@@ -202,7 +240,7 @@ def read_application_for_admin(*, admin, application_id, ip=None):
             AuditAction.VIEW,
             AuditResource.COMMUNITY_APPLICATION,
             application.pk,
-            application.patient.user_id,
+            _subject(application.applicant),
             ip,
         )
     return application
@@ -212,7 +250,7 @@ def _locked_application(application_id):
     # The encrypted text is never needed for a decision.
     application = (
         CreatorApplication.objects.select_for_update(of=("self",))
-        .select_related("patient__user")
+        .select_related("patient__user", "psychologist__user")
         .defer("story", "motivation")
         .filter(pk=application_id)
         .first()
@@ -239,7 +277,7 @@ def _review(*, admin, application_id, status, reason, needs, wrong, event, kind)
         application = _locked_application(application_id)
         if application.status != needs:
             _refuse(wrong, "status")
-        user = application.patient.user
+        user = application.applicant.user
         if status == ApplicationStatus.APPROVED and not user.is_active:
             _refuse(APPLICANT_INACTIVE, "status")
         application.status = status
@@ -296,56 +334,59 @@ def revoke_approval(*, admin, application_id, reason=""):
 # --- communities and membership ------------------------------------------------
 
 
-def require_creator_rights(patient_profile):
+def require_creator_rights(member):
     """What creating a community or organising an activity needs."""
-    require_not_banned(patient_profile)
-    if not is_approved_creator(patient_profile):
+    require_not_banned(member)
+    if not is_approved_creator(member):
         raise Forbidden(APPROVAL_NEEDED, code="not_a_creator")
-    if not patient_profile.is_profile_public:
+    if not is_psychologist(member) and not member.is_profile_public:
         raise Forbidden(PUBLIC_TO_CREATE, code="profile_private")
 
 
-def _new_membership(community, patient_profile):
+def _new_membership(community, member):
     for _ in range(5):
         nickname = f"Member-{secrets.token_hex(3)}"
         if not Membership.objects.filter(
             community=community, nickname=nickname
         ).exists():
             return Membership.objects.create(
-                community=community, patient=patient_profile, nickname=nickname
+                community=community, nickname=nickname, **own(member)
             )
     raise RuntimeError("Couldn't generate a unique community nickname.")
 
 
-def create_community(*, patient_profile, name, description, topic):
-    require_creator_rights(patient_profile)
+def create_community(*, member, name, description, topic):
+    require_creator_rights(member)
     name = normalize_single_line(name)
     try:
         with transaction.atomic():
-            _lock_profile(patient_profile)
+            _lock_profile(member)
             open_count = Community.objects.filter(
-                creator=patient_profile, status=CommunityStatus.OPEN
+                status=CommunityStatus.OPEN, **created_by(member)
             ).count()
             if open_count >= MAX_OPEN_COMMUNITIES:
                 _refuse(TOO_MANY_COMMUNITIES)
             if Community.objects.filter(name__iexact=name).exists():
                 _refuse(NAME_TAKEN, "name")
             community = Community.objects.create(
-                creator=patient_profile,
                 name=name,
                 description=description,
                 topic=topic,
+                psychologists_visible_since=(
+                    timezone.now() if settings.COMMUNITY_PSYCHOLOGISTS_ENABLED else None
+                ),
+                **created_by(member),
             )
-            _new_membership(community, patient_profile)
+            _new_membership(community, member)
     except IntegrityError as exc:  # the same name, created at the same moment
         raise DomainValidationError({"name": [NAME_TAKEN]}) from exc
     return community
 
 
-def _owned_community(patient_profile, community_id):
+def _owned_community(member, community_id):
     community = (
         Community.objects.select_for_update()
-        .filter(pk=community_id, creator=patient_profile)
+        .filter(pk=community_id, **created_by(member))
         .exclude(status=CommunityStatus.REMOVED)
         .first()
     )
@@ -354,10 +395,10 @@ def _owned_community(patient_profile, community_id):
     return community
 
 
-def close_community(*, patient_profile, community_id):
+def close_community(*, member, community_id):
     """The creator closes it for good: read only, hidden from discovery."""
     with transaction.atomic():
-        community = _owned_community(patient_profile, community_id)
+        community = _owned_community(member, community_id)
         if community.status != CommunityStatus.OPEN:
             _refuse(ALREADY_CLOSED)
         community.status = CommunityStatus.CLOSED
@@ -371,7 +412,7 @@ def remove_community(*, admin, community_id):
     with transaction.atomic():
         community = (
             Community.objects.select_for_update(of=("self",))
-            .select_related("creator")
+            .select_related("creator", "creator_psychologist")
             .filter(pk=community_id)
             .first()
         )
@@ -385,55 +426,74 @@ def remove_community(*, admin, community_id):
             _log(
                 "community_removed",
                 admin=admin,
-                target_user_id=community.creator.user_id,
+                target_user_id=community.creator_profile.user_id,
                 ref_id=community.pk,
             )
     return community
 
 
-def join_community(*, patient_profile, community_id):
+def _creator_is_around(community):
+    creator = community.creator_profile
+    if community.creator_psychologist_id:
+        return creator.user.is_active and (
+            creator.user.approval_status == ApprovalStatus.APPROVED
+        )
+    return creator.user.is_active
+
+
+def join_community(*, member, community_id):
     """Instant (Q3). Joining again is a no-op; someone who left comes back under
     the same nickname."""
     with transaction.atomic():
-        _lock_profile(patient_profile)
+        _lock_profile(member)
         community = Community.objects.filter(pk=community_id).first()
         if community is None or community.status == CommunityStatus.REMOVED:
             raise NotFound()
         membership = Membership.objects.filter(
-            community=community, patient=patient_profile
+            community=community, **own(member)
         ).first()
         if membership is not None:
             if membership.status == MembershipStatus.ACTIVE:
                 return membership
             if membership.status == MembershipStatus.REMOVED:
                 raise Forbidden(REMOVED_MEMBER, code="removed_member")
-        if (
-            community.status != CommunityStatus.OPEN
-            or not community.creator.user.is_active
+        if community.status != CommunityStatus.OPEN or not _creator_is_around(
+            community
         ):
             raise NotFound()
         if membership is None:
-            return _new_membership(community, patient_profile)
+            return _new_membership(community, member)
         membership.status = MembershipStatus.ACTIVE
         membership.save(update_fields=["status"])
     return membership
 
 
-def leave_community(*, patient_profile, community_id):
+def _writer_membership(member, community_id):
+    """The membership a new post, comment or activity hangs from. A patient must
+    have joined; a psychologist is joined on their first write."""
+    if not is_psychologist(member):
+        return selectors.require_member(member, community_id)
+    community = selectors.community_for(member, community_id)
+    _require_open(community)
+    join_community(member=member, community_id=community_id)
+    return selectors.require_member(member, community_id)
+
+
+def leave_community(*, member, community_id):
     with transaction.atomic():
         membership = (
             Membership.objects.select_for_update(of=("self",))
             .select_related("community")
             .filter(
                 community_id=community_id,
-                patient=patient_profile,
                 status=MembershipStatus.ACTIVE,
+                **own(member),
             )
             .first()
         )
         if membership is None:
             raise NotFound()
-        if membership.community.creator_id == patient_profile.pk:
+        if membership.community.is_created_by(member):
             _refuse(OWNER_CANNOT_LEAVE)
         membership.status = MembershipStatus.LEFT
         membership.save(update_fields=["status"])
@@ -449,15 +509,25 @@ def _require_open(community):
         raise Forbidden(CLOSED_READ_ONLY, code="community_closed")
 
 
-def _require_name_allowed(patient_profile, is_anonymous):
-    if not is_anonymous and not patient_profile.is_profile_public:
+def _anonymity(member, is_anonymous):
+    """Not said: patients are anonymous, psychologists are named."""
+    return not is_psychologist(member) if is_anonymous is None else is_anonymous
+
+
+def _require_name_allowed(member, is_anonymous):
+    if is_psychologist(member):
+        if is_anonymous:
+            _refuse(ALWAYS_NAMED, "is_anonymous")
+    elif not is_anonymous and not member.is_profile_public:
         _refuse(PUBLIC_TO_NAME, "is_anonymous")
 
 
-def _visible_post(patient_profile, post_id):
+def _visible_post(member, post_id):
     post = (
-        selectors.visible_posts(patient_profile)
-        .select_related("community", "author__patient__user")
+        selectors.visible_posts(member)
+        .select_related(
+            "community", "author__patient__user", "author__psychologist__user"
+        )
         .defer("body")
         .filter(pk=post_id)
         .first()
@@ -467,12 +537,13 @@ def _visible_post(patient_profile, post_id):
     return post
 
 
-def create_post(*, patient_profile, community_id, body, is_anonymous=True, ip=None):
-    require_not_banned(patient_profile)
+def create_post(*, member, community_id, body, is_anonymous=None, ip=None):
+    require_not_banned(member)
     with transaction.atomic():
-        membership = selectors.require_member(patient_profile, community_id)
+        is_anonymous = _anonymity(member, is_anonymous)
+        _require_name_allowed(member, is_anonymous)
+        membership = _writer_membership(member, community_id)
         _require_open(membership.community)
-        _require_name_allowed(patient_profile, is_anonymous)
         post = Post.objects.create(
             community=membership.community,
             author=membership,
@@ -480,54 +551,61 @@ def create_post(*, patient_profile, community_id, body, is_anonymous=True, ip=No
             is_anonymous=is_anonymous,
         )
         _audit(
-            patient_profile.user,
+            member.user,
             AuditAction.CREATE,
             AuditResource.COMMUNITY_POST,
             post.pk,
-            patient_profile.user_id,
+            _subject(member),
             ip,
         )
     return post
 
 
-def create_comment(*, patient_profile, post_id, body, is_anonymous=True, ip=None):
-    require_not_banned(patient_profile)
+def create_comment(*, member, post_id, body, is_anonymous=None, ip=None):
+    require_not_banned(member)
     with transaction.atomic():
-        post = _visible_post(patient_profile, post_id)
+        post = _visible_post(member, post_id)
         _require_open(post.community)
-        _require_name_allowed(patient_profile, is_anonymous)
-        membership = selectors.require_member(patient_profile, post.community_id)
+        is_anonymous = _anonymity(member, is_anonymous)
+        _require_name_allowed(member, is_anonymous)
+        membership = _writer_membership(member, post.community_id)
         comment = Comment.objects.create(
             post=post, author=membership, body=body, is_anonymous=is_anonymous
         )
         _audit(
-            patient_profile.user,
+            member.user,
             AuditAction.CREATE,
             AuditResource.COMMUNITY_COMMENT,
             comment.pk,
-            patient_profile.user_id,
+            _subject(member),
             ip,
         )
         _notify_post_author(post, comment)
     return comment
 
 
+def _blocks(patient_id, commenter, comment, post):
+    mine = Block.objects.filter(blocker_id=patient_id)
+    if commenter.psychologist_id:
+        return mine.filter(blocked_psychologist_id=commenter.psychologist_id).exists()
+    return mine.filter(
+        blocked_id=commenter.patient_id,
+        is_anonymous=comment.is_anonymous,
+        community_id=post.community_id if comment.is_anonymous else None,
+    ).exists()
+
+
 def _notify_post_author(post, comment):
     """One unread notification per post, never for the author's own comment or one
     they wouldn't see."""
     owner, commenter = post.author, comment.author
-    if owner.patient_id == commenter.patient_id:
+    if owner.pk == commenter.pk:  # one membership per person in a community
         return
     if owner.status != MembershipStatus.ACTIVE:
         return
-    if Block.objects.filter(
-        blocker_id=owner.patient_id,
-        blocked_id=commenter.patient_id,
-        is_anonymous=comment.is_anonymous,
-        community_id=post.community_id if comment.is_anonymous else None,
-    ).exists():
+    if owner.patient_id and _blocks(owner.patient_id, commenter, comment, post):
         return
-    recipient = owner.patient.user
+    recipient = owner.profile.user
     if Notification.objects.filter(
         recipient=recipient,
         type=NotificationType.COMMUNITY_COMMENT,
@@ -542,53 +620,53 @@ def _notify_post_author(post, comment):
     )
 
 
-def _soft_delete(*, model, community_path, patient_profile, item_id, resource, ip):
+def _soft_delete(*, model, community_path, member, item_id, resource, ip):
     """The author deletes their own item, or the creator removes one in their
     community. The text is kept PURGE_AFTER_DAYS in case of a moderation case."""
-    mine = Q(author__patient=patient_profile)
-    as_creator = Q(**{f"{community_path}__creator": patient_profile}) & ~Q(
+    mine = Q(**own(member, "author__"))
+    as_creator = Q(**created_by(member, f"{community_path}__")) & ~Q(
         **{f"{community_path}__status": CommunityStatus.REMOVED}
     )
     with transaction.atomic():
         item = (
             model.objects.select_for_update(of=("self",))
-            .select_related("author__patient__user")
+            .select_related("author__patient__user", "author__psychologist__user")
             .defer("body")
             .filter(mine | as_creator, pk=item_id, deleted_at__isnull=True)
             .first()
         )
         if item is None:
             raise NotFound()
-        own = item.author.patient_id == patient_profile.pk
+        is_author = item.author.is_of(member)
         item.deleted_at = timezone.now()
-        item.removed_by = RemovedBy.AUTHOR if own else RemovedBy.CREATOR
+        item.removed_by = RemovedBy.AUTHOR if is_author else RemovedBy.CREATOR
         item.save(update_fields=["deleted_at", "removed_by"])
         _audit(
-            patient_profile.user,
+            member.user,
             AuditAction.DELETE,
             resource,
             item.pk,
-            item.author.patient.user_id,
+            _subject(item.author.profile),
             ip,
         )
 
 
-def delete_post(*, patient_profile, post_id, ip=None):
+def delete_post(*, member, post_id, ip=None):
     _soft_delete(
         model=Post,
         community_path="community",
-        patient_profile=patient_profile,
+        member=member,
         item_id=post_id,
         resource=AuditResource.COMMUNITY_POST,
         ip=ip,
     )
 
 
-def delete_comment(*, patient_profile, comment_id, ip=None):
+def delete_comment(*, member, comment_id, ip=None):
     _soft_delete(
         model=Comment,
         community_path="post__community",
-        patient_profile=patient_profile,
+        member=member,
         item_id=comment_id,
         resource=AuditResource.COMMUNITY_COMMENT,
         ip=ip,
@@ -603,30 +681,28 @@ def _reaction_kind(kind):
         _refuse(UNKNOWN_REACTION, "kind")
 
 
-def react(*, patient_profile, post_id, kind):
+def react(*, member, post_id, kind):
     _reaction_kind(kind)
-    require_not_banned(patient_profile)
-    post = _visible_post(patient_profile, post_id)
+    require_not_banned(member)
+    post = _visible_post(member, post_id)
     _require_open(post.community)
-    Reaction.objects.get_or_create(post=post, patient=patient_profile, kind=kind)
+    Reaction.objects.get_or_create(post=post, patient=member, kind=kind)
 
 
-def unreact(*, patient_profile, post_id, kind):
+def unreact(*, member, post_id, kind):
     _reaction_kind(kind)
-    Reaction.objects.filter(
-        post_id=post_id, patient=patient_profile, kind=kind
-    ).delete()
+    Reaction.objects.filter(post_id=post_id, patient=member, kind=kind).delete()
 
 
-def hide_post(*, patient_profile, post_id):
-    if HiddenPost.objects.filter(patient=patient_profile, post_id=post_id).exists():
+def hide_post(*, member, post_id):
+    if HiddenPost.objects.filter(patient=member, post_id=post_id).exists():
         return
-    post = _visible_post(patient_profile, post_id)
-    HiddenPost.objects.get_or_create(patient=patient_profile, post=post)
+    post = _visible_post(member, post_id)
+    HiddenPost.objects.get_or_create(patient=member, post=post)
 
 
-def unhide_post(*, patient_profile, post_id):
-    HiddenPost.objects.filter(patient=patient_profile, post_id=post_id).delete()
+def unhide_post(*, member, post_id):
+    HiddenPost.objects.filter(patient=member, post_id=post_id).delete()
 
 
 def _item(post_id, comment_id, *, post_filter, comment_filter):
@@ -636,7 +712,11 @@ def _item(post_id, comment_id, *, post_filter, comment_filter):
     else:
         model, item_id, wanted = Comment, comment_id, comment_filter
     item = (
-        model.objects.select_related("author__community", "author__patient__user")
+        model.objects.select_related(
+            "author__community",
+            "author__patient__user",
+            "author__psychologist__user",
+        )
         .defer("body")
         .filter(wanted, pk=item_id)
         .first()
@@ -646,10 +726,10 @@ def _item(post_id, comment_id, *, post_filter, comment_filter):
     return item
 
 
-def block_author(*, patient_profile, post_id=None, comment_id=None):
+def block_author(*, member, post_id=None, comment_id=None):
     """Hide this author as they appeared on this item, so a block never links
     someone's anonymous and named items."""
-    mine = selectors.member_community_ids(patient_profile)
+    mine = selectors.member_community_ids(member)
     item = _item(
         post_id,
         comment_id,
@@ -657,10 +737,17 @@ def block_author(*, patient_profile, post_id=None, comment_id=None):
         comment_filter=Q(post__community_id__in=mine),
     )
     membership = item.author
-    if membership.patient_id == patient_profile.pk:
+    if membership.is_of(member):
         _refuse(CANNOT_BLOCK_SELF)
+    if membership.psychologist_id:
+        block, _ = Block.objects.get_or_create(
+            blocker=member,
+            blocked_psychologist=membership.psychologist,
+            defaults={"is_anonymous": False},
+        )
+        return block
     block, _ = Block.objects.get_or_create(
-        blocker=patient_profile,
+        blocker=member,
         blocked=membership.patient,
         is_anonymous=item.is_anonymous,
         community=membership.community if item.is_anonymous else None,
@@ -668,8 +755,8 @@ def block_author(*, patient_profile, post_id=None, comment_id=None):
     return block
 
 
-def unblock(*, patient_profile, block_id):
-    deleted, _ = Block.objects.filter(pk=block_id, blocker=patient_profile).delete()
+def unblock(*, member, block_id):
+    deleted, _ = Block.objects.filter(pk=block_id, blocker=member).delete()
     if not deleted:
         raise NotFound()
 
@@ -680,27 +767,32 @@ def _drop_upcoming_signups(**filters):
     ).delete()
 
 
-def remove_author(*, patient_profile, post_id=None, comment_id=None):
+def remove_author(*, member, post_id=None, comment_id=None):
     """The creator removes whoever wrote an item. Always silent, even if that
     person is already gone, so repeating it through another item reveals nothing."""
-    owned = Q(author__community__creator=patient_profile) & ~Q(
+    owned = Q(**created_by(member, "author__community__")) & ~Q(
         author__community__status=CommunityStatus.REMOVED
     )
     with transaction.atomic():
         item = _item(post_id, comment_id, post_filter=owned, comment_filter=owned)
         membership = item.author
-        if membership.patient_id == patient_profile.pk:
+        if membership.is_of(member):
             _refuse(CANNOT_REMOVE_SELF)
         Membership.objects.filter(pk=membership.pk).update(
             status=MembershipStatus.REMOVED
         )
         _drop_upcoming_signups(membership=membership)
+        if membership.psychologist_id:
+            cancel_upcoming_activities(
+                community_id=membership.community_id,
+                organiser_psychologist_id=membership.psychologist_id,
+            )
         # Ids only; the creator never sees the member's id (the API stays silent).
         # The actor is the creator, logged like any moderation decision.
         _log(
             "community_member_removed",
-            admin=patient_profile.user,
-            target_user_id=membership.patient.user_id,
+            admin=member.user,
+            target_user_id=membership.profile.user_id,
             ref_id=membership.community_id,
         )
 
@@ -727,12 +819,13 @@ def cancel(activity):
         )
 
 
-def cancel_upcoming_activities(**filters):
+def cancel_upcoming_activities(*conditions, **filters):
     with transaction.atomic():
         upcoming = (
             Activity.objects.select_for_update(of=("self",))
             .defer("description", "meeting_place")
             .filter(
+                *conditions,
                 status=ActivityStatus.SCHEDULED,
                 starts_at__gt=timezone.now(),
                 **filters,
@@ -746,7 +839,14 @@ def withdraw_from_activities(*, user):
     """For someone banned or deactivated: cancel what they organise and take them
     off what they signed up for."""
     with transaction.atomic():
-        cancel_upcoming_activities(community__creator__user=user)
+        cancel_upcoming_activities(
+            Q(
+                community__creator__user=user,
+                organiser_psychologist__isnull=True,
+            )
+            | Q(organiser_psychologist__user=user)
+            | Q(community__creator_psychologist__user=user)
+        )
         _drop_upcoming_signups(membership__patient__user=user)
 
 
@@ -755,7 +855,7 @@ def withdraw_from_activities(*, user):
 
 def create_activity(
     *,
-    patient_profile,
+    member,
     community_id,
     activity_type,
     title,
@@ -766,12 +866,17 @@ def create_activity(
     spots,
     ip=None,
 ):
-    membership = selectors.require_member(patient_profile, community_id)
-    community = membership.community
-    if community.creator_id != patient_profile.pk:
-        raise Forbidden(ONLY_CREATOR, code="not_the_creator")
-    _require_open(community)
-    require_creator_rights(patient_profile)
+    if is_psychologist(member):
+        # Any approved psychologist may organise in an open community.
+        community = selectors.community_for(member, community_id)
+        _require_open(community)
+        require_not_banned(member)
+    else:
+        community = selectors.require_member(member, community_id).community
+        if not community.is_created_by(member):
+            raise Forbidden(ONLY_CREATOR, code="not_the_creator")
+        _require_open(community)
+        require_creator_rights(member)
     now = timezone.now()
     earliest = now + timedelta(hours=ACTIVITY_MIN_NOTICE_HOURS)
     if not earliest <= starts_at <= now + timedelta(days=ACTIVITY_MAX_DAYS_AHEAD):
@@ -782,6 +887,10 @@ def create_activity(
     if chosen is None:
         _refuse(CHOOSE_CITY, "city")
     with transaction.atomic():
+        organiser = {}
+        if is_psychologist(member):
+            _writer_membership(member, community_id)
+            organiser = {"organiser_psychologist": member}
         activity = Activity.objects.create(
             community=community,
             activity_type=activity_type,
@@ -791,24 +900,25 @@ def create_activity(
             city=chosen,
             starts_at=starts_at,
             spots=spots,
+            **organiser,
         )
         _audit(
-            patient_profile.user,
+            member.user,
             AuditAction.CREATE,
             AuditResource.COMMUNITY_ACTIVITY,
             activity.pk,
-            patient_profile.user_id,
+            _subject(member),
             ip,
         )
     return activity
 
 
-def _locked_activity(activity_id, **filters):
+def _locked_activity(activity_id, *conditions, **filters):
     activity = (
         Activity.objects.select_for_update(of=("self",))
         .select_related("community")
         .defer("description", "meeting_place")
-        .filter(pk=activity_id, **filters)
+        .filter(*conditions, pk=activity_id, **filters)
         .first()
     )
     if activity is None:
@@ -823,43 +933,47 @@ def _require_upcoming(activity):
         _refuse(ACTIVITY_STARTED)
 
 
-def cancel_activity(*, patient_profile, activity_id, ip=None):
+def cancel_activity(*, member, activity_id, ip=None):
+    """By whoever organised it, or the community's creator."""
+    may = Q(**created_by(member, "community__"))
+    if is_psychologist(member):
+        may |= Q(organiser_psychologist=member)
     with transaction.atomic():
         activity = _locked_activity(
             activity_id,
-            community__creator=patient_profile,
+            may,
             community__status__in=[CommunityStatus.OPEN, CommunityStatus.CLOSED],
         )
         _require_upcoming(activity)
         cancel(activity)
         _audit(
-            patient_profile.user,
+            member.user,
             AuditAction.UPDATE,
             AuditResource.COMMUNITY_ACTIVITY,
             activity.pk,
-            patient_profile.user_id,
+            _subject(member),
             ip,
         )
 
 
-def _member_activity(patient_profile, activity_id):
+def _member_activity(member, activity_id):
     return _locked_activity(
         activity_id,
-        community_id__in=selectors.member_community_ids(patient_profile),
-        community__creator__user__is_active=True,
+        active_creator("community__"),
+        community_id__in=selectors.member_community_ids(member),
     )
 
 
-def sign_up(*, patient_profile, activity_id):
+def sign_up(*, member, activity_id):
     """The activity row is locked, so the last spot can't be taken twice."""
-    require_not_banned(patient_profile)
+    require_not_banned(member)
     with transaction.atomic():
-        activity = _member_activity(patient_profile, activity_id)
-        if activity.community.creator_id == patient_profile.pk:
+        activity = _member_activity(member, activity_id)
+        if activity.is_organised_by(member):
             _refuse(ORGANISER_SIGNUP)
         _require_open(activity.community)
         _require_upcoming(activity)
-        membership = selectors.require_member(patient_profile, activity.community_id)
+        membership = selectors.require_member(member, activity.community_id)
         if ActivitySignup.objects.filter(
             activity=activity, membership=membership
         ).exists():
@@ -872,11 +986,11 @@ def sign_up(*, patient_profile, activity_id):
         ActivitySignup.objects.create(activity=activity, membership=membership)
 
 
-def withdraw(*, patient_profile, activity_id):
+def withdraw(*, member, activity_id):
     with transaction.atomic():
-        activity = _member_activity(patient_profile, activity_id)
+        activity = _member_activity(member, activity_id)
         signup = ActivitySignup.objects.filter(
-            activity=activity, membership__patient=patient_profile
+            activity=activity, membership__patient=member
         )
         if signup.exists():
             if activity.starts_at <= timezone.now():

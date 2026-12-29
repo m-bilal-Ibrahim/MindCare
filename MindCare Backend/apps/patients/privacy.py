@@ -22,7 +22,7 @@ from apps.communities.models import (
 )
 from apps.emergency.models import EmergencyContact, SOSEvent
 from apps.journals.models import JournalEntry, MoodCheckIn
-from apps.messaging.models import Message
+from apps.messaging.models import Enquiry, EnquiryMessage, Message
 from apps.notifications.models import Notification, ReminderPreference, SentReminder
 from apps.patients.models import (
     AccountDeletionRequest,
@@ -138,6 +138,15 @@ def export_data(*, user, ip=None):
             for m in Message.objects.filter(conversation__patient=profile).order_by(
                 "id"
             )
+        ],
+        "enquiries": [
+            {
+                "enquiry_id": m.enquiry_id,
+                "from_me": m.sender_id == user.pk,
+                "text": m.body,
+                "sent_at": m.created_at,
+            }
+            for m in EnquiryMessage.objects.filter(enquiry__patient=profile)
         ],
         "sessions": _rows(
             Session.objects.filter(patient=profile),
@@ -300,6 +309,7 @@ def _anonymise(profile):
     EmergencyContact.objects.filter(patient=profile).delete()
     JournalEntry.objects.filter(patient=profile).delete()
     ChatConversation.objects.filter(patient=profile).delete()
+    Enquiry.objects.filter(patient=profile).delete()
     ChatSettings.objects.filter(patient=profile).delete()
     WellnessFavourite.objects.filter(patient=profile).delete()
     Notification.objects.filter(recipient=user).delete()

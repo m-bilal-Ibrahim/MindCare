@@ -35,13 +35,13 @@ class CaseTestCase(TestCase):
         self.reporter = f.joined(self.group)
         self.admin = make_admin()
         self.post = communities.create_post(
-            patient_profile=self.author, community_id=self.group.pk, body=TEXT
+            member=self.author, community_id=self.group.pk, body=TEXT
         )
 
     def report(self, reporter=None, target="post", item_id=None, **extra):
         data = {"reason": "dangerous_advice", **extra}
         return services.submit_content_report(
-            patient_profile=reporter or self.reporter,
+            member=reporter or self.reporter,
             target=target,
             item_id=item_id or self.post.pk,
             **data,
@@ -99,7 +99,7 @@ class SubmitTests(CaseTestCase):
 
     def test_comments_can_be_reported_and_banned_people_can_report(self):
         comment = communities.create_comment(
-            patient_profile=self.author, post_id=self.post.pk, body="Trust me."
+            member=self.author, post_id=self.post.pk, body="Trust me."
         )
         CommunityBan.objects.create(
             user=self.reporter.user,
@@ -134,7 +134,7 @@ class QueueTests(CaseTestCase):
     def test_priority_first_then_most_reported_then_oldest(self):
         other, third = (
             communities.create_post(
-                patient_profile=self.author, community_id=self.group.pk, body=TEXT
+                member=self.author, community_id=self.group.pk, body=TEXT
             )
             for _ in range(2)
         )
@@ -149,7 +149,7 @@ class QueueTests(CaseTestCase):
 
     def test_reading_a_case_is_audited_and_shows_the_thread(self):
         communities.create_comment(
-            patient_profile=self.reporter, post_id=self.post.pk, body="Is this safe?"
+            member=self.reporter, post_id=self.post.pk, body="Is this safe?"
         )
         case_id = self.report(description=DETAILS).case_id
         data = services.read_case_for_admin(admin=self.admin, case_id=case_id)
@@ -172,7 +172,7 @@ class QueueTests(CaseTestCase):
 
     def test_deleted_content_is_shown_only_while_the_case_is_open(self):
         case_id = self.report().case_id
-        communities.delete_post(patient_profile=self.author, post_id=self.post.pk)
+        communities.delete_post(member=self.author, post_id=self.post.pk)
         data = services.read_case_for_admin(admin=self.admin, case_id=case_id)
         self.assertEqual(data["content"]["post"]["body"], TEXT)
         self.assertTrue(data["content"]["post"]["deleted"])
@@ -213,7 +213,7 @@ class ResolveTests(CaseTestCase):
 
     def test_ban_stops_writing_but_not_reading(self):
         other = communities.create_post(
-            patient_profile=self.reporter, community_id=self.group.pk, body=TEXT
+            member=self.reporter, community_id=self.group.pk, body=TEXT
         )
         ban = self.ban()
         self.assertAlmostEqual(
@@ -221,14 +221,12 @@ class ResolveTests(CaseTestCase):
         )
         writes = (
             lambda: communities.create_post(
-                patient_profile=self.author, community_id=self.group.pk, body=TEXT
+                member=self.author, community_id=self.group.pk, body=TEXT
             ),
             lambda: communities.create_comment(
-                patient_profile=self.author, post_id=other.pk, body="Hello there"
+                member=self.author, post_id=other.pk, body="Hello there"
             ),
-            lambda: communities.react(
-                patient_profile=self.author, post_id=other.pk, kind="hug"
-            ),
+            lambda: communities.react(member=self.author, post_id=other.pk, kind="hug"),
         )
         for write in writes:
             with self.assertRaises(Forbidden) as ctx:

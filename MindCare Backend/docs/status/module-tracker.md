@@ -12,7 +12,7 @@ role in the bullet).
 The Web is the psychologist/admin client; the App is the patient client. "Branch"
 means the work sits on an unmerged branch.
 
-Last updated: 2026-12-11 (6.7 AI chat assistance, backend, branch `claude/ai-chat-0c5710`). Before that: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
+Last updated: 2026-12-29 (psychologists in communities, public profiles and enquiries, backend). Before that: 2026-12-11 (6.7 AI chat assistance, backend, branch `claude/ai-chat-0c5710`). Before that: 2026-12-08 (6.6 AI recommendations, backend, branch `claude/ai-recommendations-f2b183`). Before that: 2026-12-07 (6.13 engagement and rewards, backend, branch `claude/cranky-joliot-2b8d58`). Before that: 2026-12-06 (6.11 manual payments, backend, branch `manual-payments`). Before that: 2026-12-03 (6.11 payments, backend, branch `payments`). Before that: 2026-12-01 (6.8 community support, backend, branch `community-support`).
 Before that: 2026-11-23 (scheduler and reminders, backend; earlier the same day,
 6.9 wellness library and 6.14 reports). Before that: 2026-11-19 (care
 plan + private journal, backend; earlier the same day, secure messaging). Before
@@ -88,7 +88,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Bullet | Backend | Web | App | Notes |
 |---|---|---|---|---|
-| Join or create communities; share experiences | done (6.8, branch `community-support`) | — | mock only | Patients only; creator applications approved by admins; instant joining; posts and comments anonymous by default under a per-community nickname. Screens are the partner's: `docs/handoff/community.md` |
+| Join or create communities; share experiences | done (6.8; psychologists 2026-12-29) | done for psychologists (waits for the switch) | mock only | Approved psychologists take part under their real name once `COMMUNITY_PSYCHOLOGISTS_ENABLED=true`, after the App shows the notice (`docs/handoff/community-psychologists.md`). Patients: creator applications approved by admins; instant joining; posts and comments anonymous by default under a per-community nickname. Screens are the partner's: `docs/handoff/community.md` |
 | Interact, advise, volunteer, organise real-world activities | done (6.8) | — | mock only | Comments, heart / hug reactions, hide, block; creator-organised walks, coffees, meals and hikes with sign-ups. **Not included:** volunteer companion matching, ratings, paid outings, voice "Peer Talk" |
 | Emotional support and belonging | done (6.8) | — | mock only | Outcome of the two bullets above |
 
@@ -144,6 +144,7 @@ backend). Earlier: 2026-10-11 (6.10 backend). Re-checked against `origin` on
 
 | Item | Status | Notes |
 |---|---|---|
+| Public psychologist profiles and enquiries | backend done (2026-12-29) | Opt-in public profile; limited patient enquiries with reply / decline / block and a care request from them. Web and App screens: `docs/handoff/public-profiles.md` |
 | Integration gaps (2026-12-27) | backend done | Helpline and hospital admin API, sign-up email code and domain checks, reschedule, data export and deletion request, patient search, smaller fields; screens: `docs/handoff/integration-gaps.md` |
 | Patient journal (project-vision §11) | backend done (2026-11-19) | Private entries (title, body, feeling tags, optional same-day check-in link), all encrypted; patient only, never the psychologist or admins; edit any time, hard delete, writes audited; 20 a day; fixed safety notice; no scanning. App screens are the partner's: `docs/handoff/care-plan-journal.md` |
 | Secure messaging (patient ↔ psychologist) | backend done (2026-11-19) | One encrypted text conversation per pair; participants only (others 404, admins never); read-only for the patient after care ends, former psychologist loses access; delete within 5 min; 30 messages / 10 min; `new_message` notification without content; polling. Web and App screens are the partner's: `docs/handoff/messaging.md` |

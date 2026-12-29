@@ -326,9 +326,9 @@ class SeedDemoCommunityTests(TestCase):
         demo.seed_demo_accounts(password=PASSWORD)
         community = Community.objects.get()
         outsider = make_patient()
-        communities.join_community(patient_profile=outsider, community_id=community.pk)
+        communities.join_community(member=outsider, community_id=community.pk)
         communities.create_post(
-            patient_profile=outsider, community_id=community.pk, body="Hello all."
+            member=outsider, community_id=community.pk, body="Hello all."
         )
         demo.remove_demo_accounts()
         for model in (Community, Post, ContentCase, CreatorApplication):

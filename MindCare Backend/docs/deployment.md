@@ -157,6 +157,14 @@ DELETE FROM clinical_notes_progresssummary
 DELETE FROM messaging_conversation
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+-- 0a2b. enquiries (their messages first). TEST ACCOUNTS ONLY.
+DELETE FROM messaging_enquirymessage WHERE enquiry_id IN (
+  SELECT id FROM messaging_enquiry
+   WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
+      OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>)));
+DELETE FROM messaging_enquiry
+ WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
+    OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 -- 0a3. care plans (completions, tasks, goals and versions first). TEST ACCOUNTS ONLY.
 --      Journal entries go with the patient profile (CASCADE in Django; delete
 --      journals_journalentry rows first when deleting with SQL).
