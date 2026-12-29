@@ -14,6 +14,7 @@ from apps.appointments import services as booking
 from apps.audit.models import AccessLog, AuditResource
 from apps.notifications.models import Notification, NotificationType
 from apps.payments import selectors, services
+from apps.payments.api.serializers import MethodDetailSerializer
 from apps.payments.models import (
     Payment,
     PaymentMethod,
@@ -81,6 +82,29 @@ class ManualTestCase(PaymentTestCase):
         payment = self.start(session)
         self.upload(payment)
         return self.confirm(payment)
+
+
+class MethodKindTests(ManualTestCase):
+    def add(self, kind):
+        return PaymentMethodDetail.objects.create(
+            kind=kind,
+            account_title="Demo Account",
+            account_number="03001234567",
+            is_demo=True,
+        )
+
+    def test_nayapay_is_accepted_and_serialized(self):
+        data = MethodDetailSerializer(self.add("nayapay")).data
+        self.assertEqual(data["kind"], "nayapay")
+        self.assertEqual(data["kind_label"], "NayaPay")
+
+    def test_unlisted_kind_is_rejected(self):
+        for kind in ("", "sadapay", "NayaPay", "<script>"):
+            with self.subTest(kind=kind), self.assertRaises(
+                DomainValidationError
+            ) as ctx:
+                self.add(kind)
+            self.assertIn("kind", ctx.exception.errors)
 
 
 class StartTests(ManualTestCase):

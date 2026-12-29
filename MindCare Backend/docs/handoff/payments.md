@@ -11,6 +11,10 @@ Switched on by `MANUAL_PAYMENTS_ENABLED=true` plus at least one active payment m
 (`seed_demo` adds three fake ones flagged `is_demo`). Show "Demo, no real money" whenever a
 method has `is_demo: true`.
 
+A method's `kind` is `jazzcash`, `easypaisa`, `nayapay` (label "NayaPay"), `raast` or
+`bank_transfer`. It is the key to pick an icon by (the API sends no icon field);
+`kind_label` is the text to show.
+
 **Patient (App)**
 
 | Method | Path | Returns |
@@ -117,4 +121,4 @@ New notification types: `payment_received`, `payment_refunded` (`target_type: se
 Build: pay button, payment history, invoice / receipt (print or share), totals, earnings,
 admin payments list. **Remove** the mock wallet, balance, top-ups, saved cards, card entry
 form, auto-renewal, premium checkout payments, and the Web's MRR / payout / churn figures.
-JazzCash and Easypaisa are not offered.
+The card page offers no JazzCash, Easypaisa or NayaPay (those are manual methods only).
