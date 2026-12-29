@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
@@ -118,7 +119,8 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
                   ],
                 ),
               )
-            else ..._content(me),
+            else
+              ..._content(me),
           ]),
         ),
       ),
@@ -137,18 +139,19 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
           onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MobileFrame(child: CreateCircleScreen()))),
         ),
       ],
+      // The server takes no application, and no new circle, from a private profile.
+      if (!me.isProfilePublic && me.ban == null && app?.status != 'pending') ...[
+        const SizedBox(height: 12),
+        _Notice(
+          text: 'Make your profile public first. Your real name is shown on circles you create.',
+          action: 'Profile visibility',
+          onTap: () async {
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProfilePrivacyScreen())));
+            if (mounted) context.read<CirclesProvider>().loadMe();
+          },
+        ),
+      ],
       if (me.canApply) ...[
-        if (!me.isProfilePublic) ...[
-          const SizedBox(height: 12),
-          _Notice(
-            text: 'Make your profile public before applying. Your real name is shown on circles you create.',
-            action: 'Profile visibility',
-            onTap: () async {
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: ProfilePrivacyScreen())));
-              if (mounted) context.read<CirclesProvider>().loadMe();
-            },
-          ),
-        ],
         const SizedBox(height: 16),
         const FieldLabel('YOUR STORY'),
         TextField(
@@ -160,8 +163,7 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
             _touched.add('story');
             _server = Map.of(_server)..remove('story');
           }),
-          decoration: profileInputDecoration('What have you been through, and what helped? (at least 100 characters)',
-              error: _server['story'] ?? (_touched.contains('story') ? _storyRule() : null)),
+          decoration: profileInputDecoration('What have you been through, and what helped? (at least 100 characters)', error: _server['story'] ?? (_touched.contains('story') ? _storyRule() : null)),
         ),
         const SizedBox(height: 12),
         const FieldLabel('WHY DO YOU WANT TO RUN A CIRCLE?'),
@@ -177,10 +179,7 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
           decoration: profileInputDecoration('A few lines', error: _server['motivation'] ?? (_touched.contains('motivation') ? _motivationRule() : null)),
         ),
         const FieldHint('Only admins read this. It is stored encrypted.'),
-        if (_error != null) ...[
-          const SizedBox(height: 10),
-          Text(_error!, style: const TextStyle(color: AppColors.sos, fontSize: 13)),
-        ],
+        if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: AppColors.sos, fontSize: 13))],
         const SizedBox(height: 20),
         PrimaryButton(label: 'Send application', icon: Icons.send_rounded, loading: _sending, onPressed: _send),
       ] else if (!me.canCreate && me.canApplyFrom != null) ...[
@@ -199,12 +198,12 @@ class _StatusCard extends StatelessWidget {
   final String? reason;
 
   static Widget? forStatus(CreatorApplication? app) => switch (app?.status) {
-        'pending' => const _StatusCard(icon: Icons.hourglass_top, title: 'Waiting for review', body: 'An admin will read your application soon.'),
-        'approved' => const _StatusCard(icon: Icons.verified_outlined, title: "You're a creator", body: 'You can start circles and organise activities.'),
-        'rejected' => _StatusCard(icon: Icons.info_outline, title: 'Not approved this time', body: 'The admin left this reason:', reason: app!.reviewReason),
-        'revoked' => _StatusCard(icon: Icons.info_outline, title: 'Creator approval removed', body: 'The admin left this reason:', reason: app!.reviewReason),
-        _ => null,
-      };
+    'pending' => const _StatusCard(icon: Icons.hourglass_top, title: 'Waiting for review', body: 'An admin will read your application soon.'),
+    'approved' => const _StatusCard(icon: Icons.verified_outlined, title: "You're a creator", body: 'You can start circles and organise activities.'),
+    'rejected' => _StatusCard(icon: Icons.info_outline, title: 'Not approved this time', body: 'The admin left this reason:', reason: app!.reviewReason),
+    'revoked' => _StatusCard(icon: Icons.info_outline, title: 'Creator approval removed', body: 'The admin left this reason:', reason: app!.reviewReason),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -220,13 +219,13 @@ class _StatusCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark),
+                ),
                 const SizedBox(height: 2),
                 Text(reason == null && body.endsWith(':') ? 'No reason was given.' : body, style: AppTextStyles.body(size: 13)),
-                if (reason != null) ...[
-                  const SizedBox(height: 6),
-                  Text('“$reason”', style: AppTextStyles.body(size: 13, color: AppColors.textDark)),
-                ],
+                if (reason != null) ...[const SizedBox(height: 6), Text('“$reason”', style: AppTextStyles.body(size: 13, color: AppColors.textDark))],
               ],
             ),
           ),
@@ -251,7 +250,11 @@ class _Notice extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(text, style: const TextStyle(fontSize: 13, color: AppColors.infoBoxText)),
-          TextButton(onPressed: onTap, style: TextButton.styleFrom(padding: EdgeInsets.zero), child: Text(action)),
+          TextButton(
+            onPressed: onTap,
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            child: Text(action),
+          ),
         ],
       ),
     );

@@ -149,6 +149,7 @@ class AuthorName extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark, fontSize: 14),
           ),
         ),
+        if (author.isPsychologist) const _Badge('Psychologist', AppColors.accentWarm),
         if (author.isCreator) const _Badge('Creator', AppColors.chipSelected),
         if (author.isMine) const _Badge('You', AppColors.textLabel),
       ],

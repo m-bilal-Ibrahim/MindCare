@@ -169,6 +169,27 @@ class TherapyProvider extends ChangeNotifier {
     } on ApiException catch (_) {}
   }
 
+  /// Questions to psychologists before any care, newest first.
+  List<Map<String, dynamic>> enquiries = const [];
+
+  Map<String, dynamic>? enquiryWith(int psychologistId) =>
+      enquiries.where((e) => (e['other_party'] as Map<String, dynamic>)['psychologist_id'] == psychologistId).firstOrNull;
+
+  Future<void> loadEnquiries() async {
+    enquiries = rowsOf(await _api.get('/messaging/enquiries/', query: {'page_size': '50'}));
+    notifyListeners();
+  }
+
+  /// Whether this psychologist takes enquiries. A private profile is a 404.
+  Future<bool> hasPublicProfile(int id) async {
+    try {
+      await _api.get('/psychologists/public/$id/');
+      return true;
+    } on ApiException catch (_) {
+      return false;
+    }
+  }
+
   final Map<int, Future<Therapist?>> _profiles = {};
 
   /// The directory profile behind a chat, fetched once. Null when it isn't
@@ -356,6 +377,7 @@ class TherapyProvider extends ChangeNotifier {
     _sessionsLoaded = false;
     bookmarkedTherapistIds = {};
     conversations = const [];
+    enquiries = const [];
     _profiles.clear();
     sessions = const [];
     upcomingSession = null;

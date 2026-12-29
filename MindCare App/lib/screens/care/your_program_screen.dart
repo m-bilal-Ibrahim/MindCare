@@ -209,7 +209,13 @@ class _YourProgramScreenState extends State<YourProgramScreen> {
             ],
           ),
         ),
-      for (final t in today) CareTaskTile(task: t, canTrack: plan.canTrack, onMarkDone: () => _markDone(t), onUndo: () => _undo(t)),
+      for (final category in {for (final g in plan.activeGoals) if (today.any((t) => t.goalId == g.id)) g.category}) ...[
+        CareCategoryHeader(category: category),
+        for (final g in plan.activeGoals)
+          if (g.category == category)
+            for (final t in today)
+              if (t.goalId == g.id) CareTaskTile(task: t, canTrack: plan.canTrack, onMarkDone: () => _markDone(t), onUndo: () => _undo(t)),
+      ],
       const SizedBox(height: 22),
       Text('GOALS', style: AppTextStyles.label()),
       const SizedBox(height: 12),

@@ -20,6 +20,8 @@ import '../../widgets/common/step_progress_bar.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/onboarding/signup_band.dart';
 import '../../widgets/profile/character_avatar.dart';
+import '../auth/forgot_password_screen.dart';
+import '../auth/sign_in_screen.dart';
 import 'feeling_checkin_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -170,6 +172,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
   }
 
+  Widget _accountLink(String label, Widget screen) => TextButton(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: screen))),
+        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2), minimumSize: const Size(0, 36)),
+        child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textDark, decoration: TextDecoration.underline)),
+      );
+
   Widget _codeSection() {
     return Reveal(
       distance: 12,
@@ -192,11 +200,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
               TextSpan(
                 style: AppTextStyles.body(size: 13),
                 children: [
-                  const TextSpan(text: 'We sent a 6-digit code to '),
+                  const TextSpan(text: 'If this email can be used, a code is on its way: '),
                   TextSpan(text: _codeSentTo, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
                   const TextSpan(text: '. Check your spam folder too.'),
                 ],
               ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Already have a MindCare account? ', style: AppTextStyles.body(size: 13)),
+                _accountLink('Sign in', const SignInScreen()),
+                Text(' or ', style: AppTextStyles.body(size: 13)),
+                _accountLink('reset your password', const ForgotPasswordScreen()),
+              ],
             ),
             const SizedBox(height: 14),
             OtpInput(controller: _codeController, errorText: _codeError, shakeKey: _shake, enabled: !_codeBusy && !_submitting, onCompleted: _onCodeCompleted),

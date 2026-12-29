@@ -34,6 +34,33 @@ class JournalEntryScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _confirmShare(BuildContext context, bool share) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(share ? 'Share this entry?' : 'Stop sharing?', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark)),
+        content: Text(
+          share
+              ? 'Your current psychologist will be able to read this entry. You can stop sharing at any time.'
+              : 'Your psychologist will no longer be able to open this entry.',
+          style: AppTextStyles.body(size: 14),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted))),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(share ? 'Share' : 'Stop sharing', style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    final journal = context.read<JournalProvider>();
+    await runAction(context, () => journal.setShared(entryId, share), success: share ? 'Shared with your psychologist.' : 'No longer shared.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final entry = context.watch<JournalProvider>().byId(entryId);
@@ -81,16 +108,26 @@ class JournalEntryScreen extends StatelessWidget {
               child: SelectableText(entry.body, style: AppTextStyles.body(size: 15, color: AppColors.textDark).copyWith(height: 1.6)),
             ),
             const SizedBox(height: 14),
-            const Material(
+            Material(
               color: AppColors.cardBackground,
-              borderRadius: BorderRadius.all(Radius.circular(18)),
+              borderRadius: const BorderRadius.all(Radius.circular(18)),
+              clipBehavior: Clip.antiAlias,
               child: SwitchListTile(
-                secondary: Icon(Icons.lock_outline, size: 18, color: AppColors.textDark),
-                title: Text('Private to you', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark)),
-                subtitle: Text('Sharing with your therapist is not available yet.'),
-                value: false,
-                onChanged: null,
+                secondary: Icon(entry.sharedAt == null ? Icons.lock_outline : Icons.visibility_outlined, size: 18, color: AppColors.textDark),
+                title: Text(
+                  entry.sharedAt == null ? 'Share with my psychologist' : 'Shared with your psychologist',
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark),
+                ),
+                subtitle: Text(entry.sharedAt == null ? 'Private to you.' : 'Since ${DateLabels.long(entry.sharedAt!)}. Turn off to stop sharing.'),
+                value: entry.sharedAt != null,
+                activeTrackColor: AppColors.progressActive,
+                onChanged: (on) => _confirmShare(context, on),
               ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Your psychologist reads only the entries you share, and nobody is alerted by what you write. If you are in danger, press SOS.',
+              style: AppTextStyles.body(size: 12),
             ),
           ]),
         ),

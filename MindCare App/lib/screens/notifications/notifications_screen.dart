@@ -18,6 +18,7 @@ import '../care/your_program_screen.dart';
 import '../home/progress_screen.dart';
 import '../home/rewards_screen.dart';
 import '../messaging/conversation_screen.dart';
+import '../messaging/enquiry_screen.dart';
 import '../circles/activity_detail_screen.dart';
 import '../circles/creator_application_screen.dart';
 import '../circles/post_detail_screen.dart';
@@ -52,6 +53,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'session' when item.type == 'session_reminder' && id != null => RemindedSessionScreen(sessionId: id),
       'session' => const ScheduleScreen(),
       'conversation' when id != null => ConversationScreen(id: id),
+      'enquiry' when id != null => EnquiryScreen(id: id),
       'care_relationship' when item.type == 'care_accepted' => const TherapistDetailScreen(),
       'care_relationship' => const BrowseTherapistsScreen(),
       'care_plan' => YourProgramScreen(planId: id),
