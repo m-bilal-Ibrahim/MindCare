@@ -15,6 +15,9 @@ Off by default: psychologists get **403**. First ship the notice in the App, the
 - Communities: `creator_is_psychologist`.
 - A psychologist can be blocked like any member.
 
+Psychologists never see posts, comments or activities created before
+`psychologists_visible_since`.
+
 ## What an approved, active psychologist can call (under `/api/v1/communities/`)
 | Call | Notes |
 |---|---|

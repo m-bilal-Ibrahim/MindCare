@@ -5,7 +5,8 @@ only what they may see. Patients: posts of communities they're an active member
 of, minus deleted items, deactivated authors, removed communities, posts they hid
 and authors they blocked. Psychologists: every community that isn't removed (no
 join needed), except ones whose creator removed them; patients appear to them
-only as community nicknames.
+only as community nicknames, and nothing written before the community's
+`psychologists_visible_since` exists for them.
 """
 
 from datetime import timedelta
@@ -14,6 +15,7 @@ from django.conf import settings
 from django.db.models import (
     Count,
     Exists,
+    F,
     IntegerField,
     OuterRef,
     Prefetch,
@@ -59,12 +61,13 @@ JOIN_FIRST = "Join this community to see its posts."
 # Shown to everyone, before and after psychologists are let in, so patients are
 # told first (docs/decisions.md, "Psychologists in the community").
 PSYCHOLOGISTS_COMING = (
-    "Soon, verified psychologists will be able to read and answer posts here, "
-    "including earlier ones. They'll see your community nickname, never your name."
+    "Soon, verified psychologists will be able to read and answer new posts here. "
+    "They won't see earlier ones. They'll see your community nickname, never your "
+    "name."
 )
 PSYCHOLOGISTS_HERE = (
-    "Verified psychologists can read and answer posts here, including earlier ones. "
-    "They see your community nickname, never your name."
+    "Verified psychologists can read and answer newer posts here, not ones written "
+    "before they were let in. They see your community nickname, never your name."
 )
 
 
@@ -108,6 +111,12 @@ def readable_community_ids(viewer):
         .exclude(pk__in=removed.values("community_id"))
         .values("pk")
     )
+
+
+def since_psychologists(community="community__"):
+    """Filter for what a psychologist may see: only what was written once members
+    were told. No time recorded yet matches nothing."""
+    return Q(created_at__gte=F(f"{community}psychologists_visible_since"))
 
 
 def _cards(viewer):
@@ -233,7 +242,8 @@ def visible_posts(viewer):
         Post.objects.filter(community_id__in=readable_community_ids(viewer)), viewer
     )
     if is_psychologist(viewer):
-        return qs
+        # Comments and reactions hang off a post, so they're covered too.
+        return qs.filter(since_psychologists())
     hidden = HiddenPost.objects.filter(patient=viewer).values("post_id")
     return qs.exclude(pk__in=hidden)
 
@@ -363,8 +373,11 @@ def _activities(viewer):
         else signups.filter(membership__patient=viewer)
     )
     taken = active.order_by().values("activity_id").annotate(n=Count("id")).values("n")
+    qs = Activity.objects.all()
+    if is_psychologist(viewer):
+        qs = qs.filter(since_psychologists())
     return (
-        Activity.objects.filter(
+        qs.filter(
             active_creator("community__"),
             Q(organiser_psychologist__isnull=True)
             | usable_psychologist("organiser_psychologist"),

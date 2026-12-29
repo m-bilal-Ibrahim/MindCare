@@ -2,13 +2,16 @@
 communities"): behind a switch, under their real name, never able to tie a
 patient's nickname to a person."""
 
+from datetime import timedelta
+
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.audit.models import AccessLog, AuditResource
 from apps.communities import services
-from apps.communities.models import ApplicationStatus
+from apps.communities.models import ApplicationStatus, Community
 from apps.communities.tests.factories import (
     DESCRIPTION,
     MOTIVATION,
@@ -16,6 +19,7 @@ from apps.communities.tests.factories import (
     community,
     joined,
 )
+from apps.reference.models import City
 from core.testing import make_admin, make_psychologist
 
 BASE = "/api/v1/communities/"
@@ -120,3 +124,54 @@ class PsychologistCommunityTests(APITestCase):
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data["results"][0]["post_count"], 1)
         self.assertNotIn("A hard week.", str(res.data))
+
+    def test_nothing_from_before_they_were_told_is_visible(self):
+        comment = services.create_comment(
+            member=self.member, post_id=self.post.pk, body="Still hard."
+        )
+        owner = self.group.creator
+        activity = services.create_activity(
+            member=owner,
+            community_id=self.group.pk,
+            activity_type="walk",
+            title="Evening walk",
+            description="A slow walk around the park together.",
+            meeting_place="Main gate of the park",
+            city=City.objects.filter(is_verified=True).first().pk,
+            starts_at=timezone.now() + timedelta(days=2),
+            spots=5,
+        )
+        # Members were only told after all of this was written.
+        Community.objects.update(psychologists_visible_since=timezone.now())
+
+        self.assertEqual(self.client.get(self.posts_url()).data["results"], [])
+        for url in (
+            f"{BASE}posts/{self.post.pk}/",
+            f"{BASE}posts/{self.post.pk}/comments/",
+            f"{BASE}activities/{activity.pk}/",
+        ):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
+        res = self.client.get(f"{BASE}{self.group.pk}/activities/")
+        self.assertEqual(res.data["results"], [])
+        res = self.client.post(
+            f"{BASE}posts/{self.post.pk}/comments/", {"body": BODY}, format="json"
+        )
+        self.assertEqual(res.status_code, 404, res.data)
+        res = self.client.post(
+            f"{BASE}reports/",
+            {"target": "post", "id": self.post.pk, "reason": "spam"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 404, res.data)
+
+        # Patients still see it all, and newer posts reach the psychologist.
+        newer = services.create_post(
+            member=self.member, community_id=self.group.pk, body="Better today."
+        )
+        res = self.client.get(self.posts_url())
+        self.assertEqual([p["id"] for p in res.data["results"]], [newer.pk])
+        self.client.force_authenticate(self.member.user)
+        res = self.client.get(self.posts_url())
+        self.assertEqual(len(res.data["results"]), 2)
+        res = self.client.get(f"{BASE}posts/{self.post.pk}/comments/")
+        self.assertEqual([c["id"] for c in res.data["results"]], [comment.pk])

@@ -2244,9 +2244,12 @@ Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
 - **Switched off by default** (`COMMUNITY_PSYCHOLOGISTS_ENABLED=false`). Turn it on only
   after the app shows patients the `psychologists_notice`. Communities carry
   `psychologists_visible_since`, stamped on first use after the switch.
-- **"Read all" includes what was written before.** The notice says so. The alternative
-  (hide items older than `psychologists_visible_since`) is a filter we can add if the
-  team prefers it.
+- **Nothing written earlier is visible to them** (decided before merge): posts, comments
+  and activities created before the community's `psychologists_visible_since` were
+  written under "patients only", so for a psychologist they don't exist (lists skip
+  them; detail, comment and report answer 404). No time recorded means nothing is
+  visible. Switching the setting off and on again keeps the first time, so items written
+  while it was off become visible.
 - **What approved, active psychologists can do:** read communities (without joining),
   posts, comments and activities; post and comment (joined automatically on the first
   write); organise activities in any open community; report **posts**; delete their own

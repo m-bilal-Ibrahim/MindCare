@@ -290,6 +290,8 @@ def _locked_item(member, target, item_id):
             path, "author__patient", "author__psychologist"
         ).defer("body")
         wanted = {f"{path}_id__in": mine, "deleted_at__isnull": True}
+    if is_psychologist(member):
+        qs = qs.filter(community_selectors.since_psychologists())
     item = qs.select_for_update(of=("self",)).filter(pk=item_id, **wanted).first()
     if item is None:
         raise NotFound()
