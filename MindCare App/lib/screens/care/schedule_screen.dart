@@ -275,9 +275,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   String _payLabel(String? payment) => switch (payment) {
-        'unpaid' => ' · Not paid',
+        'unpaid' => ' · Payment required',
         'awaiting_confirmation' => ' · Payment being checked',
         'paid' => ' · Paid',
+        'refund_pending' => ' · Refund on its way',
+        'refunded' => ' · Refunded',
         _ => '',
       };
 

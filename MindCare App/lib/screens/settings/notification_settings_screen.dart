@@ -31,8 +31,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     _Category('care_plan_reminders', Icons.task_alt, AppColors.accentWarm, 'Care plan reminder', 'At 6 PM when tasks are waiting.'),
     _Category('reward_notifications', Icons.emoji_events_outlined, AppColors.amberSegment, 'Streaks & rewards', 'New levels and badges.', status: 'Always on'),
     _Category('community_notifications', Icons.groups_outlined, AppColors.sos, 'Circles activity', 'Comments on your posts and cancelled activities.', status: 'Always on'),
-    _Category('aida_check_ins', Icons.auto_awesome, AppColors.accentDeep, 'Aida check-ins', 'A gentle hello from Aida.', status: 'Coming later'),
-    _Category('product_updates', Icons.lightbulb_outline, AppColors.accent, 'Tips & product updates', 'What is new in MindCare.', status: 'Coming later'),
+    _Category('aida_check_ins', Icons.auto_awesome, AppColors.accentDeep, 'Aida check-ins', 'Coming soon. Your choice is saved for when it starts.', status: 'Coming soon'),
+    _Category('product_updates', Icons.lightbulb_outline, AppColors.accent, 'Tips & product updates', 'Coming soon. Your choice is saved for when it starts.', status: 'Coming soon'),
   ];
 
   /// What the patient just flipped, before the server answers.

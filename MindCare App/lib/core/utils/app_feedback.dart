@@ -37,6 +37,13 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
   return true;
 }
 
+/// For extras a page can do without: a failure leaves what is there.
+Future<void> runQuietly(Future<void> Function() load) async {
+  try {
+    await load();
+  } on ApiException catch (_) {}
+}
+
 /// The rows of a list response, paginated or not.
 List<Map<String, dynamic>> rowsOf(Object? body) {
   final list = body is Map<String, dynamic> ? body['results'] : body;

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../widgets/common/skeleton.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/date_labels.dart';
 import '../../main.dart';
 import '../../providers/therapy_provider.dart';
@@ -13,6 +14,7 @@ import '../../widgets/messaging/chat_avatar.dart';
 import '../../widgets/motion/motion.dart';
 import '../care/browse_therapists_screen.dart';
 import 'conversation_screen.dart';
+import 'enquiry_screen.dart';
 
 /// Every conversation with a psychologist, newest first. The ones with former
 /// psychologists stay here to read.
@@ -37,9 +39,13 @@ class MessagesScreen extends StatelessWidget {
       ),
       body: AsyncView<void>(
         skeleton: const ListSkeleton(leading: 52, circle: true, gap: 10, trailing: SkeletonBox(width: 40, height: 10, radius: 5)),
-        load: () => context.read<TherapyProvider>().loadConversations(),
+        load: () async {
+          final therapy = context.read<TherapyProvider>();
+          await Future.wait([therapy.loadConversations(), runQuietly(therapy.loadEnquiries)]);
+        },
         builder: (context, _, reload) {
           final conversations = context.watch<TherapyProvider>().conversations;
+          final enquiries = context.watch<TherapyProvider>().enquiries;
           return RefreshIndicator(
             color: AppColors.progressActive,
             onRefresh: reload,
@@ -47,7 +53,7 @@ class MessagesScreen extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
               children: cascade([
-                if (conversations.isEmpty)
+                if (conversations.isEmpty && enquiries.isEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 60),
                     child: MessageView(text: 'No messages yet. A chat opens once a psychologist accepts your request.', icon: Icons.chat_bubble_outline),
@@ -65,6 +71,18 @@ class MessagesScreen extends StatelessWidget {
                       },
                     ),
                   ),
+                if (enquiries.isNotEmpty) ...[
+                  Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 10), child: Text('ENQUIRIES', style: AppTextStyles.label())),
+                  for (final e in enquiries)
+                    _ChatRow(
+                      key: ValueKey('enquiry-${e['id']}'),
+                      conversation: e,
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MobileFrame(child: EnquiryScreen(id: e['id'] as int))));
+                        await reload();
+                      },
+                    ),
+                ],
               ]),
             ),
           );
@@ -75,7 +93,7 @@ class MessagesScreen extends StatelessWidget {
 }
 
 class _ChatRow extends StatelessWidget {
-  const _ChatRow({required this.conversation, required this.onTap});
+  const _ChatRow({super.key, required this.conversation, required this.onTap});
   final Map<String, dynamic> conversation;
   final VoidCallback onTap;
 
@@ -85,6 +103,7 @@ class _ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final other = conversation['other_party'] as Map<String, dynamic>;
     final unread = conversation['unread_count'] as int? ?? 0;
+    final enquiry = conversation['status'] as String?; // conversations have none
     final current = conversation['can_send'] == true;
     final last = DateTime.tryParse(conversation['last_message_at'] as String? ?? '')?.toLocal();
     return Padding(
@@ -96,7 +115,7 @@ class _ChatRow extends StatelessWidget {
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
           child: Row(
             children: [
-              ChatAvatar(psychologistId: other['id'] as int, name: '${other['name']}', radius: 26),
+              ChatAvatar(psychologistId: (other['id'] ?? other['psychologist_id']) as int, name: '${other['name']}', radius: 26),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -113,6 +132,8 @@ class _ChatRow extends StatelessWidget {
                     Text(
                       unread > 0
                           ? '$unread new ${unread == 1 ? 'message' : 'messages'}'
+                          : enquiry != null
+                              ? (enquiry == 'open' ? 'Enquiry' : 'Enquiry · declined')
                           : current
                               ? 'Your psychologist'
                               : 'Past psychologist · read only',

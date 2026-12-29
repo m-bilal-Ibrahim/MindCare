@@ -21,8 +21,11 @@ String rejectionReasonLabel(String reason) => switch (reason) {
 
 /// One way to pay: JazzCash, Raast or a bank account.
 class PayMethod {
-  const PayMethod({required this.id, required this.kindLabel, required this.accountTitle, required this.accountNumber, this.qrUrl, this.isDemo = false});
+  const PayMethod({required this.id, this.kind = '', required this.kindLabel, required this.accountTitle, required this.accountNumber, this.qrUrl, this.isDemo = false});
   final int id;
+
+  /// jazzcash, easypaisa, nayapay, raast or bank_transfer: picks the icon.
+  final String kind;
   final String kindLabel;
   final String accountTitle;
   final String accountNumber;
@@ -33,6 +36,7 @@ class PayMethod {
 
   factory PayMethod.fromJson(Map<String, dynamic> j) => PayMethod(
         id: j['id'] as int,
+        kind: j['kind'] as String? ?? '',
         kindLabel: j['kind_label'] as String? ?? j['kind'] as String? ?? '',
         accountTitle: j['account_title'] as String? ?? '',
         accountNumber: j['account_number'] as String? ?? '',

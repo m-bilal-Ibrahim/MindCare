@@ -4,7 +4,7 @@ import '../core/theme/app_colors.dart';
 // ----- Journal -----
 
 class JournalEntry {
-  const JournalEntry({required this.id, required this.createdAt, required this.body, this.title, this.mood});
+  const JournalEntry({required this.id, required this.createdAt, required this.body, this.title, this.mood, this.sharedAt});
 
   factory JournalEntry.fromJson(Map<String, dynamic> j) => JournalEntry(
         id: '${j['id']}',
@@ -12,6 +12,7 @@ class JournalEntry {
         title: (j['title'] as String? ?? '').isEmpty ? null : j['title'] as String,
         body: j['body'] as String? ?? '',
         mood: j['mood'] as int?,
+        sharedAt: DateTime.tryParse(j['shared_at'] as String? ?? '')?.toLocal(),
       );
 
   final String id;
@@ -21,6 +22,9 @@ class JournalEntry {
 
   /// 1 to 5, or null when the entry has no mood.
   final int? mood;
+
+  /// When it was shared with the current psychologist, or null.
+  final DateTime? sharedAt;
 }
 
 // ----- Outing activities -----

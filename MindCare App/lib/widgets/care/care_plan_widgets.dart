@@ -16,12 +16,45 @@ import '../wellness/wellness_widgets.dart';
 const _goalCategories = {
   'exercise': 'Exercise',
   'sleep': 'Sleep',
-  'diet': 'Diet',
+  'diet': 'Nutrition',
   'mindfulness': 'Mindfulness',
   'social': 'Social',
   'therapy_homework': 'Therapy homework',
   'other': 'Other',
 };
+
+IconData goalCategoryIcon(String api) => switch (api) {
+      'exercise' => Icons.directions_run,
+      'sleep' => Icons.bedtime_outlined,
+      'diet' => Icons.restaurant_outlined,
+      'mindfulness' => Icons.self_improvement,
+      'social' => Icons.groups_outlined,
+      'therapy_homework' => Icons.edit_note,
+      _ => Icons.flag_outlined,
+    };
+
+/// The icon and name over one kind of task or goal.
+class CareCategoryHeader extends StatelessWidget {
+  const CareCategoryHeader({super.key, required this.category});
+  final String category;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(10)),
+              child: Icon(goalCategoryIcon(category), size: 17, color: AppColors.accentDeep),
+            ),
+            const SizedBox(width: 10),
+            Text(goalCategoryLabel(category.isEmpty ? 'other' : category), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textDark)),
+          ],
+        ),
+      );
+}
 
 String goalCategoryLabel(String api) =>
     _goalCategories[api] ?? (api.isEmpty ? '' : '${api[0].toUpperCase()}${api.substring(1).replaceAll('_', ' ')}');
@@ -178,6 +211,8 @@ class CareGoalCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              Icon(goalCategoryIcon(goal.category), size: 18, color: AppColors.accentDeep),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   [goalCategoryLabel(goal.category), if (goal.targetDate != null) 'by ${_shortDate(goal.targetDate!)}'].where((s) => s.isNotEmpty).join(' · ').toUpperCase(),

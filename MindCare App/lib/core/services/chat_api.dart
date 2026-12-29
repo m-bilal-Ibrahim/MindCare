@@ -171,10 +171,18 @@ class EmergencyResources {
       message: j['message'] as String? ?? 'If you are in immediate danger, call your local emergency number now.',
       helplines: [for (final h in list('helplines')) (name: h['name'] as String? ?? '', number: h['number'] as String? ?? '', detail: h['description'] as String? ?? '')],
       hospitals: [for (final h in list('hospitals')) (name: h['name'] as String? ?? '', number: h['phone'] as String? ?? '', detail: [h['address'], h['city']].whereType<String>().where((s) => s.isNotEmpty).join(', '))],
-      ngos: [for (final n in list('ngos')) (name: n['organization_name'] as String? ?? '', number: n['official_phone'] as String? ?? '', detail: n['website'] as String? ?? '')],
+      ngos: [for (final n in list('ngos')) (name: n['organization_name'] as String? ?? '', number: (n['phone'] ?? n['official_phone']) as String? ?? '', detail: _reach(n['match']))],
       psychologistName: psychologist is Map<String, dynamic> ? psychologist['full_name'] as String? : null,
     );
   }
+
+  /// Why this organisation is listed: how close its work is to the patient.
+  static String _reach(Object? match) => switch (match) {
+        'city' => 'Helps in your city',
+        'province' => 'Helps in your province',
+        'nationwide' => 'Helps across Pakistan',
+        _ => '',
+      };
 
   final String message;
   final List<({String name, String number, String detail})> helplines;
