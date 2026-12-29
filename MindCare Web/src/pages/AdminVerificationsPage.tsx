@@ -13,6 +13,7 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
+import { TextField } from '../components/forms/Fields';
 import { FileText } from 'lucide-react'; // documents list
 import {
   NGO_REJECT_REASONS,
@@ -22,6 +23,7 @@ import {
   getPendingPsychologists,
   openCredentialDocument,
   rejectAccount,
+  revealCnic,
   type CredentialDocument,
   type PendingNgo,
   type PendingPsychologist,
@@ -123,6 +125,87 @@ const DocumentsSection: React.FC<{ documents: CredentialDocument[] }> = ({ docum
   );
 };
 
+// ——— AHPC registration (psychologists) ———
+
+type PsychologistDetail = NonNullable<PendingPsychologist['psychologist_profile']>;
+
+const PortalLink: React.FC<{ url: string }> = ({ url }) =>
+  /^https:\/\//i.test(url) ? (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:text-gray-600">
+      Open the AHPC portal <ExternalLink size={12} aria-hidden="true" />
+    </a>
+  ) : null;
+
+/** Asks for the CNIC only on a click (the backend logs each one) and forgets it when hidden. */
+const CnicReveal: React.FC<{ userId: number }> = ({ userId }) => {
+  const [cnic, setCnic] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const reveal = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await revealCnic(userId);
+    setBusy(false);
+    if (res.data) setCnic(res.data.cnic);
+    else setError(res.error ?? 'Couldn’t show the CNIC.');
+  };
+
+  return (
+    <>
+      <span className="flex flex-wrap items-center gap-3">
+        {cnic && <span className="font-semibold tabular-nums">{cnic}</span>}
+        <button
+          type="button"
+          onClick={() => (cnic ? setCnic(null) : reveal())}
+          disabled={busy}
+          className="border border-gray-200 bg-white text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:border-gray-400 disabled:opacity-50"
+        >
+          {busy ? 'Loading…' : cnic ? 'Hide CNIC' : 'Reveal CNIC'}
+        </button>
+      </span>
+      <span className="block text-xs text-gray-500 mt-1.5">Each reveal is recorded. The CNIC is deleted when you approve or reject.</span>
+      {error && (
+        <span role="alert" className="block text-xs text-red-600 mt-1">
+          {error}
+        </span>
+      )}
+    </>
+  );
+};
+
+const AhpcSection: React.FC<{ userId: number; profile: PsychologistDetail }> = ({ userId, profile }) => (
+  <>
+    <SectionTitle>AHPC registration</SectionTitle>
+    <dl>
+      <Row label="AHPC number">
+        {profile.ahpc_number_missing ? (
+          <span className="font-semibold text-amber-700">AHPC number missing</span>
+        ) : (
+          <span className="font-semibold">{profile.ahpc_registration_number}</span>
+        )}
+        <span className="block mt-1">
+          <PortalLink url={profile.ahpc_verification_url} />
+        </span>
+        {profile.ahpc_number_duplicate && (
+          <span className="block mt-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3">
+            Another psychologist account uses this AHPC number. Find out who it belongs to before approving.
+          </span>
+        )}
+      </Row>
+      <Row label="CNIC / NICOP">
+        {profile.cnic_available ? <CnicReveal key={userId} userId={userId} /> : <span className="text-gray-500">Not available</span>}
+      </Row>
+    </dl>
+  </>
+);
+
+/** Local date as YYYY-MM-DD, some years ahead. */
+const isoDay = (years = 0) => {
+  const d = new Date();
+  return `${d.getFullYear() + years}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 // ——— What differs between the two queues ———
 
 interface QueueItem {
@@ -144,6 +227,8 @@ interface QueueConfig<T extends QueueItem> {
   approveLabel: string;
   approveBody: string;
   approvedNotice: (name: string) => string;
+  /** Psychologists: the AHPC details the admin confirms when approving. */
+  ahpcOf?: (item: T) => PsychologistDetail | null;
   renderDetail: (item: T) => React.ReactNode;
 }
 
@@ -156,12 +241,15 @@ const PSYCHOLOGISTS: QueueConfig<PendingPsychologist> = {
   rejectReasons: REJECT_REASONS,
   approveLabel: 'Approve psychologist',
   approveBody:
-    'They can sign in straight away, appear in the app’s psychologist directory and receive patient requests. Only approve after checking their license.',
+    'They can sign in straight away, appear in the app’s psychologist directory and receive patient requests.',
   approvedNotice: (name) => `${name} is approved and can now sign in to the therapist console.`,
+  ahpcOf: (p) => p.psychologist_profile,
   renderDetail: (active) => {
     const profile = active.psychologist_profile;
     return (
       <>
+        {profile && <AhpcSection userId={active.id} profile={profile} />}
+
         <SectionTitle>License</SectionTitle>
         <dl>
           <Row label="License number">{profile?.license_number}</Row>
@@ -250,6 +338,8 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [expiry, setExpiry] = useState('');
 
   const load = useCallback(async () => {
     setError(null);
@@ -269,6 +359,8 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
   }, [load]);
 
   const active = items?.find((p) => p.id === activeId) ?? null;
+  const ahpc = pending?.kind === 'approve' ? config.ahpcOf?.(pending.item) : null;
+  const expiryError = expiry && (expiry < isoDay() || expiry > isoDay(30)) ? 'Choose a date from today up to 30 years ahead. An expired registration can’t be approved.' : undefined;
   const pendingName = pending ? config.nameOf(pending.item) : '';
 
   const handleConfirm = async (reason: string | null) => {
@@ -276,7 +368,7 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
     setBusy(true);
     setActionError(null);
     const { kind, item } = pending;
-    const res = kind === 'approve' ? await approveAccount(item.id) : await rejectAccount(item.id, reason as RejectReason | null);
+    const res = kind === 'approve' ? await approveAccount(item.id, checked ? { checked_on_ahpc_portal: true, ...(expiry ? { registration_expiry_date: expiry } : {}) } : undefined) : await rejectAccount(item.id, reason as RejectReason | null);
     setBusy(false);
     if (!res.data) {
       setActionError(res.error ?? 'That didn’t work. Please try again.');
@@ -374,6 +466,8 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
                     type="button"
                     onClick={() => {
                       setActionError(null);
+                      setChecked(false);
+                      setExpiry('');
                       setPending({ kind: 'approve', item: active });
                     }}
                     className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800"
@@ -392,7 +486,41 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
       <ConfirmSheet
         open={pending?.kind === 'approve'}
         title={`Approve ${pendingName}?`}
-        body={config.approveBody}
+        body={
+          !ahpc ? (
+            config.approveBody
+          ) : ahpc.ahpc_number_missing ? (
+            <>
+              <p>{config.approveBody}</p>
+              <p className="mt-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3">
+                This application has no AHPC number, so they won’t be marked as verified.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>{config.approveBody}</p>
+              <p className="mt-4 text-gray-900">
+                AHPC number <strong>{ahpc.ahpc_registration_number}</strong> · <PortalLink url={ahpc.ahpc_verification_url} />
+              </p>
+              <label className="mt-4 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 font-semibold cursor-pointer">
+                <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="w-4 h-4 accent-gray-900" />
+                Checked on AHPC portal
+              </label>
+              <TextField
+                fieldClassName="mt-4"
+                label="Registration expiry date"
+                type="date"
+                min={isoDay()}
+                max={isoDay(30)}
+                value={expiry}
+                onValue={setExpiry}
+                error={expiryError}
+                hint="Optional. Only if the portal shows one."
+              />
+            </>
+          )
+        }
+        blockedBy={ahpc && !ahpc.ahpc_number_missing ? (!checked ? 'Tick “Checked on AHPC portal” first' : expiryError) : undefined}
         confirmLabel={config.approveLabel}
         busy={busy}
         error={actionError}
@@ -424,7 +552,7 @@ const TABS: { id: Tab; label: string; title: string; intro: string }[] = [
     id: 'psychologist',
     label: 'Psychologists',
     title: 'Psychologist',
-    intro: 'New psychologists can’t sign in until an admin approves them. Check the license with the issuing authority before approving.',
+    intro: 'New psychologists can’t sign in until an admin approves them. Check the AHPC number on the AHPC portal before approving.',
   },
   {
     id: 'ngo',

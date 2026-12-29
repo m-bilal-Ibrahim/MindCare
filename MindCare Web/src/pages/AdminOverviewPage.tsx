@@ -1,11 +1,11 @@
 // ============================================================
 // MindCare — Admin Console: Overview
-// Counts from GET /accounts/admin/overview/; the queue preview,
-// SOS and moderation cards read their own admin lists. Panels
-// with no endpoint say "Not available yet".
+// One call (GET /dashboard/admin-overview/) for the counts, queue
+// preview and moderation; another chart range asks for its counts
+// only. Panels with no endpoint say "Not available yet".
 // ============================================================
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Panels from '../components/common/Panels';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -14,10 +14,8 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
-import { getAdminOverview, getPendingNgos, getPendingPsychologists, type AdminOverview, type Count, totalCount } from '../services/admin.service';
-import { listCases } from '../services/community.service';
+import { getAdminDashboard, getAdminOverview, type AdminOverview, type Count, totalCount } from '../services/admin.service';
 import { listSosAlerts, type SosAlert } from '../services/sos.service';
-import { latest } from '../services/api.service';
 
 const card = 'bg-white rounded-2xl shadow-sm border border-gray-100';
 const eyebrow = 'text-[11px] font-semibold tracking-widest text-gray-500 uppercase';
@@ -110,36 +108,44 @@ const AdminOverviewPage: React.FC = () => {
   const [days, setDays] = useState<7 | 30 | 90>(30);
 
   // A range change keeps the old figures on screen until the new ones arrive.
+  const wanted = useRef('');
   const load = useCallback(async () => {
+    const key = `${days}/${range}`;
+    wanted.current = key;
     setError(null);
-    const res = await latest('overview', () => getAdminOverview({ days, weeks: RANGE_WEEKS[range] }));
-    if (res.data) setData(res.data);
-    else setError(res.error ?? 'Couldn’t load the overview.');
-  }, [days, range]);
-
-  const loadCards = useCallback(() => {
-    Promise.all([getPendingPsychologists(), getPendingNgos()]).then(([p, n]) => {
-      if (!p.data || !n.data) return setQueue(null);
+    let next: AdminOverview | null;
+    let problem: string | null;
+    if (days === 30 && range === '90d') {
+      const res = await getAdminDashboard(); // always answers for this range
+      next = res.data?.overview ?? null;
+      problem = res.error;
       setQueue(
-        [
-          ...p.data.map((x) => ({ id: x.id, name: x.full_name, meta: 'Psychologist application', createdAt: x.created_at, color: 'bg-blue-950' })),
-          ...n.data.map((x) => ({ id: x.id, name: x.ngo_profile?.organization_name || x.full_name, meta: 'NGO application', createdAt: x.created_at, color: 'bg-emerald-700' })),
-        ]
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-          .slice(0, 4)
+        res.data?.pending_applications.map((x) => ({
+          id: x.id,
+          name: x.organization_name || x.full_name,
+          meta: x.role === 'ngo' ? 'NGO application' : 'Psychologist application',
+          createdAt: x.submitted_at,
+          color: x.role === 'ngo' ? 'bg-emerald-700' : 'bg-blue-950',
+        })) ?? null
       );
-    });
-    recentSos().then(setAlerts);
-    listCases('open').then((c) => setOpenCases(c.data ? c.data.length : null));
-  }, []);
+      setOpenCases(res.data?.open_content_cases ?? null);
+    } else {
+      const res = await getAdminOverview({ days, weeks: RANGE_WEEKS[range] });
+      next = res.data;
+      problem = res.error;
+    }
+    if (wanted.current !== key) return; // the range changed meanwhile
+    if (next) setData(next);
+    else setError(problem ?? 'Couldn’t load the overview.');
+  }, [days, range]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
-    loadCards();
-  }, [loadCards]);
+    recentSos().then(setAlerts);
+  }, []);
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const sos = data?.open_sos_count ?? 0;
@@ -148,8 +154,7 @@ const AdminOverviewPage: React.FC = () => {
   const sessions = data?.sessions_per_day ?? [];
   const sessions7 = totalCount(sessions.slice(-7).map((d) => d.sessions));
   const weeks = data?.weekly_signups ?? [];
-  // listCases returns at most 50.
-  const casesLabel = openCases == null ? '—' : openCases >= 50 ? '50+' : String(openCases);
+  const casesLabel = openCases ?? '—';
   const last24h = (alerts ?? []).filter((a) => Date.parse(a.created_at) >= Date.now() - DAY);
   const followUps = last24h.filter((a) => a.followed_up_at);
   const avgFollowUp = followUps.length

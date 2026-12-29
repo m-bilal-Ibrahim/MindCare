@@ -88,6 +88,10 @@ export interface PatientProfile {
 }
 
 export interface PsychologistProfile {
+  /** Allied Health Professionals Council */
+  ahpc_registration_number: string;
+  /** CNIC / NICOP. Sent once and deleted by the backend after the admin's decision: never store it. */
+  cnic: string;
   license_number: string;
   license_issuing_country: string; // ISO 3166-1 alpha-2, e.g. "PK"
   license_issuing_authority: string;

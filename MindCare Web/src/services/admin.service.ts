@@ -6,7 +6,7 @@
 
 import { apiFetch, flattenFieldErrors } from './api.service';
 import type { ApiResponse } from '../types';
-import type { CodeName } from './psychologist.service';
+import type { AhpcFields, CodeName } from './psychologist.service';
 
 /** 400s as the backend words them, without the field key in front. */
 function explain<T>(res: ApiResponse<T>): ApiResponse<T> {
@@ -21,7 +21,14 @@ export interface PendingPsychologist {
   role: 'psychologist';
   approval_status: 'pending';
   created_at: string;
-  psychologist_profile: {
+  psychologist_profile: (AhpcFields & {
+    /** admin user id */
+    verified_by: number | null;
+    /** Another psychologist account has the same AHPC number. */
+    ahpc_number_duplicate: boolean;
+    /** True while the CNIC can still be shown (until the decision). */
+    cnic_available: boolean;
+    ahpc_verification_url: string;
     license_number: string;
     license_issuing_country: CodeName | null;
     license_issuing_authority: string;
@@ -36,7 +43,7 @@ export interface PendingPsychologist {
     bio: string;
     /** Credential files uploaded at registration (metadata only; open with openCredentialDocument). */
     documents?: CredentialDocument[];
-  } | null;
+  }) | null;
 }
 
 export interface CredentialDocument {
@@ -109,10 +116,26 @@ export const NGO_REJECT_REASONS = [
 /** GET /accounts/admin/pending/?role=ngo — oldest first. */
 export const getPendingNgos = () => apiFetch<PendingNgo[]>('/accounts/admin/pending/?role=ngo');
 
-/** POST /accounts/admin/{id}/approve/ */
-export async function approveAccount(userId: number) {
+/** GET /accounts/admin/{id}/cnic/ — audited on every call: only on a click, never keep the answer. */
+export async function revealCnic(userId: number) {
+  const res = await apiFetch<{ cnic: string }>(`/accounts/admin/${userId}/cnic/`);
+  if (res.status === 404) return { ...res, data: null, error: 'This CNIC is no longer available.' };
+  return res;
+}
+
+/** What the approving admin states about a psychologist's AHPC registration. */
+export interface AhpcCheck {
+  checked_on_ahpc_portal: true;
+  registration_expiry_date?: string;
+}
+
+/** POST /accounts/admin/{id}/approve/ — `check` for psychologists only; NGOs send no body. */
+export async function approveAccount(userId: number, check?: AhpcCheck) {
   return explain(
-    await apiFetch<{ id: number; approval_status: string }>(`/accounts/admin/${userId}/approve/`, { method: 'POST' })
+    await apiFetch<{ id: number; approval_status: string }>(`/accounts/admin/${userId}/approve/`, {
+      method: 'POST',
+      ...(check ? { body: JSON.stringify(check) } : {}),
+    })
   );
 }
 
@@ -236,6 +259,20 @@ export async function getAdminOverview(range?: { days: 7 | 30 | 90; weeks: 4 | 1
   const q = range ? `?days=${range.days}&weeks=${range.weeks}` : '';
   return apiFetch<AdminOverview>(`/accounts/admin/overview/${q}`);
 }
+
+/** GET /dashboard/admin-overview/ — the overview (30 days, 12 weeks), the oldest applications and open moderation cases in one call. */
+export const getAdminDashboard = () =>
+  apiFetch<{
+    overview: AdminOverview;
+    pending_applications: {
+      id: number;
+      role: 'psychologist' | 'ngo';
+      full_name: string;
+      organization_name: string | null;
+      submitted_at: string;
+    }[];
+    open_content_cases: number;
+  }>('/dashboard/admin-overview/');
 
 function usersParams(q: AdminUsersQuery) {
   const p = new URLSearchParams();
@@ -370,6 +407,9 @@ export interface AdminPsychologist {
   years_of_experience: number | null;
   specializations: string[];
   created_at: string;
+  ahpc_number_missing: boolean;
+  verified_at: string | null;
+  registration_expiry_date: string | null;
 }
 
 /** GET /accounts/admin/psychologists/ — by name, 20 per page. */

@@ -300,6 +300,9 @@ const ProfilePage: React.FC = () => {
             </p>
             <dl className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-x-4 gap-y-2 text-sm mb-6">
               {[
+                ['AHPC number', profile.ahpc_number_missing ? 'Missing. Contact support to add it.' : profile.ahpc_registration_number],
+                ['AHPC check', profile.verified_at ? `Verified ${formatDate(profile.verified_at)}` : 'Not verified yet'],
+                ...(profile.registration_expiry_date ? [['Registration expires', formatDate(profile.registration_expiry_date)]] : []),
                 ['License number', profile.license_number],
                 ['Issuing country', profile.license_issuing_country?.name],
                 ['Issuing authority', profile.license_issuing_authority],

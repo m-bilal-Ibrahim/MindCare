@@ -579,6 +579,12 @@ const UserDetailSheet: React.FC<{
             )}
             {p && (
               <>
+                <Row label="AHPC number">{p.ahpc_number_missing ? 'Missing' : p.ahpc_registration_number}</Row>
+                <Row label="AHPC check">
+                  {p.verified_at
+                    ? `Verified ${formatDate(p.verified_at)}${p.registration_expiry_date ? ` · expires ${formatDate(p.registration_expiry_date)}` : ''}`
+                    : 'Not verified'}
+                </Row>
                 <Row label="License">{[p.license_number, p.license_issuing_country?.name].filter(Boolean).join(' · ')}</Row>
                 <Row label="Authority">{p.license_issuing_authority}</Row>
                 <Row label="Qualifications">{p.qualifications}</Row>

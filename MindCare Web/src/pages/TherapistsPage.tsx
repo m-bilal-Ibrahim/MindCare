@@ -338,6 +338,9 @@ const TherapistsPage: React.FC = () => {
                       <td className="px-6 py-4 text-gray-500">{LAST_ACTIVE[t.last_active] ?? t.last_active}</td>
                       <td className="px-6 py-4">
                         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full capitalize ${STATUS_STYLES[st]}`}>{st}</span>
+                        <span className="block text-xs text-gray-500 mt-1.5 whitespace-nowrap">
+                          {t.verified_at ? 'AHPC verified' : t.ahpc_number_missing ? 'AHPC number missing' : 'AHPC not checked'}
+                        </span>
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Link
