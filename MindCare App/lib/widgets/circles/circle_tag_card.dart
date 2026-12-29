@@ -138,6 +138,88 @@ class CircleRowsSkeleton extends StatelessWidget {
   }
 }
 
+/// My circles: the tiles, with the name and members under them.
+class MyCirclesSkeleton extends StatelessWidget {
+  const MyCirclesSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Shimmer(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: NeverScrollableScrollPhysics(),
+          child: Row(children: [_tile, SizedBox(width: 14), _tile, SizedBox(width: 14), _tile, SizedBox(width: 14), _tile]),
+        ),
+      );
+
+  static const _tile = Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SkeletonBox(width: 110, height: 110, radius: 20),
+      SizedBox(height: 12),
+      SkeletonBox(width: 86, height: 13, radius: 6),
+      SizedBox(height: 8),
+      SkeletonBox(width: 60, height: 10, radius: 5),
+    ],
+  );
+}
+
+/// One circle: its banner, who runs it, what it is about, then its posts.
+class CircleDetailSkeleton extends StatelessWidget {
+  const CircleDetailSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+        children: [
+          Shimmer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(height: 6),
+                SkeletonBox(height: 110, radius: 22),
+                SizedBox(height: 14),
+                SkeletonBox(width: 220, height: 11, radius: 5),
+                SizedBox(height: 14),
+                SkeletonLines(lines: 2),
+                SizedBox(height: 18),
+                Row(children: [SkeletonBox(width: 70, height: 36, radius: 18), SizedBox(width: 8), SkeletonBox(width: 94, height: 36, radius: 18)]),
+                SizedBox(height: 14),
+              ],
+            ),
+          ),
+          PostsSkeleton(count: 1),
+        ],
+      );
+}
+
+/// One activity: kind, title, when, where and spots, the text and the button.
+class ActivityDetailSkeleton extends StatelessWidget {
+  const ActivityDetailSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Shimmer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SkeletonBox(width: 70, height: 11),
+            const SizedBox(height: 12),
+            const SkeletonBox(width: 240, height: 28),
+            const SizedBox(height: 20),
+            for (final w in const [210.0, 110.0, 180.0, 130.0])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(children: [const SkeletonBox(width: 18, height: 18, radius: 5), const SizedBox(width: 10), SkeletonBox(width: w, height: 12, radius: 6)]),
+              ),
+            const SizedBox(height: 8),
+            const SkeletonLines(lines: 3),
+            const SizedBox(height: 20),
+            const SkeletonBox(height: 56, radius: 16),
+            const SizedBox(height: 28),
+            const SkeletonBox(height: 58, radius: 18),
+          ],
+        ),
+      );
+}
+
 class PostsSkeleton extends StatelessWidget {
   const PostsSkeleton({super.key, this.count = 2});
   final int count;

@@ -13,6 +13,7 @@ import { Code, MessageSquare, Mic, MoreHorizontal, PhoneOff, Shield, Video } fro
 import TherapistSidebar from '../components/therapist/TherapistSidebar';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { SkeletonFields } from '../components/common/Skeleton';
 import JoinButton from '../components/therapist/JoinButton';
 import { CONSOLE_ROUTES, buildPatientDetailRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { flattenFieldErrors } from '../services/api.service';
@@ -281,7 +282,9 @@ const InSessionPage: React.FC = () => {
               {error ? (
                 <ErrorPanel message={error} onRetry={load} />
               ) : !data ? (
-                <LoadingPanel label="Loading session" />
+                <LoadingPanel label="Loading session">
+                  <SkeletonFields n={4} tall className="bg-white rounded-xl border border-gray-100 p-4 space-y-4" />
+                </LoadingPanel>
               ) : tab === 'Live notes' ? (
                 <>
                   <div className="bg-[#EFE9DF] rounded-xl p-4 mb-4">

@@ -11,6 +11,7 @@ import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { Skeleton, SkeletonCards } from '../components/common/Skeleton';
 import { CONSOLE_ROUTES, buildAiDraftRoute, buildCarePlanRoute, buildPatientNotesRoute, buildWeeklyReportRoute } from '../constants/therapistConsole';
 import {
   END_REASONS,
@@ -158,7 +159,14 @@ const TherapistPatientsPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !patients ? (
-        <LoadingPanel label="Loading patients…" />
+        <LoadingPanel label="Loading patients…">
+          <div className="flex gap-2 mb-6">
+            <Skeleton className="h-9 w-28 rounded-full" />
+            <Skeleton className="h-9 w-20 rounded-full" />
+          </div>
+          <Skeleton className="h-10 w-full max-w-sm rounded-xl mb-6" />
+          <SkeletonCards buttons={3} />
+        </LoadingPanel>
       ) : (
         <>
           <div className="flex flex-wrap gap-2 mb-6">

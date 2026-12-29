@@ -7,7 +7,7 @@ import re
 from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -18,7 +18,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts import selectors, services
-from apps.accounts.models import Role
+from apps.accounts.models import Role, User
 from apps.audit.models import AccessLog
 from core.exceptions import DomainValidationError
 from core.testing import (
@@ -48,8 +48,8 @@ class CreateAdminServiceTests(TestCase):
     def setUp(self):
         self.root = make_super_admin()
 
-    def test_creates_staff_admin_in_group_without_a_password(self):
-        user = services.create_admin_account(
+    def test_creates_staff_admin_in_group_with_temporary_password(self):
+        user, password = services.create_admin_account(
             actor=self.root, email="New.Admin@Example.com", full_name="Ayesha Khan"
         )
         user.refresh_from_db()
@@ -58,9 +58,9 @@ class CreateAdminServiceTests(TestCase):
         self.assertTrue(user.is_staff)
         self.assertFalse(user.is_superuser)
         self.assertFalse(user.is_super_admin)
-        self.assertFalse(user.must_change_password)
-        self.assertFalse(user.has_usable_password())
-        self.assertEqual(selectors.invite_status(user), "pending")
+        self.assertTrue(user.must_change_password)
+        self.assertTrue(user.check_password(password))
+        self.assertGreaterEqual(len(password), 16)
         self.assertTrue(user.groups.filter(name=services.ADMIN_GROUP_NAME).exists())
 
     def test_admin_group_can_edit_content_and_only_view_users(self):
@@ -236,19 +236,21 @@ class AdminManagementAPITests(APITestCase):
         self.root = make_super_admin()
         self.client.force_authenticate(self.root)
 
-    def test_super_admin_invites_an_admin(self):
+    def test_super_admin_creates_admin_and_sees_password_once(self):
         r = self.client.post(
             ADMINS, {"email": "Second@Example.com", "full_name": "Bilal Ahmed"}
         )
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.json())
         body = r.json()
         self.assertEqual(body["email"], "second@example.com")
+        self.assertTrue(body["must_change_password"])
         self.assertFalse(body["is_super_admin"])
-        self.assertEqual(body["invite_status"], "pending")
-        self.assertNotIn("temporary_password", body)
+        password = body["temporary_password"]
+        self.assertTrue(User.objects.get(pk=body["id"]).check_password(password))
 
         listing = self.client.get(ADMINS).json()
         self.assertEqual([row["id"] for row in listing], [self.root.pk, body["id"]])
+        self.assertNotIn("temporary_password", listing[1])
 
     def test_create_validation(self):
         make_patient(email="taken@example.com")
@@ -329,18 +331,13 @@ class AdminManagementAPITests(APITestCase):
         self.assertEqual(r.status_code, 400)
 
 
-def make_temporary_password_admin():
-    """An admin created before invite links: still behind the change gate."""
-    user = make_admin(
-        email="fresh@example.com", is_staff=True, must_change_password=True
-    )
-    return user, PASSWORD
-
-
 class TemporaryPasswordGateTests(APITestCase):
     def setUp(self):
         cache.clear()
-        self.user, self.password = make_temporary_password_admin()
+        root = make_super_admin()
+        self.user, self.password = services.create_admin_account(
+            actor=root, email="fresh@example.com", full_name="Fresh Admin"
+        )
 
     def test_login_reports_the_flag_and_admin_endpoints_refuse_until_changed(self):
         r = self.client.post(
@@ -446,6 +443,7 @@ class PasswordChangeAPITests(APITestCase):
 ACTIVATE = "/api/v1/accounts/admin/activate/"
 
 
+@override_settings(ADMIN_INVITES_ENABLED=True)
 class AdminInviteTests(APITestCase):
     def setUp(self):
         cache.clear()
@@ -453,9 +451,10 @@ class AdminInviteTests(APITestCase):
 
     def invite(self):
         with self.captureOnCommitCallbacks(execute=True):
-            user = services.create_admin_account(
+            user, password = services.create_admin_account(
                 actor=self.root, email="new@example.com", full_name="New Admin"
             )
+        self.assertIsNone(password)
         return user, self.token()
 
     def token(self):
@@ -513,3 +512,32 @@ class AdminInviteTests(APITestCase):
             with self.subTest(action):
                 r = self.client.post(action_url(user.pk, action))
                 self.assertEqual(r.status_code, 403)
+
+    def test_the_api_returns_no_password(self):
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            ADMINS, {"email": "api@example.com", "full_name": "Api Admin"}
+        )
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()["invite_status"], "pending")
+        self.assertFalse(r.json()["must_change_password"])
+        self.assertNotIn("temporary_password", r.json())
+
+
+class AdminInvitesOffTests(APITestCase):
+    """The default: exactly the temporary-password behaviour."""
+
+    def setUp(self):
+        cache.clear()
+        self.root = make_super_admin()
+
+    def test_no_link_is_sent_and_resend_is_refused(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            user, password = services.create_admin_account(
+                actor=self.root, email="old@example.com", full_name="Old Style"
+            )
+        self.assertTrue(user.check_password(password))
+        self.assertFalse(user.admin_invites.exists())
+        self.assertEqual(mail.outbox, [])
+        with self.assertRaises(DomainValidationError):
+            services.resend_admin_invite(actor=self.root, user_id=user.pk)

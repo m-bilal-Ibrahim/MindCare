@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/features.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/share_service.dart';
@@ -94,8 +95,10 @@ class PlanTrialScreen extends StatelessWidget {
                           Text(therapist.name, style: AppTextStyles.heading(size: 22)),
                           const SizedBox(height: 4),
                           Text(subtitle, style: AppTextStyles.body(size: 13)),
-                          const SizedBox(height: 6),
-                          Text('Ratings and reviews not available yet', style: AppTextStyles.body(size: 13)),
+                          if (Features.ratings) ...[
+                            const SizedBox(height: 6),
+                            Text('Ratings and reviews not available yet', style: AppTextStyles.body(size: 13)),
+                          ],
                         ],
                       ),
                     ),
@@ -105,28 +108,8 @@ class PlanTrialScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(therapist.bio, style: AppTextStyles.body(size: 13)),
                 ],
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFF0DEB9), Color(0xFFFFE1A5)]),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(color: AppColors.amberSegment, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.eco_outlined, color: Colors.white, size: 18),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(child: Text('Free trial: not available yet.', style: AppTextStyles.body(size: 13, color: AppColors.textDark))),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 24),
-                Text('CHOOSE YOUR PLAN', style: AppTextStyles.label()),
+                Text(Features.monthlyPlans ? 'CHOOSE YOUR PLAN' : 'PRICE', style: AppTextStyles.label()),
                 const SizedBox(height: 12),
                 PlanOptionTile(
                   selected: true,
@@ -136,7 +119,7 @@ class PlanTrialScreen extends StatelessWidget {
                   priceUnit: '/ session',
                   onTap: () {},
                 ),
-                for (final plan in const ['Monthly', 'Yearly'])
+                for (final plan in Features.monthlyPlans ? const ['Monthly', 'Yearly'] : const <String>[])
                   PlanOptionTile(
                     selected: false,
                     title: plan,

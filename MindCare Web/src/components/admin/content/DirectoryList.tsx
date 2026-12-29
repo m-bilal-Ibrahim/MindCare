@@ -9,6 +9,7 @@ import { Plus } from 'lucide-react';
 import Pager from '../Pager';
 import Sheet, { sheetInputClass } from '../../common/Sheet';
 import { ErrorPanel, LoadingPanel } from '../../therapist/ApiStates';
+import { SkeletonRows } from '../../common/Skeleton';
 import { useDebounced } from '../../../hooks/useDebounced';
 import { useReferenceOptions } from '../../../hooks/useReferenceOptions';
 import { latest, flattenFieldErrors } from '../../../services/api.service';
@@ -245,7 +246,9 @@ const DirectoryList: React.FC<{ kind: DirectoryKind }> = ({ kind }) => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
-        <LoadingPanel label={`Loading ${kind}…`} />
+        <LoadingPanel label={`Loading ${kind}…`}>
+          <SkeletonRows pill buttons={1} />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-sm text-gray-500">
           {query || active ? 'Nothing matches.' : `No ${kind} yet. The app’s SOS screen shows only what is added here.`}

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/features.dart';
 import '../../widgets/motion/page_band.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
@@ -184,6 +185,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
               ),
               const SizedBox(height: 16),
               if (ban != null) BanBanner(ban: ban),
+              if (Features.peerTalk) ...[
               GestureDetector(
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: PeerTalkScreen()))),
                 child: Container(
@@ -220,6 +222,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
                 ),
               ),
               const SizedBox(height: 22),
+              ],
               Text('YOUR CIRCLES', style: AppTextStyles.label()),
               const SizedBox(height: 12),
               _myCircles(p),
@@ -245,7 +248,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
     if (list == null && p.mine.error != null) {
       return Text(p.mine.error!, style: AppTextStyles.body(size: 13));
     }
-    if (list == null) return const SizedBox(height: 150, child: CircleRowsSkeleton(count: 1));
+    if (list == null) return const SizedBox(height: 172, child: MyCirclesSkeleton());
     if (list.isEmpty) {
       return Text("You haven't joined a circle yet. Find one in Discover.", style: AppTextStyles.body(size: 13));
     }

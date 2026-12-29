@@ -743,6 +743,7 @@ def _require_super_admin(actor):
 
 
 ADMIN_INVITE_HOURS = 48
+INVITES_OFF = "Admin invite links are switched off."
 INVALID_INVITE = (
     "This link is invalid or has expired. Ask a super-admin to send a new one."
 )
@@ -775,6 +776,13 @@ def _log_admin_after_commit(event, actor_id, target_id):
             event=event, actor_id=actor_id, target_user_id=target_id
         )
     )
+
+
+def generate_temporary_password():
+    import secrets
+
+    # 16 URL-safe characters (~96 bits). Shown once; must be changed at first use.
+    return secrets.token_urlsafe(12)
 
 
 def _send_invite(*, actor, user):
@@ -811,29 +819,38 @@ def _send_invite(*, actor, user):
 
 
 def create_admin_account(*, actor, email, full_name, ip=None):
-    """A super-admin invites an ordinary admin, who sets their own password from
-    the emailed link. The account has no usable password until then."""
+    """A super-admin creates an ordinary admin. Returns (user, temporary_password).
+
+    ADMIN_INVITES_ENABLED off (default): a one-time temporary password, never
+    stored or logged in plain text, to be changed at first use. On: no password
+    (None is returned); the admin sets one from an emailed link."""
+    from django.conf import settings
+
     _require_super_admin(actor)
     email = email.lower()
+    invite = settings.ADMIN_INVITES_ENABLED
+    password = None if invite else generate_temporary_password()
     try:
         with transaction.atomic():
             user = User.objects.create_user(
                 email=email,
-                password=None,
+                password=password,
                 full_name=full_name,
                 role=Role.ADMIN,
                 approval_status=ApprovalStatus.APPROVED,
                 is_staff=True,
+                must_change_password=not invite,
             )
             user.groups.add(ensure_admin_group())
-            _send_invite(actor=actor, user=user)
-            _audit_invite(actor, AuditAction.CREATE, user, ip)
+            if invite:
+                _send_invite(actor=actor, user=user)
+                _audit_invite(actor, AuditAction.CREATE, user, ip)
             _log_admin_after_commit("admin_created", actor.pk, user.pk)
     except IntegrityError as exc:
         if User.objects.filter(email__iexact=email).exists():
             raise DuplicateEmailError("A user with this email already exists.") from exc
         raise
-    return user
+    return user, password
 
 
 def _unaccepted_invitee(user_id):
@@ -845,8 +862,12 @@ def _unaccepted_invitee(user_id):
 
 def resend_admin_invite(*, actor, user_id, ip=None):
     """A new link for an admin who never used theirs. Also restores a revoked
-    one."""
+    one. Refused while invites are switched off: the link would lead nowhere."""
+    from django.conf import settings
+
     _require_super_admin(actor)
+    if not settings.ADMIN_INVITES_ENABLED:
+        raise DomainValidationError({"invite": [INVITES_OFF]})
     with transaction.atomic():
         user = _unaccepted_invitee(user_id)
         if not user.is_active:

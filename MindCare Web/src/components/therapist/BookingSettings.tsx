@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ErrorPanel, LoadingPanel, formatDate } from './ApiStates';
+import { SkeletonBox, SkeletonFields, SkeletonText } from '../common/Skeleton';
 import { flattenFieldErrors } from '../../services/api.service';
 import type { ApiResponse } from '../../types';
 import {
@@ -123,7 +124,22 @@ const BookingSettings: React.FC = () => {
   };
 
   if (loadError) return <ErrorPanel message={loadError} onRetry={load} />;
-  if (!settings || !windows || !daysOff) return <LoadingPanel label="Loading booking settings…" />;
+  if (!settings || !windows || !daysOff) return (
+      <LoadingPanel label="Loading booking settings…">
+        <div className="space-y-6">
+          <SkeletonBox>
+            <SkeletonFields n={2} />
+            <SkeletonFields n={4} className="grid gap-4 mt-4" />
+          </SkeletonBox>
+          <SkeletonBox>
+            <SkeletonFields n={5} className="space-y-3" />
+          </SkeletonBox>
+          <SkeletonBox>
+            <SkeletonText lines={2} />
+          </SkeletonBox>
+        </div>
+      </LoadingPanel>
+    );
 
   const setWindow = (i: number, patch: Partial<HoursWindow>) => setWindows((w) => w!.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 

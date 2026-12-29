@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../messaging/conversation_screen.dart';
+import '../../providers/therapy_provider.dart';
+import '../../core/services/api_client.dart';
 import '../../core/services/chat_api.dart';
 import '../../core/services/voice_input_service.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,7 +19,6 @@ import '../../widgets/chat/quick_reply_row.dart';
 import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../care/browse_therapists_screen.dart';
-import '../onboarding/feeling_checkin_screen.dart';
 import '../premium/journal_screen.dart';
 import '../sos/sos_screen.dart';
 import '../wellness/wellness_detail_screen.dart';
@@ -100,17 +102,30 @@ class _AidaChatScreenState extends State<AidaChatScreen> {
       case ChatActionType.wellness:
         _open(itemId != null ? WellnessDetailScreen(id: itemId) : WellnessLibraryScreen(initialCategory: WellnessCategory.fromApi(action.category)));
       case ChatActionType.messagePsychologist:
-        // shortcut: patient messaging isn't in the app yet; open it by relationship_id once it is.
-        _snack("Messaging your psychologist isn't in the app yet. If you need help now, use SOS.");
+        _messagePsychologist();
       case ChatActionType.findPsychologist:
         _open(const BrowseTherapistsScreen());
       case ChatActionType.checkIn:
-        _open(const FeelingCheckinScreen());
+        Navigator.of(context).pop(); // the check-in is on Home, right behind this chat
       case ChatActionType.journal:
         _open(const JournalScreen());
       case ChatActionType.sos:
         _open(const SosScreen());
     }
+  }
+
+  Future<void> _messagePsychologist() async {
+    final therapy = context.read<TherapyProvider>();
+    try {
+      await therapy.loadConversations();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      return e.isSessionExpired ? _signInAgain() : _snack(e.message);
+    }
+    if (!mounted) return;
+    final chat = therapy.conversations.where((c) => c['can_send'] == true).firstOrNull;
+    if (chat == null) return _snack('You can message a psychologist once one accepts your request.');
+    _open(ConversationScreen(id: chat['id'] as int));
   }
 
   Future<void> _pressSos(ChatEntry reply) async {

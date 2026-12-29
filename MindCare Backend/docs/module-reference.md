@@ -650,6 +650,30 @@ Paths are under `/api/v1/`.
 | `apps/relationships/selectors.py` | `assigned_patient_ids(), active_relationships()` | Batch ownership checks (no N+1) | session, SOS and conversation lists | MindCare Web, MindCare App |
 | `apps/messaging/selectors.py` | `conversation_summaries()` | Conversation list in a fixed number of queries | `GET messaging/conversations/` | MindCare Web, MindCare App |
 
+### Calendar v2 (2026-12-29)
+
+| File | Function / class | What it does | Endpoint | Consumer |
+|------|------------------|--------------|----------|----------|
+| `apps/appointments/services.py` | `set_slot_status()` | Set a time range on a date to open, closed or break | `PUT appointments/psychologist/calendar/slots/` | MindCare Web |
+| `apps/appointments/services.py` | `apply_pattern()` | Apply a day pattern to N weeks | `POST appointments/psychologist/calendar/pattern/` | MindCare Web |
+| `apps/appointments/services.py` | `add_leave()`, `remove_leave()` | Time off over a date range | `GET/POST appointments/psychologist/calendar/leave/`, `DELETE .../leave/{id}/` | MindCare Web |
+| `apps/appointments/selectors.py` | `calendar_for()`, `day_timeline()`, `calendar_bounds()` | Each day's intervals with status, sessions and time off | `GET appointments/psychologist/calendar/` | MindCare Web |
+| `apps/appointments/selectors.py` | `leaves_for()`, `upcoming_leaves()`, `on_leave()`, `leave_days()` | Time off lookups; no slots on those days | used by booking and the calendar | MindCare Web, MindCare App |
+
+## Psychologists in communities, public profiles, enquiries (2026-12-29)
+
+| File | Function / Class | Purpose | API Endpoint | Frontend Consumer |
+|---|---|---|---|---|
+| `apps/communities/actors.py` | `is_psychologist(), own(), created_by(), active_person(), active_creator()` | One place for "patient or psychologist" filters | — | — |
+| `apps/communities/api/permissions.py` | `IsPatientOrCommunityPsychologist` | Patients, or approved psychologists while the switch is on | community endpoints | MindCare Web, MindCare App |
+| `apps/communities/services.py` | `audit_psychologist_read()` | Audit what a psychologist was shown | community reads | MindCare Web |
+| `apps/communities/services.py` | `stamp_psychologist_visibility()` | Sets `psychologists_visible_since` | all community endpoints | MindCare App |
+| `apps/communities/selectors.py` | `psychologists_notice()` | The notice patients are shown | community objects | MindCare App |
+| `apps/psychologists/selectors.py` | `get_public_profile()` | Opted-in, approved, active profile | `GET psychologists/public/{id}/` | MindCare App |
+| `apps/messaging/enquiries.py` | `start_enquiry(), send_enquiry_message()` | Open or continue an enquiry within its limits | `POST messaging/enquiries/`, `.../{id}/messages/` | MindCare Web, MindCare App |
+| `apps/messaging/enquiries.py` | `decline_enquiry(), block_enquiry()` | Psychologist closes an enquiry | `POST .../{id}/decline/`, `/block/` | MindCare Web |
+| `apps/messaging/enquiries.py` | `request_care_from_enquiry()` | Care request from an enquiry | `POST .../{id}/care-request/` | MindCare App |
+| `apps/messaging/enquiries.py` | `enquiries_for(), get_enquiry(), card()` | Own enquiries; pseudonym only for psychologists | `GET messaging/enquiries/`, `.../{id}/` | MindCare Web, MindCare App |
 
 ## Workflow pack (2026-12-29)
 

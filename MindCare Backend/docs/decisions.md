@@ -2226,6 +2226,82 @@ Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
 (breaks both frontends); gzip everywhere (BREACH); suppressing the queue counts too
 (hides SOS alerts); counting records, not patients, for k (one patient could fill a group).
 
+
+## 2026-12-29 - Calendar v2: slot statuses, patterns and time off; database connection reuse
+Handoff: `docs/handoff/calendar-v2.md`. Extends 2026-12-28.
+- **Statuses** are `open`, `closed`, `break`, `booked`. `booked` is derived from
+  sessions (requested, proposed, confirmed, completed, no-show) and can't be set.
+  Closed and break are `BlockedSlot` rows (new `kind`) laid over the hours, so
+  setting one slot doesn't move the other slot times. Open removes blocks and,
+  outside the hours, adds the range to that date's `DateOverride`.
+- **One copy of the weekly hours:** `WorkingWindow`, behind `working-hours/`. The
+  Web's "Profile & availability" grid, the Settings editor and the calendar all
+  read it. A date with its own override stops following later weekly changes.
+  (`psychologists/me/availability/` is only the "accepting patients" switch.)
+- **Patterns** write dates, not the weekly hours: each listed weekday is replaced,
+  unlisted weekdays are untouched, 1-26 weeks. All or nothing.
+- **Time off** (`Leave`: leave / vacation / sick) closes every date in the range;
+  booking and rescheduling there are refused, and the patient never sees the label. It is refused
+  while live sessions fall in the range (the same rule as a day off), so nothing
+  is cancelled or refunded silently.
+- **Calendar range:** 13 months back to 6 months ahead, replacing the 62-day cap.
+- **Not audited**, like other schedule changes (2026-10-28, 2026-12-28). Its own
+  write limit, `calendar_edits` 300/hour.
+- **Connections** are kept for 60 s with health checks (`DB_CONN_MAX_AGE`). The
+  scheduler keeps 0. Session pooler only: each kept connection holds a slot.
+
+## 2026-12-29 - Psychologists in communities (named) and patients (anonymous to them); public profiles and enquiries
+**Changes 6.8's "Members are patients only" (2026-12-01, Q1).** Contract:
+`MindCare Web/docs/psychologist-community-api-contract.md`. Handoffs:
+`docs/handoff/community-psychologists.md`, `docs/handoff/public-profiles.md`.
+- **Why psychologists are named:** members must be able to judge who is giving advice.
+  An answer from a verified professional carries weight only if it is visibly theirs
+  and accountable, so it is always the real name, marked `is_psychologist`, and
+  `is_anonymous: true` is refused.
+- **Why patients are anonymous to psychologists:** the community is a place to speak
+  without it reaching your clinical care. A psychologist may be reading their own
+  patient and must not be able to tell. So a psychologist sees only the per-community
+  nickname for **every** patient item, even one posted under a real name: no name, no
+  user id, no profile or relationship id, no "creator" mark. This is why "Q1 members are
+  patients only" could be lifted safely: psychologists never pass through the
+  display-identity selector for patients.
+- **Switched off by default** (`COMMUNITY_PSYCHOLOGISTS_ENABLED=false`). Turn it on only
+  after the app shows patients the `psychologists_notice`. Communities carry
+  `psychologists_visible_since`, stamped on first use after the switch.
+- **Nothing written earlier is visible to them** (decided before merge): posts, comments
+  and activities created before the community's `psychologists_visible_since` were
+  written under "patients only", so for a psychologist they don't exist (lists skip
+  them; detail, comment and report answer 404). No time recorded means nothing is
+  visible. Switching the setting off and on again keeps the first time, so items written
+  while it was off become visible.
+- **What approved, active psychologists can do:** read communities (without joining),
+  posts, comments and activities; post and comment (joined automatically on the first
+  write); organise activities in any open community; report **posts**; delete their own
+  items. Feed, reactions, hide, block and activity sign-up stay patient-only. They can't
+  remove other people or their posts unless they created that community.
+- **Creating a community:** the same application and admin approval as patient creators
+  (no public-profile requirement), and the same creator powers once approved.
+- **Exception to "filter psychologist querysets to own patients":** community content is
+  deliberately not scoped to patients, and carries no identity that could be. Every
+  post, comment and activity a psychologist is shown is audited with the author's user
+  id (fail closed); patients' own reads still aren't.
+- **Admins** get counts per community, still no content outside moderation cases.
+- **Public profiles:** opt-in per psychologist (`is_profile_public`, default off),
+  approved and active only, otherwise 404. **No sign-in needed**, so a profile can be
+  shared as a link; only name, photo, bio, specialisations, languages and fee, throttled
+  by IP. Never the licence, AHPC number, contact details or availability.
+- **Enquiries** (in `apps/messaging`, separate tables from care conversations): a
+  patient asks a public psychologist a question. No clinical data, encrypted bodies, the
+  psychologist sees the pseudonym only, admins can't read them. Limits: 3 new a day, 3
+  unanswered messages, 30 per enquiry, 1000 characters, plus endpoint throttles. Decline
+  means 30 days before asking again. **Block is permanent and also refuses that patient's
+  care requests**; the patient is shown "declined", never "blocked". A care request from
+  an enquiry follows the normal relationship rules.
+**Alternatives considered:** showing psychologists real names when a patient posts under
+one (tells a psychologist what their patient writes); requiring psychologists to join
+first (the Web has no join step); enquiries inside care conversations (they would look
+like care, and would need a relationship that doesn't exist yet).
+
 ## 2026-12-29 - Workflow pack: NGO coverage, SOS by location, admin invites, contact form, switches, journal sharing
 **NGO sign-up.** One required `contact_phone` (Pakistani mobile or landline, E.164) and
 coverage: nationwide, or provinces and / or cities from our reference data. Provinces are
@@ -2240,7 +2316,9 @@ a geocoder. Unknown location or a country with no helplines falls back to Pakist
 NGOs match city, then province, then nationwide, and show one phone
 (`contact_phone`, else `official_phone`). This makes an NGO's contact phone visible to
 patients. SOS itself is still never blocked.
-**Admin invites.** A new admin gets an emailed single-use link (48 h; SHA-256 stored;
+**Admin invites, off by default (`ADMIN_INVITES_ENABLED`)** because the live Web has no
+activation page; while off, admin creation is unchanged (temporary password) and resend
+is refused. When on, a new admin gets an emailed single-use link (48 h; SHA-256 stored;
 token in the URL fragment) and sets their own password; no temporary password. A never
 used account can be resent or revoked, can't be promoted or reset its password (so it
 can never count as a usable super-admin). Older temporary-password admins keep the

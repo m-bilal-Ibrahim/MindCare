@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../components/common/Panels';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { SkeletonCards, SkeletonLines } from '../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Plus, ShieldCheck } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -121,7 +121,9 @@ const NgoPartnersPage: React.FC = () => {
         </div>
       ) : !partners ? (
         <div className="mb-6">
-          <LoadingPanel label="Loading NGO partners…" />
+          <LoadingPanel label="Loading NGO partners…">
+            <SkeletonCards />
+          </LoadingPanel>
         </div>
       ) : partners.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center mb-6">

@@ -113,6 +113,13 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": env.db("DATABASE_URL"),
 }
+# Keep a connection per worker thread for up to a minute instead of opening one
+# per request (TLS + auth to the pooler every time), and check it is alive before
+# reusing it. For Supabase's SESSION pooler (port 5432), where each connection
+# holds a pooler slot: threads x instances must stay under its pool size (4
+# threads on Render today, pool 15). Set DB_CONN_MAX_AGE=0 to turn it off.
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 # An unreachable database fails in seconds instead of hanging the worker.
 DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 10)
 
@@ -162,6 +169,12 @@ SIGNED_URL_EXPIRY_SECONDS = 300
 # default so the live therapist signup (JSON, no files) keeps working; turn on
 # with REQUIRE_CREDENTIAL_DOCS=true once the Web sends the files
 # (docs/decisions.md, 2026-10-11).
+# Lets approved psychologists into the community (docs/decisions.md,
+# "Psychologists in the community"). Keep off until the app shows patients
+# `psychologists_notice`.
+COMMUNITY_PSYCHOLOGISTS_ENABLED = env.bool(
+    "COMMUNITY_PSYCHOLOGISTS_ENABLED", default=False
+)
 REQUIRE_CREDENTIAL_DOCS = env.bool("REQUIRE_CREDENTIAL_DOCS", default=False)
 # Psychologists: require the AHPC number and CNIC at registration, and the
 # "checked on the AHPC portal" tick at approval. Off until the Web sends them
@@ -238,6 +251,8 @@ REST_FRAMEWORK = {
         "reference": "120/min",
         "public_stats": "60/min",
         "directory": "60/min",
+        "public_profile": "60/min",
+        "enquiry_send": "20/hour",
         "relationship_requests": "10/hour",
         "ai_prediction": "20/min",
         "motivation": "60/min",
@@ -249,6 +264,7 @@ REST_FRAMEWORK = {
         "emergency_contacts": "30/hour",
         "check_ins": "30/hour",
         "bookings": "60/hour",
+        "calendar_edits": "300/hour",
         "clinical_notes": "120/hour",
         "password_reset": "5/hour",
         "password_reset_confirm": "20/hour",
@@ -304,6 +320,9 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@mindcare.local"
 DEFAULT_FROM_NAME = env("DEFAULT_FROM_NAME", default="MindCare")
 # Shown in emails as the address to contact (e.g. after a rejection).
 SUPPORT_EMAIL = env("SUPPORT_EMAIL", default="")
+# Off: a new admin gets a one-time temporary password, as before. On: they get an
+# emailed link instead. Turn on only once the Web has the page below.
+ADMIN_INVITES_ENABLED = env.bool("ADMIN_INVITES_ENABLED", default=False)
 # The Web page a new admin's invite link opens; the token is in the #fragment.
 ADMIN_ACTIVATION_URL = env(
     "ADMIN_ACTIVATION_URL",
@@ -353,6 +372,8 @@ SPECTACULAR_SETTINGS = {
     # name each enum explicitly so the schema has no naming collisions.
     "ENUM_NAME_OVERRIDES": {
         "MeetingProviderEnum": "apps.appointments.models.MeetingProvider",
+        "SlotStatusEnum": "apps.appointments.selectors.SlotStatus.CHOICES",
+        "SettableSlotStatusEnum": "apps.appointments.selectors.SlotStatus.SETTABLE",
         "DeletionStatusEnum": "apps.patients.models.DeletionStatus",
         "DeclineReasonEnum": "apps.relationships.models.DeclineReason",
         "NotAcceptingReasonEnum": "apps.psychologists.models.NotAcceptingReason",
@@ -397,6 +418,7 @@ SPECTACULAR_SETTINGS = {
         "WellnessKindEnum": "apps.wellness.models.WellnessKind",
         "WellnessCategoryEnum": "apps.wellness.models.WellnessCategory",
         "WellnessDifficultyEnum": "apps.wellness.models.Difficulty",
+        "EnquiryStatusEnum": "apps.messaging.models.EnquiryStatus",
         "CommunityTopicEnum": "apps.communities.models.Topic",
         "CommunityStatusEnum": "apps.communities.models.CommunityStatus",
         "CreatorApplicationStatusEnum": "apps.communities.models.ApplicationStatus",

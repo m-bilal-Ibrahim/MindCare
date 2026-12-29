@@ -39,13 +39,13 @@ class ActivityTestCase(TestCase):
             **extra,
         }
         return services.create_activity(
-            patient_profile=organiser or self.owner,
+            member=organiser or self.owner,
             community_id=self.group.pk,
             **data,
         )
 
     def sign_up(self, who, activity):
-        services.sign_up(patient_profile=who, activity_id=activity.pk)
+        services.sign_up(member=who, activity_id=activity.pk)
 
     def card(self, who, activity):
         row = selectors.activity_for(who, activity.pk)
@@ -141,7 +141,7 @@ class SignUpTests(ActivityTestCase):
         activity = self.create()
         self.sign_up(self.alice, activity)
         for _ in range(2):
-            services.withdraw(patient_profile=self.alice, activity_id=activity.pk)
+            services.withdraw(member=self.alice, activity_id=activity.pk)
         self.assertFalse(ActivitySignup.objects.exists())
 
     def test_non_members_and_organiser_cannot_sign_up(self):
@@ -160,7 +160,7 @@ class SignUpTests(ActivityTestCase):
         with self.assertRaises(DomainValidationError):
             self.sign_up(self.bob, activity)
         with self.assertRaises(DomainValidationError):
-            services.withdraw(patient_profile=self.alice, activity_id=activity.pk)
+            services.withdraw(member=self.alice, activity_id=activity.pk)
 
 
 class CancelTests(ActivityTestCase):
@@ -173,11 +173,9 @@ class CancelTests(ActivityTestCase):
         activity = self.create()
         self.sign_up(self.alice, activity)
         with self.assertRaises(NotFound):
-            services.cancel_activity(patient_profile=self.bob, activity_id=activity.pk)
+            services.cancel_activity(member=self.bob, activity_id=activity.pk)
         with self.captureOnCommitCallbacks(execute=True):
-            services.cancel_activity(
-                patient_profile=self.owner, activity_id=activity.pk
-            )
+            services.cancel_activity(member=self.owner, activity_id=activity.pk)
         self.assertEqual(
             list(self.cancelled_notices().values_list("recipient_id", flat=True)),
             [self.alice.user_id],
@@ -186,13 +184,11 @@ class CancelTests(ActivityTestCase):
         with self.assertRaises(DomainValidationError):
             self.sign_up(self.bob, activity)
         with self.assertRaises(DomainValidationError):
-            services.cancel_activity(
-                patient_profile=self.owner, activity_id=activity.pk
-            )
+            services.cancel_activity(member=self.owner, activity_id=activity.pk)
 
     def test_closing_the_community_cancels(self):
         activity = self.create()
-        services.close_community(patient_profile=self.owner, community_id=self.group.pk)
+        services.close_community(member=self.owner, community_id=self.group.pk)
         activity.refresh_from_db()
         self.assertEqual(activity.status, ActivityStatus.CANCELLED)
 
@@ -200,17 +196,17 @@ class CancelTests(ActivityTestCase):
         activity = self.create()
         self.sign_up(self.alice, activity)
         post = services.create_post(
-            patient_profile=self.alice,
+            member=self.alice,
             community_id=self.group.pk,
             body="See you there.",
         )
-        services.remove_author(patient_profile=self.owner, post_id=post.pk)
+        services.remove_author(member=self.owner, post_id=post.pk)
         self.assertFalse(ActivitySignup.objects.exists())
 
     def test_leaving_takes_you_off(self):
         activity = self.create()
         self.sign_up(self.alice, activity)
-        services.leave_community(patient_profile=self.alice, community_id=self.group.pk)
+        services.leave_community(member=self.alice, community_id=self.group.pk)
         self.assertFalse(ActivitySignup.objects.exists())
 
     def test_deactivating_the_organiser_cancels(self):

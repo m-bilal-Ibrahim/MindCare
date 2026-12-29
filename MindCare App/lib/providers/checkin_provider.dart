@@ -21,7 +21,18 @@ class CheckinProvider extends ChangeNotifier {
 
   String? selectedDailyMoodId;
   int? _todayId;
+  String? _savedMoodId;
   bool _savingMood = false;
+  Future<String?> _moodSave = Future.value();
+  int _moodTaps = 0;
+  int _account = 0;
+
+  /// Changes with every tap and save, so an answer the server gave before
+  /// one can't undo it.
+  int _moodVersion = 0;
+
+  /// False until the first answer, so an empty page isn't shown as "no data".
+  bool loaded = false;
 
   /// Why check-ins couldn't be loaded, if they couldn't.
   String? error;
@@ -34,28 +45,55 @@ class CheckinProvider extends ChangeNotifier {
   /// The swatch for a backend mood value (1 to 5).
   static DailyMoodOption moodFor(int value) => dailyMoods[(5 - value).clamp(0, 4)];
 
-  /// Saves today's check-in (edits it if there is one). Returns null when it
-  /// worked, otherwise the backend's message.
-  Future<String?> selectDailyMood(String id) async {
-    if (_savingMood || selectedDailyMoodId == id) return null;
-    final before = selectedDailyMoodId;
-    _savingMood = true;
+  /// Saves today's check-in as soon as it is tapped. Taps are saved one after
+  /// the other and the last one wins. Returns null when it worked, otherwise
+  /// the backend's message.
+  Future<String?> selectDailyMood(String id) {
+    if (selectedDailyMoodId == id) return _moodSave;
     selectedDailyMoodId = id;
+    final tap = ++_moodTaps;
+    _moodVersion++;
     notifyListeners();
+    return _moodSave = _moodSave.then((_) => _saveMood(id, tap));
+  }
+
+  Future<String?> _saveMood(String id, int tap) async {
+    if (tap != _moodTaps) return null; // tapped another one since
+    final account = _account;
+    _savingMood = true;
     try {
-      final body = {'mood': moodValue(id)};
-      final saved = (_todayId == null
-          ? await _api.post('/journals/check-ins/', body)
-          : await _api.patch('/journals/check-ins/$_todayId/', body)) as Map<String, dynamic>;
+      final saved = await _sendMood({'mood': moodValue(id)});
+      if (account != _account) return null; // signed out meanwhile
       _todayId = saved['id'] as int?;
-      await load();
+      _savedMoodId = id;
+      // The streak and charts follow; the check-in is already safe.
+      if (tap == _moodTaps) Future(load).ignore();
       return null;
     } on ApiException catch (e) {
-      selectedDailyMoodId = before;
+      if (tap != _moodTaps) return null;
+      selectedDailyMoodId = _savedMoodId;
+      notifyListeners();
       return e.fieldErrors.isEmpty ? e.message : e.fieldErrors.values.first;
     } finally {
       _savingMood = false;
-      notifyListeners();
+      _moodVersion++;
+    }
+  }
+
+  Future<Map<String, dynamic>> _sendMood(Map<String, dynamic> body) async {
+    Future<Map<String, dynamic>> send(int? id) async =>
+        (id == null ? await _api.post('/journals/check-ins/', body) : await _api.patch('/journals/check-ins/$id/', body)) as Map<String, dynamic>;
+    final known = _todayId;
+    try {
+      return await send(known);
+    } on ApiException catch (e) {
+      if (e.statusCode != 400 && e.statusCode != 404) rethrow;
+      // Already checked in today and not loaded yet, or the known one is
+      // yesterday's: ask the server which one is today's.
+      final today = await _api.get('/journals/check-ins/today/') as Map<String, dynamic>;
+      final current = (today['check_in'] as Map<String, dynamic>?)?['id'] as int?;
+      if (current == known) rethrow;
+      return send(current);
     }
   }
 
@@ -63,11 +101,14 @@ class CheckinProvider extends ChangeNotifier {
 
   /// Today's check-in, the streak and the mood history.
   Future<void> load() async {
+    final version = _moodVersion;
     try {
       final today = await _api.get('/journals/check-ins/today/') as Map<String, dynamic>;
       final checkIn = today['check_in'];
-      _todayId = checkIn is Map<String, dynamic> ? checkIn['id'] as int? : null;
-      selectedDailyMoodId = checkIn is Map<String, dynamic> ? _moodId(checkIn['mood'] as int) : null;
+      if (version == _moodVersion && !_savingMood) {
+        _todayId = checkIn is Map<String, dynamic> ? checkIn['id'] as int? : null;
+        selectedDailyMoodId = _savedMoodId = checkIn is Map<String, dynamic> ? _moodId(checkIn['mood'] as int) : null;
+      }
       final insights = await _api.get('/journals/check-ins/insights/') as Map<String, dynamic>;
       final history = <({DateTime day, int mood})>[];
       // 50 a page, newest first: eight pages covers the one-year range.
@@ -78,6 +119,7 @@ class CheckinProvider extends ChangeNotifier {
         }
         if (body['next'] == null) break;
       }
+      loaded = true;
       _applyProgress(insights, history.reversed.toList());
       error = null;
     } on ApiException catch (e) {
@@ -114,9 +156,13 @@ class CheckinProvider extends ChangeNotifier {
 
   /// Forget everything on sign-out.
   void reset() {
-    selectedDailyMoodId = null;
+    selectedDailyMoodId = _savedMoodId = null;
     _todayId = null;
+    _account++;
+    _moodTaps++;
+    _moodVersion++;
     error = null;
+    loaded = false;
     setProgress(streak: 0);
   }
 

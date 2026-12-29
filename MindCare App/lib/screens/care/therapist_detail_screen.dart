@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/features.dart';
+import '../../widgets/care/report_psychologist_sheet.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
@@ -128,11 +130,13 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.star_border, size: 16, color: AppColors.textMuted),
-                      const SizedBox(width: 4),
-                      Text('Ratings not available yet', style: AppTextStyles.body(size: 12)),
+                      if (Features.ratings) ...[
+                        const Icon(Icons.star_border, size: 16, color: AppColors.textMuted),
+                        const SizedBox(width: 4),
+                        Text('Ratings not available yet', style: AppTextStyles.body(size: 12)),
+                      ],
                       if (mine) ...[
-                        const SizedBox(width: 12),
+                        if (Features.ratings) const SizedBox(width: 12),
                         Text('$sessionsWithYou sessions with you', style: AppTextStyles.body(size: 12)),
                       ],
                     ],
@@ -208,6 +212,12 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
               const Text('Not accepting new patients right now.', textAlign: TextAlign.center)
             else
               PrimaryButton(label: 'Send care request', icon: null, loading: _busy, onPressed: () => _request(therapist.id)),
+            // Only for someone they are or were in care with, like the server's rule.
+            if (mine || chat != null)
+              TextButton(
+                onPressed: () => showReportPsychologist(context, psychologistId: therapist.id),
+                child: const Text('Report this psychologist', style: TextStyle(color: AppColors.textMuted)),
+              ),
           ]),
         ),
       ),

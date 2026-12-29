@@ -14,7 +14,7 @@ To set up or check production, follow [production-setup.md](production-setup.md)
   via `createsuperuser`, so `is_super_admin=True`). Its credentials are not
   recorded in the repo.
   It is the first super-admin: other admins are created from the admin console
-  (`POST /api/v1/accounts/admin/admins/`, which emails them an invite link), not with
+  (`POST /api/v1/accounts/admin/admins/`, one-time temporary password, or an invite link when `ADMIN_INVITES_ENABLED`), not with
   `createsuperuser`. Keep at least two super-admins so one lost password can't
   lock everyone out.
 
@@ -23,6 +23,7 @@ To set up or check production, follow [production-setup.md](production-setup.md)
 | Variable | Value / source |
 |----------|----------------|
 | `DATABASE_URL` | Supabase **connection pooler** URL, with `sslmode=require` |
+| `DB_CONN_MAX_AGE` | optional, default `60`: seconds a database connection is reused. Fine with the **session** pooler (port 5432) while threads x instances stays under its pool size. Set `0` if the log shows "max clients reached" |
 | `REDIS_URL` | Redis Cloud instance |
 | `SECRET_KEY` | generated fresh for production; not shared with any dev `.env` |
 | `DJANGO_SETTINGS_MODULE` | `config.settings.prod` |
@@ -34,7 +35,8 @@ To set up or check production, follow [production-setup.md](production-setup.md)
 | `DEFAULT_FROM_EMAIL` | the sender address verified with the provider |
 | `DEFAULT_FROM_NAME` | optional, default `MindCare` |
 | `SUPPORT_EMAIL` | address shown in emails for questions (e.g. after a rejection); also receives the Web contact form |
-| `ADMIN_ACTIVATION_URL` | optional; the Web page an admin invite link opens (default `https://mind-care-web-seven.vercel.app/activate-admin`). Admin invites need a working email provider |
+| `ADMIN_INVITES_ENABLED` | optional, default `false` (a new admin gets a temporary password). `true` emails an invite link instead: only after the Web has `/activate-admin`, with a working email provider |
+| `ADMIN_ACTIVATION_URL` | optional; the Web page an admin invite link opens (default `https://mind-care-web-seven.vercel.app/activate-admin`). Used only when invites are on |
 | `FIELD_ENCRYPTION_PREVIOUS_KEYS` | optional, comma-separated old keys during a rotation; unset normally |
 | `SUPABASE_S3_BUCKET` | name of the **private** Supabase Storage bucket for uploads (e.g. `mindcare-private`) |
 | `SUPABASE_S3_ENDPOINT` | `https://<project-ref>.supabase.co/storage/v1/s3` (Supabase → Storage → Settings → S3 Connection) |
@@ -157,6 +159,14 @@ DELETE FROM clinical_notes_progresssummary
 DELETE FROM messaging_conversation
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
+-- 0a2b. enquiries (their messages first). TEST ACCOUNTS ONLY.
+DELETE FROM messaging_enquirymessage WHERE enquiry_id IN (
+  SELECT id FROM messaging_enquiry
+   WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
+      OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>)));
+DELETE FROM messaging_enquiry
+ WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
+    OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 -- 0a3. care plans (completions, tasks, goals and versions first). TEST ACCOUNTS ONLY.
 --      Journal entries go with the patient profile (CASCADE in Django; delete
 --      journals_journalentry rows first when deleting with SQL).
@@ -193,6 +203,8 @@ DELETE FROM payments_payment
  WHERE patient_id IN (SELECT id FROM patients_patientprofile WHERE user_id IN (<ids>))
     OR psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 -- booking set-up (hours, days off, one-date hours, blocked slots, settings)
+DELETE FROM appointments_leave
+ WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 DELETE FROM appointments_blockedslot
  WHERE psychologist_id IN (SELECT id FROM psychologists_psychologistprofile WHERE user_id IN (<ids>));
 DELETE FROM appointments_dateoverride

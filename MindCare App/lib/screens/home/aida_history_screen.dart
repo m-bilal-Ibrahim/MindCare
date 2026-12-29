@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/chat_api.dart';
@@ -81,7 +82,7 @@ class _AidaHistoryScreenState extends State<AidaHistoryScreen> {
             if (list == null && h.error != null)
               ProfileErrorCard(message: h.error!, sessionExpired: h.sessionExpired, onRetry: chat.loadHistory)
             else if (list == null)
-              const Shimmer(child: Column(children: [SkeletonBox(height: 64, radius: 18), SizedBox(height: 10), SkeletonBox(height: 64, radius: 18)]))
+              const ListSkeleton(count: 3, leading: 0, gap: 10, radius: 18, trailing: SkeletonBox(width: 18, height: 20, radius: 5))
             else if (list.isEmpty)
               Text('No chats yet.', style: AppTextStyles.body())
             else
@@ -147,7 +148,7 @@ class _PastChatScreenState extends State<_PastChatScreen> {
                 if (error != null)
                   Text(error is ApiException ? error.message : 'Something went wrong. Please try again.', style: AppTextStyles.body())
                 else if (!snap.hasData)
-                  const Shimmer(child: Column(children: [SkeletonBox(height: 56, radius: 20), SizedBox(height: 12), SkeletonBox(height: 80, radius: 20)]))
+                  const ConversationSkeleton(inList: true)
                 else
                   for (final m in snap.data!.messages) ChatBubble(text: m.text, isUser: m.fromUser),
               ]),

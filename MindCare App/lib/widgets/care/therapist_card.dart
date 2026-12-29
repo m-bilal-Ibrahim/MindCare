@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/features.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/therapy_data.dart';
 import '../../providers/therapy_provider.dart';
@@ -92,8 +93,8 @@ class TherapistCard extends StatelessWidget {
                         Text(therapist.specialty, style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
                         const SizedBox(height: 4),
                         Text(details, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                        const SizedBox(height: 2),
-                        const Row(
+                        if (Features.ratings) const SizedBox(height: 2),
+                        if (Features.ratings) const Row(
                           children: [
                             Icon(Icons.star_border, size: 13, color: AppColors.textMuted),
                             SizedBox(width: 3),

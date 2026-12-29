@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/common/page_skeletons.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/payments_api.dart';
 import '../../core/services/share_service.dart';
@@ -76,7 +77,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         if (p == null && _error != null)
           WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
         else if (p == null)
-          const Shimmer(child: SkeletonBox(height: 300, radius: 24))
+          Shimmer(
+            child: Column(
+              children: [
+                SkeletonCard(
+                  radius: 24,
+                  padding: 20,
+                  gap: 20,
+                  child: Column(
+                    children: [
+                      for (final w in const [120.0, 90.0, 140.0, 70.0, 110.0, 84.0])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const SkeletonBox(width: 74, height: 11, radius: 5), SkeletonBox(width: w, height: 11, radius: 5)]),
+                        ),
+                    ],
+                  ),
+                ),
+                const SkeletonBox(height: 58, radius: 18),
+              ],
+            ),
+          )
         else ...[
           Container(
             padding: const EdgeInsets.all(20),

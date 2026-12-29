@@ -290,7 +290,10 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | `video_link` (old field) | `appointments/psychologist/settings/` | Video link | HTTPS URL, domains `zoom.us`, `meet.google.com` | no | saved under that provider |
 | `zoom_link`, `google_meet_link`, `teams_link` | `appointments/psychologist/settings/` | Zoom link / Google Meet link / Teams link | HTTPS URL on `zoom.us` / `meet.google.com` / `teams.microsoft.com`, `teams.live.com` (Teams: up to 500 characters) | no | encrypted; empty clears |
 | `default_provider`, `provider` | settings; `sessions/{id}/confirm/`, `/propose/` | — | Choice (`zoom`, `google_meet`, `teams`, `jitsi`) | no | no link for it → `Add your {provider} link before confirming sessions, or choose Jitsi.` |
-| `from`, `to` | `appointments/psychologist/calendar/` (query) | — | Date; `to` ≥ `from`, at most 62 days | yes | `The end date can't be before the start date.`, `Ask for at most 62 days at a time.` |
+| `from`, `to` | `appointments/psychologist/calendar/` (query) | — | Date; `to` ≥ `from`; `from` at most 13 months back, `to` at most 6 months ahead | yes | `The end date can't be before the start date.`, `You can look back 13 months.`, `You can look 6 months ahead.` |
+| `date`, `start_time`, `end_time`, `status` | `appointments/psychologist/calendar/slots/` (PUT) | — | Date today to 365 days ahead; `HH:MM` quarter hours; Choice (`open`, `closed`, `break`) | yes | `Times must be on the quarter hour (e.g. 09:00, 09:15).`, `End time must be after the start time.`, `You have a session on {date} at that time. Cancel or move it first.` |
+| `start_date`, `weeks`, `slots[]` | `appointments/psychologist/calendar/pattern/` (POST) | Weeks | Date; Number 1–26 ending within 365 days; 1–112 ranges of `weekday` 0–6, `start_time`, `end_time`, `status` | yes | `Working hours on the same day can't overlap.`, `A pattern can have at most 112 ranges.`, `The pattern must end within the next 365 days.` |
+| `start_date`, `end_date`, `label` | `appointments/psychologist/calendar/leave/` (POST) | — | Dates today to 365 days ahead; Choice (`leave`, `vacation`, `sick`) | yes | `That date is in the past.`, `The last day can't be before the first day.`, `You already have time off on some of those days.`, `You have sessions on those days. Cancel or move them first.`; patient booking there → `Your psychologist is away on that date. Pick another slot.` |
 | `closed`, `intervals` | `appointments/psychologist/calendar/overrides/{date}/` (PUT) | — | `closed: true` or 1-3 intervals (`HH:MM`, window rules); date today to 365 days ahead | one of them | `Send either closed: true or at least one interval.`, `That date is in the past.` |
 | `starts_at`, `ends_at` | `appointments/psychologist/calendar/blocks/` (POST) | — | Future date-time within 365 days; 15 minutes to 12 hours | `starts_at` | `You can only block a future time.`, `A blocked slot must be between 15 minutes and 12 hours.`, `You have a session at that time. Cancel or move it first.`, `That time is already blocked.` |
 | `windows[]` | `appointments/psychologist/working-hours/` (PUT) | — | at most 21; `weekday` Choice 0–6 (Monday = 0), `start_time` / `end_time` `HH:MM` | yes (may be empty) | `Times must be on the quarter hour (e.g. 09:00, 09:15).`, `End time must be after the start time.`, `Each window must fit at least one session.`, `Working hours on the same day can't overlap.`, `You can set at most 3 windows per day.` |
@@ -430,6 +433,21 @@ as GPS location. Audio types: MP3, M4A, OGG. Documents: PDF.
 | (one open request) | `patients/me/deletion-request/` | — | — | — | `You've already asked us to delete your account.` |
 | `confirm` | `patients/admin/deletion-requests/{id}/complete/` | — | Must be true | yes | `Confirm that this can't be undone.` |
 | `status` | `patients/admin/deletion-requests/` (query) | — | `open` (default), `completed`, `declined`, `withdrawn` | no | |
+
+### Psychologists in communities, public profiles and enquiries (2026-12-29)
+
+| Field | Where | Label | Rule | Required | Messages |
+|---|---|---|---|---|---|
+| `is_anonymous` | posts and comments, psychologist | — | omitted or `false` | no | `true` → `Psychologists always post under their real name.` |
+| `target` | `communities/reports/`, psychologist | — | Choice (`post`) | yes | `Psychologists can report posts.` |
+| `is_profile_public` | `psychologists/me/` (PATCH) | — | Choice (true/false) | no | default `false` |
+| `psychologist` | `messaging/enquiries/` (POST) | — | Number ≥ 1: a public profile | yes | `This psychologist isn't available.` |
+| `body` | `messaging/enquiries/`, `.../{id}/messages/` | Message | Message 1–1000 | yes | encrypted; missing → `Write a message.` |
+| open enquiry | `messaging/enquiries/` (POST) | — | one per psychologist | — | `You already have an open enquiry with this psychologist.`; in care → `You're already in care with this psychologist. Use your conversation.` |
+| new enquiries | `messaging/enquiries/` (POST) | — | at most 3 in 24 hours | — | `You can send at most 3 new enquiries a day.` |
+| after a decline | `messaging/enquiries/` (POST) | — | 30 days | — | `You can send this psychologist another enquiry on {date}.` |
+| patient replies | `.../{id}/messages/` | — | at most 3 without a reply; 30 per enquiry | — | `Wait for a reply before sending more.`, `This enquiry has reached its limit.`, declined / blocked / in care → `This enquiry is closed.` |
+| body | `.../{id}/decline/`, `/block/`, `/care-request/` | — | empty | — | any key → `This field can't be set.` |
 
 ### Workflow pack (2026-12-29)
 

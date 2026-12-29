@@ -23,6 +23,7 @@ from core.testing import (
     make_admin,
     make_patient,
     make_psychologist,
+    make_super_admin,
     make_user,
 )
 
@@ -323,10 +324,10 @@ class ReviewEmailTests(TestCase):
 
 class DjangoAdminTemporaryPasswordTests(TestCase):
     def setUp(self):
-        self.user = make_admin(
-            email="fresh@example.com", is_staff=True, must_change_password=True
+        root = make_super_admin()
+        self.user, self.password = services.create_admin_account(
+            actor=root, email="fresh@example.com", full_name="Fresh Admin"
         )
-        self.password = PASSWORD
 
     def test_login_refused_until_password_changed(self):
         r = self.client.post(

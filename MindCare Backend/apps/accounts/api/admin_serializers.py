@@ -402,6 +402,20 @@ class CreateAdminSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         return value
 
 
+class CreatedAdminSerializer(AdminAccountSerializer):
+    temporary_password = serializers.CharField(
+        required=False,
+        help_text=(
+            "Only while invite links are off. Shown once and never again; the new "
+            "admin must change it before using the admin console."
+        ),
+    )
+
+    class Meta(AdminAccountSerializer.Meta):
+        fields = [*AdminAccountSerializer.Meta.fields, "temporary_password"]
+        read_only_fields = fields
+
+
 # --- Psychologist directory (admin) -------------------------------------------
 
 

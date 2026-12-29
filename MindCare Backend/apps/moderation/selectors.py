@@ -64,7 +64,7 @@ def active_bans(*, now=None):
         CommunityBan.objects.filter(
             lifted_at__isnull=True, ends_at__gt=now or timezone.now()
         )
-        .select_related("user__patient_profile__user")
+        .select_related("user__patient_profile__user", "user__psychologist_profile")
         .order_by("ends_at", "id")
     )
 

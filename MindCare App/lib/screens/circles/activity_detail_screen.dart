@@ -95,7 +95,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                   ? const WellnessMessage(icon: Icons.event_busy_outlined, title: 'Not available', body: "This activity isn't available any more.")
                   : WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
             else if (a == null)
-              const CircleRowsSkeleton(count: 2)
+              const ActivityDetailSkeleton()
             else
               ..._content(a),
           ]),

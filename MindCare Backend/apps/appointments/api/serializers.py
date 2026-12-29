@@ -17,6 +17,8 @@ from apps.appointments.models import (
     BlockedSlot,
     BookingSettings,
     DayOff,
+    Leave,
+    LeaveLabel,
     MeetingProvider,
     Session,
     SessionLength,
@@ -25,9 +27,12 @@ from apps.appointments.models import (
     WorkingWindow,
 )
 from apps.appointments.selectors import (
-    CALENDAR_MAX_DAYS,
+    CALENDAR_MONTHS_AHEAD,
+    CALENDAR_MONTHS_BACK,
     FREE_CANCELLATION,
     PSYCHOLOGIST_VIEWS,
+    SlotStatus,
+    calendar_bounds,
 )
 from apps.appointments.services import OUTCOMES
 from apps.patients.selectors import get_patient_display_identity
@@ -380,7 +385,57 @@ class BlockedSlotWriteSerializer(RejectUnknownFieldsMixin, serializers.Serialize
 class BlockedSlotSerializer(serializers.ModelSerializer):
     class Meta:
         model = BlockedSlot
-        fields = ["id", "starts_at", "ends_at"]
+        fields = ["id", "starts_at", "ends_at", "kind"]
+        read_only_fields = ["id", "starts_at", "ends_at", "kind"]
+
+
+MAX_PATTERN_SLOTS = 112
+MAX_PATTERN_WEEKS = 26
+
+
+class SlotStatusSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    date = serializers.DateField()
+    start_time = serializers.TimeField(format="%H:%M")
+    end_time = serializers.TimeField(format="%H:%M")
+    status = serializers.ChoiceField(choices=SlotStatus.SETTABLE)
+
+
+class PatternSlotSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    weekday = serializers.ChoiceField(
+        choices=Weekday.choices, help_text="0 = Monday … 6 = Sunday."
+    )
+    start_time = serializers.TimeField(format="%H:%M")
+    end_time = serializers.TimeField(format="%H:%M")
+    status = serializers.ChoiceField(choices=SlotStatus.SETTABLE)
+
+
+class PatternSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    start_date = serializers.DateField()
+    weeks = whole_number_field("Weeks", 1, MAX_PATTERN_WEEKS)
+    slots = serializers.ListField(
+        child=PatternSlotSerializer(),
+        allow_empty=False,
+        max_length=MAX_PATTERN_SLOTS,
+        error_messages={
+            "max_length": f"A pattern can have at most {MAX_PATTERN_SLOTS} ranges."
+        },
+    )
+
+
+class PatternResultSerializer(serializers.Serializer):
+    dates = serializers.ListField(child=serializers.DateField())
+
+
+class LeaveWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    label = serializers.ChoiceField(choices=LeaveLabel.choices)
+
+
+class LeaveSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Leave
+        fields = ["id", "start_date", "end_date", "label"]
         read_only_fields = fields
 
 
@@ -394,9 +449,14 @@ class CalendarQuerySerializer(RejectUnknownFieldsMixin, serializers.Serializer):
             raise serializers.ValidationError(
                 {"to": ["The end date can't be before the start date."]}
             )
-        if (attrs["to"] - attrs["from"]).days >= CALENDAR_MAX_DAYS:
+        earliest, latest = calendar_bounds(self.context["psychologist"])
+        if attrs["from"] < earliest:
             raise serializers.ValidationError(
-                {"to": [f"Ask for at most {CALENDAR_MAX_DAYS} days at a time."]}
+                {"from": [f"You can look back {CALENDAR_MONTHS_BACK} months."]}
+            )
+        if attrs["to"] > latest:
+            raise serializers.ValidationError(
+                {"to": [f"You can look {CALENDAR_MONTHS_AHEAD} months ahead."]}
             )
         return attrs
 
@@ -426,14 +486,32 @@ class CalendarSessionSerializer(serializers.ModelSerializer):
         }
     )
     def get_patient(self, obj):
+        viewer = self.context["request"].user
         return get_patient_display_identity(
-            patient_profile=obj.patient, viewer=self.context["request"].user
+            patient_profile=obj.patient,
+            viewer=viewer,
+            assigned_ids=self.context.get("assigned_ids"),
         )
+
+
+class CalendarIntervalSerializer(serializers.Serializer):
+    start_time = serializers.CharField(help_text="HH:MM")
+    end_time = serializers.CharField(help_text="HH:MM; 24:00 is midnight.")
+    status = serializers.ChoiceField(choices=SlotStatus.CHOICES)
+    session_id = serializers.IntegerField(allow_null=True, help_text="Set when booked.")
+
+
+class CalendarLeaveSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Leave
+        fields = ["id", "start_date", "end_date", "label"]
 
 
 class CalendarDaySerializer(serializers.Serializer):
     date = serializers.DateField()
     source = serializers.ChoiceField(choices=["weekly", "override", "day_off"])
+    leave = CalendarLeaveSerializer(allow_null=True)
+    intervals = CalendarIntervalSerializer(many=True)
     open = IntervalSerializer(many=True)
     blocked = BlockedSlotSerializer(many=True)
     sessions = CalendarSessionSerializer(many=True)

@@ -127,7 +127,7 @@ class ApplicationAPITests(CommunityAPITestCase):
     def test_reject_with_reason(self):
         applicant = f.member(public=True)
         application = services.apply_to_create(
-            patient_profile=applicant, story=f.STORY, motivation=f.MOTIVATION
+            member=applicant, story=f.STORY, motivation=f.MOTIVATION
         )
         self.client.force_authenticate(self.admin)
         url = f"{BASE}admin/applications/{application.pk}/reject/"

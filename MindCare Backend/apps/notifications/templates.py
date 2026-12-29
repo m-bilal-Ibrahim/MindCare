@@ -143,6 +143,17 @@ TEMPLATES = {
         "You haven't checked in today. How are you feeling?",
         TargetType.CHECK_IN,
     ),
+    # Enquiries: never the message text or who sent it.
+    T.ENQUIRY_MESSAGE: (
+        "New enquiry message",
+        "You have a new enquiry message.",
+        TargetType.ENQUIRY,
+    ),
+    T.ENQUIRY_DECLINED: (
+        "Enquiry closed",
+        "A psychologist isn't able to take your enquiry further.",
+        TargetType.ENQUIRY,
+    ),
     # Community support (6.8). Never a name, community name or anything written.
     # Payments (6.11). Never an amount or a name.
     T.PAYMENT_RECEIVED: (

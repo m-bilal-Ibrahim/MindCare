@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../common/page_skeletons.dart';
 import '../common/skeleton.dart';
 
 /// Placeholder for a main tab while the account loads, in the shape of that
@@ -18,17 +19,18 @@ class HomeTabSkeleton extends StatelessWidget {
         child: SingleChildScrollView(
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Shimmer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: switch (tab) {
-                0 => _home,
-                1 => _care,
-                2 => _pulse,
-                _ => _me,
-              },
-            ),
-          ),
+          child: tab == 1
+              ? const TherapistListSkeleton(withSearch: true)
+              : Shimmer(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: switch (tab) {
+                      0 => _home,
+                      2 => _pulse,
+                      _ => _me,
+                    },
+                  ),
+                ),
         ),
       ),
     );
@@ -53,7 +55,9 @@ class HomeTabSkeleton extends StatelessWidget {
           ),
         ),
         SkeletonBox(height: 42, circle: true),
-        SizedBox(width: 10),
+        SizedBox(width: 8),
+        SkeletonBox(height: 42, circle: true),
+        SizedBox(width: 8),
         SkeletonBox(height: 44, circle: true),
       ],
     ),
@@ -74,31 +78,27 @@ class HomeTabSkeleton extends StatelessWidget {
     _row(const [SkeletonBox(height: 92, radius: 18), SkeletonBox(height: 92, radius: 18), SkeletonBox(height: 92, radius: 18)]),
   ];
 
-  List<Widget> get _care => [
-    _caption,
-    const SizedBox(height: 12),
-    const SkeletonBox(width: 230, height: 28),
-    _gap,
-    const SkeletonBox(height: 50, radius: 14),
-    const SizedBox(height: 14),
-    _row(const [SkeletonBox(height: 36, radius: 18), SkeletonBox(height: 36, radius: 18), SkeletonBox(height: 36, radius: 18)]),
-    _gap,
-    for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox(height: 116, radius: 20)),
-  ];
-
   List<Widget> get _pulse => [
+    const SkeletonBox(height: 50, radius: 16),
+    const SizedBox(height: 12),
     _caption,
     const SizedBox(height: 12),
-    const SkeletonBox(width: 210, height: 28),
-    const SizedBox(height: 32),
-    const Center(child: SkeletonBox(height: 220, circle: true)),
-    const SizedBox(height: 32),
-    for (var i = 0; i < 3; i++) const Padding(padding: EdgeInsets.only(bottom: 12), child: SkeletonBox(height: 92, radius: 20)),
+    const SkeletonBox(width: 260, height: 26),
+    const SizedBox(height: 18),
+    const SkeletonCard(
+      radius: 24,
+      padding: 26,
+      gap: 18,
+      child: Column(children: [_caption, SizedBox(height: 28), SkeletonBox(height: 200, circle: true), SizedBox(height: 32), SkeletonLines(lines: 3, center: true)]),
+    ),
+    _row(const [SkeletonBox(height: 130, radius: 20), SkeletonBox(height: 130, radius: 20)]),
+    const SizedBox(height: 12),
+    const SkeletonBox(height: 130, radius: 20),
   ];
 
   List<Widget> get _me => [
-    _caption,
-    const SizedBox(height: 22),
+    const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [SkeletonBox(width: 40, height: 11), SkeletonBox(height: 42, circle: true)]),
+    const SizedBox(height: 12),
     const SkeletonBox(height: 116, radius: 24),
     const SizedBox(height: 14),
     _row(const [SkeletonBox(height: 98, radius: 18), SkeletonBox(height: 98, radius: 18), SkeletonBox(height: 98, radius: 18)]),

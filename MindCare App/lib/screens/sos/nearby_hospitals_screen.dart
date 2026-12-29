@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/common/skeleton.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -69,6 +71,7 @@ class NearbyHospitalsScreen extends StatelessWidget {
             Text('Hospitals MindCare lists for your area. Distances are not available yet.', style: AppTextStyles.body()),
             const SizedBox(height: 20),
             AsyncView<List<Hospital>>(
+              skeleton: const ListSkeleton(count: 3, leading: 44, lines: 3, trailing: SkeletonBox(height: 42, circle: true)),
               load: _load,
               builder: (context, hospitals, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

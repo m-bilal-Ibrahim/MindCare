@@ -41,6 +41,8 @@ class NotificationType(models.TextChoices):
     PROGRESS_SUMMARY_UPDATED = "progress_summary_updated", "Progress summary updated"
     # Messaging
     NEW_MESSAGE = "new_message", "New message"
+    ENQUIRY_MESSAGE = "enquiry_message", "New enquiry message"
+    ENQUIRY_DECLINED = "enquiry_declined", "Enquiry declined"
     # Care plan
     CARE_PLAN_UPDATED = "care_plan_updated", "Care plan updated"
     # Scheduled reminders (docs/decisions.md, 2026-11-23: scheduler)
@@ -96,6 +98,7 @@ class TargetType(models.TextChoices):
     CARE_PLAN = "care_plan", "Care plan"
     CHECK_IN = "check_in", "Mood check-in"
     COMMUNITY_APPLICATION = "community_application", "Community creator application"
+    ENQUIRY = "enquiry", "Enquiry"
     COMMUNITY_POST = "community_post", "Community post"
     COMMUNITY_ACTIVITY = "community_activity", "Community activity"
     PAYMENT = "payment", "Payment"

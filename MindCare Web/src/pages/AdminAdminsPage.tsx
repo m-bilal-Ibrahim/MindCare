@@ -14,6 +14,7 @@ import Avatar from '../components/common/Avatar';
 import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonTable } from '../components/common/Skeleton';
 import { flattenFieldErrors } from '../services/api.service';
 import {
   NOT_SUPER_ADMIN,
@@ -170,7 +171,9 @@ const AdminAdminsPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} title={error === NOT_SUPER_ADMIN ? 'Super-admins only' : undefined} onRetry={error === NOT_SUPER_ADMIN ? undefined : load} />
       ) : !admins ? (
-        <LoadingPanel label="Loading admins…" />
+        <LoadingPanel label="Loading admins…">
+          <SkeletonTable cols={5} avatar />
+        </LoadingPanel>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-x-auto">
           <table className="w-full text-sm">

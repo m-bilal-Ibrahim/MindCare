@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../main.dart';
@@ -109,7 +110,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               if (!provider.loaded && provider.error != null)
                 WellnessError(message: provider.error!, sessionExpired: provider.sessionExpired, onRetry: provider.load)
               else if (!provider.loaded)
-                const CircleRowsSkeleton()
+                const NotificationsSkeleton()
               else ...[
                 if (provider.todayItems.isNotEmpty) ...[
                   const Padding(

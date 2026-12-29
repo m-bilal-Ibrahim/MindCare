@@ -5,7 +5,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../components/common/Panels';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { Skeleton, SkeletonBox, SkeletonLines, SkeletonRows, SkeletonStats, SkeletonText } from '../components/common/Skeleton';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Video, MessageSquare, Plus, X, Zap, Code } from 'lucide-react';
@@ -126,7 +126,36 @@ const PatientDetailPage: React.FC = () => {
             </Link>
           </>
         ) : (
-          <LoadingPanel label="Loading patient" />
+          <LoadingPanel label="Loading patient">
+            <div className="flex flex-wrap items-start justify-between gap-6 mb-8">
+              <div className="flex items-start gap-5">
+                <Skeleton className="w-14 h-14 rounded-full shrink-0" />
+                <div className="space-y-3">
+                  <Skeleton className="h-9 w-64 max-w-full" />
+                  <Skeleton className="h-3.5 w-48" />
+                </div>
+              </div>
+              <SkeletonStats n={2} className="flex gap-4" />
+            </div>
+            <div className="flex gap-6 border-b border-gray-200 pb-3 mb-8">
+              {['w-16', 'w-20', 'w-14', 'w-20'].map((w, i) => (
+                <Skeleton key={i} className={`h-4 ${w}`} />
+              ))}
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+              <div className="xl:col-span-2 space-y-6">
+                <SkeletonBox>
+                  <Skeleton className="h-52 w-full rounded-xl" />
+                </SkeletonBox>
+                <SkeletonBox>
+                  <SkeletonRows bare rows={3} pill />
+                </SkeletonBox>
+              </div>
+              <SkeletonBox>
+                <SkeletonText lines={6} />
+              </SkeletonBox>
+            </div>
+          </LoadingPanel>
         )}
       </TherapistLayout>
     );

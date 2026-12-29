@@ -239,6 +239,10 @@ class TherapyProvider extends ChangeNotifier {
   List<Map<String, dynamic>> sessions = const [];
   UpcomingSession? upcomingSession;
 
+  /// The first load is running, so "none booked" isn't known yet.
+  bool loadingSessions = false;
+  bool _sessionsLoaded = false;
+
   /// Requested, proposed and confirmed sessions, soonest first.
   List<Map<String, dynamic>> get openSessions => sessions.where((s) => _openStatuses.contains(s['status'])).toList()
     ..sort((a, b) => (a['starts_at'] as String).compareTo(b['starts_at'] as String));
@@ -249,6 +253,7 @@ class TherapyProvider extends ChangeNotifier {
 
   Future<void> _loadSessions() async {
     sessions = rowsOf(await _api.get('/appointments/sessions/', query: {'page_size': '50'}));
+    _sessionsLoaded = true;
     final now = DateTime.now();
     final next = openSessions.where((s) => DateTime.parse(s['starts_at'] as String).isAfter(now)).firstOrNull;
     upcomingSession = next == null
@@ -262,10 +267,15 @@ class TherapyProvider extends ChangeNotifier {
 
   /// For the Home card: failures are left for the sessions screen to show.
   Future<void> load() async {
+    loadingSessions = !_sessionsLoaded;
+    if (loadingSessions) notifyListeners();
     try {
       await _loadSessions();
+    } on ApiException catch (_) {
+    } finally {
+      loadingSessions = false;
       notifyListeners();
-    } on ApiException catch (_) {}
+    }
   }
 
   // ----- Schedule -----
@@ -343,6 +353,7 @@ class TherapyProvider extends ChangeNotifier {
     current = null;
     pendingCare = null;
     selectedTherapist = null;
+    _sessionsLoaded = false;
     bookmarkedTherapistIds = {};
     conversations = const [];
     _profiles.clear();

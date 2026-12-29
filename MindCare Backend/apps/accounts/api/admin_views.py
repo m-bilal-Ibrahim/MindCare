@@ -20,6 +20,7 @@ from apps.accounts.api.admin_serializers import (
     ApproveSerializer,
     CnicSerializer,
     CreateAdminSerializer,
+    CreatedAdminSerializer,
     AdminUserDetailSerializer,
     AdminUserListItemSerializer,
     AdminUsersQuerySerializer,
@@ -343,26 +344,29 @@ class AdminAccountsView(SuperAdminAPIView):
 
     @extend_schema(
         request=CreateAdminSerializer,
-        responses={201: AdminAccountSerializer, 400: OpenApiResponse()},
+        responses={201: CreatedAdminSerializer, 400: OpenApiResponse()},
         description=(
-            "Invite an ordinary admin. They get an emailed link (one use, 48 hours) "
-            "to set their own password (POST /accounts/admin/activate/)."
+            "Create an ordinary admin. By default the response carries a one-time "
+            "temporary_password, shown only here. With ADMIN_INVITES_ENABLED there "
+            "is none: they get an emailed link (one use, 48 hours) to set their own "
+            "password (POST /accounts/admin/activate/)."
         ),
     )
     def post(self, request):
         body = CreateAdminSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         try:
-            user = services.create_admin_account(
+            user, password = services.create_admin_account(
                 actor=request.user,
                 ip=request.META.get("REMOTE_ADDR"),
                 **body.validated_data,
             )
         except services.DuplicateEmailError as exc:
             raise ValidationError({"email": [str(exc)]}) from exc
-        return Response(
-            AdminAccountSerializer(user).data, status=status.HTTP_201_CREATED
-        )
+        data = AdminAccountSerializer(user).data
+        if password:
+            data["temporary_password"] = password
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class _AdminAccountActionView(SuperAdminAPIView):

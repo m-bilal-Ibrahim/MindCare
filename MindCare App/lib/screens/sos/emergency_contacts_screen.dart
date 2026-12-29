@@ -42,7 +42,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Emergency contacts'), backgroundColor: AppColors.background),
       body: AsyncView<List<Map<String, dynamic>>>(
-      skeleton: const ListSkeleton(count: 3, leading: 0),
+      skeleton: const ContactsSkeleton(),
         key: ValueKey(_version),
         load: () async => rowsOf(await ApiClient.instance.get('/emergency/contacts/')),
         builder: (context, contacts, _) => ListView(

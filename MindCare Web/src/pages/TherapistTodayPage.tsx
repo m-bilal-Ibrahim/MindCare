@@ -11,6 +11,7 @@ import JoinButton from '../components/therapist/JoinButton';
 import Avatar from '../components/common/Avatar';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
+import { Skeleton, SkeletonBox, SkeletonRows, SkeletonStats, SkeletonText } from '../components/common/Skeleton';
 import { useTherapistAuth } from '../utils/authGuard';
 import { CONSOLE_ROUTES, buildPatientDetailRoute, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { listSessions, type BookingSession } from '../services/booking.service';
@@ -106,7 +107,23 @@ const TherapistTodayPage: React.FC = () => {
         </div>
       ) : !data ? (
         <div className="mt-6">
-          <LoadingPanel label="Loading your day" />
+          <LoadingPanel label="Loading your day">
+            <Skeleton className="h-4 w-80 max-w-full mb-8" />
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
+              <SkeletonBox className="xl:col-span-2">
+                <SkeletonRows bare rows={4} avatar pill buttons={1} />
+              </SkeletonBox>
+              <div className="space-y-6">
+                <SkeletonBox>
+                  <SkeletonText lines={2} />
+                </SkeletonBox>
+                <SkeletonBox>
+                  <SkeletonText lines={3} />
+                </SkeletonBox>
+              </div>
+            </div>
+            <SkeletonStats n={3} className="grid grid-cols-1 sm:grid-cols-3 gap-4" />
+          </LoadingPanel>
         </div>
       ) : (
         <>

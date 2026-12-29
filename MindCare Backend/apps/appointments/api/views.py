@@ -33,10 +33,16 @@ from apps.appointments.api.serializers import (
     PsychologistSessionQuerySerializer,
     ProposeSerializer,
     PsychologistSessionSerializer,
+    LeaveSerializer,
+    LeaveWriteSerializer,
+    PatternResultSerializer,
+    PatternSerializer,
     SlotsSerializer,
+    SlotStatusSerializer,
     StartsAtSerializer,
     WorkingHoursSerializer,
 )
+from apps.relationships.selectors import assigned_patient_ids
 from core.exceptions import DomainValidationError
 from core.pagination import StandardPagination, list_response
 from core.permissions import IsApprovedPsychologist, IsPatient, IsPsychologist
@@ -62,6 +68,11 @@ def _run(fn, **kwargs):
 
 class BookingWriteThrottle(UserRateThrottle):
     scope = "bookings"
+
+
+class CalendarEditThrottle(UserRateThrottle):
+    # Painting a week takes many small writes, more than the booking limit.
+    scope = "calendar_edits"
 
 
 class _WriteThrottled(APIView):
@@ -297,22 +308,39 @@ class SessionOutcomeView(_PsychologistSessionAction):
 # --- psychologist calendar ------------------------------------------------
 
 
+class _CalendarEditView(PsychologistView):
+    def get_throttles(self):
+        if self.request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            return [CalendarEditThrottle()]
+        return []
+
+
 class CalendarView(PsychologistView):
     @extend_schema(
         parameters=[CalendarQuerySerializer],
         responses={200: CalendarSerializer, 400: ERRORS[400]},
-        description="`from`-`to` (YYYY-MM-DD, your timezone, at most 62 days): "
-        "each day's open intervals, blocked slots and sessions.",
+        description="`from`-`to` (YYYY-MM-DD, your timezone, up to 13 months "
+        "back and 6 months ahead): each day's intervals with status (open, closed, "
+        "break, booked), time off, sessions and blocked slots.",
     )
     def get(self, request):
-        query = CalendarQuerySerializer(data=request.query_params)
+        profile = self.profile()
+        query = CalendarQuerySerializer(
+            data=request.query_params, context={"psychologist": profile}
+        )
         query.is_valid(raise_exception=True)
         data = selectors.calendar_for(
-            psychologist_profile=self.profile(),
+            psychologist_profile=profile,
             first=query.validated_data["from"],
             last=query.validated_data["to"],
         )
-        return Response(CalendarSerializer(data, context={"request": request}).data)
+        # One ownership query for every patient on the calendar.
+        assigned = assigned_patient_ids(
+            viewer=request.user,
+            patient_ids=[s.patient_id for d in data["days"] for s in d["sessions"]],
+        )
+        context = {"request": request, "assigned_ids": assigned}
+        return Response(CalendarSerializer(data, context=context).data)
 
 
 def _date_or_404(value):
@@ -323,6 +351,79 @@ def _date_or_404(value):
     if date is None:
         raise Http404
     return date
+
+
+class SlotStatusView(_CalendarEditView):
+    @extend_schema(
+        request=SlotStatusSerializer,
+        responses={204: None, 400: ERRORS[400]},
+        description="Set a time range on one date to open, closed or break "
+        "(quarter hours). booked comes from sessions and can't be set.",
+    )
+    def put(self, request):
+        body = SlotStatusSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        _run(
+            services.set_slot_status,
+            psychologist_profile=self.profile(),
+            **body.validated_data,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PatternView(_CalendarEditView):
+    @extend_schema(
+        request=PatternSerializer,
+        responses={200: PatternResultSerializer, 400: ERRORS[400]},
+        description="Apply a day pattern to the listed weekdays for 1-26 weeks "
+        "from start_date. Unlisted time on those days becomes closed.",
+    )
+    def post(self, request):
+        body = PatternSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        dates = _run(
+            services.apply_pattern,
+            psychologist_profile=self.profile(),
+            first=data["start_date"],
+            weeks=data["weeks"],
+            slots=data["slots"],
+        )
+        return Response(PatternResultSerializer({"dates": dates}).data)
+
+
+class LeaveView(_CalendarEditView):
+    @extend_schema(responses={200: LeaveSerializer(many=True)})
+    def get(self, request):
+        rows = selectors.upcoming_leaves(self.profile())
+        return Response(LeaveSerializer(rows, many=True).data)
+
+    @extend_schema(
+        request=LeaveWriteSerializer,
+        responses={201: LeaveSerializer, 400: ERRORS[400]},
+        description="Time off over a date range. Every slot in it closes and new "
+        "requests there are refused.",
+    )
+    def post(self, request):
+        body = LeaveWriteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        leave = _run(
+            services.add_leave,
+            psychologist_profile=self.profile(),
+            **body.validated_data,
+        )
+        return Response(LeaveSerializer(leave).data, status=status.HTTP_201_CREATED)
+
+
+class LeaveDetailView(_CalendarEditView):
+    @extend_schema(responses={204: None, 404: ERRORS[404]})
+    def delete(self, request, leave_id):
+        _run(
+            services.remove_leave,
+            psychologist_profile=self.profile(),
+            leave_id=leave_id,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DateOverrideView(PsychologistView):
