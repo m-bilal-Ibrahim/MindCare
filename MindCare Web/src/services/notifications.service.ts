@@ -24,10 +24,13 @@ export const markNotificationRead = (id: number) => apiFetch<AppNotification>(`/
 export const markAllNotificationsRead = () => apiFetch<{ updated: number }>('/notifications/read-all/', { method: 'POST' });
 export const deleteNotification = (id: number) => apiFetch<null>(`/notifications/${id}/`, { method: 'DELETE' });
 
-/** Reminder switches. Only session_reminder_emails matters to a psychologist (docs/handoff/reminders.md). */
-export interface ReminderPreferences {
+/** The switches that concern a psychologist; the others are the patient's (docs/handoff/reminders.md). */
+export interface NotificationPreferences {
   session_reminder_emails: boolean;
+  community_notifications: boolean;
+  /** Stored only: nothing is sent yet. */
+  product_updates: boolean;
 }
-export const getReminderPreferences = () => apiFetch<ReminderPreferences>('/notifications/preferences/');
-export const saveReminderPreferences = (body: ReminderPreferences) =>
-  apiFetch<ReminderPreferences>('/notifications/preferences/', { method: 'PATCH', body: JSON.stringify(body) });
+export const getNotificationPreferences = () => apiFetch<NotificationPreferences>('/notifications/preferences/');
+export const saveNotificationPreferences = (body: Partial<NotificationPreferences>) =>
+  apiFetch<NotificationPreferences>('/notifications/preferences/', { method: 'PATCH', body: JSON.stringify(body) });

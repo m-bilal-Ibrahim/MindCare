@@ -462,7 +462,7 @@ export async function requestAppLink(email: string): Promise<ApiResponse<{ sent:
 
 // ——— Contact ———
 
-/** POST /contact/ — public. Spec for the backend: docs/contact-api-contract.md (404 until it exists). */
+/** POST /contact/ — public, 5 an hour per IP. MindCare Backend/docs/handoff/contact.md. */
 export function sendContactMessage(payload: ContactMessage) {
   return apiFetch<{ detail: string }>('/contact/', {
     method: 'POST',

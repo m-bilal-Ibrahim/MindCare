@@ -622,7 +622,16 @@ const TherapistRegisterWizard: React.FC = () => {
                     <div className="mb-8 rounded-2xl border border-orange-100 bg-orange-50/60 p-5">
                       <p className="text-sm font-bold text-gray-900 mb-1">Check your email</p>
                       <p className="text-sm text-gray-600 mb-4">
-                        We sent a 6-digit code to <strong>{email}</strong>. It expires in 15 minutes.
+                        If this email can be used, a code is on its way to <strong>{email}</strong>. It has 6 digits and expires in 15
+                        minutes. Already have a MindCare account?{' '}
+                        <Link to={ROUTES.THERAPIST_LOGIN} className="font-semibold text-gray-900 underline underline-offset-2">
+                          Sign in
+                        </Link>{' '}
+                        or{' '}
+                        <Link to={ROUTES.FORGOT_PASSWORD} state={{ email }} className="font-semibold text-gray-900 underline underline-offset-2">
+                          reset your password
+                        </Link>
+                        .
                       </p>
                       <label htmlFor="email-code" className="block text-xs font-bold tracking-wide uppercase text-gray-700 mb-2">
                         Verification code

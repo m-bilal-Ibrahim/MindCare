@@ -6,8 +6,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Phone } from 'lucide-react';
 import Button from '../common/Button';
 import { sheetInputClass as inputClass } from '../common/Sheet';
-import { sendContactMessage } from '../../services/api.service';
-import { validateEmail } from '../../utils/validation';
+import { flattenFieldErrors, sendContactMessage } from '../../services/api.service';
+import { validateEmail, validatePersonName } from '../../utils/validation';
 import { CONTACT_EMAIL, HELP_CRISIS_PHONE, HELP_CRISIS_PHONE_TEL, HELP_POLICE_PHONE } from '../../constants';
 import { cn } from '../../utils/cn';
 
@@ -26,6 +26,7 @@ const ContactForm: React.FC<ContactFormProps> = ({ onClose }) => {
   const [topic, setTopic] = useState(TOPICS[0]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [website, setWebsite] = useState(''); // hidden: only bots fill it, and the backend then keeps nothing
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
@@ -39,20 +40,22 @@ const ContactForm: React.FC<ContactFormProps> = ({ onClose }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setError('Please tell us your name.');
+    const nameError = validatePersonName(name, 'Name');
+    if (nameError) return setError(nameError);
     const emailError = validateEmail(email);
     if (emailError) return setError(emailError);
     if (message.trim().length < MIN_CHARS) return setError(`Please write at least ${MIN_CHARS} characters.`);
 
     setError(null);
     setSubmitting(true);
-    const payload = { name: name.trim(), email: email.trim().toLowerCase(), topic, message: message.trim() };
+    const payload = { name: name.trim(), email: email.trim().toLowerCase(), topic, message: message.trim(), ...(website ? { website } : {}) };
     const res = await sendContactMessage(payload);
     setSubmitting(false);
     if (res.error) {
       const status = res.status ?? 0;
-      if (status === 400 || status === 429) return setError(res.error);
-      // Not delivered (offline, or the backend has no contact endpoint yet): say so.
+      if (status === 400) return setError(Object.values(flattenFieldErrors(res.errorBody)).join(' ') || res.error);
+      if (status === 429) return setError(res.error);
+      // Not delivered: say so.
       if (CONTACT_EMAIL) {
         const subject = encodeURIComponent(`[MindCare] ${payload.topic}`);
         const body = encodeURIComponent(`${payload.message}\n\n— ${payload.name} (${payload.email})`);
@@ -97,6 +100,17 @@ const ContactForm: React.FC<ContactFormProps> = ({ onClose }) => {
           <strong className="whitespace-nowrap">{HELP_POLICE_PHONE}</strong> (Police).
         </span>
       </a>
+
+      <input
+        type="text"
+        name="website"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="absolute -left-[9999px] w-px h-px opacity-0"
+      />
 
       <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

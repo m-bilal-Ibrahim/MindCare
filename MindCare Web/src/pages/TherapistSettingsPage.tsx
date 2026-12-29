@@ -15,7 +15,7 @@ import BookingSettings from '../components/therapist/BookingSettings';
 import Switch from '../components/common/Switch';
 import { SkeletonLines } from '../components/common/Skeleton';
 import { ROUTES } from '../constants';
-import { getReminderPreferences, saveReminderPreferences } from '../services/notifications.service';
+import { getNotificationPreferences, saveNotificationPreferences, type NotificationPreferences } from '../services/notifications.service';
 import { setPreference, usePreference } from '../utils/preferences';
 import { confirmLeave } from '../hooks/useUnsavedWarning';
 
@@ -27,23 +27,30 @@ const TABS = [
 
 const card = 'bg-white rounded-2xl shadow-sm border border-gray-100 p-6';
 
-const ReminderSwitch: React.FC = () => {
-  const [on, setOn] = useState<boolean | null>(null);
+const SERVER_SWITCHES: { key: keyof NotificationPreferences; title: string; note: string }[] = [
+  {
+    key: 'session_reminder_emails',
+    title: 'Session reminder emails',
+    note: 'An email about 24 hours before each confirmed session. The reminders inside MindCare always stay on.',
+  },
+  {
+    key: 'community_notifications',
+    title: 'Community notifications',
+    note: 'When someone comments on your post, or your community application is answered. You are always told if an activity is cancelled.',
+  },
+  {
+    key: 'product_updates',
+    title: 'MindCare news and updates (coming soon)',
+    note: 'We save your choice now. Nothing is sent yet.',
+  },
+];
+
+const ServerSwitch: React.FC<{ item: (typeof SERVER_SWITCHES)[number]; initial: boolean }> = ({ item, initial }) => {
+  const [on, setOn] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const saved = useRef(true);
+  const saved = useRef(initial);
   const wanted = useRef<boolean | null>(null);
   const saving = useRef(false);
-
-  const load = useCallback(async () => {
-    setError(null);
-    const res = await getReminderPreferences();
-    if (!res.data) return setError(res.error ?? 'Couldn’t load this setting.');
-    saved.current = res.data.session_reminder_emails;
-    setOn(saved.current);
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
 
   // Moves at once; quick changes are sent one after another and only the last one matters.
   const change = async (next: boolean) => {
@@ -55,8 +62,8 @@ const ReminderSwitch: React.FC = () => {
     while (wanted.current !== null) {
       const sending: boolean = wanted.current;
       wanted.current = null;
-      const res = await saveReminderPreferences({ session_reminder_emails: sending });
-      if (res.data) saved.current = res.data.session_reminder_emails;
+      const res = await saveNotificationPreferences({ [item.key]: sending });
+      if (res.data) saved.current = res.data[item.key];
       else if (wanted.current === null) {
         setOn(saved.current);
         setError(`${res.error ?? 'Couldn’t save.'} The switch is back to what it was.`);
@@ -66,28 +73,52 @@ const ReminderSwitch: React.FC = () => {
   };
 
   return (
-    <>
-      {on === null && !error ? (
-        <SkeletonLines lines={2} className="py-4" />
-      ) : (
-        <Switch
-          title="Session reminder emails"
-          note="An email about 24 hours before each confirmed session. The reminders inside MindCare always stay on."
-          on={on ?? true}
-          disabled={on === null}
-          onChange={change}
-        />
-      )}
+    <div>
+      <Switch title={item.title} note={item.note} on={on} onChange={change} />
       {error && (
         <p role="alert" className="text-sm text-red-700 pb-3">
-          {error}{' '}
-          {on === null && (
-            <button type="button" onClick={load} className="font-semibold underline">
-              Try again
-            </button>
-          )}
+          {error}
         </p>
       )}
+    </div>
+  );
+};
+
+const ServerSwitches: React.FC = () => {
+  const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    setError(null);
+    const res = await getNotificationPreferences();
+    if (res.data) setPrefs(res.data);
+    else setError(res.error ?? 'Couldn’t load these settings.');
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (error)
+    return (
+      <p role="alert" className="text-sm text-red-700 py-4">
+        {error}{' '}
+        <button type="button" onClick={load} className="font-semibold underline">
+          Try again
+        </button>
+      </p>
+    );
+  if (!prefs)
+    return (
+      <>
+        {SERVER_SWITCHES.map((x) => (
+          <SkeletonLines key={x.key} lines={2} className="py-4" />
+        ))}
+      </>
+    );
+  return (
+    <>
+      {SERVER_SWITCHES.map((x) => (
+        <ServerSwitch key={x.key} item={x} initial={prefs[x.key]} />
+      ))}
     </>
   );
 };
@@ -115,7 +146,7 @@ const Preferences: React.FC = () => {
           Notifications
         </h2>
         <div className="divide-y divide-gray-100">
-          <ReminderSwitch />
+          <ServerSwitches />
           <div>
             <Switch
               title="Pop-up alerts on this computer"
