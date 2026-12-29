@@ -293,6 +293,8 @@ export interface MyPsychologistProfile extends AhpcFields {
   /** Signed link that expires after a few minutes. */
   photo_url: string | null;
   documents: CredentialDocument[];
+  /** Anyone can open the profile and patients can send an enquiry. */
+  is_profile_public?: boolean;
 }
 
 export interface CredentialDocument {
@@ -305,6 +307,7 @@ export interface CredentialDocument {
 
 /** What PATCH /psychologists/me/ can change. Licence fields are locked after registration. */
 export interface ProfileUpdate {
+  is_profile_public: boolean;
   specializations: string[];
   years_of_experience: number;
   languages: string[];

@@ -40,6 +40,7 @@ import TherapistRequestsPage from '../pages/TherapistRequestsPage';
 import InSessionPage from '../pages/InSessionPage';
 import CarePlanEditorPage from '../pages/CarePlanEditorPage';
 import MessagesPage from '../pages/MessagesPage';
+import EnquiriesPage from '../pages/EnquiriesPage';
 import WeeklyReportPage from '../pages/WeeklyReportPage';
 import ProfilePage from '../pages/ProfilePage';
 import CirclesPage from '../pages/CirclesPage';
@@ -104,6 +105,7 @@ const AppRouter: React.FC = () => (
           <Route path={CONSOLE_ROUTES.IN_SESSION} element={<RequireTherapistAuth><InSessionPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.CARE_PLAN} element={<RequireTherapistAuth><CarePlanEditorPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.MESSAGES} element={<RequireTherapistAuth><MessagesPage /></RequireTherapistAuth>} />
+          <Route path={CONSOLE_ROUTES.ENQUIRIES} element={<RequireTherapistAuth><EnquiriesPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.WEEKLY_REPORT} element={<RequireTherapistAuth><WeeklyReportPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.PROFILE} element={<RequireTherapistAuth><ProfilePage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.SETTINGS} element={<RequireTherapistAuth><TherapistSettingsPage /></RequireTherapistAuth>} />

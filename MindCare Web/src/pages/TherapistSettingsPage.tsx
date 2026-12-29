@@ -11,6 +11,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, KeyRound, Smartphone } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import AvailabilityCard from '../components/therapist/AvailabilityCard';
+import PublicProfileCard from '../components/therapist/PublicProfileCard';
 import BookingSettings from '../components/therapist/BookingSettings';
 import Switch from '../components/common/Switch';
 import { SkeletonLines } from '../components/common/Skeleton';
@@ -110,6 +111,7 @@ const Preferences: React.FC = () => {
   return (
     <div className="space-y-6">
       <AvailabilityCard />
+      <PublicProfileCard />
       <section className={card} aria-labelledby="notify-title">
         <h2 id="notify-title" className="font-bold text-gray-900">
           Notifications

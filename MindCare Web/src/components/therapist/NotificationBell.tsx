@@ -34,6 +34,8 @@ function routeFor(n: AppNotification): string | null {
       return CONSOLE_ROUTES.ALERTS;
     case 'conversation':
       return n.target_id ? `${CONSOLE_ROUTES.MESSAGES}?conversation=${n.target_id}` : CONSOLE_ROUTES.MESSAGES;
+    case 'enquiry':
+      return n.target_id ? `${CONSOLE_ROUTES.ENQUIRIES}?enquiry=${n.target_id}` : CONSOLE_ROUTES.ENQUIRIES;
     default:
       return n.type === 'account_approved' || n.type === 'account_rejected' ? CONSOLE_ROUTES.TODAY : null;
   }

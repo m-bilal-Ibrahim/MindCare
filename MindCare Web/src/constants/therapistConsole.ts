@@ -16,6 +16,7 @@ export const CONSOLE_ROUTES = {
   IN_SESSION: '/therapist/session',
   CARE_PLAN: '/therapist/care-plans/:patientId',
   MESSAGES: '/therapist/messages',
+  ENQUIRIES: '/therapist/enquiries',
   WEEKLY_REPORT: '/therapist/reports/:patientId',
   CIRCLES: '/therapist/circles',
   ALERTS: '/therapist/alerts',
@@ -39,6 +40,7 @@ export const THERAPIST_NAV_PRACTICE: TherapistNavItem[] = [
   { id: 'schedule', label: 'Schedule', route: CONSOLE_ROUTES.SCHEDULE, icon: 'calendar' },
   { id: 'requests', label: 'Requests', route: CONSOLE_ROUTES.REQUESTS, icon: 'inbox' },
   { id: 'messages', label: 'Messages', route: CONSOLE_ROUTES.MESSAGES, icon: 'message' },
+  { id: 'enquiries', label: 'Enquiries', route: CONSOLE_ROUTES.ENQUIRIES, icon: 'mail' },
 ];
 
 export const THERAPIST_NAV_CARE: TherapistNavItem[] = [

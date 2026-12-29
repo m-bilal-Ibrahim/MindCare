@@ -6,7 +6,7 @@ export interface TherapistNavItem {
   id: string;
   label: string;
   route: string;
-  icon: 'home' | 'users' | 'calendar' | 'inbox' | 'message' | 'clipboard' | 'circle-users' | 'file' | 'sun' | 'sparkles' | 'alert' | 'settings';
+  icon: 'home' | 'users' | 'calendar' | 'inbox' | 'message' | 'mail' | 'clipboard' | 'circle-users' | 'file' | 'sun' | 'sparkles' | 'alert' | 'settings';
   badge?: number;
 }
 
