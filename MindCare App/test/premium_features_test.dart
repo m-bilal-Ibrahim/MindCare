@@ -55,7 +55,7 @@ void main() {
   testWidgets('The journal loads from the backend and saves a new entry', (tester) async {
     _phone(tester);
     final journal = JournalProvider(ApiClient(client: _backend(), tokens: _Tokens()));
-    await tester.pumpWidget(_wrap(const JournalScreen(), journal: journal));
+    await tester.pumpWidget(_wrap(const JournalScreen(), premium: PremiumProvider()..setPremium(true), journal: journal));
     await tester.pumpAndSettle();
     expect(find.text('No entries yet'), findsOneWidget);
 
@@ -68,6 +68,21 @@ void main() {
 
     expect(journal.entries.single.title, 'Monday');
     expect(find.text('Long day, but the walk helped.'), findsOneWidget);
+  });
+
+  testWidgets('Without Premium the journal is locked and loads nothing', (tester) async {
+    _phone(tester);
+    var requests = 0;
+    final client = MockClient((_) async {
+      requests++;
+      return http.Response(jsonEncode({'results': []}), 200);
+    });
+    await tester.pumpWidget(_wrap(const JournalScreen(), journal: JournalProvider(ApiClient(client: client, tokens: _Tokens()))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('See Premium'), findsOneWidget);
+    expect(find.text('New entry'), findsNothing);
+    expect(requests, 0);
   });
 
   testWidgets('Premium page says coming soon and asks for no card', (tester) async {
