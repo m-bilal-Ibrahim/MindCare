@@ -71,7 +71,7 @@ const PracticeGallerySection: React.FC = () => (
                 <motion.img
                   src={card.image}
                   alt={card.title}
-                  loading="lazy"
+                  loading="lazy" decoding="async"
                   {...imgSkeleton}
                   variants={{ rest: { scale: 1 }, hover: { scale: 1.08 } }}
                   transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}

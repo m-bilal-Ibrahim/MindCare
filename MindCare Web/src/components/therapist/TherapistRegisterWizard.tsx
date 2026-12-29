@@ -998,7 +998,7 @@ const StepNav: React.FC<{
   continueLabel: string;
   loading?: boolean;
 }> = ({ onBack, backLabel = 'Back', onContinue, continueLabel, loading }) => (
-  <div className="sticky bottom-0 z-10 -mx-6 sm:-mx-8 -mb-6 sm:-mb-8 px-6 sm:px-8 py-4 rounded-b-3xl bg-white/90 backdrop-blur flex flex-col-reverse @md:flex-row items-stretch @md:items-center justify-between gap-4 border-t border-gray-100">
+  <div className="sticky bottom-0 z-10 -mx-6 sm:-mx-8 -mb-6 sm:-mb-8 px-6 sm:px-8 py-4 rounded-b-3xl bg-white/97 flex flex-col-reverse @md:flex-row items-stretch @md:items-center justify-between gap-4 border-t border-gray-100">
     {onBack ? (
       <button type="button" onClick={onBack} className="text-sm font-semibold text-gray-600 hover:text-gray-900 flex items-center justify-center gap-1.5">
         <ArrowLeft size={14} /> {backLabel}

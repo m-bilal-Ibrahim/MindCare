@@ -65,7 +65,7 @@ const TeamCard: React.FC<{ member: TeamMember; index: number }> = ({ member, ind
             <motion.img
               src={member.photoUrl}
               alt={member.name}
-              loading="lazy"
+              loading="lazy" decoding="async"
               {...imgSkeleton}
               className="w-full h-full object-cover"
               variants={{
