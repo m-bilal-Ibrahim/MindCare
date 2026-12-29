@@ -356,16 +356,21 @@ export async function listAdmins() {
 }
 
 let superAdminCheck: Promise<boolean> | null = null;
+let superAdminKnown = false;
+/** The last answer, at once: the menu then has the same items from its first frame. */
+export const knownSuperAdmin = () => superAdminKnown;
 /** True if the signed-in admin is a super-admin (one call per page load, as the handoff suggests). */
 export function isSuperAdmin(): Promise<boolean> {
   superAdminCheck ??= listAdmins().then((r) => {
     if (r.status === 0 || (r.status ?? 0) >= 500) superAdminCheck = null; // retry later on network errors
-    return !!r.data;
+    superAdminKnown = !!r.data;
+    return superAdminKnown;
   });
   return superAdminCheck;
 }
 export function resetSuperAdminCheck() {
   superAdminCheck = null;
+  superAdminKnown = false;
 }
 
 /** POST /accounts/admin/admins/ — 201 with temporary_password, shown only in this response. */

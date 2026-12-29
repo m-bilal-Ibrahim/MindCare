@@ -12,7 +12,7 @@ import { ArrowLeft, Check, CheckCheck, ChevronDown, Clock, FileText, MessageCirc
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
-import { SkeletonChat } from '../components/common/Skeleton';
+import { SkeletonChat, SkeletonRows } from '../components/common/Skeleton';
 import Avatar from '../components/common/Avatar';
 import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { listSessions } from '../services/booking.service';
@@ -527,6 +527,7 @@ const MessagesPage: React.FC = () => {
                 Couldn’t refresh: {error}
               </p>
             )}
+            {!conversations && !error && <div className="px-4"><SkeletonRows bare avatar rows={6} /></div>}
             {conversations?.length === 0 && (
               <p className="text-sm text-gray-500 px-4 py-6 text-center">No chats yet. One appears when you accept a patient’s request.</p>
             )}

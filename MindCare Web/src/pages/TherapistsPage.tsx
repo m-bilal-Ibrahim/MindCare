@@ -7,11 +7,28 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Search } from 'lucide-react';
+import {
+  Ban,
+  BadgeCheck,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Hourglass,
+  MapPin,
+  Plus,
+  Search,
+  ShieldAlert,
+  UserCheck,
+  Users,
+  UserX,
+  type LucideIcon,
+} from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
-import { SkeletonTable } from '../components/common/Skeleton';
+import { Skeleton, SkeletonCards } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import {
   getAdminOverview,
@@ -25,20 +42,23 @@ import { MAX_LENGTHS, normalizeSingleLine } from '../utils/validation';
 import { useDebounced } from '../hooks/useDebounced';
 import { latest } from '../services/api.service';
 
-const STATUS_TABS: { value: AccountStatus | ''; label: string }[] = [
-  { value: '', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'rejected', label: 'Rejected' },
-  { value: 'deactivated', label: 'Deactivated' },
+/** The boxes above the list: a real count each, and the filter for it. */
+const STATUS_TABS: { value: AccountStatus | ''; label: string; icon: LucideIcon; tint: string }[] = [
+  { value: '', label: 'All', icon: Users, tint: 'bg-gray-900 text-white' },
+  { value: 'active', label: 'Active', icon: UserCheck, tint: 'bg-emerald-100 text-emerald-700' },
+  { value: 'pending', label: 'Waiting', icon: Hourglass, tint: 'bg-amber-100 text-amber-700' },
+  { value: 'rejected', label: 'Rejected', icon: UserX, tint: 'bg-red-100 text-red-700' },
+  { value: 'deactivated', label: 'Deactivated', icon: Ban, tint: 'bg-gray-200 text-gray-600' },
 ];
 
-const STATUS_STYLES: Record<AccountStatus, string> = {
-  active: 'bg-emerald-100 text-emerald-700',
-  pending: 'bg-amber-100 text-amber-700',
-  rejected: 'bg-red-100 text-red-700',
-  deactivated: 'bg-gray-200 text-gray-600',
+const STATUS_STYLES: Record<AccountStatus, { label: string; pill: string; edge: string; avatar: string }> = {
+  active: { label: 'Active', pill: 'bg-emerald-100 text-emerald-700', edge: 'border-l-emerald-500', avatar: 'bg-emerald-700' },
+  pending: { label: 'Waiting for approval', pill: 'bg-amber-100 text-amber-700', edge: 'border-l-amber-400', avatar: 'bg-amber-600' },
+  rejected: { label: 'Rejected', pill: 'bg-red-100 text-red-700', edge: 'border-l-red-500', avatar: 'bg-red-700' },
+  deactivated: { label: 'Deactivated', pill: 'bg-gray-200 text-gray-600', edge: 'border-l-gray-300', avatar: 'bg-gray-500' },
 };
+
+const LIST = 'grid gap-4 grid-cols-1 md:grid-cols-2 2xl:grid-cols-3';
 
 const LAST_ACTIVE: Record<AdminPsychologist['last_active'], string> = {
   today: 'Today',
@@ -91,13 +111,77 @@ function downloadCsv(rows: AdminPsychologist[]) {
   URL.revokeObjectURL(a.href);
 }
 
-const StatCard: React.FC<{ label: string; value?: number | string; meta: string; tone?: string }> = ({ label, value, meta, tone }) => (
-  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-    <p className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-2">{label}</p>
-    <p className={`text-3xl font-black ${tone ?? 'text-gray-900'}`}>{value?.toLocaleString() ?? '—'}</p>
-    <p className="text-xs text-gray-500 mt-1">{meta}</p>
-  </div>
+const Fact: React.FC<{ icon: LucideIcon; children: React.ReactNode }> = ({ icon: Icon, children }) => (
+  <span className="inline-flex items-center gap-1.5 min-w-0">
+    <Icon size={13} className="text-gray-400 shrink-0" aria-hidden="true" />
+    <span className="truncate">{children}</span>
+  </span>
 );
+
+const TherapistCard: React.FC<{ t: AdminPsychologist }> = ({ t }) => {
+  const st = statusOf(t);
+  const style = STATUS_STYLES[st];
+  const place = placeOf(t);
+  const more = t.specializations.length - 3;
+  return (
+    <Link
+      to={`${ADMIN_ROUTES.USERS}?user=${t.id}&as=psychologist&name=${encodeURIComponent(t.full_name)}`}
+      className={`h-full bg-white rounded-2xl shadow-sm border border-gray-100 border-l-4 ${style.edge} p-4 flex flex-col gap-3`}
+    >
+      <span className="flex items-start gap-3">
+        <Avatar initials={initialsOf(t.full_name)} color={style.avatar} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-gray-900 truncate">{t.full_name}</span>
+          <span className="block text-xs text-gray-500 truncate">{t.email}</span>
+        </span>
+        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${style.pill}`}>{style.label}</span>
+      </span>
+
+      {t.specializations.length > 0 && (
+        <span className="flex flex-wrap gap-1.5">
+          {t.specializations.slice(0, 3).map((s) => (
+            <span key={s} className="text-xs bg-[#F5F0E8] text-gray-700 px-2.5 py-1 rounded-full">
+              {s}
+            </span>
+          ))}
+          {more > 0 && <span className="text-xs text-gray-500 px-1 py-1">+{more} more</span>}
+        </span>
+      )}
+
+      <span className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-gray-600">
+        {place && <Fact icon={MapPin}>{place}</Fact>}
+        {t.years_of_experience != null && (
+          <Fact icon={Briefcase}>
+            {t.years_of_experience} {t.years_of_experience === 1 ? 'year' : 'years'}
+          </Fact>
+        )}
+        <Fact icon={Clock}>{t.last_active === 'never' ? 'Never signed in' : `Seen ${(LAST_ACTIVE[t.last_active] ?? t.last_active).toLowerCase()}`}</Fact>
+        <Fact icon={t.verified_at ? BadgeCheck : ShieldAlert}>
+          {t.verified_at ? 'AHPC verified' : t.ahpc_number_missing ? 'AHPC number missing' : 'AHPC not checked'}
+        </Fact>
+      </span>
+
+      {st === 'active' && (
+        <span className="mt-auto pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+          <span>
+            <strong className="text-sm text-gray-900">{t.current_patient_count}</strong> {t.current_patient_count === 1 ? 'patient' : 'patients'}
+            {t.pending_request_count > 0 && (
+              <>
+                {' · '}
+                <strong className="text-sm text-gray-900">{t.pending_request_count}</strong> {t.pending_request_count === 1 ? 'request' : 'requests'}
+              </>
+            )}
+          </span>
+          <span className={`font-semibold ${t.is_accepting_patients ? 'text-emerald-700' : 'text-gray-500'}`}>
+            {t.is_accepting_patients
+              ? 'Accepting patients'
+              : `Not accepting${t.not_accepting_reason ? ` · ${t.not_accepting_reason.replace(/_/g, ' ')}` : ''}`}
+          </span>
+        </span>
+      )}
+    </Link>
+  );
+};
 
 const TherapistsPage: React.FC = () => {
   const [status, setStatus] = useState<AccountStatus | ''>('');
@@ -108,6 +192,7 @@ const TherapistsPage: React.FC = () => {
   const [data, setData] = useState<Page<AdminPsychologist> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [overviewFailed, setOverviewFailed] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -128,7 +213,7 @@ const TherapistsPage: React.FC = () => {
   }, [load]);
 
   useEffect(() => {
-    getAdminOverview().then((res) => res.data && setOverview(res.data));
+    getAdminOverview().then((res) => (res.data ? setOverview(res.data) : setOverviewFailed(true)));
   }, []);
 
   const [exporting, setExporting] = useState(false);
@@ -158,7 +243,6 @@ const TherapistsPage: React.FC = () => {
   };
 
   const counts = overview?.users.psychologist;
-  const countFor = (s: AccountStatus | '') => counts?.[s || 'total'];
 
   return (
     <AdminLayout
@@ -187,18 +271,7 @@ const TherapistsPage: React.FC = () => {
       <h1 className="text-5xl font-black text-gray-900 mb-2">
         The <span className="italic font-serif font-normal">people</span> doing the work.
       </h1>
-      <p className="text-gray-500 mb-6">
-        {counts
-          ? `${counts.active} active · ${counts.pending} pending approval · ${counts.deactivated} deactivated`
-          : 'Every psychologist account, by name.'}
-      </p>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-        <StatCard label="Active therapists" value={counts?.active} meta="active accounts" />
-        <StatCard label="Avg patients / Tx" meta="Not available yet" />
-        <StatCard label="Avg rating" meta="Not available yet" tone="text-amber-600" />
-        <StatCard label="Avg compliance" meta="Not available yet" />
-      </div>
+      <p className="text-gray-500 mb-6">Every psychologist account, by name. Choose a box to filter.</p>
 
       {exportError && (
         <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">
@@ -206,34 +279,30 @@ const TherapistsPage: React.FC = () => {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 mb-4" role="tablist" aria-label="Account status">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 mb-5" role="group" aria-label="Account status">
         {STATUS_TABS.map((t) => (
           <button
             key={t.value || 'all'}
             type="button"
-            role="tab"
-            aria-selected={status === t.value}
+            data-card
+            aria-pressed={status === t.value}
             onClick={() => {
               setStatus(t.value);
               setPage(1);
             }}
-            className={`text-sm font-semibold px-4 py-2 rounded-full transition-colors ${
-              status === t.value ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:border-gray-400'
+            className={`flex items-center gap-3 bg-white rounded-2xl shadow-sm border p-4 text-left ${
+              status === t.value ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-100'
             }`}
           >
-            {t.label}
-            {countFor(t.value) !== undefined && ` · ${countFor(t.value)}`}
-          </button>
-        ))}
-        {['Paused', 'Flagged'].map((label) => (
-          <button
-            key={label}
-            type="button"
-            disabled
-            title="Not available yet"
-            className="text-sm font-semibold px-4 py-2 rounded-full bg-white border border-gray-200 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {label}
+            <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${t.tint}`}>
+              <t.icon size={18} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-2xl font-black text-gray-900 leading-none mb-1">
+                {counts ? counts[t.value || 'total'].toLocaleString() : overviewFailed ? '?' : <Skeleton className="h-6 w-8" />}
+              </span>
+              <span className="block text-xs text-gray-500">{t.label}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -281,7 +350,7 @@ const TherapistsPage: React.FC = () => {
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
         <LoadingPanel label="Loading psychologists…">
-          <SkeletonTable cols={6} avatar />
+          <SkeletonCards n={6} buttons={0} className={LIST} />
         </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
@@ -289,81 +358,19 @@ const TherapistsPage: React.FC = () => {
           <p className="text-sm text-gray-500">Try another filter or search.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold tracking-widest text-gray-500 uppercase border-b border-gray-100">
-                  <th className="px-6 py-4">Therapist</th>
-                  <th className="px-6 py-4">Specialty</th>
-                  <th className="px-6 py-4">City</th>
-                  <th className="px-6 py-4">Experience</th>
-                  <th className="px-6 py-4">Patients</th>
-                  <th className="px-6 py-4">Rating</th>
-                  <th className="px-6 py-4">Compliance</th>
-                  <th className="px-6 py-4">Accepting</th>
-                  <th className="px-6 py-4">Last active</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {data.results.map((t) => {
-                  const st = statusOf(t);
-                  return (
-                    <tr key={t.id} className="hover:bg-gray-50/60">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <Avatar initials={initialsOf(t.full_name)} color="bg-blue-950" />
-                          <div className="min-w-0">
-                            <p className="font-bold text-gray-900">{t.full_name}</p>
-                            <p className="text-xs text-gray-500">{t.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-gray-700 min-w-[10rem]">{t.specializations.join(', ') || '—'}</td>
-                      <td className="px-6 py-4 text-gray-700">{placeOf(t) || '—'}</td>
-                      <td className="px-6 py-4 text-gray-700">{t.years_of_experience != null ? `${t.years_of_experience} yrs` : '—'}</td>
-                      <td className="px-6 py-4 text-gray-700">
-                        {t.current_patient_count}
-                        {t.pending_request_count > 0 && <span className="block text-xs text-gray-500">{t.pending_request_count} requests</span>}
-                      </td>
-                      <td className="px-6 py-4 text-gray-300" title="Not available yet">—</td>
-                      <td className="px-6 py-4 text-gray-300" title="Not available yet">—</td>
-                      <td className="px-6 py-4 text-gray-700">
-                        {t.is_accepting_patients ? 'Yes' : 'No'}
-                        {!t.is_accepting_patients && t.not_accepting_reason && (
-                          <span className="block text-xs text-gray-500">{t.not_accepting_reason.replace(/_/g, ' ')}</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-gray-500">{LAST_ACTIVE[t.last_active] ?? t.last_active}</td>
-                      <td className="px-6 py-4">
-                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full capitalize ${STATUS_STYLES[st]}`}>{st}</span>
-                        <span className="block text-xs text-gray-500 mt-1.5 whitespace-nowrap">
-                          {t.verified_at ? 'AHPC verified' : t.ahpc_number_missing ? 'AHPC number missing' : 'AHPC not checked'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <Link
-                          to={`${ADMIN_ROUTES.USERS}?user=${t.id}&as=psychologist&name=${encodeURIComponent(t.full_name)}`}
-                          aria-label={`More actions for ${t.full_name}`}
-                          title="Open account"
-                          className="w-8 h-8 rounded-lg border border-gray-200 inline-flex items-center justify-center text-gray-500 hover:border-gray-400"
-                        >
-                          <MoreHorizontal size={15} aria-hidden="true" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <>
+          <ul className={LIST}>
+            {data.results.map((t) => (
+              <li key={t.id}>
+                <TherapistCard t={t} />
+              </li>
+            ))}
+          </ul>
 
-          <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100 text-sm text-gray-500">
-            <span>{data.count} psychologists</span>
+          <div className="flex items-center justify-between gap-3 mt-5 text-sm text-gray-500">
+            <span>
+              {data.count} {data.count === 1 ? 'psychologist' : 'psychologists'}
+            </span>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -383,7 +390,7 @@ const TherapistsPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </>
       )}
     </AdminLayout>
   );
