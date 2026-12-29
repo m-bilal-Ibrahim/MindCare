@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/common/page_skeletons.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/app_feedback.dart';
@@ -24,6 +25,7 @@ class RemindedSessionScreen extends StatelessWidget {
         // A way back while it loads or if it can't.
         appBar: AppBar(backgroundColor: AppColors.background),
         body: AsyncView<Map<String, dynamic>?>(
+          skeleton: const SessionSkeleton(),
           load: _load,
           builder: (context, session, _) => session == null ? const ScheduleScreen() : InSessionScreen(session: session),
         ),

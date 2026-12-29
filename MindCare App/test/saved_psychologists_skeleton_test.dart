@@ -1,3 +1,5 @@
+import 'package:mindcare_mobile/widgets/home/home_tab_skeleton.dart';
+import 'package:mindcare_mobile/widgets/circles/circle_tag_card.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -130,6 +132,21 @@ void main() {
       TherapistListSkeleton(withSearch: true),
       TherapistDetailSkeleton(),
       ScheduleSkeleton(),
+      ScheduleSkeleton(reschedule: true),
+      NotificationsSkeleton(),
+      PastSessionsSkeleton(),
+      JournalEntriesSkeleton(),
+      ContactsSkeleton(),
+      SessionSkeleton(),
+      ProgressSkeleton(),
+      MyCirclesSkeleton(),
+      CircleDetailSkeleton(),
+      ActivityDetailSkeleton(),
+      ConversationSkeleton(inList: true),
+      HomeTabSkeleton(tab: 0),
+      HomeTabSkeleton(tab: 1),
+      HomeTabSkeleton(tab: 2),
+      HomeTabSkeleton(tab: 4),
       RewardsSkeleton(),
       SwitchListSkeleton(),
       CarePlanSkeleton(),

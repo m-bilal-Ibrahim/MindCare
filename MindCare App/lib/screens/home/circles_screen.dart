@@ -245,7 +245,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
     if (list == null && p.mine.error != null) {
       return Text(p.mine.error!, style: AppTextStyles.body(size: 13));
     }
-    if (list == null) return const SizedBox(height: 150, child: CircleRowsSkeleton(count: 1));
+    if (list == null) return const SizedBox(height: 172, child: MyCirclesSkeleton());
     if (list.isEmpty) {
       return Text("You haven't joined a circle yet. Find one in Discover.", style: AppTextStyles.body(size: 13));
     }

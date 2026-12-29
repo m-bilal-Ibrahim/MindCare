@@ -31,6 +31,9 @@ class CheckinProvider extends ChangeNotifier {
   /// one can't undo it.
   int _moodVersion = 0;
 
+  /// False until the first answer, so an empty page isn't shown as "no data".
+  bool loaded = false;
+
   /// Why check-ins couldn't be loaded, if they couldn't.
   String? error;
 
@@ -116,6 +119,7 @@ class CheckinProvider extends ChangeNotifier {
         }
         if (body['next'] == null) break;
       }
+      loaded = true;
       _applyProgress(insights, history.reversed.toList());
       error = null;
     } on ApiException catch (e) {
@@ -158,6 +162,7 @@ class CheckinProvider extends ChangeNotifier {
     _moodTaps++;
     _moodVersion++;
     error = null;
+    loaded = false;
     setProgress(streak: 0);
   }
 

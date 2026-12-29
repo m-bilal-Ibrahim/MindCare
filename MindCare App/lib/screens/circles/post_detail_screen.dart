@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/community_api.dart';
@@ -177,7 +178,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     Text('COMMENTS', style: AppTextStyles.label()),
                     const SizedBox(height: 10),
                     if (_comments == null)
-                      const PostsSkeleton(count: 1)
+                      const _CommentsSkeleton()
                     else if (_comments!.isEmpty)
                       Text('No comments yet. Say something kind.', style: AppTextStyles.body(size: 13))
                     else
@@ -273,4 +274,13 @@ class _CommentTile extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Comments: who wrote it and a line or two.
+class _CommentsSkeleton extends StatelessWidget {
+  const _CommentsSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const ListSkeleton(count: 2, leading: 28, circle: true, lines: 2, gap: 10, radius: 16);
 }

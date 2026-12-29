@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:mindcare_mobile/widgets/common/page_skeletons.dart';
 import 'package:mindcare_mobile/models/checkin_data.dart';
 import 'package:mindcare_mobile/models/program_data.dart';
 import 'package:mindcare_mobile/providers/checkin_provider.dart';
@@ -103,8 +104,16 @@ void main() {
 
   testWidgets('Progress starts empty', (tester) async {
     _phone(tester);
-    await tester.pumpWidget(_wrap(const ProgressScreen()));
+    await tester.pumpWidget(_wrap(const ProgressScreen(), checkin: CheckinProvider()..loaded = true));
     await tester.pump();
     expect(find.text('Your progress starts here.'), findsOneWidget);
+  });
+
+  testWidgets('Progress shows its skeleton until the first answer', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_wrap(const ProgressScreen()));
+    await tester.pump();
+    expect(find.byType(ProgressSkeleton), findsOneWidget);
+    expect(find.text('Your progress starts here.'), findsNothing);
   });
 }

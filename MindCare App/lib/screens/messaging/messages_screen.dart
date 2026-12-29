@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/common/skeleton.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_labels.dart';
@@ -35,7 +36,7 @@ class MessagesScreen extends StatelessWidget {
         ],
       ),
       body: AsyncView<void>(
-        skeleton: const ListSkeleton(leading: 52, circle: true),
+        skeleton: const ListSkeleton(leading: 52, circle: true, gap: 10, trailing: SkeletonBox(width: 40, height: 10, radius: 5)),
         load: () => context.read<TherapyProvider>().loadConversations(),
         builder: (context, _, reload) {
           final conversations = context.watch<TherapyProvider>().conversations;

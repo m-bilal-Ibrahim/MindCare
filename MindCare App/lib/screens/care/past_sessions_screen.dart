@@ -16,7 +16,7 @@ class PastSessionsScreen extends StatelessWidget {
     return AsyncView<void>(
       page: true,
       title: 'PAST SESSIONS',
-      skeleton: const ListSkeleton(heading: true),
+      skeleton: const PastSessionsSkeleton(),
       load: () => context.read<AccountProvider>().loadPastSessions(),
       builder: (context, _, __) => _buildBody(context),
     );

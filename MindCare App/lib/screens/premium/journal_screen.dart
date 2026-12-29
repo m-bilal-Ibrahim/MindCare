@@ -92,7 +92,7 @@ class _JournalBody extends StatelessWidget {
                 const SizedBox(height: 24),
                 if (!journal.loaded)
                   journal.error == null
-                      ? const Column(children: [ListSkeleton(count: 3, leading: 0), SlowServerNote()])
+                      ? const Column(children: [JournalEntriesSkeleton(), SlowServerNote()])
                       : MessageView(text: journal.error!, icon: Icons.cloud_off_outlined, actionLabel: 'Try again', onAction: journal.load)
                 else if (entries.isEmpty)
                   const _EmptyJournal()
