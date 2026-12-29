@@ -24,7 +24,10 @@ class MoodSelector extends StatelessWidget {
           onTap: () async {
             final messenger = ScaffoldMessenger.of(context);
             final navigator = Navigator.of(context);
-            final error = await context.read<CheckinProvider>().selectDailyMood(mood.id);
+            final checkin = context.read<CheckinProvider>();
+            final error = await checkin.selectDailyMood(mood.id);
+            if (error == null && checkin.selectedDailyMoodId != mood.id) return; // another mood was tapped since
+            messenger.hideCurrentSnackBar();
             if (error != null) {
               messenger.showSnackBar(SnackBar(content: Text(error)));
               return;
