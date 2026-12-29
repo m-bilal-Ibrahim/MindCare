@@ -29,6 +29,8 @@ export interface DraftItem {
   instructions: string;
   frequency: TaskFrequency;
   times_per_week: number | null;
+  /** Which AI suggestion this came from: sent back as received; absent on added items. */
+  source_index?: number | null;
 }
 
 export interface DraftSummary {
@@ -46,6 +48,8 @@ export interface DraftDetail extends DraftSummary {
   input: Record<string, unknown>;
   suggested_items: DraftItem[];
   items: DraftItem[];
+  /** Lines that describe the patient ("Current: 6.5 hrs"): read only, never tasks. */
+  notes?: { category: DraftCategory; text: string }[];
   final_items: DraftItem[] | null;
   change_summary: { accepted: number; edited: number; dropped: number; added: number } | null;
   reject_reason: string;

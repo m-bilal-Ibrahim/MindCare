@@ -8,6 +8,7 @@
 
 import React, { useState } from 'react';
 import Sheet from '../components/common/Sheet';
+import AddToPlan from '../components/therapist/AddToPlan';
 import { ExerciseCartoon, NutritionCartoon, SleepCartoon } from '../components/therapist/CareCartoons';
 import { AlertTriangle, Apple, Dumbbell, Info, Moon, RotateCcw, Sparkles } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
@@ -411,6 +412,7 @@ export const AssessmentForm: React.FC<{
 
 const AiAssessmentPage: React.FC = () => {
   const [result, setResult] = useState<AnxietyPrediction | null>(null);
+  const [answers, setAnswers] = useState<AnxietyPredictionInput | null>(null);
   const [open, setOpen] = useState(false);
   const [notApproved, setNotApproved] = useState(false);
 
@@ -419,6 +421,7 @@ const AiAssessmentPage: React.FC = () => {
     const res = await predictAnxiety(input);
     if (res.data) {
       setResult(res.data);
+      setAnswers(input);
       setOpen(true);
     }
     if (res.error === NOT_APPROVED_MESSAGE) setNotApproved(true);
@@ -466,7 +469,12 @@ const AiAssessmentPage: React.FC = () => {
             <h2 id="ai-result-title" className="text-3xl font-black text-gray-900 mb-1 pr-10">
               Assessment <span className="italic font-serif font-normal">result.</span>
             </h2>
-            <p className="text-sm text-gray-500 mb-6 lg:mb-4">Not saved, and never shown to the patient.</p>
+            <p className="text-sm text-gray-500 mb-4">Not saved, and never shown to the patient.</p>
+            {answers && result.recommendation_bundle && (
+              <div className="mb-6 lg:mb-4">
+                <AddToPlan input={answers} />
+              </div>
+            )}
             {/* On a computer only the suggestions scroll; the result stays in view (and scrolls itself only if it can't fit). */}
             <div className={`grid gap-6 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${result.recommendation_bundle ? 'lg:grid-cols-2' : ''}`}>
               <div className="min-w-0 lg:overflow-y-auto">
@@ -582,6 +590,13 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
           ) : (
             <p className="text-sm text-gray-700">No single answer stood out. This does not mean the patient is safe.</p>
           )}
+        </div>
+      )}
+
+      {result.activity_check && (result.activity_check.state !== 'unknown' || result.activity_check.high_vitals.length > 0) && (
+        <div className="bg-white/70 rounded-xl px-3 py-2 text-sm">
+          <h3 className="text-xs text-gray-500">Movement check</h3>
+          <p className="text-gray-900">{result.activity_check.text}</p>
         </div>
       )}
 

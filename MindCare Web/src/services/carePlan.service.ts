@@ -141,6 +141,7 @@ export interface WellnessItem {
   kind: string;
   category: string;
   title: string;
+  summary: string;
   duration_minutes: number | null;
 }
 

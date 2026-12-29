@@ -9,9 +9,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../components/common/Panels';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, Info, Plus, Send, Trash2 } from 'lucide-react';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
+import LibraryPicker from '../components/therapist/LibraryPicker';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import { SkeletonBox, SkeletonFields, SkeletonRows } from '../components/common/Skeleton';
 import { sheetInputClass } from '../components/common/Sheet';
@@ -48,6 +49,8 @@ const STATUS_LABELS: Record<DraftStatus, string> = {
   discarded: 'Discarded',
   expired: 'Expired',
 };
+/** The backend's drafts have three categories; breathing, yoga and relaxation sit with the exercises. */
+const LIBRARY_CATEGORY: Record<string, DraftCategory> = { sleep: 'sleep', nutrition: 'diet' };
 const FREQUENCIES: Record<TaskFrequency, string> = { once: 'Once', daily: 'Daily', weekly: 'Weekly' };
 
 const card = 'bg-white rounded-2xl shadow-sm border border-gray-100 p-6';
@@ -84,6 +87,7 @@ const DraftReview: React.FC<{
   const [action, setAction] = useState<'approve' | 'reject' | 'discard' | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [library, setLibrary] = useState(false);
 
   const change = (next: DraftItem[]) => {
     setItems(next);
@@ -118,7 +122,7 @@ const DraftReview: React.FC<{
   const openSheet = (kind: 'approve' | 'reject' | 'discard') => {
     setActionError(null);
     if (kind === 'approve') {
-      const found = items.length ? validateDraftItems(items) : { _: 'Keep at least one item before approving.' };
+      const found = items.length ? validateDraftItems(items) : { _: 'Keep at least one item before you send the plan.' };
       setErrors(found);
       if (Object.keys(found).length) return;
     }
@@ -151,14 +155,14 @@ const DraftReview: React.FC<{
 
       <section className={card} aria-labelledby="items-title">
         <h2 id="items-title" className="font-bold text-gray-900">
-          Suggested items
+          The patient’s plan
         </h2>
         <p className="text-sm text-gray-500 mt-0.5 mb-5">
-          Edit, remove or add items before approving. The AI doesn’t say how often: every suggestion starts as “Daily”, so check each one. Open until{' '}
-          {formatDate(draft.expires_at)}.
+          Everything the AI suggested is here. Change, delete or add items, then send it. The AI doesn’t say how often: every
+          suggestion starts as “Daily”, so check each one. Open until {formatDate(draft.expires_at)}.
         </p>
 
-        {items.length === 0 && <p className="text-sm text-gray-500 mb-4">No items. Add at least one to approve this draft.</p>}
+        {items.length === 0 && <p className="text-sm text-gray-500 mb-4">No items. Add at least one before you send it.</p>}
         <ul className="space-y-4">
           {items.map((it, i) => (
             <li key={i} className="rounded-xl border border-gray-200 p-4">
@@ -232,12 +236,28 @@ const DraftReview: React.FC<{
           ))}
         </ul>
 
+        {!!draft.notes?.length && (
+          <div className="mt-4 rounded-xl bg-gray-50 px-4 py-3">
+            <p className="text-xs font-bold text-gray-700 mb-1">Also noted by the AI (for you, not sent)</p>
+            <ul className="text-sm text-gray-600 space-y-0.5">
+              {draft.notes.map((n, i) => (
+                <li key={i}>
+                  {DRAFT_CATEGORIES[n.category] ?? n.category}: {n.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => change([...items, { category: 'exercise', title: '', instructions: '', frequency: 'daily', times_per_week: null }])}
-          className={`${lightBtn} inline-flex items-center gap-2 mt-4`}
+          className={`${lightBtn} inline-flex items-center gap-2 mt-4 mr-3`}
         >
-          <Plus size={14} aria-hidden="true" /> Add item
+          <Plus size={14} aria-hidden="true" /> Add my own
+        </button>
+        <button type="button" onClick={() => setLibrary(true)} className={`${lightBtn} inline-flex items-center gap-2 mt-4`}>
+          <BookOpen size={14} aria-hidden="true" /> From library
         </button>
         <ErrorText msg={errors.items ?? errors._} />
 
@@ -245,8 +265,8 @@ const DraftReview: React.FC<{
           <button type="button" onClick={save} disabled={busy || !dirty} title={(busy || !dirty) ? busy ? 'Please wait…' : 'No changes to save' : undefined} className={lightBtn}>
             {busy && !action ? 'Saving…' : 'Save edits'}
           </button>
-          <button type="button" onClick={() => openSheet('approve')} disabled={busy} title={busy ? 'Please wait…' : undefined} className={primaryBtn}>
-            Approve
+          <button type="button" onClick={() => openSheet('approve')} disabled={busy} title={busy ? 'Please wait…' : undefined} className={`${primaryBtn} inline-flex items-center gap-2`}>
+            <Send size={14} aria-hidden="true" /> Send to patient
           </button>
           <button
             type="button"
@@ -265,11 +285,29 @@ const DraftReview: React.FC<{
         </div>
       </section>
 
+      <LibraryPicker
+        open={library}
+        onClose={() => setLibrary(false)}
+        onPick={(w) => {
+          const summary = (w.summary ?? '').trim();
+          change([
+            ...items,
+            {
+              category: LIBRARY_CATEGORY[w.category] ?? 'exercise',
+              title: w.title.slice(0, 120),
+              instructions: summary.length >= 10 ? summary.slice(0, 1000) : '',
+              frequency: 'daily',
+              times_per_week: null,
+            },
+          ]);
+          setLibrary(false);
+        }}
+      />
       <ConfirmSheet
         open={action === 'approve'}
-        title="Approve into the care plan?"
-        body={`${items.length} item${items.length === 1 ? '' : 's'} become care-plan tasks, under one goal per category. The patient sees those goals and tasks, never the AI result.${dirty ? ' Your edits are saved first.' : ''}`}
-        confirmLabel="Approve"
+        title="Send this plan to the patient?"
+        body={`${items.length} item${items.length === 1 ? '' : 's'} ${items.length === 1 ? 'appears' : 'appear'} in the patient’s care plan, under one goal per category. They see these tasks, never the AI result.${dirty ? ' Your edits are saved first.' : ''}`}
+        confirmLabel="Send to patient"
         busy={busy}
         error={actionError}
         onConfirm={confirm}
@@ -373,11 +411,11 @@ const TherapistAiDraftPage: React.FC = () => {
         {patient ? patient.full_name : 'Patient'} <span className="italic font-serif font-normal">AI draft.</span>
       </h1>
       <p className="text-gray-500 mb-4 max-w-5xl">
-        Get AI suggestions for exercise, sleep and nutrition, review them, then approve them into the care plan or reject them.
+        Get AI suggestions for exercise, sleep and nutrition, change what you like, then send them to the patient’s care plan.
       </p>
       <div className="flex items-start gap-3 bg-white/70 border border-gray-200 rounded-xl px-4 py-3 mb-8 max-w-3xl text-sm text-gray-600">
         <Info size={16} className="shrink-0 mt-0.5 text-gray-500" aria-hidden="true" />
-        <span>Decision support only. The draft is saved for your review and is never shown to the patient. Nothing reaches the care plan until you approve it.</span>
+        <span>Decision support only. The draft is saved for your review and is never shown to the patient. Nothing reaches the care plan until you send it.</span>
       </div>
 
       {notice && (
@@ -407,8 +445,8 @@ const TherapistAiDraftPage: React.FC = () => {
       ) : approved ? (
         <div role="status" className={`${card} text-center`}>
           <CheckCircle2 size={28} className="mx-auto mb-3 text-emerald-600" aria-hidden="true" />
-          <p className="font-bold text-gray-900 mb-1">Approved</p>
-          <p className="text-sm text-gray-500 mb-5">The new goals and tasks are in the care plan. You can refine them there.</p>
+          <p className="font-bold text-gray-900 mb-1">Sent to the patient</p>
+          <p className="text-sm text-gray-500 mb-5">The new goals and tasks are in their care plan. You can refine them there.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link to={buildCarePlanRoute(String(rel))} className={primaryBtn}>
               Open the care plan

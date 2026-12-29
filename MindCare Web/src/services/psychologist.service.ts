@@ -215,6 +215,8 @@ export interface AnxietyPrediction {
   /** Why the flag is set: model_p_high, severe_sleep, abnormal_vital_signs. Drafts saved before 2026-11 lack it. */
   review_reasons?: string[];
   /** What the model and the safety rules reacted to, in order. Not causes. Drafts saved before 2026-12-27 lack it. */
+  /** Whether a high heart or breathing rate was measured while moving. Context only: it never changes the class. */
+  activity_check?: { state: 'active' | 'not_active' | 'unknown'; high_vitals: string[]; text: string };
   key_factors?: { feature: string; text: string; source: 'safety_rule' | 'model' }[];
   warnings: string[];
   estimated_caffeine_mg: number;
