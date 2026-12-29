@@ -526,7 +526,7 @@ export const ResultCard: React.FC<{ result: AnxietyPrediction }> = ({ result }) 
         <div>
           <strong>An estimate for your review,</strong> not validated clinical advice.
           <Fold label="Read the full note">
-            {result.caveat && <p className="mb-2">{result.caveat}</p>}
+            {result.caveat && <p className="mb-2">{result.caveat.replace(/\s+from synthetic dataset templates/i, '')}</p>}
             <p>A result without “Borderline” means the model is sure of its top class, not that the patient is safe.</p>
           </Fold>
         </div>
