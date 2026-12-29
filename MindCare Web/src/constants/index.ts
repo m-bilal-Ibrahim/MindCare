@@ -147,6 +147,7 @@ export const ROUTES = {
   COOKIES: '/cookies',
   CHANGE_PASSWORD: '/account/password',
   FORGOT_PASSWORD: '/forgot-password',
+  ACTIVATE_ADMIN: '/activate-admin', // the backend's invite email links here
 } as const;
 
 // ——— For NGOs page ———

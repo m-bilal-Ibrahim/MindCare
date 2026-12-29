@@ -1,8 +1,9 @@
 // ============================================================
 // MindCare — Admin Console: Admins (super-admins only)
 // docs/handoff/admin-panel-2.md §2 (backend PR #67).
-// List admins; add one (the one-time temporary password is shown
-// once and never stored); promote; deactivate / reactivate ordinary
+// List admins; invite one by email (while invites are off in the backend
+// a one-time temporary password is shown once and never stored);
+// resend / revoke an invite; promote; deactivate / reactivate ordinary
 // admins; step down yourself. The backend enforces every rule (last
 // super-admin, no self-deactivation, …) and its messages are shown.
 // ============================================================
@@ -24,7 +25,9 @@ import {
   listAdmins,
   promoteAdmin,
   reactivateAdmin,
+  resendInvite,
   resetSuperAdminCheck,
+  revokeInvite,
   type AdminAccount,
 } from '../services/admin.service';
 import { useAuth } from '../utils/auth';
@@ -38,7 +41,7 @@ const initialsOf = (name: string) =>
     .map((w) => w[0].toUpperCase())
     .join('') || '?';
 
-type Action = 'promote' | 'deactivate' | 'reactivate' | 'demote';
+type Action = 'promote' | 'deactivate' | 'reactivate' | 'demote' | 'resend' | 'revoke';
 type Pending = { action: Action; admin: AdminAccount } | null;
 
 const ACTION_COPY: Record<Action, { title: (n: string) => string; body: string; confirm: string; danger?: boolean }> = {
@@ -64,7 +67,24 @@ const ACTION_COPY: Record<Action, { title: (n: string) => string; body: string; 
     confirm: 'Step down',
     danger: true,
   },
+  resend: {
+    title: (n) => `Send ${n} a new invite?`,
+    body: 'They get a new email with a link that works for 48 hours. The old link stops working.',
+    confirm: 'Send invite',
+  },
+  revoke: {
+    title: (n) => `Cancel the invite for ${n}?`,
+    body: 'The link in their email stops working. You can send a new invite later.',
+    confirm: 'Cancel invite',
+    danger: true,
+  },
 };
+
+const INVITE_BADGE = {
+  pending: ['Invite sent', 'bg-amber-100 text-amber-700'],
+  expired: ['Invite expired', 'bg-red-100 text-red-700'],
+  revoked: ['Invite cancelled', 'bg-gray-200 text-gray-600'],
+} as const;
 
 const AdminAdminsPage: React.FC = () => {
   const { session } = useAuth();
@@ -96,14 +116,15 @@ const AdminAdminsPage: React.FC = () => {
     setBusy(true);
     setActionError(null);
     const { action, admin } = pending;
-    const res =
-      action === 'promote'
-        ? await promoteAdmin(admin.id)
-        : action === 'deactivate'
-        ? await deactivateAdmin(admin.id)
-        : action === 'reactivate'
-        ? await reactivateAdmin(admin.id)
-        : await demoteSelf();
+    const run = {
+      promote: promoteAdmin,
+      deactivate: deactivateAdmin,
+      reactivate: reactivateAdmin,
+      demote: demoteSelf,
+      resend: resendInvite,
+      revoke: revokeInvite,
+    }[action];
+    const res = await run(admin.id);
     setBusy(false);
     if (!res.data) {
       // The backend's rule message, e.g. "You're the only super-admin. Promote another admin first."
@@ -115,13 +136,14 @@ const AdminAdminsPage: React.FC = () => {
     setPending(null);
     const name = res.data.full_name;
     setNotice(
-      action === 'promote'
-        ? `${name} is now a super-admin.`
-        : action === 'deactivate'
-        ? `${name} has been deactivated.`
-        : action === 'reactivate'
-        ? `${name} has been reactivated.`
-        : 'You’ve stepped down. You’re no longer a super-admin.'
+      {
+        promote: `${name} is now a super-admin.`,
+        deactivate: `${name} has been deactivated.`,
+        reactivate: `${name} has been reactivated.`,
+        demote: 'You’ve stepped down. You’re no longer a super-admin.',
+        resend: `A new invite is on its way to ${res.data.email}.`,
+        revoke: `The invite for ${name} is cancelled.`,
+      }[action]
     );
     if (action === 'demote') {
       // This page is for super-admins only; after stepping down, refresh so the sidebar updates.
@@ -147,7 +169,7 @@ const AdminAdminsPage: React.FC = () => {
             onClick={() => setAdding(true)}
             className="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-800 shrink-0"
           >
-            <Plus size={15} aria-hidden="true" /> Add admin
+            <Plus size={15} aria-hidden="true" /> Invite admin
           </button>
         ) : undefined
       }
@@ -216,10 +238,16 @@ const AdminAdminsPage: React.FC = () => {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap gap-1.5">
-                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${a.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}`}>
-                          {a.is_active ? 'Active' : 'Deactivated'}
-                        </span>
-                        {a.must_change_password && (
+                        {a.invite_status ? (
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${INVITE_BADGE[a.invite_status][1]}`}>
+                            {INVITE_BADGE[a.invite_status][0]}
+                          </span>
+                        ) : (
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${a.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}`}>
+                            {a.is_active ? 'Active' : 'Deactivated'}
+                          </span>
+                        )}
+                        {a.must_change_password && !a.invite_status && (
                           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">Must change password</span>
                         )}
                       </div>
@@ -234,8 +262,15 @@ const AdminAdminsPage: React.FC = () => {
                             Step down
                           </RowButton>
                         )}
-                        {!a.is_super_admin && a.is_active && <RowButton onClick={() => open('promote', a)}>Promote</RowButton>}
-                        {a.is_active ? (
+                        {a.invite_status && <RowButton onClick={() => open('resend', a)}>Resend invite</RowButton>}
+                        {!a.invite_status && !a.is_super_admin && a.is_active && <RowButton onClick={() => open('promote', a)}>Promote</RowButton>}
+                        {a.invite_status ? (
+                          a.invite_status !== 'revoked' && (
+                            <RowButton danger onClick={() => open('revoke', a)}>
+                              Cancel invite
+                            </RowButton>
+                          )
+                        ) : a.is_active ? (
                           <RowButton
                             danger
                             disabled={me || a.is_super_admin}
@@ -290,7 +325,7 @@ const RowButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { dang
   />
 );
 
-// ——— Add admin: form, then the one-time temporary password ———
+// ——— Invite admin: form, then "invite sent" (or the one-time password while invites are off) ———
 
 const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (row: AdminAccount) => void }> = ({
   open,
@@ -301,7 +336,7 @@ const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (
   const [fullName, setFullName] = useState('');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; email: string; password?: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   // Forget everything (especially the temporary password) when the sheet closes.
@@ -341,7 +376,7 @@ const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (
   };
 
   const copyPassword = async () => {
-    if (!created) return;
+    if (!created?.password) return;
     try {
       await navigator.clipboard.writeText(created.password);
       setCopied(true);
@@ -353,7 +388,20 @@ const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (
   return (
     <Sheet open={open} onClose={close} labelledBy="add-admin-title">
       <div className="p-6 sm:p-8">
-        {created ? (
+        {created && !created.password ? (
+          <>
+            <h2 id="add-admin-title" className="text-2xl font-black text-gray-900 mb-2 pr-8">
+              Invite sent.
+            </h2>
+            <p className="text-sm text-gray-600 mb-6">
+              We emailed <strong>{created.email}</strong> a link to choose a password. It works once, for 48 hours. You can resend or
+              cancel it from the list.
+            </p>
+            <button type="button" onClick={close} className="w-full bg-gray-900 text-white text-sm font-semibold py-3 rounded-xl hover:bg-gray-800">
+              Done
+            </button>
+          </>
+        ) : created ? (
           <>
             <h2 id="add-admin-title" className="text-2xl font-black text-gray-900 mb-2 pr-8">
               {created.name} is an admin.
@@ -383,9 +431,9 @@ const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (
         ) : (
           <form onSubmit={submit} noValidate>
             <h2 id="add-admin-title" className="text-2xl font-black text-gray-900 mb-2 pr-8">
-              Add an admin
+              Invite an admin
             </h2>
-            <p className="text-sm text-gray-600 mb-6">They get a temporary password, which you’ll see once on the next screen.</p>
+            <p className="text-sm text-gray-600 mb-6">They choose their own password before they can use the console.</p>
 
             <label htmlFor="new-admin-name" className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
               Full name *
@@ -440,7 +488,7 @@ const AddAdminSheet: React.FC<{ open: boolean; onClose: () => void; onCreated: (
                 Cancel
               </button>
               <button type="submit" disabled={busy} title={busy ? 'Please wait…' : undefined} className="bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 disabled:opacity-50">
-                {busy ? 'Adding…' : 'Add admin'}
+                {busy ? 'Sending…' : 'Invite admin'}
               </button>
             </div>
           </form>

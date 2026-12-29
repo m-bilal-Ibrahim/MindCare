@@ -56,6 +56,7 @@ import SettingsPage from '../pages/SettingsPage';
 import AiAssessmentPage from '../pages/AiAssessmentPage';
 import ChangePasswordPage from '../pages/ChangePasswordPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
+import ActivateAdminPage from '../pages/ActivateAdminPage';
 import AdminAdminsPage from '../pages/AdminAdminsPage';
 import TherapistAlertsPage from '../pages/TherapistAlertsPage';
 import AdminCitiesPage from '../pages/AdminCitiesPage';
@@ -93,6 +94,7 @@ const AppRouter: React.FC = () => (
           <Route path={ROUTES.COOKIES} element={<CookiePolicyPage />} />
           <Route path={ROUTES.CHANGE_PASSWORD} element={<ChangePasswordPage />} />
           <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+          <Route path={ROUTES.ACTIVATE_ADMIN} element={<ActivateAdminPage />} />
 
           <Route path={CONSOLE_ROUTES.TODAY} element={<RequireTherapistAuth><TherapistTodayPage /></RequireTherapistAuth>} />
           <Route path={CONSOLE_ROUTES.PATIENTS} element={<RequireTherapistAuth><TherapistPatientsPage /></RequireTherapistAuth>} />

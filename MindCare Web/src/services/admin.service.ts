@@ -339,6 +339,8 @@ export interface AdminAccount {
   is_super_admin: boolean;
   is_active: boolean;
   must_change_password: boolean;
+  /** Set only for an admin who hasn't used their invite link yet. */
+  invite_status?: 'pending' | 'expired' | 'revoked' | null;
   created_at: string;
   last_login: string | null;
 }
@@ -373,9 +375,9 @@ export function resetSuperAdminCheck() {
   superAdminKnown = false;
 }
 
-/** POST /accounts/admin/admins/ — 201 with temporary_password, shown only in this response. */
+/** POST /accounts/admin/admins/ — emails an invite link; with ADMIN_INVITES_ENABLED off, returns temporary_password once instead. */
 export async function createAdmin(email: string, fullName: string) {
-  return apiFetch<AdminAccount & { temporary_password: string }>('/accounts/admin/admins/', {
+  return apiFetch<AdminAccount & { temporary_password?: string }>('/accounts/admin/admins/', {
     method: 'POST',
     body: JSON.stringify({ email, full_name: fullName }),
   });
@@ -392,6 +394,18 @@ export const demoteSelf = () => adminAction('/accounts/admin/admins/me/demote/')
 export const deactivateAdmin = (id: number) => adminAction(`/accounts/admin/admins/${id}/deactivate/`);
 /** POST /accounts/admin/admins/{id}/reactivate/ */
 export const reactivateAdmin = (id: number) => adminAction(`/accounts/admin/admins/${id}/reactivate/`);
+/** New link (also restores a revoked invite); the old one stops working. */
+export const resendInvite = (id: number) => adminAction(`/accounts/admin/admins/${id}/invite/resend/`);
+/** Kills the link and deactivates the account. */
+export const revokeInvite = (id: number) => adminAction(`/accounts/admin/admins/${id}/invite/revoke/`);
+
+/** POST /accounts/admin/activate/ — public; the token comes from the invite email. */
+export const activateAdmin = (token: string, newPassword: string) =>
+  apiFetch<{ detail: string }>('/accounts/admin/activate/', {
+    method: 'POST',
+    body: JSON.stringify({ token, new_password: newPassword }),
+    skipAuth: true,
+  });
 
 // ——— Psychologist directory (counts only, never which patients) ———
 
