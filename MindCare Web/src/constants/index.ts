@@ -406,6 +406,7 @@ export const PRICING_PLANS = [
     premium: false,
     features: [
       'Mood check-ins',
+      'Patient Journal: private entries with your mood',
       'Chat with Aida, the AI companion',
       'Find and book a psychologist (sessions are paid separately)',
       'Messages with your psychologist',
@@ -424,8 +425,7 @@ export const PRICING_PLANS = [
     cta: null, // can't be bought yet: the card says "Coming soon"
     premium: true,
     features: [
-      'Patient Journal: private entries with your mood',
-      'Outing activities: walks, coffee, meals and hikes with a volunteer companion',
+      'Outing activities: walks, coffee, meals and hikes with a volunteer companion (coming soon)',
       'Games for focus and calm (coming soon)',
     ],
   },
