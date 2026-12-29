@@ -34,7 +34,7 @@ class _MotivationScreenState extends State<MotivationScreen> {
   void _openSettings(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.motivationBgStart,
+      backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => const _ReligiousSettingsSheet(),
     );
@@ -46,9 +46,7 @@ class _MotivationScreenState extends State<MotivationScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [AppColors.motivationBgStart, AppColors.motivationBgEnd], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-        ),
+        color: AppColors.background,
         child: SafeArea(
           child: Stack(
             children: [
@@ -59,19 +57,19 @@ class _MotivationScreenState extends State<MotivationScreen> {
                     children: [
                       IconButton(
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.chevron_left, color: Colors.white),
+                        icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
                       ),
                       const Expanded(
                         child: Text(
                           'MOTIVATION',
                           textAlign: TextAlign.center,
-                          style: TextStyle(letterSpacing: 1, color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 12),
+                          style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Motivation settings',
                         onPressed: () => _openSettings(context),
-                        icon: const Icon(Icons.tune, color: Colors.white),
+                        icon: const Icon(Icons.tune, color: AppColors.textDark),
                       ),
                     ],
                   ),
@@ -121,7 +119,7 @@ class _QuoteOfTheMoment extends StatelessWidget {
       body = const Text(
         'No quotes have been added yet.',
         textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.white70, fontSize: 18, fontFamily: 'serif'),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 18, fontFamily: 'serif'),
       );
     } else {
       body = Column(
@@ -129,11 +127,11 @@ class _QuoteOfTheMoment extends StatelessWidget {
           Text(
             '“${quote.text}”',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontFamily: 'serif', height: 1.35),
+            style: const TextStyle(color: AppColors.textDark, fontSize: 24, fontFamily: 'serif', height: 1.35),
           ),
           if (quote.author != null) ...[
             const SizedBox(height: 12),
-            Text('— ${quote.author}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 13, letterSpacing: 0.5)),
+            Text('— ${quote.author}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 13, letterSpacing: 0.5)),
           ],
         ],
       );
@@ -141,15 +139,15 @@ class _QuoteOfTheMoment extends StatelessWidget {
 
     return Column(
       children: [
-        const Text('Today', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontFamily: 'serif', fontStyle: FontStyle.italic, fontSize: 18)),
+        const Text('Today', textAlign: TextAlign.center, style: TextStyle(color: AppColors.progressActive, fontFamily: 'serif', fontStyle: FontStyle.italic, fontSize: 18)),
         const SizedBox(height: 12),
         body,
         if (quote != null) ...[
           const SizedBox(height: 10),
           TextButton.icon(
             onPressed: state.loading ? null : () => context.read<MotivationProvider>().loadQuoteOfMoment(),
-            icon: Icon(Icons.refresh, size: 16, color: state.loading ? Colors.white38 : Colors.white70),
-            label: const Text('Another quote', style: TextStyle(color: Colors.white70)),
+            icon: Icon(Icons.refresh, size: 16, color: state.loading ? AppColors.border : AppColors.textDark),
+            label: const Text('Another quote', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
           ),
         ],
       ],
@@ -179,12 +177,12 @@ class _QuotesSection extends StatelessWidget {
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               decoration: BoxDecoration(
-                color: selected ? Colors.white : Colors.white.withValues(alpha: 0.10),
+                color: selected ? AppColors.primaryDark : Colors.white,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 label,
-                style: TextStyle(color: selected ? AppColors.motivationBgEnd : Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                style: TextStyle(color: selected ? Colors.white : AppColors.textDark, fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
           ),
@@ -219,7 +217,7 @@ class _QuotesSection extends StatelessWidget {
           if (p.quotesError != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(p.quotesError!, style: const TextStyle(color: Color(0xFFF5C6B8), fontSize: 12)),
+              child: Text(p.quotesError!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),
             ),
           if (p.quotesLoading)
             const MotivationSkeleton(kind: MotivationSkeletonKind.quoteCards, count: 2, showWakeNote: false)
@@ -227,7 +225,7 @@ class _QuotesSection extends StatelessWidget {
             Center(
               child: TextButton(
                 onPressed: () => context.read<MotivationProvider>().loadQuotes(),
-                child: const Text('Show more', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                child: const Text('Show more', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
               ),
             ),
         ],
@@ -246,7 +244,7 @@ class _QuoteTile extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -385,7 +383,7 @@ class _ListRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: AppColors.primaryDark,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -437,7 +435,7 @@ class _OptInCard extends StatelessWidget {
     final p = context.watch<MotivationProvider>();
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(22)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -494,17 +492,17 @@ class _ReligiousSettingsSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)))),
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(4)))),
             const SizedBox(height: 16),
-            const Text('Motivation settings', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+            const Text('Motivation settings', style: TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show Quran and duas', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              subtitle: const Text('Turning this off removes your choice from MindCare.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+              title: const Text('Show Quran and duas', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.w600)),
+              subtitle: const Text('Turning this off removes your choice from MindCare.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               value: p.optIn.data == true,
-              activeThumbColor: AppColors.motivationBgEnd,
-              activeTrackColor: Colors.white,
+              activeThumbColor: Colors.white,
+              activeTrackColor: AppColors.progressActive,
               onChanged: (p.savingOptIn || p.optIn.data == null)
                   ? null
                   : (v) async {
@@ -514,9 +512,9 @@ class _ReligiousSettingsSheet extends StatelessWidget {
                       }
                     },
             ),
-            if (p.optIn.error != null) Text(p.optIn.error!, style: const TextStyle(color: Color(0xFFF5C6B8), fontSize: 12)),
+            if (p.optIn.error != null) Text(p.optIn.error!, style: const TextStyle(color: AppColors.sos, fontSize: 12)),
             const SizedBox(height: 12),
-            const Text(quranAttribution, style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.4)),
+            const Text(quranAttribution, style: TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.4)),
           ],
         ),
       ),
@@ -531,7 +529,7 @@ class _Attribution extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8),
-      child: Text(quranAttribution, style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4)),
+      child: Text(quranAttribution, style: TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.4)),
     );
   }
 }
