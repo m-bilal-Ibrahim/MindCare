@@ -77,7 +77,7 @@ class ProfileHeader extends StatelessWidget {
                         children: [
                           const Icon(Icons.stars, size: 13, color: AppColors.textDark),
                           const SizedBox(width: 5),
-                          if (statsLoading) const Shimmer(child: SkeletonBox(width: 96, height: 12, radius: 6)) else Text(levelBadge, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                          if (statsLoading) const Shimmer(child: SkeletonBox(width: 96, height: 12, radius: 6)) else Flexible(child: Text(levelBadge, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textDark))),
                         ],
                       ),
                     ),
