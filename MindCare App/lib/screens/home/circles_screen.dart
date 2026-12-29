@@ -13,6 +13,9 @@ import '../../main.dart';
 import '../../models/community_data.dart';
 import '../../providers/circles_provider.dart';
 import '../../widgets/circles/circle_tag_card.dart';
+import '../../widgets/circles/creator_card.dart';
+import '../../widgets/common/page_skeletons.dart';
+import '../profile/profile_privacy_screen.dart';
 import '../../widgets/circles/post_card.dart';
 import '../../widgets/circles/post_options_sheet.dart';
 import '../../widgets/wellness/wellness_widgets.dart' show WellnessError, WellnessMessage, WellnessPill;
@@ -222,6 +225,20 @@ class _CirclesScreenState extends State<CirclesScreen> {
                 ),
               ),
               const SizedBox(height: 22),
+              ],
+              if (p.me.data != null && ban == null) ...[
+                CreatorCard(
+                  me: p.me.data!,
+                  onOpen: (step) => _push(switch (step) {
+                    CreatorStep.apply => const CreatorApplicationScreen(),
+                    CreatorStep.startCircle => const CreateCircleScreen(),
+                    CreatorStep.makePublic => const ProfilePrivacyScreen(),
+                  }),
+                ),
+                const SizedBox(height: 22),
+              ] else if (p.me.data == null && p.me.error == null) ...[
+                const ListSkeleton(count: 1, leading: 44),
+                const SizedBox(height: 10),
               ],
               Text('YOUR CIRCLES', style: AppTextStyles.label()),
               const SizedBox(height: 12),
