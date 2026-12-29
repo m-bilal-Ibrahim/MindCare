@@ -346,9 +346,10 @@ class AdminAccountsView(SuperAdminAPIView):
         request=CreateAdminSerializer,
         responses={201: CreatedAdminSerializer, 400: OpenApiResponse()},
         description=(
-            "Create an ordinary admin. The response carries a one-time temporary "
-            "password, shown only here; the new admin must change it "
-            "(POST /accounts/password/change/) before any admin endpoint works."
+            "Create an ordinary admin. By default the response carries a one-time "
+            "temporary_password, shown only here. With ADMIN_INVITES_ENABLED there "
+            "is none: they get an emailed link (one use, 48 hours) to set their own "
+            "password (POST /accounts/admin/activate/)."
         ),
     )
     def post(self, request):
@@ -356,12 +357,15 @@ class AdminAccountsView(SuperAdminAPIView):
         body.is_valid(raise_exception=True)
         try:
             user, password = services.create_admin_account(
-                actor=request.user, **body.validated_data
+                actor=request.user,
+                ip=request.META.get("REMOTE_ADDR"),
+                **body.validated_data,
             )
         except services.DuplicateEmailError as exc:
             raise ValidationError({"email": [str(exc)]}) from exc
         data = AdminAccountSerializer(user).data
-        data["temporary_password"] = password
+        if password:
+            data["temporary_password"] = password
         return Response(data, status=status.HTTP_201_CREATED)
 
 
@@ -398,6 +402,37 @@ class DeactivateAdminView(_AdminAccountActionView):
 
 class ReactivateAdminView(_AdminAccountActionView):
     service = services.reactivate_admin
+
+
+class _InviteActionView(_AdminAccountActionView):
+    @extend_schema(
+        request=None,
+        responses={
+            200: AdminAccountSerializer,
+            400: OpenApiResponse(description="Already activated, or revoked."),
+            404: OpenApiResponse(description="No such admin account."),
+        },
+    )
+    def post(self, request, user_id):
+        try:
+            user = type(self).service(
+                actor=request.user, user_id=user_id, ip=request.META.get("REMOTE_ADDR")
+            )
+        except services.AccountNotFound as exc:
+            raise Http404 from exc
+        except services.NotSuperAdmin as exc:
+            raise PermissionDenied(IsSuperAdmin.message) from exc
+        except DomainValidationError as exc:
+            raise _domain_errors(exc) from exc
+        return Response(AdminAccountSerializer(user).data)
+
+
+class ResendAdminInviteView(_InviteActionView):
+    service = services.resend_admin_invite
+
+
+class RevokeAdminInviteView(_InviteActionView):
+    service = services.revoke_admin_invite
 
 
 class DemoteSelfView(SuperAdminAPIView):

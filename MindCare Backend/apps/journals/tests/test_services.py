@@ -14,13 +14,15 @@ from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 
 from apps.audit.models import AccessLog, AuditAction, AuditResource
-from apps.journals import selectors
+from apps.journals import selectors, services
 from apps.journals.models import MoodCheckIn
 from apps.relationships.services import (
     accept_request,
+    end_relationship,
     patient_end_relationship,
     request_psychologist,
 )
+from core.exceptions import DomainValidationError
 from core.testing import make_patient, make_psychologist
 
 BASE = "/api/v1/journals/"
@@ -201,3 +203,92 @@ class PsychologistMoodTests(CheckInTestCase):
         ):
             with self.assertRaises(RuntimeError):
                 self.client.get(self.url)
+
+
+class JournalShareTests(CheckInTestCase):
+    def setUp(self):
+        super().setUp()
+        self.psych = make_psychologist()
+        self.rel = self.care(self.psych)
+        self.shared = services.create_entry(
+            patient_profile=self.patient, body="A long walk helped me today."
+        )
+        self.private = services.create_entry(
+            patient_profile=self.patient, body="This one stays with me only."
+        )
+
+    def care(self, psychologist):
+        rel = request_psychologist(
+            patient_user=self.patient.user, psychologist_id=psychologist.pk
+        )
+        accept_request(psychologist_user=psychologist.user, relationship_id=rel.pk)
+        return rel
+
+    def share(self):
+        services.share_entry(patient_profile=self.patient, entry_id=self.shared.pk)
+
+    def read(self, psychologist=None, relationship=None):
+        return services.read_shared_entries(
+            psychologist_user=(psychologist or self.psych).user,
+            relationship_id=(relationship or self.rel).pk,
+            paginate=lambda rows: rows,
+        )
+
+    def views(self):
+        return AccessLog.objects.filter(
+            resource_type=AuditResource.JOURNAL_ENTRY, action=AuditAction.VIEW
+        )
+
+    def test_only_the_shared_entry_is_read_and_every_read_is_audited(self):
+        self.share()
+        self.share()  # harmless
+        self.assertEqual([e.pk for e in self.read()], [self.shared.pk])
+        self.read()
+        self.assertEqual(self.views().count(), 2)
+        row = self.views().first()
+        self.assertEqual(row.resource_id, str(self.shared.pk))
+        self.assertEqual(row.patient_user_id, self.patient.user_id)
+
+    def test_taking_it_back_ends_access_at_once(self):
+        self.share()
+        services.unshare_entry(patient_profile=self.patient, entry_id=self.shared.pk)
+        self.assertEqual(self.read(), [])
+
+    def test_access_ends_with_care_and_does_not_return(self):
+        self.share()
+        end_relationship(
+            relationship=self.rel,
+            ended_by="system",
+            reason="account_unavailable",
+        )
+        with self.assertRaises(services.NotYourPatient):
+            self.read()
+        again = self.care(self.psych)
+        self.assertEqual(self.read(relationship=again), [])
+
+    def test_another_psychologist_and_no_psychologist(self):
+        self.share()
+        with self.assertRaises(services.NotYourPatient):
+            self.read(psychologist=make_psychologist())
+        other = make_patient(date_of_birth=date(1990, 1, 1))
+        entry = services.create_entry(patient_profile=other, body="Just for myself.")
+        with self.assertRaises(DomainValidationError):
+            services.share_entry(patient_profile=other, entry_id=entry.pk)
+        with self.assertRaises(services.NotFound):
+            services.share_entry(patient_profile=other, entry_id=self.shared.pk)
+
+    def test_api_share_read_and_revoke(self):
+        url = f"/api/v1/journals/entries/{self.shared.pk}/share/"
+        theirs = f"/api/v1/journals/psychologist/patients/{self.rel.pk}/entries/"
+        self.client.force_authenticate(self.patient.user)
+        self.assertIsNotNone(self.client.post(url).json()["shared_at"])
+        self.assertEqual(self.client.get(theirs).status_code, 403)
+
+        self.client.force_authenticate(self.psych.user)
+        body = self.client.get(theirs).json()
+        self.assertEqual([e["id"] for e in body["results"]], [self.shared.pk])
+        self.assertEqual(self.client.post(theirs).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 403)
+
+        self.client.force_authenticate(self.patient.user)
+        self.assertIsNone(self.client.delete(url).json()["shared_at"])

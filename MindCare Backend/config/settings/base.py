@@ -28,6 +28,7 @@ LOCAL_APPS = [
     "apps.stats",
     "apps.ai",
     "apps.motivation",
+    "apps.contact",
     "apps.wellness",
     "apps.patients",
     "apps.psychologists",
@@ -241,6 +242,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_RATES": {
         "login": "5/min",
+        "admin_activate": "10/hour",
+        "contact": "5/hour",
         "register": "10/hour",
         "email_code": "20/hour",
         "data_export": "5/hour",
@@ -317,6 +320,18 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@mindcare.local"
 DEFAULT_FROM_NAME = env("DEFAULT_FROM_NAME", default="MindCare")
 # Shown in emails as the address to contact (e.g. after a rejection).
 SUPPORT_EMAIL = env("SUPPORT_EMAIL", default="")
+# Off: NGO sign-up asks for what it always did (official_phone, service_areas);
+# contact_phone and coverage are optional. On: a Pakistani contact number and
+# Pakistani coverage are required. Turn on once the sign-up forms send them.
+REQUIRE_NGO_CONTACT = env.bool("REQUIRE_NGO_CONTACT", default=False)
+# Off: a new admin gets a one-time temporary password, as before. On: they get an
+# emailed link instead. Turn on only once the Web has the page below.
+ADMIN_INVITES_ENABLED = env.bool("ADMIN_INVITES_ENABLED", default=False)
+# The Web page a new admin's invite link opens; the token is in the #fragment.
+ADMIN_ACTIVATION_URL = env(
+    "ADMIN_ACTIVATION_URL",
+    default="https://mind-care-web-seven.vercel.app/activate-admin",
+)
 EMAIL_TIMEOUT_SECONDS = 10
 # Emails are sent after the transaction commits, on a background thread, so a
 # slow provider never delays (or reveals anything through) the response.

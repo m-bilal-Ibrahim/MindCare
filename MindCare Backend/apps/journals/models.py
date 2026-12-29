@@ -82,8 +82,9 @@ MAX_ENTRIES_PER_DAY = 20
 
 
 class JournalEntry(ValidatedModelMixin, models.Model):
-    """The patient's private journal (docs/decisions.md, 2026-11-19; project-vision
-    section 11). Strictly private: no psychologist or admin endpoint, not in
+    """The patient's private journal (docs/decisions.md, 2026-11-19 and
+    2026-12-29; project-vision section 11). Private unless the patient shares one
+    entry with their current psychologist (JournalShare); never admins, not in
     Django admin. Title, body and tags are encrypted; the patient can edit at any
     time and hard-delete. Encrypted columns can't be searched, so there is no
     text search; the tag filter runs on the decrypted rows of one patient."""
@@ -138,3 +139,32 @@ class JournalEntry(ValidatedModelMixin, models.Model):
     @property
     def tag_list(self):
         return [slug for slug in (self.tags or "").split(",") if slug]
+
+
+class JournalShare(models.Model):
+    """The patient's opt-in for one entry (docs/decisions.md, 2026-12-29). Tied
+    to the care relationship, not the psychologist, so it stops working when that
+    care ends and doesn't come back if a new one starts."""
+
+    entry = models.ForeignKey(
+        JournalEntry, on_delete=models.CASCADE, related_name="shares"
+    )
+    relationship = models.ForeignKey(
+        "relationships.CareRelationship",
+        on_delete=models.CASCADE,
+        related_name="journal_shares",
+    )
+    shared_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["entry"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="journals_one_live_share_per_entry",
+            )
+        ]
+
+    def __str__(self):
+        return f"Journal share #{self.pk}"

@@ -97,10 +97,15 @@ ADMIN_EVENTS = {
     "report_actioned",
     # Super-admin workflow (Phase 2, module 0)
     "admin_created",
+    "admin_invite_resent",
+    "admin_invite_revoked",
+    "admin_activated",
     "admin_promoted",
     "admin_demoted",
     "admin_deactivated",
     "admin_reactivated",
+    # NGO contact phone / coverage filled in by an admin
+    "ngo_details_updated",
     # admin-panel-2: reference data and content (ref_id = "<kind>:<id>")
     "city_verified",
     "city_merged",

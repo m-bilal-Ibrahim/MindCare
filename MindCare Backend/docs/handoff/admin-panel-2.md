@@ -61,7 +61,7 @@ super-admin", so hide it.
 | Method and path | Body | Result |
 |---|---|---|
 | `GET /api/v1/accounts/admin/admins/` | — | list, oldest first |
-| `POST /api/v1/accounts/admin/admins/` | `{"email", "full_name"}` | **201** with `temporary_password` (see below) |
+| `POST /api/v1/accounts/admin/admins/` | `{"email", "full_name"}` | **201** with `temporary_password` (invites off, the default; see below) |
 | `POST /api/v1/accounts/admin/admins/{id}/promote/` | — | make a super-admin |
 | `POST /api/v1/accounts/admin/admins/me/demote/` | — | step down yourself |
 | `POST /api/v1/accounts/admin/admins/{id}/deactivate/` | — | turn off an ordinary admin (signs them out) |
@@ -72,13 +72,14 @@ Admin row:
 ```json
 {"id": 4, "email": "ayesha@example.com", "full_name": "Ayesha Khan",
  "is_super_admin": false, "is_active": true, "must_change_password": true,
+ "invite_status": null,
  "created_at": "2026-10-15T09:00:00Z", "last_login": null}
 ```
 
-**Create** returns the same plus `"temporary_password": "q3V…"`. **It is shown only
-in this response.** Show it once in a dialog with a copy button and the text
-"Give this password to the new admin privately. They must change it when they
-first sign in. You won't see it again." Don't store it anywhere.
+**Create** returns the same row plus `"temporary_password": "q3V…"`. **It is shown only
+in this response.** Show it once in a dialog with a copy button, ask the super-admin to
+give it to the new admin privately, and don't store it. With invites switched on (end of
+this file) there is no `temporary_password`.
 
 | 400 body | When |
 |---|---|
@@ -198,3 +199,27 @@ Remove for duas and surahs. Only upload recitations we hold the rights to.
   and only view users; super-admins see everything.
 - An admin still on a temporary password can sign in to Django admin; tell new
   admins to change it in the console first.
+
+## Admin invite links (2026-12-29), behind `ADMIN_INVITES_ENABLED` (default `false`)
+
+**Off (default): nothing changes** — a temporary password, as above. The live Web keeps
+working. Switch it on only after the Web work below is deployed.
+
+**On:** `POST /accounts/admin/admins/` returns no `temporary_password`. It emails the new
+admin a link: `ADMIN_ACTIVATION_URL#token=…` (default
+`https://mind-care-web-seven.vercel.app/activate-admin`). One use, 48 hours.
+
+| Method | Path | Who | Body |
+|---|---|---|---|
+| POST | `/api/v1/accounts/admin/activate/` | public, 10/hour | `{token, new_password}` → 200; bad, used, expired or revoked link → 400 `token`; weak password → 400 `new_password` (link still works) |
+| POST | `/api/v1/accounts/admin/admins/{id}/invite/resend/` | super-admin | empty; also restores a revoked invite |
+| POST | `/api/v1/accounts/admin/admins/{id}/invite/revoke/` | super-admin | empty; kills the link and deactivates the account |
+
+Admin rows gain `invite_status`: `null`, `pending`, `expired` or `revoked`. A pending
+invitee can't be promoted or reset a password. With the switch off, `invite/resend/` is a
+400; links already sent still work and `invite/revoke/` still works.
+
+**Web:** (1) an `/activate-admin` page that reads `token` from the URL fragment, asks for
+the password and calls `admin/activate/`; (2) remove the temporary-password box and show
+"Invite sent"; (3) Resend / Revoke buttons. Then set
+`ADMIN_INVITES_ENABLED=true` on Render.

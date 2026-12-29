@@ -317,3 +317,8 @@ class PasswordChangeSerializer(RejectUnknownFieldsMixin, serializers.Serializer)
         if messages:
             raise serializers.ValidationError({"new_password": messages})
         return attrs
+
+
+class ActivateAdminSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    token = serializers.CharField(max_length=128)
+    new_password = serializers.CharField(write_only=True, max_length=128)

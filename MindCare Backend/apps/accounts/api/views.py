@@ -22,6 +22,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from apps.accounts import selectors, services
 from apps.accounts.api.serializers import (
+    ActivateAdminSerializer,
     MindCareTokenObtainPairSerializer,
     PasswordResetMessageSerializer,
     PasswordChangeSerializer,
@@ -333,6 +334,37 @@ class PasswordResetRateThrottle(AnonRateThrottle):
 
 class PasswordResetConfirmRateThrottle(AnonRateThrottle):
     scope = "password_reset_confirm"
+
+
+class AdminActivateRateThrottle(AnonRateThrottle):
+    scope = "admin_activate"
+
+
+class ActivateAdminView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [AdminActivateRateThrottle]
+
+    @extend_schema(
+        request=ActivateAdminSerializer,
+        responses={200: PasswordResetMessageSerializer},
+        description=(
+            "A new admin sets their password with the token from the invite link "
+            "(one use, 48 hours). Then they sign in as usual."
+        ),
+    )
+    def post(self, request):
+        body = ActivateAdminSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            services.activate_admin_account(
+                ip=request.META.get("REMOTE_ADDR"), **body.validated_data
+            )
+        except services.InvalidInvite as exc:
+            raise ValidationError({"token": [services.INVALID_INVITE]}) from exc
+        except DomainValidationError as exc:
+            raise ValidationError(exc.errors, code=exc.code) from exc
+        return Response({"detail": "Your password is set. You can sign in now."})
 
 
 RESET_REQUESTED_MESSAGE = (

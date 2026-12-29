@@ -15,6 +15,7 @@ from drf_spectacular.views import (
 
 API_V1_APPS = [
     "accounts",
+    "contact",
     "reference",
     "stats",
     "ai",

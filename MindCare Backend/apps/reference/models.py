@@ -6,6 +6,7 @@ retired with is_active=False, never deleted (profiles reference them with
 on_delete=PROTECT).
 """
 
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -28,6 +29,28 @@ class Country(ValidatedModelMixin, models.Model):
         return self.name
 
 
+class Province(ValidatedModelMixin, models.Model):
+    """A province or territory. Only Pakistan's are seeded."""
+
+    country = models.ForeignKey(
+        Country, on_delete=models.PROTECT, related_name="provinces"
+    )
+    code = models.SlugField(max_length=30)
+    name = OrganisationNameField(max_length=100, label="Name", rule_max_length=100)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["country", "code"],
+                name="reference_province_unique_code_per_country",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name}, {self.country.code}"
+
+
 class City(ValidatedModelMixin, models.Model):
     country = models.ForeignKey(
         Country, on_delete=models.PROTECT, related_name="cities"
@@ -38,6 +61,24 @@ class City(ValidatedModelMixin, models.Model):
     # usable on the profile that created them, hidden from the public dropdown
     # until an admin verifies them.
     is_verified = models.BooleanField(default=False)
+    province = models.ForeignKey(
+        Province,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="cities",
+    )
+    # City centre, approximate: used to map SOS coordinates to the nearest city.
+    latitude = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
 
     class Meta:
         ordering = ["name"]

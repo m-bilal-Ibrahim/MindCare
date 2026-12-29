@@ -16,7 +16,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import ApprovalStatus, Role
 from apps.audit.models import AccessLog, AuditResource
-from apps.emergency import services
+from apps.emergency import selectors, services
 from apps.emergency.models import EmergencyContact, Helpline, Hospital, SOSEvent
 from apps.ngo.services import create_ngo_profile
 from apps.reference.models import City, Country
@@ -331,3 +331,61 @@ class OpenSOSCountTests(SOSTestCase):
         overview = self.client.get("/api/v1/accounts/admin/overview/").json()
         self.assertEqual(overview["open_sos_count"], 2)
         self.assertEqual(overview["open_sos_count"], queue["count"])
+
+
+class LocationResourceTests(SOSTestCase):
+    def _ngo(self, name, **coverage):
+        user = make_user(role=Role.NGO, approval_status=ApprovalStatus.APPROVED)
+        data = ngo_profile_data(
+            organization_name=name,
+            registration_number=f"LOC-{user.pk}",
+            service_areas=None,
+            coverage=coverage,
+        )
+        return create_ngo_profile(user=user, **data)
+
+    def test_coordinates_pick_city_then_province_then_nationwide(self):
+        quetta = City.objects.get(name="Quetta")
+        karachi = City.objects.get(name="Karachi")
+        self._ngo("Everywhere Trust", nationwide=True)
+        self._ngo("Balochistan Trust", provinces=["balochistan"])
+        self._ngo("Quetta Trust", cities=[quetta.pk])
+        self._ngo("Karachi Trust", cities=[karachi.pk])
+        for city, name, offset in (
+            (quetta, "Near Hospital", 0.01),
+            (karachi, "Far Hospital", 0.0),
+        ):
+            Hospital.objects.create(
+                city=city,
+                name=name,
+                phone="1122",
+                address="1 Hospital Road, City",
+                latitude=city.latitude + offset,
+                longitude=city.longitude,
+            )
+        resources = selectors.emergency_resources(
+            patient_profile=self.patient,
+            latitude=quetta.latitude,
+            longitude=quetta.longitude,
+        )
+        self.assertEqual(
+            [(a.ngo.organization_name, a.match) for a in resources["ngos"]],
+            [
+                ("Quetta Trust", "city"),
+                ("Balochistan Trust", "province"),
+                ("Everywhere Trust", "nationwide"),
+            ],
+        )
+        self.assertEqual([h.name for h in resources["hospitals"]], ["Near Hospital"])
+
+    def test_far_coordinates_fall_back_and_helplines_are_nationwide(self):
+        Helpline.objects.create(
+            country=Country.objects.get(code="PK"), name="National Line", number="1122"
+        )
+        profile = self.patient
+        profile.city = None
+        profile.country = None
+        resources = selectors.emergency_resources(
+            patient_profile=profile, latitude=0.0, longitude=0.0
+        )
+        self.assertEqual([h.name for h in resources["helplines"]], ["National Line"])

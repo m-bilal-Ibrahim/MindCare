@@ -63,7 +63,7 @@ def _post_json(url, payload, headers):
         raise EmailNotSent(type(exc).__name__) from None
 
 
-def _send_brevo(*, to, subject, text, html):
+def _send_brevo(*, to, subject, text, html, reply_to):
     address, name = _sender()
     sender = {"email": address, **({"name": name} if name else {})}
     payload = {
@@ -74,10 +74,12 @@ def _send_brevo(*, to, subject, text, html):
     }
     if html:
         payload["htmlContent"] = html
+    if reply_to:
+        payload["replyTo"] = {"email": reply_to}
     _post_json(BREVO_URL, payload, {"api-key": settings.EMAIL_PROVIDER_API_KEY})
 
 
-def _send_resend(*, to, subject, text, html):
+def _send_resend(*, to, subject, text, html, reply_to):
     address, name = _sender()
     payload = {
         "from": f"{name} <{address}>" if name else address,
@@ -87,6 +89,8 @@ def _send_resend(*, to, subject, text, html):
     }
     if html:
         payload["html"] = html
+    if reply_to:
+        payload["reply_to"] = reply_to
     _post_json(
         RESEND_URL,
         payload,
@@ -94,7 +98,7 @@ def _send_resend(*, to, subject, text, html):
     )
 
 
-def _send_console(*, to, subject, text, html):
+def _send_console(*, to, subject, text, html, reply_to):
     from django.core.mail import EmailMultiAlternatives
 
     address, name = _sender()
@@ -103,6 +107,7 @@ def _send_console(*, to, subject, text, html):
         body=text,
         from_email=f"{name} <{address}>" if name else address,
         to=[to],
+        reply_to=[reply_to] if reply_to else None,
     )
     if html:
         message.attach_alternative(html, "text/html")
@@ -112,7 +117,7 @@ def _send_console(*, to, subject, text, html):
         raise EmailNotSent(type(exc).__name__) from None
 
 
-def send_email(*, to, subject, text, html=None):
+def send_email(*, to, subject, text, html=None, reply_to=None):
     """Send one email now. Raises EmailNotSent. With `disabled`, does nothing."""
     provider = settings.EMAIL_PROVIDER
     if provider == "disabled":
@@ -126,4 +131,4 @@ def send_email(*, to, subject, text, html=None):
     }.get(provider)
     if sender is None:
         raise EmailNotSent("unknown_provider")
-    sender(to=to, subject=subject, text=text, html=html)
+    sender(to=to, subject=subject, text=text, html=html, reply_to=reply_to)

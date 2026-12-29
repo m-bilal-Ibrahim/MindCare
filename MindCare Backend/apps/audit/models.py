@@ -64,6 +64,7 @@ class AuditResource(models.TextChoices):
     # SOS directory (admin edits)
     HELPLINE = "helpline", "Helpline"
     HOSPITAL = "hospital", "Hospital"
+    ADMIN_INVITE = "admin_invite", "Admin invite"
     # Patient privacy
     ACCOUNT_DATA = "account_data", "Account data export"
     ACCOUNT_DELETION = "account_deletion", "Account deletion request"

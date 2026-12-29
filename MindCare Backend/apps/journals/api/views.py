@@ -24,6 +24,7 @@ from apps.journals.api.serializers import (
     PsychologistCheckInSerializer,
     PsychologistMoodQuerySerializer,
     PsychologistMoodSerializer,
+    SharedJournalEntrySerializer,
     TodaySerializer,
 )
 from core.exceptions import DomainValidationError
@@ -167,6 +168,13 @@ class JournalView(APIView):
         return []
 
 
+def _entry_response(request, entry):
+    selectors.with_shared_at(
+        patient_profile=request.user.patient_profile, entries=[entry]
+    )
+    return Response(JournalEntrySerializer(entry).data)
+
+
 class JournalEntriesView(JournalView):
     @extend_schema(
         parameters=[JournalEntryQuerySerializer],
@@ -182,7 +190,10 @@ class JournalEntriesView(JournalView):
             patient_profile=request.user.patient_profile, **query.validated_data
         )
         paginator = StandardPagination()
-        page = paginator.paginate_queryset(rows, request, view=self)
+        page = selectors.with_shared_at(
+            patient_profile=request.user.patient_profile,
+            entries=paginator.paginate_queryset(rows, request, view=self),
+        )
         response = paginator.get_paginated_response(
             JournalEntrySerializer(page, many=True).data
         )
@@ -223,7 +234,7 @@ class JournalEntryDetailView(JournalView):
         )
         if entry is None:
             raise Http404
-        return Response(JournalEntrySerializer(entry).data)
+        return _entry_response(request, entry)
 
     @extend_schema(
         request=JournalEntryUpdateSerializer,
@@ -248,7 +259,7 @@ class JournalEntryDetailView(JournalView):
             raise Http404 from exc
         except DomainValidationError as exc:
             raise _domain(exc) from exc
-        return Response(JournalEntrySerializer(entry).data)
+        return _entry_response(request, entry)
 
     @extend_schema(
         responses={204: None, 404: OpenApiResponse()},
@@ -264,6 +275,75 @@ class JournalEntryDetailView(JournalView):
         except services.NotFound as exc:
             raise Http404 from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class JournalEntryShareView(JournalView):
+    @extend_schema(
+        request=None,
+        responses={
+            200: JournalEntrySerializer,
+            400: OpenApiResponse(description="You have no current psychologist."),
+            404: OpenApiResponse(),
+        },
+        description="Share this one entry with your current psychologist. It stays "
+        "shared until you take it back or your care with them ends.",
+    )
+    def post(self, request, entry_id):
+        try:
+            entry = services.share_entry(
+                patient_profile=request.user.patient_profile,
+                entry_id=entry_id,
+                ip=_ip(request),
+            )
+        except services.NotFound as exc:
+            raise Http404 from exc
+        except DomainValidationError as exc:
+            raise _domain(exc) from exc
+        return _entry_response(request, entry)
+
+    @extend_schema(
+        responses={200: JournalEntrySerializer, 404: OpenApiResponse()},
+        description="Stop sharing this entry. Takes effect at once.",
+    )
+    def delete(self, request, entry_id):
+        try:
+            entry = services.unshare_entry(
+                patient_profile=request.user.patient_profile,
+                entry_id=entry_id,
+                ip=_ip(request),
+            )
+        except services.NotFound as exc:
+            raise Http404 from exc
+        return _entry_response(request, entry)
+
+
+class PsychologistSharedEntriesView(APIView):
+    permission_classes = [IsAuthenticated, IsPsychologist, IsApprovedPsychologist]
+
+    @extend_schema(
+        responses={
+            200: SharedJournalEntrySerializer(many=True),
+            404: OpenApiResponse(),
+        },
+        description="The journal entries a CURRENT patient chose to share, newest "
+        "first, paginated, read only. Every entry read is audited.",
+    )
+    def get(self, request, relationship_id):
+        paginator = StandardPagination()
+        try:
+            page = services.read_shared_entries(
+                psychologist_user=request.user,
+                relationship_id=relationship_id,
+                paginate=lambda rows: paginator.paginate_queryset(
+                    rows, request, view=self
+                ),
+                ip=_ip(request),
+            )
+        except services.NotYourPatient as exc:
+            raise Http404 from exc
+        return paginator.get_paginated_response(
+            SharedJournalEntrySerializer(page, many=True).data
+        )
 
 
 class PsychologistMoodsView(APIView):

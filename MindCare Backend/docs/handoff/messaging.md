@@ -74,3 +74,10 @@ message" / "You have a new message.", `target_type: "conversation"`,
   inbox from `conversations/`.
 
 Demo: Hina Raza and Dr. Sara Ahmed have a short conversation (`seed_demo`).
+
+## Conversation list and later features (2026-12-29)
+
+- The list **never** carries message text (decided for privacy); show the unread count
+  and time only.
+- **Later, not built:** online / last-seen status, typing indicators and attachments.
+  They need a live connection (websockets) or new file storage and moderation rules.

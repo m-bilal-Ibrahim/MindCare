@@ -5,6 +5,7 @@ get_patient_display_identity() (audited for private profiles)."""
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts import selectors
 from apps.accounts.models import Role, User
 from apps.accounts.services import DeactivateReason, RejectReason
 from apps.ngo.api.serializers import NGOProfileOwnerSerializer
@@ -367,6 +368,10 @@ class OverviewSerializer(serializers.Serializer):
 
 
 class AdminAccountSerializer(serializers.ModelSerializer):
+    invite_status = serializers.SerializerMethodField(
+        help_text="pending, expired or revoked until the admin sets a password."
+    )
+
     class Meta:
         model = User
         fields = [
@@ -376,10 +381,14 @@ class AdminAccountSerializer(serializers.ModelSerializer):
             "is_super_admin",
             "is_active",
             "must_change_password",
+            "invite_status",
             "created_at",
             "last_login",
         ]
         read_only_fields = fields
+
+    def get_invite_status(self, obj) -> str | None:
+        return selectors.invite_status(obj)
 
 
 class CreateAdminSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -395,10 +404,11 @@ class CreateAdminSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
 
 class CreatedAdminSerializer(AdminAccountSerializer):
     temporary_password = serializers.CharField(
+        required=False,
         help_text=(
-            "Shown once and never again. Give it to the new admin privately; "
-            "they must change it before using the admin console."
-        )
+            "Only while invite links are off. Shown once and never again; the new "
+            "admin must change it before using the admin console."
+        ),
     )
 
     class Meta(AdminAccountSerializer.Meta):

@@ -4,6 +4,7 @@ interim correction path until Phase 2.5's re-review flow."""
 from django import forms
 from django.contrib import admin
 
+from apps.ngo import selectors
 from apps.ngo.models import NGOProfile, NGOServiceArea
 from core.validators import (
     normalize_display_text,
@@ -33,10 +34,24 @@ class NGOProfileAdminForm(forms.ModelForm):
         return normalize_email_address(self.cleaned_data["official_email"])
 
 
+class NeedsDetailsFilter(admin.SimpleListFilter):
+    title = "missing phone or coverage"
+    parameter_name = "missing"
+
+    def lookups(self, request, model_admin):
+        return [("yes", "Yes"), ("no", "No")]
+
+    def queryset(self, request, queryset):
+        if self.value() is None:
+            return queryset
+        ids = selectors.admin_ngo_profiles(missing=self.value() == "yes")
+        return queryset.filter(pk__in=ids.values("pk"))
+
+
 class NGOServiceAreaInline(admin.TabularInline):
     model = NGOServiceArea
     extra = 0
-    autocomplete_fields = ["country", "city"]
+    autocomplete_fields = ["country", "province", "city"]
 
 
 @admin.register(NGOProfile)
@@ -47,8 +62,9 @@ class NGOProfileAdmin(admin.ModelAdmin):
         "registration_number",
         "registration_country",
         "country",
+        "contact_phone",
     ]
-    list_filter = ["registration_country", "country"]
+    list_filter = [NeedsDetailsFilter, "registration_country", "country"]
     search_fields = ["organization_name", "registration_number", "user__email"]
     autocomplete_fields = ["registration_country", "country", "city"]
     readonly_fields = ["user", "created_at", "updated_at"]

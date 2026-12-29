@@ -101,6 +101,24 @@ def validate_phone(value):
     E164_VALIDATOR(value)
 
 
+PK_PHONE_MESSAGE = (
+    "Enter a Pakistani mobile or landline number (e.g. 03001234567 or 0421234567)."
+)
+# Mobiles are +92 3xx xxxxxxx; landlines and UAN numbers start 2 or 4-9.
+PK_PHONE_VALIDATOR = RegexValidator(
+    regex=r"^\+92(3\d{9}|[24-9]\d{7,10})\Z", message=PK_PHONE_MESSAGE
+)
+
+
+def normalize_pk_phone(value):
+    """As normalize_phone, plus the longer local form of a UAN landline
+    (021111123456)."""
+    phone = normalize_phone(value)
+    if phone and re.fullmatch(r"0[1-9]\d{8,10}", phone):
+        return "+92" + phone[1:]
+    return phone
+
+
 # CNIC and NICOP share one format: 13 digits, usually written 12345-1234567-1.
 # Messages never echo the value.
 CNIC_MESSAGE = "Enter a 13-digit CNIC or NICOP number (e.g. 12345-1234567-1)."

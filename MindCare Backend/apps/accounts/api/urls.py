@@ -3,6 +3,7 @@
 from django.urls import path
 
 from apps.accounts.api.views import (
+    ActivateAdminView,
     LoginView,
     LogoutView,
     PasswordChangeView,
@@ -20,6 +21,8 @@ from apps.accounts.api.admin_views import (
     DeactivateAdminView,
     DemoteSelfView,
     PromoteAdminView,
+    ResendAdminInviteView,
+    RevokeAdminInviteView,
     ReactivateAdminView,
     AdminUserDetailView,
     AdminUsersView,
@@ -53,6 +56,8 @@ urlpatterns = [
         PasswordResetConfirmView.as_view(),
         name="password-reset-confirm",
     ),
+    # Public: a new admin sets their password from the emailed link.
+    path("admin/activate/", ActivateAdminView.as_view(), name="admin-activate"),
     # Admin console (6.3): admins only.
     path("admin/pending/", PendingAccountsView.as_view(), name="admin-pending"),
     path(
@@ -106,5 +111,15 @@ urlpatterns = [
         "admin/admins/<int:user_id>/reactivate/",
         ReactivateAdminView.as_view(),
         name="admin-admin-reactivate",
+    ),
+    path(
+        "admin/admins/<int:user_id>/invite/resend/",
+        ResendAdminInviteView.as_view(),
+        name="admin-invite-resend",
+    ),
+    path(
+        "admin/admins/<int:user_id>/invite/revoke/",
+        RevokeAdminInviteView.as_view(),
+        name="admin-invite-revoke",
     ),
 ]

@@ -21,7 +21,7 @@ from apps.communities.models import (
     RemovedBy,
 )
 from apps.emergency.models import EmergencyContact, SOSEvent
-from apps.journals.models import JournalEntry, MoodCheckIn
+from apps.journals.models import JournalEntry, JournalShare, MoodCheckIn
 from apps.messaging.models import Enquiry, EnquiryMessage, Message
 from apps.notifications.models import Notification, ReminderPreference, SentReminder
 from apps.patients.models import (
@@ -120,6 +120,12 @@ def export_data(*, user, ip=None):
             "body",
             "tag_list",
             "mood_value",
+        ),
+        "journal_shares": _rows(
+            JournalShare.objects.filter(entry__patient=profile),
+            "entry_id",
+            "shared_at",
+            "revoked_at",
         ),
         "ai_chat": _rows(
             ChatMessage.objects.filter(conversation__patient=profile).order_by("id"),

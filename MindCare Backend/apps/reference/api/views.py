@@ -19,6 +19,8 @@ from apps.reference.api.serializers import (
     CitySerializer,
     CountrySerializer,
     LanguageSerializer,
+    ProvinceQuerySerializer,
+    ProvinceSerializer,
     SpecializationSerializer,
 )
 
@@ -75,6 +77,28 @@ class CityListView(_PublicReferenceView):
 
         return Response(
             caching.cached(caching.REFERENCE, f"cities:{country}:{search}", compute)
+        )
+
+
+class ProvinceListView(_PublicReferenceView):
+    @extend_schema(
+        parameters=[ProvinceQuerySerializer],
+        responses=ProvinceSerializer(many=True),
+        description="Provinces and territories (Pakistan by default), for NGO "
+        "coverage.",
+    )
+    def get(self, request):
+        query = ProvinceQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        country = query.validated_data["country"].upper()
+        return Response(
+            caching.cached(
+                caching.REFERENCE,
+                f"provinces:{country}",
+                lambda: ProvinceSerializer(
+                    selectors.list_provinces(country_code=country), many=True
+                ).data,
+            )
         )
 
 

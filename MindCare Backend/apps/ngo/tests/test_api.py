@@ -1,5 +1,6 @@
 """API-layer tests for ngo."""
 
+from django.core.cache import cache
 from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -7,9 +8,15 @@ from rest_framework.test import APITestCase
 from apps.accounts.models import Role
 from apps.ngo.models import NGOProfile
 from apps.ngo.services import create_ngo_profile
-from core.testing import make_user, ngo_profile_data, ngo_profile_payload
+from core.testing import (
+    make_user,
+    ngo_profile_data,
+    ngo_profile_payload,
+    register_payload,
+)
 
 ME_URL = "/api/v1/ngo/me/"
+REGISTER_URL = "/api/v1/accounts/register/"
 
 
 class NGOMeAPITests(APITestCase):
@@ -24,7 +31,13 @@ class NGOMeAPITests(APITestCase):
         self.assertEqual(r.data["registration_number"], "SECP-0001")
         self.assertEqual(
             r.data["service_areas"],
-            [{"country": {"code": "PK", "name": "Pakistan"}, "city": None}],
+            [
+                {
+                    "country": {"code": "PK", "name": "Pakistan"},
+                    "city": None,
+                    "province": None,
+                }
+            ],
         )
 
     @override_settings(EMAIL_DOMAIN_CHECK=True)
@@ -106,3 +119,38 @@ class NGOMeAPITests(APITestCase):
     def test_patient_forbidden(self):
         self.client.force_authenticate(make_user(role=Role.PATIENT))
         self.assertEqual(self.client.get(ME_URL).status_code, status.HTTP_403_FORBIDDEN)
+
+
+class NGOSignUpCompatibilityTests(APITestCase):
+    """REQUIRE_NGO_CONTACT off (default): the sign-up form the Web already has."""
+
+    def setUp(self):
+        cache.clear()
+
+    def register(self, **profile):
+        data = register_payload(role=Role.NGO)
+        data["profile"] = ngo_profile_payload(**profile)
+        return self.client.post(REGISTER_URL, data, format="json")
+
+    def test_a_non_pakistani_phone_and_area_are_still_accepted(self):
+        r = self.register(
+            official_phone="+442079460000",
+            service_areas=[{"country": "GB", "city": "Leeds"}],
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        profile = NGOProfile.objects.get()
+        self.assertEqual(profile.contact_phone, "")
+        self.assertEqual(profile.official_phone, "+442079460000")
+
+    def test_the_old_required_fields_are_still_required(self):
+        data = register_payload(role=Role.NGO)
+        del data["profile"]["official_phone"], data["profile"]["service_areas"]
+        r = self.client.post(REGISTER_URL, data, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(set(r.json()["profile"]), {"official_phone", "service_areas"})
+
+    @override_settings(REQUIRE_NGO_CONTACT=True)
+    def test_switched_on_a_pakistani_number_is_required(self):
+        r = self.register(official_phone="+442079460000")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("contact_phone", str(r.json()))

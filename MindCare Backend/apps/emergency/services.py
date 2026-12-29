@@ -168,7 +168,11 @@ def press_sos(*, patient_user, latitude=None, longitude=None):
     """The SOS button. Never raises: if recording or notifying fails, the
     patient still gets the emergency message and whatever resources load.
     Returns (event or None, resources)."""
-    from apps.emergency.selectors import EMERGENCY_MESSAGE, emergency_resources
+    from apps.emergency.selectors import (
+        EMERGENCY_MESSAGE,
+        emergency_resources,
+        helplines_for,
+    )
 
     event = None
     try:
@@ -178,14 +182,22 @@ def press_sos(*, patient_user, latitude=None, longitude=None):
     except Exception as exc:  # never block the patient
         logger.error(json.dumps({"event": "sos_failed", "reason": type(exc).__name__}))
     try:
-        resources = emergency_resources(patient_profile=patient_user.patient_profile)
+        resources = emergency_resources(
+            patient_profile=patient_user.patient_profile,
+            latitude=latitude,
+            longitude=longitude,
+        )
     except Exception as exc:
         logger.error(
             json.dumps({"event": "sos_resources_failed", "reason": type(exc).__name__})
         )
+        try:  # the nationwide helplines, if anything can still be read
+            helplines = list(helplines_for(country=None))
+        except Exception:
+            helplines = []
         resources = {
             "message": EMERGENCY_MESSAGE,
-            "helplines": [],
+            "helplines": helplines,
             "hospitals": [],
             "ngos": [],
             "psychologist": None,

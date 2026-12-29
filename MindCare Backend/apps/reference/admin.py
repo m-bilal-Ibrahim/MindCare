@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from apps.reference.models import City, Country, Language, Specialization
+from apps.reference.models import City, Country, Language, Province, Specialization
 from core import caching
 
 
@@ -12,13 +12,20 @@ class CountryAdmin(admin.ModelAdmin):
     search_fields = ["code", "name"]
 
 
+@admin.register(Province)
+class ProvinceAdmin(admin.ModelAdmin):
+    list_display = ["name", "code", "country"]
+    search_fields = ["name", "code"]
+    autocomplete_fields = ["country"]
+
+
 @admin.register(City)
 class CityAdmin(admin.ModelAdmin):
-    list_display = ["name", "country", "is_verified"]
+    list_display = ["name", "country", "province", "is_verified"]
     list_filter = ["is_verified", "country"]
     list_editable = ["is_verified"]
     search_fields = ["name"]
-    autocomplete_fields = ["country"]
+    autocomplete_fields = ["country", "province"]
     actions = ["mark_verified"]
 
     @admin.action(description="Mark selected cities as verified")
