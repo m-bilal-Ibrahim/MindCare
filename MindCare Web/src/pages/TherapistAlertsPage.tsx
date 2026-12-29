@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonList } from '../components/common/Skeleton';
 import { buildPatientDetailRoute } from '../constants/therapistConsole';
 import { usePolling } from '../hooks/usePolling';
 import { listPatientSosAlerts, SOS_STATUS_LABELS, type PatientSosAlert, type SosStatus } from '../services/sos.service';
@@ -56,7 +57,9 @@ const TherapistAlertsPage: React.FC = () => {
             }}
           />
         ) : (
-          <LoadingPanel label="Loading SOS alerts…" />
+          <LoadingPanel label="Loading SOS alerts…">
+            <SkeletonList pill buttons={1} className="space-y-3" />
+          </LoadingPanel>
         )
       ) : alerts.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-500">

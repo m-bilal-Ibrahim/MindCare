@@ -13,6 +13,7 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonDetail, SkeletonRows } from '../components/common/Skeleton';
 import { TextField } from '../components/forms/Fields';
 import { FileText } from 'lucide-react'; // documents list
 import {
@@ -399,7 +400,12 @@ function VerificationQueue<T extends QueueItem>({ config }: { config: QueueConfi
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !items ? (
-        <LoadingPanel label="Loading applications…" />
+        <LoadingPanel label="Loading applications…">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <SkeletonRows avatar rows={4} />
+            <SkeletonDetail avatar rows={8} />
+          </div>
+        </LoadingPanel>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">

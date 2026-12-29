@@ -14,6 +14,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, P
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
+import { Skeleton, SkeletonBox, SkeletonStats } from '../components/common/Skeleton';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 import { flattenFieldErrors } from '../services/api.service';
 import { getReport, type Change, type PatientReport, type Point, type ReportPeriod } from '../services/report.service';
@@ -396,7 +397,16 @@ const WeeklyReportPage: React.FC = () => {
       ) : period === 'custom' && !start ? (
         <div className={`${card} text-center text-gray-500`}>Choose a start and end date (at most {MAX_CUSTOM_DAYS} days).</div>
       ) : !report ? (
-        <LoadingPanel label="Building the report…" />
+        <LoadingPanel label="Building the report…">
+          <div className="space-y-6">
+            {[0, 1, 2].map((i) => (
+              <SkeletonBox key={i}>
+                <SkeletonStats inner />
+                {i > 0 && <Skeleton className="h-44 w-full rounded-xl mt-4" />}
+              </SkeletonBox>
+            ))}
+          </div>
+        </LoadingPanel>
       ) : (
         <ReportBody r={report} />
       )}

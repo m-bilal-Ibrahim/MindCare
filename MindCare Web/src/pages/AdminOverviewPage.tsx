@@ -13,6 +13,7 @@ import { AlertTriangle, ArrowRight, Bell as BellIcon, Download } from 'lucide-re
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { Skeleton, SkeletonBox, SkeletonRows, SkeletonStats } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import { getAdminDashboard, getAdminOverview, type AdminOverview, type Count, totalCount } from '../services/admin.service';
 import { listSosAlerts, type SosAlert } from '../services/sos.service';
@@ -197,7 +198,19 @@ const AdminOverviewPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
-        <LoadingPanel label="Loading the overview…" />
+        <LoadingPanel label="Loading the overview…">
+          <Skeleton className="h-16 w-full rounded-2xl mb-6" />
+          <SkeletonStats className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4" />
+          <SkeletonStats n={5} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6" />
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <SkeletonBox className="xl:col-span-2">
+              <Skeleton className="h-56 w-full rounded-xl" />
+            </SkeletonBox>
+            <SkeletonBox>
+              <SkeletonRows bare rows={4} avatar />
+            </SkeletonBox>
+          </div>
+        </LoadingPanel>
       ) : (
         <>
           <Link

@@ -12,6 +12,7 @@ import { ArrowLeft, Check, CheckCheck, ChevronDown, Clock, FileText, MessageCirc
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
+import { SkeletonChat } from '../components/common/Skeleton';
 import Avatar from '../components/common/Avatar';
 import { CONSOLE_ROUTES, buildPatientNotesRoute } from '../constants/therapistConsole';
 import { listSessions } from '../services/booking.service';
@@ -225,7 +226,9 @@ const Thread: React.FC<{ id: number; onRead: () => void; onSent: () => void; onB
             }}
           />
         ) : (
-          <LoadingPanel label="Loading conversation…" />
+          <LoadingPanel label="Loading conversation…">
+            <SkeletonChat />
+          </LoadingPanel>
         )}
       </div>
     );
@@ -592,7 +595,9 @@ const MessagesPage: React.FC = () => {
                   }}
                 />
               ) : (
-                <LoadingPanel label="Loading conversations…" />
+                <LoadingPanel label="Loading conversations…">
+                  <SkeletonChat />
+                </LoadingPanel>
               )}
             </div>
           ) : (

@@ -11,6 +11,7 @@ import { ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Search } fro
 import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import { ErrorPanel, LoadingPanel } from '../components/therapist/ApiStates';
+import { SkeletonTable } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import {
   getAdminOverview,
@@ -279,7 +280,9 @@ const TherapistsPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
-        <LoadingPanel label="Loading psychologists…" />
+        <LoadingPanel label="Loading psychologists…">
+          <SkeletonTable cols={6} avatar />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <p className="text-gray-900 font-semibold">No psychologists match.</p>

@@ -9,7 +9,7 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Pager from '../components/admin/Pager';
 import Sheet from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { SkeletonLines, SkeletonTable } from '../components/common/Skeleton';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
 import type { Page } from '../services/admin.service';
 import {
@@ -138,7 +138,9 @@ const AdminChatFlagsPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={() => setReloadKey((k) => k + 1)} />
       ) : !data ? (
-        <LoadingPanel label="Loading chat flags…" />
+        <LoadingPanel label="Loading chat flags…">
+          <SkeletonTable cols={6} />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <p className="text-gray-900 font-semibold">No {level} flags here.</p>

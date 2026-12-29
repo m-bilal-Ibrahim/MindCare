@@ -10,6 +10,7 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Pager from '../components/admin/Pager';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { SkeletonRows } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import type { Page } from '../services/admin.service';
 import { latest, flattenFieldErrors } from '../services/api.service';
@@ -104,7 +105,9 @@ const AdminDeletionsPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
-        <LoadingPanel label="Loading requests…" />
+        <LoadingPanel label="Loading requests…">
+          <SkeletonRows buttons={2} />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-500">No {status} requests.</div>
       ) : (

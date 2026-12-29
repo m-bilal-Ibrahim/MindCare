@@ -12,6 +12,7 @@ import { Mail, MapPin, Phone, RotateCw } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonDetail, SkeletonList } from '../components/common/Skeleton';
 import { latest, flattenFieldErrors } from '../services/api.service';
 import type { Page } from '../services/admin.service';
 import type { ApiResponse } from '../types';
@@ -66,7 +67,11 @@ const AlertDetail: React.FC<{ id: number; onChanged: () => void }> = ({ id, onCh
   }, [load]);
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!alert) return <LoadingPanel label="Loading alert…" />;
+  if (!alert) return (
+      <LoadingPanel label="Loading alert…">
+        <SkeletonDetail />
+      </LoadingPanel>
+    );
 
   const run = async (outcome: string | null) => {
     setBusy(true);
@@ -258,7 +263,9 @@ const SafetyPage: React.FC = () => {
           {error ? (
             <ErrorPanel message={error} onRetry={refresh} />
           ) : !data ? (
-            <LoadingPanel label="Loading SOS alerts…" />
+            <LoadingPanel label="Loading SOS alerts…">
+              <SkeletonList pill />
+            </LoadingPanel>
           ) : data.results.length === 0 ? (
             <div className={`${card} p-12 text-center text-gray-500`}>{status === 'open' ? 'No open SOS alerts.' : 'No alerts here.'}</div>
           ) : (

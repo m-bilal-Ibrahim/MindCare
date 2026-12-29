@@ -11,6 +11,7 @@ import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonCards } from '../components/common/Skeleton';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 import {
   DECLINE_REASONS,
@@ -110,7 +111,9 @@ const TherapistRequestsPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !items ? (
-        <LoadingPanel label="Loading requests…" />
+        <LoadingPanel label="Loading requests…">
+          <SkeletonCards />
+        </LoadingPanel>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">

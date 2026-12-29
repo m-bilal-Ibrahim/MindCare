@@ -13,6 +13,7 @@ import { ArrowLeft, Lock, Pencil, Plus } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { Skeleton, SkeletonBox, SkeletonCards, SkeletonText } from '../components/common/Skeleton';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
 import { flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
@@ -424,7 +425,22 @@ const TherapistNotesPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !notes ? (
-        <LoadingPanel label="Loading notes…" />
+        <LoadingPanel label="Loading notes…">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-28 rounded-xl" />
+              <SkeletonCards avatar={false} buttons={1} className="space-y-4" />
+            </div>
+            <div className="space-y-6">
+              <SkeletonBox>
+                <Skeleton className="h-48 w-full rounded-xl" />
+              </SkeletonBox>
+              <SkeletonBox>
+                <SkeletonText lines={4} />
+              </SkeletonBox>
+            </div>
+          </div>
+        </LoadingPanel>
       ) : (
         <Panels className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-4">

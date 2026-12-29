@@ -7,7 +7,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { SkeletonLines, SkeletonTable } from '../components/common/Skeleton';
 import { useSearchParams } from 'react-router-dom';
 import { Download, SlidersHorizontal, MoreHorizontal, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import AdminLayout from '../components/admin/AdminLayout';
@@ -354,7 +354,9 @@ const AdminUsersPage: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !data ? (
-        <LoadingPanel label="Loading users…" />
+        <LoadingPanel label="Loading users…">
+          <SkeletonTable cols={6} avatar />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <p className="text-gray-900 font-semibold">No users match.</p>

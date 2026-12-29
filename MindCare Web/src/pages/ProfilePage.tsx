@@ -17,6 +17,7 @@ import ProfileEditForm from '../components/therapist/ProfileEditForm';
 import AvailabilityCard from '../components/therapist/AvailabilityCard';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
+import { Skeleton, SkeletonBox, SkeletonRows } from '../components/common/Skeleton';
 import { getMyProfile, type MyPsychologistProfile } from '../services/psychologist.service';
 import { getHours, listSessions, type BookingSession, type HoursWindow } from '../services/booking.service';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
@@ -53,7 +54,17 @@ const WeekCard: React.FC = () => {
   }, [load]);
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!data) return <LoadingPanel label="Loading your week…" />;
+  if (!data) return (
+      <LoadingPanel label="Loading your week…">
+        <SkeletonBox>
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 42 }, (_, i) => (
+              <Skeleton key={i} className="h-7" />
+            ))}
+          </div>
+        </SkeletonBox>
+      </LoadingPanel>
+    );
 
   // The usual 9–18 rows, stretched to cover any window outside them.
   const hours = [...DEFAULT_HOURS];
@@ -182,7 +193,13 @@ const SessionLogsCard: React.FC = () => {
   }, [load]);
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!sessions) return <LoadingPanel label="Loading your sessions…" />;
+  if (!sessions) return (
+      <LoadingPanel label="Loading your sessions…">
+        <SkeletonBox>
+          <SkeletonRows bare rows={5} pill />
+        </SkeletonBox>
+      </LoadingPanel>
+    );
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -232,7 +249,21 @@ const ProfilePage: React.FC = () => {
           ) : profile ? (
             <ProfileHeader profile={profile} onChange={setProfile} />
           ) : (
-            <LoadingPanel label="Loading your profile…" />
+            <LoadingPanel label="Loading your profile…">
+              <div className="flex items-start gap-5">
+                <Skeleton className="w-14 h-14 rounded-full shrink-0" />
+                <div className="flex-1 min-w-0 space-y-3">
+                  <Skeleton className="h-3 w-40" />
+                  <Skeleton className="h-9 w-72 max-w-full" />
+                  <Skeleton className="h-3.5 w-full max-w-md" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                    <Skeleton className="h-6 w-24 rounded-full" />
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                  </div>
+                </div>
+              </div>
+            </LoadingPanel>
           )}
         </div>
         <AvailabilityCard />
