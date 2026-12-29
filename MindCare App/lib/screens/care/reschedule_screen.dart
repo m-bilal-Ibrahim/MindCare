@@ -44,7 +44,7 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
     return AsyncView<void>(
       page: true,
       title: 'RESCHEDULE',
-      skeleton: const ScheduleSkeleton(),
+      skeleton: const ScheduleSkeleton(reschedule: true),
       load: () => context.read<TherapyProvider>().loadSchedule(),
       builder: (context, _, __) => _buildBody(context),
     );

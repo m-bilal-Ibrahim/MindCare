@@ -2226,6 +2226,30 @@ Handoff: `docs/handoff/calendar-meetings.md`. Amends 2026-10-28 (Q29, Q32 A).
 (breaks both frontends); gzip everywhere (BREACH); suppressing the queue counts too
 (hides SOS alerts); counting records, not patients, for k (one patient could fill a group).
 
+
+## 2026-12-29 - Calendar v2: slot statuses, patterns and time off; database connection reuse
+Handoff: `docs/handoff/calendar-v2.md`. Extends 2026-12-28.
+- **Statuses** are `open`, `closed`, `break`, `booked`. `booked` is derived from
+  sessions (requested, proposed, confirmed, completed, no-show) and can't be set.
+  Closed and break are `BlockedSlot` rows (new `kind`) laid over the hours, so
+  setting one slot doesn't move the other slot times. Open removes blocks and,
+  outside the hours, adds the range to that date's `DateOverride`.
+- **One copy of the weekly hours:** `WorkingWindow`, behind `working-hours/`. The
+  Web's "Profile & availability" grid, the Settings editor and the calendar all
+  read it. A date with its own override stops following later weekly changes.
+  (`psychologists/me/availability/` is only the "accepting patients" switch.)
+- **Patterns** write dates, not the weekly hours: each listed weekday is replaced,
+  unlisted weekdays are untouched, 1-26 weeks. All or nothing.
+- **Time off** (`Leave`: leave / vacation / sick) closes every date in the range;
+  booking and rescheduling there are refused, and the patient never sees the label. It is refused
+  while live sessions fall in the range (the same rule as a day off), so nothing
+  is cancelled or refunded silently.
+- **Calendar range:** 13 months back to 6 months ahead, replacing the 62-day cap.
+- **Not audited**, like other schedule changes (2026-10-28, 2026-12-28). Its own
+  write limit, `calendar_edits` 300/hour.
+- **Connections** are kept for 60 s with health checks (`DB_CONN_MAX_AGE`). The
+  scheduler keeps 0. Session pooler only: each kept connection holds a slot.
+
 ## 2026-12-29 - Psychologists in communities (named) and patients (anonymous to them); public profiles and enquiries
 **Changes 6.8's "Members are patients only" (2026-12-01, Q1).** Contract:
 `MindCare Web/docs/psychologist-community-api-contract.md`. Handoffs:

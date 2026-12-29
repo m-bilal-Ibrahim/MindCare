@@ -8,6 +8,7 @@ import Pager from '../Pager';
 import Sheet from '../../common/Sheet';
 import ConfirmSheet from '../../therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel } from '../../therapist/ApiStates';
+import { SkeletonRows } from '../../common/Skeleton';
 import type { Page } from '../../../services/admin.service';
 import { deleteContent, listContent, saveContent, type ContentItem } from '../../../services/content.service';
 import ContentEditor from './ContentEditor';
@@ -117,7 +118,9 @@ const ContentList: React.FC<{ kind: ContentKind }> = ({ kind }) => {
       {error ? (
         <ErrorPanel message={error} onRetry={() => load()} />
       ) : !data ? (
-        <LoadingPanel label="Loading content…" />
+        <LoadingPanel label="Loading content…">
+          <SkeletonRows pill buttons={2} />
+        </LoadingPanel>
       ) : data.results.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
           <p className="text-gray-900 font-semibold">Nothing here yet.</p>

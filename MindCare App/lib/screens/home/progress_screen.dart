@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/motion/page_band.dart';
 import '../../core/services/share_service.dart';
@@ -54,6 +55,9 @@ class ProgressScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
+                if (!hasData && !provider.loaded && provider.error == null)
+                  const Column(children: [ProgressSkeleton(), SlowServerNote()])
+                else ...[
                 PageBand(
                   title: hasData ? "You've been showing up." : 'Your progress starts here.',
                   subtitle: hasData ? 'Last 30 days, gently summarized.' : 'Check in each day and this page fills in with your own patterns.',
@@ -105,6 +109,7 @@ class ProgressScreen extends StatelessWidget {
                   )
                 else
                   ...provider.insights.map((insight) => InsightTile(insight: insight)),
+                ],
               ]),
             ),
             const Positioned(right: 0, bottom: 24, child: SosButton()),

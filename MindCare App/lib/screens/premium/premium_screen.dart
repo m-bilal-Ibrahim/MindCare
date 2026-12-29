@@ -9,7 +9,6 @@ import '../../providers/premium_provider.dart';
 import '../../widgets/common/primary_button.dart';
 import '../../widgets/common/sos_button.dart';
 import '../../widgets/premium/premium_widgets.dart';
-import 'journal_screen.dart';
 import 'outings_screen.dart';
 
 /// MindCare Premium — the same plan as the pricing page on the website.
@@ -44,7 +43,7 @@ class PremiumScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Write things down privately, and get out of the house with a kind companion. Your care plan and SOS stay free, always.',
+                  'Get out of the house with a kind companion. Your journal, care plan and SOS stay free, always.',
                   style: AppTextStyles.body(),
                 ),
                 const SizedBox(height: 22),
@@ -56,14 +55,6 @@ class PremiumScreen extends StatelessWidget {
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                   child: Column(
                     children: [
-                      _FeatureRow(
-                        icon: Icons.menu_book_outlined,
-                        title: 'Patient Journal',
-                        subtitle: 'Private entries with your mood. Share only the ones you choose with your therapist.',
-                        onTap: premium.isPremium
-                            ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MobileFrame(child: JournalScreen())))
-                            : null,
-                      ),
                       _FeatureRow(
                         icon: Icons.directions_walk,
                         title: 'Outing activities',
@@ -174,7 +165,7 @@ class _PlanCard extends StatelessWidget {
               SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  'Journal and Outings open with Premium.',
+                  'Outings open with Premium.',
                   style: TextStyle(color: Color(0xFFF0DEB9), fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),

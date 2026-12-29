@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Panels from '../common/Panels';
 import ConfirmSheet from '../therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../therapist/ApiStates';
+import { SkeletonDetail, SkeletonList } from '../common/Skeleton';
 import { latest, flattenFieldErrors } from '../../services/api.service';
 import {
   dismissReport,
@@ -54,7 +55,11 @@ const ReportDetail: React.FC<{ id: number; onChanged: () => void }> = ({ id, onC
   }, [load]);
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!report) return <LoadingPanel label="Loading report…" />;
+  if (!report) return (
+      <LoadingPanel label="Loading report…">
+        <SkeletonDetail rows={3} />
+      </LoadingPanel>
+    );
 
   const run = async () => {
     setBusy(true);
@@ -175,7 +180,9 @@ const UserReportsTab: React.FC = () => {
         {error ? (
           <ErrorPanel message={error} onRetry={load} />
         ) : !rows ? (
-          <LoadingPanel label="Loading reports…" />
+          <LoadingPanel label="Loading reports…">
+            <SkeletonList />
+          </LoadingPanel>
         ) : rows.length === 0 ? (
           <div className={empty}>{status === 'open' ? 'No open reports.' : 'No reports.'}</div>
         ) : (

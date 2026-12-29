@@ -19,9 +19,7 @@ class DuaDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [AppColors.motivationBgStart, AppColors.motivationBgEnd], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-        ),
+        color: AppColors.background,
         child: SafeArea(
           child: Stack(
             children: [
@@ -32,27 +30,27 @@ class DuaDetailScreen extends StatelessWidget {
                     children: [
                       IconButton(
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.chevron_left, color: Colors.white),
+                        icon: const Icon(Icons.chevron_left, color: AppColors.textDark),
                       ),
                       const Expanded(
                         child: Text(
                           'DUA',
                           textAlign: TextAlign.center,
-                          style: TextStyle(letterSpacing: 1, color: Colors.white70, fontWeight: FontWeight.w600, fontSize: 12),
+                          style: TextStyle(letterSpacing: 1, color: AppColors.textLabel, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
                       const SizedBox(width: 48),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(dua.title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 26, fontFamily: 'serif')),
+                  Text(dua.title, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDark, fontSize: 26, fontFamily: 'serif')),
                   const SizedBox(height: 6),
-                  Text(dua.reference, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12, letterSpacing: 0.8)),
+                  Text(dua.reference, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 12, letterSpacing: 0.8)),
                   const SizedBox(height: 24),
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [AppColors.audioCardStart, AppColors.audioCardEnd], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                      color: AppColors.primaryDark,
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: Column(
@@ -75,9 +73,9 @@ class DuaDetailScreen extends StatelessWidget {
                       fetchUrl: () async => (await context.read<MotivationProvider>().dua(dua.id)).audioUrl,
                     )
                   else
-                    const Text('No recitation for this dua yet.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const Text('No recitation for this dua yet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                   const SizedBox(height: 18),
-                  const Text(quranAttribution, textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4)),
+                  const Text(quranAttribution, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.4)),
                 ]),
               ),
               const Positioned(right: 0, bottom: 24, child: SosButton()),

@@ -7,6 +7,7 @@ now + 30 days are offered. Every psychologist-facing query is scoped to that
 psychologist's own sessions; every patient-facing one to the patient's own.
 """
 
+from calendar import monthrange
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -21,6 +22,7 @@ from apps.appointments.models import (
     BookingSettings,
     DateOverride,
     DayOff,
+    Leave,
     Session,
     SessionStatus,
     WorkingWindow,
@@ -68,6 +70,36 @@ def has_hours(psychologist_profile):
             psychologist=psychologist_profile, date__gte=today
         ).exists()
     )
+
+
+def leaves_for(psychologist_profile, first, last):
+    """Time off touching the local dates `first`..`last`."""
+    return Leave.objects.filter(
+        psychologist=psychologist_profile, start_date__lte=last, end_date__gte=first
+    )
+
+
+def upcoming_leaves(psychologist_profile):
+    """Current and future time off."""
+    today = timezone.now().astimezone(_tz(psychologist_profile.timezone)).date()
+    return Leave.objects.filter(psychologist=psychologist_profile, end_date__gte=today)
+
+
+def on_leave(psychologist_profile, moment):
+    """Whether `moment` (aware) falls on a day of time off."""
+    day = moment.astimezone(_tz(psychologist_profile.timezone)).date()
+    return leaves_for(psychologist_profile, day, day).exists()
+
+
+def leave_days(psychologist_profile, first, last):
+    """{date: Leave} for the days of time off within `first`..`last`."""
+    days = {}
+    for leave in leaves_for(psychologist_profile, first, last):
+        day = max(leave.start_date, first)
+        while day <= min(leave.end_date, last):
+            days[day] = leave
+            day += timedelta(days=1)
+    return days
 
 
 def open_intervals(psychologist_profile, first, last):
@@ -142,13 +174,13 @@ def free_slots(psychologist_profile, *, now=None, exclude_session_id=None):
         ).values_list("starts_at", "ends_at")
     )
 
-    days = open_intervals(
-        psychologist_profile,
-        earliest.astimezone(tz).date(),
-        latest.astimezone(tz).date(),
-    )
+    first, last = earliest.astimezone(tz).date(), latest.astimezone(tz).date()
+    days = open_intervals(psychologist_profile, first, last)
+    away = leave_days(psychologist_profile, first, last)
     slots = []
     for day, (_, intervals) in days.items():
+        if day in away:
+            continue
         for start_time, end_time in intervals:
             start = datetime.combine(day, start_time, tzinfo=tz)
             window_end = datetime.combine(day, end_time, tzinfo=tz)
@@ -255,32 +287,125 @@ def psychologist_sessions(*, psychologist_profile, view="upcoming", now=None):
     return (awaiting_past | confirmed_past | closed).order_by("-starts_at", "-id")
 
 
-CALENDAR_MAX_DAYS = 62
+CALENDAR_MONTHS_BACK = 13
+CALENDAR_MONTHS_AHEAD = 6
+
+# Sessions that show as "booked": live ones and ones that took place.
+BOOKED_STATUSES = (
+    *BLOCKING_STATUSES,
+    SessionStatus.COMPLETED,
+    SessionStatus.NO_SHOW,
+)
+
+
+class SlotStatus:
+    OPEN = "open"
+    CLOSED = "closed"
+    BREAK = "break"
+    BOOKED = "booked"
+    SETTABLE = [OPEN, CLOSED, BREAK]
+    CHOICES = [*SETTABLE, BOOKED]
+
+
+DAY_MINUTES = 24 * 60
+
+
+def add_months(date, months):
+    year, month = divmod(date.year * 12 + date.month - 1 + months, 12)
+    day = min(date.day, monthrange(year, month + 1)[1])
+    return date.replace(year=year, month=month + 1, day=day)
+
+
+def calendar_bounds(psychologist_profile):
+    """The earliest and latest date the calendar can be asked for."""
+    today = timezone.now().astimezone(_tz(psychologist_profile.timezone)).date()
+    return (
+        add_months(today, -CALENDAR_MONTHS_BACK),
+        add_months(today, CALENDAR_MONTHS_AHEAD),
+    )
+
+
+def day_minutes(start, end, day, tz):
+    """The part of [start, end) on the local `day`, as minutes after midnight."""
+    local_start, local_end = start.astimezone(tz), end.astimezone(tz)
+
+    def minute(moment):
+        if moment.date() < day:
+            return 0
+        if moment.date() > day:
+            return DAY_MINUTES
+        return moment.hour * 60 + moment.minute
+
+    return minute(local_start), minute(local_end)
+
+
+def _clock(minutes):
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def day_timeline(open_ranges, blocks, booked):
+    """The day as [{start_time, end_time, status, session_id}], in order.
+    `open_ranges` and `booked` are (start, end[, session id]) in minutes;
+    `blocks` are (start, end, kind). Booked wins over break, break over closed,
+    closed over open. Time not listed is closed."""
+    edges = sorted(
+        {edge for row in (*open_ranges, *blocks, *booked) for edge in row[:2]}
+    )
+    segments = []
+    for start, end in zip(edges, edges[1:], strict=False):
+
+        def covering(rows, start=start, end=end):
+            return [row for row in rows if row[0] <= start and end <= row[1]]
+
+        session_id = None
+        if found := covering(booked):
+            status, session_id = SlotStatus.BOOKED, found[0][2]
+        elif found := covering(blocks):
+            kinds = {row[2] for row in found}
+            status = SlotStatus.BREAK if "break" in kinds else SlotStatus.CLOSED
+        elif covering(open_ranges):
+            status = SlotStatus.OPEN
+        else:
+            continue
+        last = segments[-1] if segments else None
+        if last and last[1] == start and last[2:] == [status, session_id]:
+            last[1] = end
+        else:
+            segments.append([start, end, status, session_id])
+    return [
+        {
+            "start_time": _clock(a),
+            "end_time": _clock(b),
+            "status": status,
+            "session_id": session_id,
+        }
+        for a, b, status, session_id in segments
+    ]
 
 
 def calendar_for(*, psychologist_profile, first, last):
-    """Each local day from `first` to `last`: open intervals, blocked slots and
-    this psychologist's own sessions."""
+    """Each local day from `first` to `last`: its timeline of slot statuses,
+    open hours, blocked slots, time off and this psychologist's own sessions."""
     tz = _tz(psychologist_profile.timezone)
     start = datetime.combine(first, time.min, tzinfo=tz)
     end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz)
-    days = {
-        day: {
-            "date": day,
-            "source": source,
-            "open": [{"start_time": a, "end_time": b} for a, b in intervals],
-            "blocked": [],
-            "sessions": [],
-        }
-        for day, (source, intervals) in open_intervals(
-            psychologist_profile, first, last
-        ).items()
-    }
+    hours = open_intervals(psychologist_profile, first, last)
+    away = leave_days(psychologist_profile, first, last)
+
+    blocks = {}
     for block in BlockedSlot.objects.filter(
-        psychologist=psychologist_profile, starts_at__gte=start, starts_at__lt=end
+        psychologist=psychologist_profile, starts_at__lt=end, ends_at__gt=start
     ):
-        days[block.starts_at.astimezone(tz).date()]["blocked"].append(block)
-    sessions = (
+        day = max(block.starts_at.astimezone(tz).date(), first)
+        final = min(
+            (block.ends_at - timedelta(microseconds=1)).astimezone(tz).date(), last
+        )
+        while day <= final:
+            blocks.setdefault(day, []).append(block)
+            day += timedelta(days=1)
+
+    sessions = {}
+    for session in (
         Session.objects.filter(
             psychologist=psychologist_profile,
             starts_at__gte=start,
@@ -288,7 +413,37 @@ def calendar_for(*, psychologist_profile, first, last):
         )
         .select_related("patient__user")
         .order_by("starts_at", "id")
-    )
-    for session in sessions:
-        days[session.starts_at.astimezone(tz).date()]["sessions"].append(session)
-    return {"timezone": tz.key, "days": list(days.values())}
+    ):
+        sessions.setdefault(session.starts_at.astimezone(tz).date(), []).append(session)
+
+    days = []
+    for day, (source, intervals) in hours.items():
+        leave = away.get(day)
+        ranges = [
+            (a.hour * 60 + a.minute, b.hour * 60 + b.minute) for a, b in intervals
+        ]
+        day_blocks = [
+            (*day_minutes(b.starts_at, b.ends_at, day, tz), b.kind)
+            for b in blocks.get(day, [])
+        ]
+        if leave:
+            day_blocks += [(a, b, SlotStatus.CLOSED) for a, b in ranges]
+        booked = [
+            (*day_minutes(s.starts_at, s.ends_at, day, tz), s.pk)
+            for s in sessions.get(day, [])
+            if s.effective_status in BOOKED_STATUSES
+        ]
+        days.append(
+            {
+                "date": day,
+                "source": source,
+                "leave": leave,
+                "intervals": day_timeline(ranges, day_blocks, booked),
+                "open": []
+                if leave
+                else [{"start_time": a, "end_time": b} for a, b in intervals],
+                "blocked": blocks.get(day, []),
+                "sessions": sessions.get(day, []),
+            }
+        )
+    return {"timezone": tz.key, "days": days}

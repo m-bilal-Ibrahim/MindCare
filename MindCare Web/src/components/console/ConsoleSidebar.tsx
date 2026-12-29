@@ -5,7 +5,7 @@
 // that slides the same panel in.
 // ============================================================
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { KeyRound, LogOut, Menu, X, type LucideIcon } from 'lucide-react';
@@ -46,9 +46,25 @@ const Brand = () => (
   </Link>
 );
 
+/** Every page draws the menu again, so its scroll position is kept here (one per console). */
+const menuScroll: Record<string, number> = {};
+
 const ConsoleSidebar: React.FC<ConsoleSidebarProps> = ({ label, groups, icons, user, onSignOut }) => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    if (label in menuScroll) el.scrollTop = menuScroll[label];
+    // Opened from a link or a bookmark: bring the current page's item into view.
+    const item = el.querySelector<HTMLElement>('[aria-current=page]');
+    if (!item) return;
+    const box = el.getBoundingClientRect();
+    const r = item.getBoundingClientRect();
+    if (r.top < box.top) el.scrollTop -= box.top - r.top;
+    else if (r.bottom > box.bottom) el.scrollTop += r.bottom - box.bottom;
+  }, [label]);
   const [tip, setTip] = useState<{ text: string; top: number; left: number } | null>(null);
   const showTip = (item: NavItem, link: HTMLElement) => {
     if (!item.hint) return;
@@ -90,7 +106,15 @@ const ConsoleSidebar: React.FC<ConsoleSidebarProps> = ({ label, groups, icons, u
         </div>
         <p className="px-2 text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-5">{label}</p>
 
-        <nav aria-label={label} className="mc-side-nav flex-1 min-h-0 overflow-y-auto overscroll-contain" onScroll={() => setTip(null)}>
+        <nav
+          ref={nav}
+          aria-label={label}
+          className="mc-side-nav flex-1 min-h-0 overflow-y-auto overscroll-contain"
+          onScroll={(e) => {
+            menuScroll[label] = e.currentTarget.scrollTop;
+            setTip(null);
+          }}
+        >
           {groups.map((group) => (
             <div key={group.title} className="mb-4 last:mb-0">
               <p className="px-3 text-[11px] font-semibold tracking-widest text-gray-500 uppercase mb-1.5">{group.title}</p>

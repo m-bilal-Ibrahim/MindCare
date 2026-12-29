@@ -6,7 +6,7 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { SkeletonLines, SkeletonList } from '../components/common/Skeleton';
 import { Link } from 'react-router-dom';
 import { Check, X } from 'lucide-react';
 import { CONSOLE_ROUTES } from '../constants/therapistConsole';
@@ -128,7 +128,11 @@ const SessionsTab: React.FC<{ view: SessionView; onChanged: (msg: string) => voi
   };
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!sessions) return <LoadingPanel label="Loading sessions…" />;
+  if (!sessions) return (
+      <LoadingPanel label="Loading sessions…">
+        <SkeletonList pill buttons={2} className="space-y-3" />
+      </LoadingPanel>
+    );
   if (!sessions.length)
     return (
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center text-gray-500">

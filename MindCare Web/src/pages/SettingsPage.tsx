@@ -13,6 +13,7 @@ import AdminLayout from '../components/admin/AdminLayout';
 import Avatar from '../components/common/Avatar';
 import NotAvailable from '../components/common/NotAvailable';
 import { ErrorPanel, LoadingPanel, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonTable } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import { listAdmins, NOT_SUPER_ADMIN, type AdminAccount } from '../services/admin.service';
 
@@ -150,7 +151,9 @@ const RolesTab: React.FC = () => {
         ) : error ? (
           <ErrorPanel message={error} onRetry={load} />
         ) : !admins ? (
-          <LoadingPanel label="Loading admins…" />
+          <LoadingPanel label="Loading admins…">
+            <SkeletonTable cols={5} rows={4} avatar bare />
+          </LoadingPanel>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

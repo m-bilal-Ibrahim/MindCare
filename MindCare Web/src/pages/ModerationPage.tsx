@@ -17,6 +17,7 @@ import UserReportsTab from '../components/admin/UserReportsTab';
 import Sheet, { sheetInputClass } from '../components/common/Sheet';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
 import { ErrorPanel, LoadingPanel, formatDate, relativeTime } from '../components/therapist/ApiStates';
+import { SkeletonBox, SkeletonCards, SkeletonDetail, SkeletonList, SkeletonRows, SkeletonText } from '../components/common/Skeleton';
 import { ADMIN_ROUTES } from '../constants/adminConsole';
 import { latest, flattenFieldErrors } from '../services/api.service';
 import type { ApiResponse } from '../types';
@@ -169,7 +170,11 @@ const CaseDetail: React.FC<{ id: number; onChanged: () => void }> = ({ id, onCha
   };
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!detail) return <LoadingPanel label="Loading case…" />;
+  if (!detail) return (
+      <LoadingPanel label="Loading case…">
+        <SkeletonDetail />
+      </LoadingPanel>
+    );
   const { case: c, content, author, reports } = detail;
 
   return (
@@ -329,7 +334,9 @@ const CasesTab: React.FC = () => {
         {error ? (
           <ErrorPanel message={error} onRetry={load} />
         ) : !rows ? (
-          <LoadingPanel label="Loading cases…" />
+          <LoadingPanel label="Loading cases…">
+            <SkeletonList />
+          </LoadingPanel>
         ) : rows.length === 0 ? (
           <Empty text={status === 'open' ? 'No open cases.' : 'No cases.'} />
         ) : (
@@ -453,7 +460,14 @@ const ApplicationDetail: React.FC<{ id: number; onChanged: () => void }> = ({ id
   };
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!detail) return <LoadingPanel label="Loading application…" />;
+  if (!detail) return (
+      <LoadingPanel label="Loading application…">
+        <SkeletonBox>
+          <SkeletonText lines={5} />
+          <SkeletonText lines={4} className="mt-6" />
+        </SkeletonBox>
+      </LoadingPanel>
+    );
 
   return (
     <section className={`${card} p-6 space-y-5`} aria-label={`Application from ${detail.applicant.name}`}>
@@ -546,7 +560,9 @@ const ApplicationsTab: React.FC = () => {
         {error ? (
           <ErrorPanel message={error} onRetry={load} />
         ) : !rows ? (
-          <LoadingPanel label="Loading applications…" />
+          <LoadingPanel label="Loading applications…">
+            <SkeletonList />
+          </LoadingPanel>
         ) : rows.length === 0 ? (
           <Empty text={status === 'pending' ? 'No applications waiting.' : 'No applications.'} />
         ) : (
@@ -606,7 +622,11 @@ const BansTab: React.FC = () => {
   };
 
   if (error) return <ErrorPanel message={error} onRetry={load} />;
-  if (!rows) return <LoadingPanel label="Loading bans…" />;
+  if (!rows) return (
+      <LoadingPanel label="Loading bans…">
+        <SkeletonRows buttons={2} />
+      </LoadingPanel>
+    );
   if (rows.length === 0) return <Empty text="No bans in force." />;
 
   return (
@@ -710,7 +730,9 @@ const CommunitiesTab: React.FC = () => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !rows ? (
-        <LoadingPanel label="Loading communities…" />
+        <LoadingPanel label="Loading communities…">
+          <SkeletonCards n={4} avatar={false} buttons={1} className="grid gap-4 md:grid-cols-2" />
+        </LoadingPanel>
       ) : rows.length === 0 ? (
         <Empty text="No communities found." />
       ) : (

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/date_labels.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/motion/page_band.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,7 +17,7 @@ class PastSessionsScreen extends StatelessWidget {
     return AsyncView<void>(
       page: true,
       title: 'PAST SESSIONS',
-      skeleton: const ListSkeleton(heading: true),
+      skeleton: const PastSessionsSkeleton(),
       load: () => context.read<AccountProvider>().loadPastSessions(),
       builder: (context, _, __) => _buildBody(context),
     );
@@ -49,7 +50,7 @@ class PastSessionsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             PageBand(
-              title: 'Your sessions & notes.',
+              title: 'Your past sessions.',
               subtitle: provider.pastSessions.isEmpty
                   ? 'No sessions on record yet.'
                   : '${provider.pastSessions.length} ${provider.pastSessions.length == 1 ? 'session' : 'sessions'} on record.',
@@ -57,6 +58,7 @@ class PastSessionsScreen extends StatelessWidget {
               icons: const [Icons.history, Icons.sticky_note_2_outlined],
             ),
             const SizedBox(height: 20),
+            if (provider.therapistSummary != null) _SummaryCard(summary: provider.therapistSummary!),
             if (provider.pastSessions.isEmpty)
               Container(
                 padding: const EdgeInsets.all(18),
@@ -67,7 +69,7 @@ class PastSessionsScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'After each session, its date and any notes your therapist shares will appear here.',
+                        'After each session, its date will appear here, with a summary once your psychologist writes one.',
                         style: AppTextStyles.body(size: 13),
                       ),
                     ),
@@ -104,17 +106,6 @@ class PastSessionsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(session.summary, style: const TextStyle(fontSize: 13, color: AppColors.textDark, height: 1.4)),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        const Icon(Icons.notes, size: 14, color: AppColors.textMuted),
-                        const SizedBox(width: 6),
-                        const Text(
-                          'Session notes: not available yet',
-                          style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               );
@@ -124,4 +115,28 @@ class PastSessionsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What the psychologist wrote for the patient. Never their private notes.
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.summary});
+  final ({String text, String by, DateTime at}) summary;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: AppColors.infoBoxBackground, borderRadius: BorderRadius.circular(20)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('FROM YOUR PSYCHOLOGIST', style: AppTextStyles.label().copyWith(color: AppColors.infoBoxText)),
+            const SizedBox(height: 8),
+            Text(summary.text, style: AppTextStyles.body(size: 14, color: AppColors.textDark)),
+            const SizedBox(height: 10),
+            Text('${summary.by} · ${DateLabels.long(summary.at)}', style: AppTextStyles.body(size: 12)),
+          ],
+        ),
+      );
 }

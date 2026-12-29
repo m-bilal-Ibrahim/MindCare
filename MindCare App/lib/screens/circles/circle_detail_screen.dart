@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/services/community_api.dart';
@@ -169,7 +170,7 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
                         ? const WellnessMessage(icon: Icons.visibility_off_outlined, title: 'Not available', body: "This circle isn't available any more.")
                         : WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
                   else if (c == null)
-                    const CircleRowsSkeleton(count: 1)
+                    const CircleDetailSkeleton()
                   else
                     ..._body(c),
                 ]),
@@ -295,7 +296,7 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
           ),
         ),
       if (list == null)
-        const CircleRowsSkeleton(count: 2)
+        const ListSkeleton(count: 2, leading: 44, lines: 2)
       else if (list.isEmpty)
         const WellnessMessage(icon: Icons.event_outlined, title: 'No activities planned', body: 'When the creator plans a walk or coffee, it shows here.')
       else

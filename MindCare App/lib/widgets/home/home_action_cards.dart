@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../common/skeleton.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/therapy_data.dart';
@@ -67,7 +68,8 @@ class AidaListeningCard extends StatelessWidget {
 }
 
 class AppointmentCard extends StatelessWidget {
-  const AppointmentCard({super.key, this.session, this.onTap});
+  const AppointmentCard({super.key, this.session, this.onTap, this.loading = false});
+  final bool loading;
   final UpcomingSession? session;
   final VoidCallback? onTap;
 
@@ -102,7 +104,11 @@ class AppointmentCard extends StatelessWidget {
           children: [
             const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.textDark),
             const SizedBox(height: 10),
-            if (s == null) ...[
+            if (s == null && loading) ...[
+              Text('NEXT SESSION', style: AppTextStyles.label()),
+              const SizedBox(height: 8),
+              const Shimmer(child: SkeletonLines(lines: 2)),
+            ] else if (s == null) ...[
               Text('NEXT SESSION', style: AppTextStyles.label()),
               const SizedBox(height: 4),
               const Text(

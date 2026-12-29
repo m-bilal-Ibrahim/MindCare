@@ -10,7 +10,7 @@ import { BadgeCheck, CalendarPlus, Flag, Heart, HeartHandshake, MapPin, MessageC
 import Panels from '../components/common/Panels';
 import Sheet from '../components/common/Sheet';
 import Avatar from '../components/common/Avatar';
-import { SkeletonLines } from '../components/common/Skeleton';
+import { SkeletonCards, SkeletonLines, SkeletonList } from '../components/common/Skeleton';
 import { TextAreaField, TextField } from '../components/forms/Fields';
 import TherapistLayout from '../components/therapist/TherapistLayout';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
@@ -350,7 +350,9 @@ const Feed: React.FC<{ community: Community }> = ({ community }) => {
       {error ? (
         <ErrorPanel message={error} onRetry={load} />
       ) : !posts ? (
-        <LoadingPanel label="Loading posts…" />
+        <LoadingPanel label="Loading posts…">
+          <SkeletonCards className="space-y-4" buttons={2} />
+        </LoadingPanel>
       ) : posts.length === 0 ? (
         <p className={`${card} p-12 text-center text-gray-500`}>No posts yet.</p>
       ) : (
@@ -454,7 +456,9 @@ const CirclesPage: React.FC = () => {
             {error ? (
               <ErrorPanel message={error} onRetry={load} />
             ) : !rows ? (
-              <LoadingPanel label="Loading communities…" />
+              <LoadingPanel label="Loading communities…">
+                <SkeletonList />
+              </LoadingPanel>
             ) : rows.length === 0 ? (
               <p className={`${card} p-8 text-center text-sm text-gray-500`}>No community found.</p>
             ) : (

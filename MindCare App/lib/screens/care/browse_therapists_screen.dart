@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/features.dart';
 import '../../widgets/motion/motion.dart';
 import '../../widgets/motion/page_band.dart';
 import '../../core/theme/app_colors.dart';
@@ -40,7 +41,7 @@ class BrowseTherapistsScreen extends StatelessWidget {
                     ),
                     Text('Sort & filter', style: AppTextStyles.heading(size: 20)),
                     const SizedBox(height: 16),
-                    _SheetOption(
+                    if (Features.ratings) _SheetOption(
                       icon: Icons.star_outline,
                       label: 'Highest rated first',
                       onTap: () {
@@ -55,14 +56,6 @@ class BrowseTherapistsScreen extends StatelessWidget {
                       onTap: () {
                         therapy.setSortMode('price_low');
                         Navigator.of(sheetContext).pop();
-                      },
-                    ),
-                    _SheetOption(
-                      icon: Icons.eco_outlined,
-                      label: '7-day trial available',
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        showMessage(context, 'Free trials are not available yet.');
                       },
                     ),
                     if (therapy.sortMode != 'default') ...[

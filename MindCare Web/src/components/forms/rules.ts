@@ -17,15 +17,31 @@ export function passwordError(value: string): string | null {
   return null;
 }
 
-export function licenseNumberError(value: string): string | null {
+function identifierError(value: string, label: string, missing: string): string | null {
   const text = normalizeSingleLine(value);
-  if (!text) return 'License number is required.';
+  if (!text) return missing;
   if (!/^[\p{L}\p{M}\p{N} ./-]+$/u.test(text)) {
-    return 'License number can only contain letters, numbers, spaces, dots (.), slashes (/) and hyphens (-).';
+    return `${label} can only contain letters, numbers, spaces, dots (.), slashes (/) and hyphens (-).`;
   }
-  if (text.length < 3 || text.length > 64) return 'License number must be between 3 and 64 characters.';
-  if (!/\p{N}/u.test(text)) return 'License number must contain at least one number.';
+  if (text.length < 3 || text.length > 64) return `${label} must be between 3 and 64 characters.`;
+  if (!/\p{N}/u.test(text)) return `${label} must contain at least one number.`;
   return null;
+}
+
+export const licenseNumberError = (value: string) => identifierError(value, 'License number', 'License number is required.');
+
+export const ahpcNumberError = (value: string) =>
+  identifierError(value, 'AHPC registration number', 'Enter your AHPC registration number.');
+
+/** Digits as typed or pasted → 12345-1234567-1. */
+export function formatCnic(value: string): string {
+  const d = value.replace(/\D/g, '').slice(0, 13);
+  return [d.slice(0, 5), d.slice(5, 12), d.slice(12)].filter(Boolean).join('-');
+}
+
+export function cnicError(value: string): string | null {
+  if (!value) return 'Enter your CNIC or NICOP number.';
+  return /^\d{5}-\d{7}-\d$/.test(value) ? null : 'Enter a 13-digit CNIC or NICOP number (e.g. 12345-1234567-1).';
 }
 
 export function authorityError(value: string): string | null {

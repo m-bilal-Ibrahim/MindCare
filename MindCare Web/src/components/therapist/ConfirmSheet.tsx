@@ -20,6 +20,8 @@ interface ConfirmSheetProps {
   tone?: 'default' | 'danger';
   reasons?: readonly ReasonOption[];
   reasonRequired?: boolean;
+  /** Something in the body is still missing: keeps Confirm off and says why. */
+  blockedBy?: string;
   busy?: boolean;
   error?: string | null;
   onConfirm: (reason: string | null) => void;
@@ -34,6 +36,7 @@ const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
   tone = 'default',
   reasons,
   reasonRequired,
+  blockedBy,
   busy,
   error,
   onConfirm,
@@ -44,7 +47,7 @@ const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
     if (open) setReason(null);
   }, [open]);
 
-  const blocked = busy || (reasonRequired && !reason);
+  const blocked = busy || !!blockedBy || (reasonRequired && !reason);
 
   return (
     <Sheet open={open} onClose={busy ? () => {} : onClose} labelledBy="confirm-sheet-title">
@@ -100,7 +103,7 @@ const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
           <button
             type="button"
             onClick={() => onConfirm(reason)}
-            disabled={blocked} title={blocked ? busy ? 'Please wait…' : 'Choose a reason first' : undefined}
+            disabled={blocked} title={blocked ? busy ? 'Please wait…' : blockedBy ?? 'Choose a reason first' : undefined}
             className={`text-sm font-semibold px-5 py-3 rounded-xl text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               tone === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-900 hover:bg-gray-800'
             }`}

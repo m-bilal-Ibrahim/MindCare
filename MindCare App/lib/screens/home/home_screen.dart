@@ -160,7 +160,7 @@ class HomeScreen extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppointmentCard(session: context.watch<TherapyProvider>().upcomingSession, onTap: () => _openSchedule(context)),
+                          AppointmentCard(session: context.watch<TherapyProvider>().upcomingSession, loading: context.watch<TherapyProvider>().loadingSessions, onTap: () => _openSchedule(context)),
                           const SizedBox(height: 12),
                           QuickBreathCard(
                             onTap: () => Navigator.of(context).push(

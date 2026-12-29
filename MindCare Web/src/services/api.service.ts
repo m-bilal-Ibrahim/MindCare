@@ -107,8 +107,8 @@ let latestKey: string | null = null;
 const inFlight = new Map<string, AbortController>();
 
 /**
- * Runs a list read and cancels the earlier one with the same key (a search or filter
- * that was changed). The cancelled call's promise never settles, so stale rows can't land.
+ * Runs a list read and cancels the earlier one with the same key and path (a search or
+ * filter that was changed). The cancelled call's promise never settles, so stale rows can't land.
  */
 export function latest<T>(key: string, call: () => Promise<T>): Promise<T> {
   latestKey = key;
@@ -130,7 +130,8 @@ async function apiFetch<T>(
   const changes = !!init.method && init.method !== 'GET';
   if (changes) recent.clear();
 
-  const key = changes ? null : latestKey;
+  // With the path: two lists on one page (helplines, hospitals) must never cancel each other.
+  const key = changes || !latestKey ? null : `${latestKey} ${endpoint.split('?')[0]}`;
   latestKey = null;
   let cancel: AbortController | undefined;
   if (key) {

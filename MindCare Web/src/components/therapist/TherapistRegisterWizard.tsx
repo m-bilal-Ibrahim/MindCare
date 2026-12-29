@@ -25,9 +25,12 @@ import {
 } from '../../constants';
 import { register, flattenFieldErrors, sendSignupEmailCode, verifySignupEmailCode } from '../../services/api.service';
 import {
+  ahpcNumberError,
   authorityError,
   bioError,
   cityError,
+  cnicError,
+  formatCnic,
   licenseNumberError,
   passwordError,
   qualificationsError,
@@ -81,6 +84,8 @@ interface FormState {
   password: string;
   confirm: string;
   adult: boolean;
+  ahpc_registration_number: string;
+  cnic: string;
   license_number: string;
   license_issuing_country: string;
   license_issuing_authority: string;
@@ -104,6 +109,8 @@ const initialForm: FormState = {
   password: '',
   confirm: '',
   adult: false,
+  ahpc_registration_number: '',
+  cnic: '',
   license_number: '',
   license_issuing_country: 'PK',
   license_issuing_authority: '',
@@ -142,6 +149,8 @@ const STEP_OF: Record<string, TherapistRegisterStep> = {
   confirm: 'identity',
   is_adult_confirmed: 'identity',
   role: 'identity',
+  'profile.ahpc_registration_number': 'credentials',
+  'profile.cnic': 'credentials',
   'profile.license_number': 'credentials',
   'profile.license_issuing_country': 'credentials',
   'profile.license_issuing_authority': 'credentials',
@@ -314,6 +323,8 @@ const TherapistRegisterWizard: React.FC = () => {
   });
 
   const checkCredentials = (): Errors => ({
+    'profile.ahpc_registration_number': ahpcNumberError(form.ahpc_registration_number) ?? undefined,
+    'profile.cnic': cnicError(form.cnic) ?? undefined,
     'profile.license_number': licenseNumberError(form.license_number) ?? undefined,
     'profile.license_issuing_country': form.license_issuing_country ? undefined : 'Choose the issuing country.',
     'profile.license_issuing_authority': authorityError(form.license_issuing_authority) ?? undefined,
@@ -344,6 +355,8 @@ const TherapistRegisterWizard: React.FC = () => {
   // ——— Submit ———
   const buildPayload = (): RegisterPayload => {
     const profile: PsychologistProfile = {
+      ahpc_registration_number: normalizeSingleLine(form.ahpc_registration_number).toUpperCase(),
+      cnic: form.cnic,
       license_number: form.license_number.trim(),
       license_issuing_country: form.license_issuing_country,
       license_issuing_authority: sanitizeText(form.license_issuing_authority),
@@ -666,13 +679,36 @@ const TherapistRegisterWizard: React.FC = () => {
               <StepHeader title="Credentials" n={2} note="Your licence and training. An admin checks these before approving you." />
               <div className="grid grid-cols-1 @lg:grid-cols-2 gap-5 mb-5">
                 <TextField
-                  label="Allied Health licence number"
+                  label="AHPC registration number"
+                  required
+                  value={form.ahpc_registration_number}
+                  onValue={setProfile('ahpc_registration_number')}
+                  error={e('profile.ahpc_registration_number')}
+                  hint="From the Allied Health Professionals Council."
+                  maxLength={LIMITS.license}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  placeholder="AHPC-CP-001"
+                />
+                <TextField
+                  label="CNIC / NICOP number"
+                  required
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={form.cnic}
+                  onValue={(v) => setProfile('cnic')(formatCnic(v))}
+                  error={e('profile.cnic')}
+                  hint="Used only to verify your registration, then deleted."
+                  placeholder="12345-1234567-1"
+                />
+                <TextField
+                  label="License number"
                   required
                   value={form.license_number}
                   onValue={setProfile('license_number')}
                   error={e('profile.license_number')}
                   maxLength={MAX_LENGTHS.shortText}
-                  placeholder="Your Allied Health registration number"
+                  hint="As on the license you upload below. It can be the same as your AHPC number."
                 />
                 <SelectField
                   label="Issuing country"
@@ -899,7 +935,9 @@ const TherapistRegisterWizard: React.FC = () => {
                 ['18 or older', form.adult ? 'Confirmed' : '—'],
               ]} />
               <ReviewSection title="Credentials" onEdit={() => goToStep('credentials')} rows={[
-                ['Allied Health licence', `${form.license_number} · ${labelOf(countries, form.license_issuing_country)}`],
+                ['AHPC number', normalizeSingleLine(form.ahpc_registration_number).toUpperCase()],
+                ['CNIC / NICOP', form.cnic && `•••••-•••••••-${form.cnic.slice(-1)}`],
+                ['License', `${form.license_number} · ${labelOf(countries, form.license_issuing_country)}`],
                 ['Issued by', form.license_issuing_authority],
                 ['Qualifications', qualificationsOf(form)],
                 ['Works with', form.specializations.map((s) => labelOf(SPECIALIZATION_OPTIONS, s)).join(', ')],

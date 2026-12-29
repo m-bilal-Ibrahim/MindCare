@@ -28,7 +28,7 @@ import {
   ADMIN_NAV_ADMINS,
   ADMIN_ROUTES,
 } from '../../constants/adminConsole';
-import { isSuperAdmin } from '../../services/admin.service';
+import { isSuperAdmin, knownSuperAdmin } from '../../services/admin.service';
 import { useAdminAuth } from '../../utils/adminAuthGuard';
 
 // One icon, colour and movement per page (movements: .mc-ico-* in index.css).
@@ -52,7 +52,7 @@ const ICON_MAP: Record<string, NavIcon> = {
 const AdminSidebar: React.FC = () => {
   const navigate = useNavigate();
   const { admin, logout } = useAdminAuth();
-  const [superAdmin, setSuperAdmin] = useState(false);
+  const [superAdmin, setSuperAdmin] = useState(knownSuperAdmin);
   useEffect(() => {
     let alive = true;
     if (admin) isSuperAdmin().then((v) => alive && setSuperAdmin(v));
