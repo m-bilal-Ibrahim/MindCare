@@ -57,14 +57,6 @@ class BrowseTherapistsScreen extends StatelessWidget {
                         Navigator.of(sheetContext).pop();
                       },
                     ),
-                    _SheetOption(
-                      icon: Icons.eco_outlined,
-                      label: '7-day trial available',
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        showMessage(context, 'Free trials are not available yet.');
-                      },
-                    ),
                     if (therapy.sortMode != 'default') ...[
                       const SizedBox(height: 16),
                       Center(

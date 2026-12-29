@@ -105,26 +105,6 @@ class PlanTrialScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(therapist.bio, style: AppTextStyles.body(size: 13)),
                 ],
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFF0DEB9), Color(0xFFFFE1A5)]),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(color: AppColors.amberSegment, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.eco_outlined, color: Colors.white, size: 18),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(child: Text('Free trial: not available yet.', style: AppTextStyles.body(size: 13, color: AppColors.textDark))),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 24),
                 Text('CHOOSE YOUR PLAN', style: AppTextStyles.label()),
                 const SizedBox(height: 12),

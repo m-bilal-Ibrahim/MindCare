@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/profile_data.dart';
+import '../common/skeleton.dart';
 import '../motion/drift_band.dart';
 import '../motion/motion.dart';
 import 'profile_widgets.dart';
@@ -23,7 +24,11 @@ class ProfileHeader extends StatelessWidget {
     required this.streak,
     required this.sessions,
     this.exercises,
+    this.statsLoading = false,
   });
+
+  /// The level and the three numbers are on their way.
+  final bool statsLoading;
 
   final String name;
   final Gender? gender;
@@ -72,7 +77,7 @@ class ProfileHeader extends StatelessWidget {
                         children: [
                           const Icon(Icons.stars, size: 13, color: AppColors.textDark),
                           const SizedBox(width: 5),
-                          Text(levelBadge, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                          if (statsLoading) const Shimmer(child: SkeletonBox(width: 96, height: 12, radius: 6)) else Text(levelBadge, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textDark)),
                         ],
                       ),
                     ),
@@ -86,15 +91,15 @@ class ProfileHeader extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _StatPill(icon: Icons.local_fire_department, color: AppColors.sos, value: streak, format: daysLabel, label: 'streak'),
+              child: _StatPill(loading: statsLoading, icon: Icons.local_fire_department, color: AppColors.sos, value: streak, format: daysLabel, label: 'streak'),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _StatPill(icon: Icons.forum_outlined, color: AppColors.accentDeep, value: sessions, label: 'sessions'),
+              child: _StatPill(loading: statsLoading, icon: Icons.forum_outlined, color: AppColors.accentDeep, value: sessions, label: 'sessions'),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _StatPill(icon: Icons.self_improvement, color: AppColors.progressActive, value: exercises, label: 'exercises'),
+              child: _StatPill(loading: statsLoading, icon: Icons.self_improvement, color: AppColors.progressActive, value: exercises, label: 'exercises'),
             ),
           ],
         ),
@@ -104,7 +109,8 @@ class ProfileHeader extends StatelessWidget {
 }
 
 class _StatPill extends StatelessWidget {
-  const _StatPill({required this.icon, required this.color, required this.value, required this.label, this.format});
+  const _StatPill({required this.icon, required this.color, required this.value, required this.label, this.format, this.loading = false});
+  final bool loading;
   final IconData icon;
   final Color color;
   final int? value;
@@ -129,7 +135,9 @@ class _StatPill extends StatelessWidget {
             const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: value == null
+              child: loading
+                  ? const Shimmer(child: SkeletonBox(width: 44, height: 22, radius: 6))
+                  : value == null
                   ? Text('—', style: AppTextStyles.body(size: 20, color: AppColors.textDark, weight: FontWeight.w700))
                   : CountUp(
                       value: value!,

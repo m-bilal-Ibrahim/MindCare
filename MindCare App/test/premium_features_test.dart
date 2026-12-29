@@ -75,7 +75,7 @@ void main() {
     final premium = PremiumProvider();
     await tester.pumpWidget(_wrap(const PremiumScreen(), premium: premium));
 
-    expect(find.text('Patient Journal'), findsOneWidget);
+    expect(find.text('Patient Journal'), findsNothing); // free for everyone
     expect(find.text('Outing activities'), findsOneWidget);
     expect(find.widgetWithText(ElevatedButton, 'Coming soon'), findsOneWidget);
     expect(find.textContaining('Rs 1,500'), findsNothing);

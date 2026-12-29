@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/common/skeleton.dart';
+import '../../widgets/common/page_skeletons.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
@@ -69,7 +71,7 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
             if (people == null && _error != null)
               WellnessError(message: _error!.message, sessionExpired: _error!.isSessionExpired, onRetry: _load)
             else if (people == null)
-              const CircleRowsSkeleton(count: 2)
+              const ListSkeleton(count: 3, leading: 0, gap: 10, radius: 18, trailing: SkeletonBox(width: 62, height: 14, radius: 7))
             else if (people.isEmpty)
               const WellnessMessage(icon: Icons.block, title: 'Nobody blocked', body: 'Use the menu on a post or comment to block someone.')
             else

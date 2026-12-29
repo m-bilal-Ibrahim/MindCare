@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/common/skeleton.dart';
 import '../../widgets/motion/motion.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/app_colors.dart';
@@ -100,7 +101,23 @@ class _CreatorApplicationScreenState extends State<CreatorApplicationScreen> {
             if (me == null && p.me.error != null)
               WellnessError(message: p.me.error!, sessionExpired: p.me.sessionExpired, onRetry: p.loadMe)
             else if (me == null)
-              const ProfileFormSkeleton(fields: 2, withPhoto: false)
+              const Shimmer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(height: 16),
+                    SkeletonBox(width: 90, height: 10),
+                    SizedBox(height: 10),
+                    SkeletonBox(height: 140, radius: 14),
+                    SizedBox(height: 26),
+                    SkeletonBox(width: 230, height: 10),
+                    SizedBox(height: 10),
+                    SkeletonBox(height: 96, radius: 14),
+                    SizedBox(height: 40),
+                    SkeletonBox(height: 58, radius: 18),
+                  ],
+                ),
+              )
             else ..._content(me),
           ]),
         ),
