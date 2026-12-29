@@ -20,6 +20,8 @@ interface CityFieldProps {
   country: string;
   value: string;
   onValue: (v: string) => void;
+  /** Only cities from the list can be chosen; the chosen one is handed over. */
+  onPick?: (city: CityOption) => void;
   error?: string;
   hint?: string;
   required?: boolean;
@@ -33,6 +35,7 @@ const CityField: React.FC<CityFieldProps> = ({
   country,
   value,
   onValue,
+  onPick,
   error,
   hint = 'Start typing to pick from the list. Not listed? Type the full name and we’ll add it.',
   required,
@@ -65,8 +68,9 @@ const CityField: React.FC<CityFieldProps> = ({
   const exact = options.some((o) => o.name.toLowerCase() === value.trim().toLowerCase());
   const showList = open && !!country && (loading || options.length > 0 || value.trim().length > 0);
 
-  const pick = (name: string) => {
-    onValue(name);
+  const pick = (city: CityOption) => {
+    if (onPick) onPick(city);
+    else onValue(city.name);
     setOpen(false);
     setActive(-1);
   };
@@ -81,7 +85,9 @@ const CityField: React.FC<CityFieldProps> = ({
       setActive((i) => Math.max(i - 1, -1));
     } else if (e.key === 'Enter' && open && active >= 0 && options[active]) {
       e.preventDefault(); // pick the highlighted city instead of submitting the form
-      pick(options[active].name);
+      pick(options[active]);
+    } else if (e.key === 'Enter' && onPick) {
+      e.preventDefault();
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
       setOpen(false);
@@ -132,16 +138,22 @@ const CityField: React.FC<CityFieldProps> = ({
                   role="option"
                   aria-selected={i === active}
                   onMouseDown={(e) => e.preventDefault()} // keep focus in the input
-                  onClick={() => pick(o.name)}
+                  onClick={() => pick(o)}
                   onMouseEnter={() => setActive(i)}
                   className={cn('px-4 py-2.5 text-sm cursor-pointer', i === active ? 'bg-gray-100 text-gray-900' : 'text-gray-700')}
                 >
                   {o.name}
                 </li>
               ))}
-              {!loading && value.trim().length >= 3 && !exact && (
+              {!loading && value.trim().length >= 3 && !exact && !(onPick && options.length > 0) && (
                 <li role="presentation" className="px-4 py-2.5 text-xs text-gray-500 border-t border-gray-100">
-                  {options.length ? 'Or keep' : 'No match in our list — we’ll add'} “{value.trim()}” as a new city.
+                  {onPick ? (
+                    'Not in our list. Choose its province instead.'
+                  ) : (
+                    <>
+                      {options.length ? 'Or keep' : 'No match in our list — we’ll add'} “{value.trim()}” as a new city.
+                    </>
+                  )}
                 </li>
               )}
               {loading && options.length === 0 && (

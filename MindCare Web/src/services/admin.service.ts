@@ -102,8 +102,15 @@ export interface PendingNgo {
     website: string | null;
     description: string;
     service_areas: { country: CodeName | null; city: { id?: number; name: string } | null }[];
+    /** The number patients call; empty for NGOs that signed up before it was asked. */
+    contact_phone?: string;
+    coverage?: { nationwide: boolean; provinces: CodeName[]; cities: { id: number; name: string }[] };
   } | null;
 }
+
+/** "All of Pakistan", or the provinces and cities; '' when the NGO hasn't said. */
+export const coverageText = (c?: NonNullable<PendingNgo['ngo_profile']>['coverage']) =>
+  !c ? '' : c.nationwide ? 'All of Pakistan' : [...c.provinces, ...c.cities].map((x) => x.name).join(' · ');
 
 /** Same reason codes as psychologists; NGO wording. */
 export const NGO_REJECT_REASONS = [

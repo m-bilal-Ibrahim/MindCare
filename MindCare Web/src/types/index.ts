@@ -106,10 +106,8 @@ export interface PsychologistProfile {
   bio?: string;
 }
 
-export interface NgoServiceArea {
-  country: string;
-  city?: string;
-}
+/** Nationwide, or province codes and / or city ids from the reference lists. */
+export type NgoCoverage = { nationwide: true } | { provinces: string[]; cities: number[] };
 
 export interface NgoProfile {
   organization_name: string;
@@ -119,14 +117,14 @@ export interface NgoProfile {
   country: string;
   city: string;
   timezone: string;
-  /** E.164, e.g. "+922111234567" */
-  official_phone: string;
+  /** Pakistani mobile or landline: the number patients call. */
+  contact_phone: string;
   official_email: string;
   /** Optional */
   website?: string;
   /** Optional, max 2000 */
   description?: string;
-  service_areas: NgoServiceArea[];
+  coverage: NgoCoverage;
 }
 
 interface RegisterBase {

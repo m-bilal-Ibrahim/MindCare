@@ -21,6 +21,7 @@ import {
   REJECT_REASONS,
   approveAccount,
   getPendingNgos,
+  coverageText,
   getPendingPsychologists,
   openCredentialDocument,
   rejectAccount,
@@ -305,7 +306,7 @@ const NGOS: QueueConfig<PendingNgo> = {
           <Row label="Representative">{ngo?.representative_name || active.full_name}</Row>
           <Row label="Location">{[ngo?.city?.name, ngo?.country?.name].filter(Boolean).join(', ')}</Row>
           <Row label="Time zone">{ngo?.timezone}</Row>
-          <Row label="Official phone">{ngo?.official_phone}</Row>
+          <Row label="Contact phone">{ngo?.contact_phone || ngo?.official_phone}</Row>
           <Row label="Official email">{ngo?.official_email}</Row>
           <Row label="Website">
             {website && /^https:\/\//i.test(website) ? (
@@ -317,7 +318,8 @@ const NGOS: QueueConfig<PendingNgo> = {
             )}
           </Row>
           <Row label="Service areas">
-            {ngo?.service_areas
+            {coverageText(ngo?.coverage) ||
+              ngo?.service_areas
               ?.map((a) => (a.city?.name ? `${a.city.name}, ${a.country?.name ?? ''}` : `${a.country?.name ?? ''} (whole country)`))
               .join(' · ')}
           </Row>

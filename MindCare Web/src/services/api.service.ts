@@ -291,6 +291,9 @@ export async function searchCities(country: string, search: string): Promise<Cit
   return rows;
 }
 
+/** Provinces and territories of Pakistan, for NGO coverage. */
+export const getProvinces = () => apiFetch<{ code: string; name: string }[]>('/reference/provinces/', { skipAuth: true });
+
 /**
  * POST /accounts/register/ — JSON body per the backend contract.
  * 201 on success (no tokens: sign in afterwards). Psychologist and NGO
