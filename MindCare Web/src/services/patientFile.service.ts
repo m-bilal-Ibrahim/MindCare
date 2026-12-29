@@ -5,6 +5,7 @@
 // ============================================================
 
 import { apiFetch } from './api.service';
+import type { Page } from './admin.service';
 import type { SosStatus } from './sos.service';
 
 export interface PsychologistAlert {
@@ -51,6 +52,20 @@ export const getUnreadCount = () => apiFetch<{ count: number }>('/messaging/unre
 /** GET moods for a current patient (mood and feelings only, never notes). */
 export const getMoods = (rel: number, days: 7 | 30 | 90) =>
   apiFetch<PatientMoods>(`/journals/psychologist/patients/${rel}/moods/?days=${days}`);
+
+export interface SharedEntry {
+  id: number;
+  local_date: string;
+  title: string;
+  body: string;
+  tags: string[];
+  mood: number | null;
+  shared_at: string | null;
+}
+
+/** GET journal entries the patient shared with you, newest first (audited; read only). */
+export const getSharedEntries = (rel: number, page = 1) =>
+  apiFetch<Page<SharedEntry>>(`/journals/psychologist/patients/${rel}/entries/?page=${page}`);
 
 export const getPatientHistory = (rel: number) => apiFetch<PatientHistory>(`/relationships/patients/${rel}/history/`);
 

@@ -13,6 +13,7 @@ import TherapistLayout from '../components/therapist/TherapistLayout';
 import Avatar from '../components/common/Avatar';
 import NotAvailable from '../components/common/NotAvailable';
 import ConfirmSheet from '../components/therapist/ConfirmSheet';
+import SharedJournal from '../components/therapist/SharedJournal';
 import { discardDraft, listDrafts, type DraftSummary } from '../services/aiDraft.service';
 import { ErrorPanel, LoadingPanel, formatDate } from '../components/therapist/ApiStates';
 import {
@@ -48,7 +49,7 @@ const statCard = 'bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-const TABS = ['Overview', 'Sensors', 'Care plan', 'Notes', 'Sessions', 'Reports', 'Billing', 'AI draft'] as const;
+const TABS = ['Overview', 'Sensors', 'Care plan', 'Notes', 'Journal', 'Sessions', 'Reports', 'Billing', 'AI draft'] as const;
 type Tab = (typeof TABS)[number];
 
 const PatientDetailPage: React.FC = () => {
@@ -304,6 +305,11 @@ const PatientDetailPage: React.FC = () => {
         <div className={card}>
           <p className={kicker}>Sensors</p>
           <NotAvailable className="!py-12" />
+        </div>
+      ) : activeTab === 'Journal' ? (
+        <div className={card}>
+          <p className={`${kicker} mb-4`}>Shared journal entries</p>
+          <SharedJournal rel={rel} />
         </div>
       ) : activeTab === 'Sessions' ? (
         <div className={card}>
