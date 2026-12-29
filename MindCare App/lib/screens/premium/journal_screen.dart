@@ -19,31 +19,14 @@ import '../../widgets/common/sos_button.dart';
 import 'journal_editor_screen.dart';
 import 'journal_entry_screen.dart';
 
-/// Premium only. The gate is on the page, so every way in is covered, and
-/// nothing is loaded while it is locked.
-class JournalScreen extends StatelessWidget {
+class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const PremiumGate(
-      caption: 'JOURNAL',
-      icon: Icons.menu_book_outlined,
-      title: 'Patient Journal',
-      description: 'A private place to write things down, with your mood. Only you can read it.',
-      child: _Journal(),
-    );
-  }
+  State<JournalScreen> createState() => _JournalScreenState();
 }
 
-class _Journal extends StatefulWidget {
-  const _Journal();
-
-  @override
-  State<_Journal> createState() => _JournalState();
-}
-
-class _JournalState extends State<_Journal> {
+class _JournalScreenState extends State<JournalScreen> {
   @override
   void initState() {
     super.initState();
